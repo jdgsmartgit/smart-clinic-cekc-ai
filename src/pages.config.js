@@ -50,6 +50,8 @@
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
 import NewPatient from './pages/NewPatient';
+import PatientProfile from './pages/PatientProfile';
+import EditPatient from './pages/EditPatient';
 import __Layout from './Layout.jsx';
 
 
@@ -57,6 +59,8 @@ export const PAGES = {
     "Dashboard": Dashboard,
     "Patients": Patients,
     "NewPatient": NewPatient,
+    "PatientProfile": PatientProfile,
+    "EditPatient": EditPatient,
 }
 
 export const pagesConfig = {
