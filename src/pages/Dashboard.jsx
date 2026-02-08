@@ -124,7 +124,7 @@ export default function Dashboard() {
       {/* Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <RecentPatients patients={patients.slice(0, 5)} />
-        <ActiveTreatments treatments={treatments} patients={patients} />
+        <ActiveTreatments treatments={treatments} patients={patients} sessions={sessions} />
       </div>
 
       {/* Quick Actions */}

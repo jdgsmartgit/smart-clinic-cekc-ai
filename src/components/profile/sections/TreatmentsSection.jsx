@@ -42,7 +42,7 @@ const statusColors = {
   "Cancelado": "bg-red-100 text-red-700"
 };
 
-export default function TreatmentsSection({ patientId, treatments = [], onUpdate, professionalName }) {
+export default function TreatmentsSection({ patientId, treatments = [], sessions = [], onUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -109,8 +109,13 @@ export default function TreatmentsSection({ patientId, treatments = [], onUpdate
     saveMutation.mutate(formData);
   };
 
-  const getProgress = (completed, total) => {
+  const getCompletedSessions = (treatmentId) => {
+    return sessions.filter(s => s.treatment_plan_id === treatmentId).length;
+  };
+
+  const getProgress = (treatmentId, total) => {
     if (!total) return 0;
+    const completed = getCompletedSessions(treatmentId);
     return Math.round((completed / total) * 100);
   };
 
@@ -284,7 +289,8 @@ export default function TreatmentsSection({ patientId, treatments = [], onUpdate
         ) : (
           <div className="space-y-4">
             {treatments.map((treatment) => {
-              const progress = getProgress(treatment.completed_sessions, treatment.total_sessions);
+              const completedSessions = getCompletedSessions(treatment.id);
+              const progress = getProgress(treatment.id, treatment.total_sessions);
               return (
                 <div
                   key={treatment.id}
@@ -318,7 +324,7 @@ export default function TreatmentsSection({ patientId, treatments = [], onUpdate
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-500">
-                          Sesión {treatment.completed_sessions || 0} de {treatment.total_sessions}
+                          Sesión {completedSessions} de {treatment.total_sessions}
                         </span>
                         <span className="font-medium text-teal-600">{progress}%</span>
                       </div>

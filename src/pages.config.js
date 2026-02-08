@@ -48,19 +48,19 @@
  * The mainPage value must match a key in the PAGES object exactly.
  */
 import Dashboard from './pages/Dashboard';
-import Patients from './pages/Patients';
+import EditPatient from './pages/EditPatient';
 import NewPatient from './pages/NewPatient';
 import PatientProfile from './pages/PatientProfile';
-import EditPatient from './pages/EditPatient';
+import Patients from './pages/Patients';
 import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
     "Dashboard": Dashboard,
-    "Patients": Patients,
+    "EditPatient": EditPatient,
     "NewPatient": NewPatient,
     "PatientProfile": PatientProfile,
-    "EditPatient": EditPatient,
+    "Patients": Patients,
 }
 
 export const pagesConfig = {

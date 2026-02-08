@@ -174,6 +174,7 @@ export default function PatientProfile() {
           <TreatmentsSection
             patientId={patientId}
             treatments={treatments}
+            sessions={sessions}
             onUpdate={refetchTreatments}
             professionalName={professionalName}
           />

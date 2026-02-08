@@ -4,14 +4,19 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Sparkles, Clock, User } from "lucide-react";
 
-export default function ActiveTreatments({ treatments, patients }) {
+export default function ActiveTreatments({ treatments, patients, sessions = [] }) {
   const getPatientName = (patientId) => {
     const patient = patients?.find(p => p.id === patientId);
     return patient ? `${patient.first_name} ${patient.last_name}` : "Paciente";
   };
 
-  const getProgress = (completed, total) => {
+  const getCompletedSessions = (treatmentId) => {
+    return sessions.filter(s => s.treatment_plan_id === treatmentId).length;
+  };
+
+  const getProgress = (treatmentId, total) => {
     if (!total) return 0;
+    const completed = getCompletedSessions(treatmentId);
     return Math.round((completed / total) * 100);
   };
 
@@ -51,7 +56,8 @@ export default function ActiveTreatments({ treatments, patients }) {
       
       <div className="space-y-4">
         {treatments.slice(0, 5).map((treatment) => {
-          const progress = getProgress(treatment.completed_sessions, treatment.total_sessions);
+          const completedSessions = getCompletedSessions(treatment.id);
+          const progress = getProgress(treatment.id, treatment.total_sessions);
           return (
             <div
               key={treatment.id}
@@ -73,7 +79,7 @@ export default function ActiveTreatments({ treatments, patients }) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500">
-                    Sesión {treatment.completed_sessions || 0} de {treatment.total_sessions || 0}
+                    Sesión {completedSessions} de {treatment.total_sessions || 0}
                   </span>
                   <span className="font-medium text-teal-600">{progress}%</span>
                 </div>
