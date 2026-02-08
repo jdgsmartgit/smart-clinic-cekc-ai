@@ -1,15 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "../utils";
-import { motion } from "framer-motion";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 
-import PatientHeader from "../components/profile/PatientHeader";
-import ProfileNavigation from "../components/profile/ProfileNavigation";
+import PatientSidebar from "../components/profile/PatientSidebar";
+import MobileSectionNav from "../components/profile/MobileSectionNav";
 import GeneralDataSection from "../components/profile/sections/GeneralDataSection";
 import MedicalHistorySection from "../components/profile/sections/MedicalHistorySection";
 import InitialAssessmentSection from "../components/profile/sections/InitialAssessmentSection";
@@ -27,6 +26,7 @@ export default function PatientProfile() {
   const patientId = urlParams.get("id");
 
   const [activeSection, setActiveSection] = useState("general");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [user, setUser] = useState(null);
 
   useEffect(() => {
@@ -101,38 +101,50 @@ export default function PatientProfile() {
     enabled: !!patientId,
   });
 
+  // Calcular estado de cada sección
+  const sectionStatus = useMemo(() => ({
+    general: !!patient,
+    medical: !!medicalHistory,
+    assessment: !!initialAssessment,
+    measurements: measurements.length > 0,
+    treatments: treatments.length > 0,
+    sessions: sessions.length > 0,
+    photos: photos.length > 0,
+    consents: consents.length > 0,
+    lifestyle: !!lifestyle,
+    notes: notes.length > 0,
+  }), [patient, medicalHistory, initialAssessment, measurements, treatments, sessions, photos, consents, lifestyle, notes]);
+
   if (!patientId) {
     return (
-      <div className="text-center py-12">
-        <p className="text-slate-500">No se especificó un paciente</p>
-        <Button onClick={() => navigate(createPageUrl("Patients"))} className="mt-4">
-          Ir a Pacientes
-        </Button>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-slate-500 mb-4">No se especificó un paciente</p>
+          <Button onClick={() => navigate(createPageUrl("Patients"))}>
+            Ir a Pacientes
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (loadingPatient) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-36 rounded-2xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          <Skeleton className="h-[600px] rounded-2xl" />
-          <div className="lg:col-span-3">
-            <Skeleton className="h-[600px] rounded-2xl" />
-          </div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-teal-500" />
       </div>
     );
   }
 
   if (!patient) {
     return (
-      <div className="text-center py-12">
-        <p className="text-slate-500">Paciente no encontrado</p>
-        <Button onClick={() => navigate(createPageUrl("Patients"))} className="mt-4">
-          Ir a Pacientes
-        </Button>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-slate-500 mb-4">Paciente no encontrado</p>
+          <Button onClick={() => navigate(createPageUrl("Patients"))}>
+            Ir a Pacientes
+          </Button>
+        </div>
       </div>
     );
   }
@@ -141,13 +153,18 @@ export default function PatientProfile() {
   const patientFullName = `${patient.first_name} ${patient.last_name}`;
 
   const renderSection = () => {
+    const sectionProps = {
+      patientId,
+      professionalName,
+    };
+
     switch (activeSection) {
       case "general":
         return <GeneralDataSection patient={patient} />;
       case "medical":
         return (
           <MedicalHistorySection
-            patientId={patientId}
+            {...sectionProps}
             medicalHistory={medicalHistory}
             onUpdate={refetchMedicalHistory}
           />
@@ -155,16 +172,15 @@ export default function PatientProfile() {
       case "assessment":
         return (
           <InitialAssessmentSection
-            patientId={patientId}
+            {...sectionProps}
             assessment={initialAssessment}
             onUpdate={refetchAssessment}
-            professionalName={professionalName}
           />
         );
       case "measurements":
         return (
           <MeasurementsSection
-            patientId={patientId}
+            {...sectionProps}
             measurements={measurements}
             onUpdate={refetchMeasurements}
           />
@@ -172,28 +188,26 @@ export default function PatientProfile() {
       case "treatments":
         return (
           <TreatmentsSection
-            patientId={patientId}
+            {...sectionProps}
             treatments={treatments}
             sessions={sessions}
             onUpdate={refetchTreatments}
-            professionalName={professionalName}
           />
         );
       case "sessions":
         return (
           <SessionsSection
-            patientId={patientId}
+            {...sectionProps}
             sessions={sessions}
             treatments={treatments}
             onUpdate={refetchSessions}
             onTreatmentsUpdate={refetchTreatments}
-            professionalName={professionalName}
           />
         );
       case "photos":
         return (
           <PhotosSection
-            patientId={patientId}
+            {...sectionProps}
             photos={photos}
             treatments={treatments}
             onUpdate={refetchPhotos}
@@ -202,7 +216,7 @@ export default function PatientProfile() {
       case "consents":
         return (
           <ConsentsSection
-            patientId={patientId}
+            {...sectionProps}
             consents={consents}
             treatments={treatments}
             patientName={patientFullName}
@@ -212,7 +226,7 @@ export default function PatientProfile() {
       case "lifestyle":
         return (
           <LifestyleSection
-            patientId={patientId}
+            {...sectionProps}
             lifestyle={lifestyle}
             onUpdate={refetchLifestyle}
           />
@@ -220,10 +234,9 @@ export default function PatientProfile() {
       case "notes":
         return (
           <NotesSection
-            patientId={patientId}
+            {...sectionProps}
             notes={notes}
             onUpdate={refetchNotes}
-            professionalName={professionalName}
           />
         );
       default:
@@ -232,63 +245,49 @@ export default function PatientProfile() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Back Button */}
-      <motion.div
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-      >
-        <Button
-          variant="ghost"
-          onClick={() => navigate(createPageUrl("Patients"))}
-          className="rounded-xl mb-2"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Volver a Pacientes
-        </Button>
-      </motion.div>
+    <div className="min-h-screen bg-slate-50">
+      {/* Desktop Sidebar */}
+      <div className="hidden lg:block">
+        <PatientSidebar
+          patient={patient}
+          activeSection={activeSection}
+          onSectionChange={setActiveSection}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+          sectionStatus={sectionStatus}
+        />
+      </div>
 
-      {/* Patient Header */}
-      <PatientHeader
+      {/* Mobile Navigation */}
+      <MobileSectionNav
         patient={patient}
-        onEdit={() => navigate(createPageUrl(`EditPatient?id=${patientId}`))}
+        activeSection={activeSection}
+        onSectionChange={setActiveSection}
+        sectionStatus={sectionStatus}
       />
 
       {/* Main Content */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Navigation - Hidden on mobile, shown as dropdown or tabs */}
-        <div className="hidden lg:block">
-          <ProfileNavigation
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
+      <main
+        className={`min-h-screen transition-all duration-200 ${
+          sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-[280px]"
+        } pt-16 lg:pt-0`}
+      >
+        <div className="h-screen overflow-y-auto">
+          <div className="p-4 md:p-6 lg:p-8 max-w-5xl">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeSection}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                {renderSection()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
-
-        {/* Mobile Navigation */}
-        <div className="lg:hidden">
-          <select
-            value={activeSection}
-            onChange={(e) => setActiveSection(e.target.value)}
-            className="w-full h-12 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium"
-          >
-            <option value="general">Datos Generales</option>
-            <option value="medical">Antecedentes</option>
-            <option value="assessment">Valoración</option>
-            <option value="measurements">Mediciones</option>
-            <option value="treatments">Tratamientos</option>
-            <option value="sessions">Sesiones</option>
-            <option value="photos">Fotografías</option>
-            <option value="consents">Consentimientos</option>
-            <option value="lifestyle">Estilo de Vida</option>
-            <option value="notes">Notas</option>
-          </select>
-        </div>
-
-        {/* Section Content */}
-        <div className="lg:col-span-3">
-          {renderSection()}
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
