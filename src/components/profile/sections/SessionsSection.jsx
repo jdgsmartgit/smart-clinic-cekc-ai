@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
-export default function SessionsSection({ patientId, sessions = [], treatments = [], onUpdate, professionalName }) {
+export default function SessionsSection({ patientId, sessions = [], treatments = [], onUpdate, onTreatmentsUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -57,10 +57,12 @@ export default function SessionsSection({ patientId, sessions = [], treatments =
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
+      queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Sesión registrada");
       setIsOpen(false);
       resetForm();
       onUpdate?.();
+      onTreatmentsUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });

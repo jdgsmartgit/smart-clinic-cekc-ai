@@ -186,6 +186,7 @@ export default function PatientProfile() {
             sessions={sessions}
             treatments={treatments}
             onUpdate={refetchSessions}
+            onTreatmentsUpdate={refetchTreatments}
             professionalName={professionalName}
           />
         );
