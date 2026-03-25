@@ -171,9 +171,9 @@ export default function WeightPhenotypeTab({ patientId, professionalName }) {
       {/* Resultado en tiempo real */}
       {predominant && (
         <div className={cn("rounded-2xl border p-5 bg-gradient-to-br", colorMap[predominant.color].result)}>
-          <p className="text-sm font-medium mb-1 opacity-70">Fenotipo predominante</p>
-          <div className="flex items-center gap-3">
-            <predominant.icon className={cn("w-8 h-8", colorMap[predominant.color].icon)} />
+        <p className="text-sm font-medium mb-1 opacity-70">Fenotipo predominante</p>
+        <div className="flex items-center gap-3">
+          {(() => { const PhenoIcon = predominant.icon; return <PhenoIcon className={cn("w-8 h-8", colorMap[predominant.color].icon)} />; })()}
             <div>
               <p className="text-xl font-bold">{predominant.phenotype}</p>
               <p className="text-sm opacity-70 mt-0.5">{predominant.description}</p>
