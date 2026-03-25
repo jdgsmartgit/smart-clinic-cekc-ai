@@ -18,7 +18,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  ArrowLeft
+  ArrowLeft,
+  Scale
 } from "lucide-react";
 import { differenceInYears } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -35,6 +36,7 @@ const navItems = [
   { id: "consents", label: "Consentimientos Informados", icon: FileCheck },
   { id: "lifestyle", label: "Hábitos y Estilo de Vida", icon: Leaf },
   { id: "notes", label: "Seguimiento y Observaciones", icon: StickyNote },
+  { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
 ];
 
 export default function PatientSidebar({

@@ -19,6 +19,7 @@ import PhotosSection from "../components/profile/sections/PhotosSection";
 import ConsentsSection from "../components/profile/sections/ConsentsSection";
 import LifestyleSection from "../components/profile/sections/LifestyleSection";
 import NotesSection from "../components/profile/sections/NotesSection";
+import WeightControlSection from "../components/profile/sections/WeightControlSection";
 
 export default function PatientProfile() {
   const navigate = useNavigate();
@@ -113,6 +114,7 @@ export default function PatientProfile() {
     consents: consents.length > 0,
     lifestyle: !!lifestyle,
     notes: notes.length > 0,
+    weight: false,
   }), [patient, medicalHistory, initialAssessment, measurements, treatments, sessions, photos, consents, lifestyle, notes]);
 
   if (!patientId) {
@@ -237,6 +239,13 @@ export default function PatientProfile() {
             {...sectionProps}
             notes={notes}
             onUpdate={refetchNotes}
+          />
+        );
+      case "weight":
+        return (
+          <WeightControlSection
+            {...sectionProps}
+            patient={patient}
           />
         );
       default:
