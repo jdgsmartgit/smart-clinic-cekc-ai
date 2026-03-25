@@ -10,10 +10,12 @@ import WeightDiagnosisTab from "./weight/WeightDiagnosisTab";
 import WeightPlanTab from "./weight/WeightPlanTab";
 import WeightTrackingTab from "./weight/WeightTrackingTab";
 import WeightResultsTab from "./weight/WeightResultsTab";
+import WeightPhenotypeTab from "./weight/WeightPhenotypeTab";
 
 const TABS = [
   { id: "assessment", label: "Valoración Inicial", icon: Scale },
   { id: "diagnosis", label: "Diagnóstico", icon: ClipboardCheck },
+  { id: "phenotype", label: "Fenotipo", icon: ClipboardList },
   { id: "plan", label: "Plan Terapéutico", icon: ClipboardList },
   { id: "tracking", label: "Seguimiento Semanal", icon: CalendarDays },
   { id: "results", label: "Resultados", icon: BarChart3 },
@@ -109,6 +111,12 @@ export default function WeightControlSection({ patientId, professionalName, pati
                   trackings={trackings}
                   assessment={assessment}
                   onUpdate={refetchTrackings}
+                  professionalName={professionalName}
+                />
+              )}
+              {activeTab === "phenotype" && (
+                <WeightPhenotypeTab
+                  patientId={patientId}
                   professionalName={professionalName}
                 />
               )}
