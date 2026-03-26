@@ -28,7 +28,6 @@ export default function Patients() {
 
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
-      // Search filter
       const searchLower = searchQuery.toLowerCase();
       const matchesSearch =
         !searchQuery ||
@@ -38,11 +37,11 @@ export default function Patients() {
         patient.phone?.includes(searchQuery) ||
         patient.email?.toLowerCase().includes(searchLower);
 
-      // Status filter
       const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "active" && patient.status !== "Inactivo") ||
-        (statusFilter === "inactive" && patient.status === "Inactivo");
+        statusFilter === "all" ? patient.status !== "Archivado" :
+        statusFilter === "active" ? (patient.status === "Activo" || !patient.status) :
+        statusFilter === "inactive" ? patient.status === "Inactivo" :
+        statusFilter === "archived" ? patient.status === "Archivado" : true;
 
       return matchesSearch && matchesStatus;
     });
@@ -92,9 +91,10 @@ export default function Patients() {
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
+            <SelectItem value="all">Todos (activos)</SelectItem>
             <SelectItem value="active">Activos</SelectItem>
             <SelectItem value="inactive">Inactivos</SelectItem>
+            <SelectItem value="archived">Archivados</SelectItem>
           </SelectContent>
         </Select>
       </motion.div>

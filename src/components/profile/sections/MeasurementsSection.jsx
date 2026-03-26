@@ -7,35 +7,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
-export default function MeasurementsSection({ patientId, measurements = [], onUpdate }) {
+export default function MeasurementsSection({ patientId, measurements = [], patient, onUpdate }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
     measurement_date: format(new Date(), "yyyy-MM-dd"),
-    weight: "",
-    height: "",
-    body_fat_percentage: "",
-    muscle_mass_percentage: "",
-    water_percentage: "",
-    waist: "",
-    hip: "",
-    abdomen: "",
-    arm_right: "",
-    arm_left: "",
-    thigh_right: "",
-    thigh_left: "",
+    weight: "", height: "",
+    body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
+    abdomen_high: "", abdomen_mid: "", abdomen_low: "",
+    hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
     observations: ""
   });
 
@@ -45,35 +32,23 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
       queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
       toast.success("Medición registrada");
       setIsOpen(false);
-      resetForm();
+      setFormData({
+        measurement_date: format(new Date(), "yyyy-MM-dd"),
+        weight: "", height: "",
+        body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
+        abdomen_high: "", abdomen_mid: "", abdomen_low: "",
+        hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
+        observations: ""
+      });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });
 
-  const resetForm = () => {
-    setFormData({
-      measurement_date: format(new Date(), "yyyy-MM-dd"),
-      weight: "",
-      height: "",
-      body_fat_percentage: "",
-      muscle_mass_percentage: "",
-      water_percentage: "",
-      waist: "",
-      hip: "",
-      abdomen: "",
-      arm_right: "",
-      arm_left: "",
-      thigh_right: "",
-      thigh_left: "",
-      observations: ""
-    });
-  };
-
   const calculateIMC = (weight, height) => {
     if (!weight || !height) return null;
-    const heightM = height / 100;
-    return (weight / (heightM * heightM)).toFixed(1);
+    const h = height / 100;
+    return parseFloat((weight / (h * h)).toFixed(1));
   };
 
   const getIMCCategory = (imc) => {
@@ -81,7 +56,28 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
     if (imc < 18.5) return { label: "Bajo peso", color: "bg-blue-100 text-blue-700" };
     if (imc < 25) return { label: "Normal", color: "bg-green-100 text-green-700" };
     if (imc < 30) return { label: "Sobrepeso", color: "bg-yellow-100 text-yellow-700" };
-    return { label: "Obesidad", color: "bg-red-100 text-red-700" };
+    if (imc < 35) return { label: "Obesidad grado I", color: "bg-orange-100 text-orange-700" };
+    if (imc < 40) return { label: "Obesidad grado II", color: "bg-red-100 text-red-700" };
+    return { label: "Obesidad grado III", color: "bg-red-200 text-red-800" };
+  };
+
+  const calculateICC = (abdomenMid, hip) => {
+    if (!abdomenMid || !hip) return null;
+    return parseFloat((abdomenMid / hip).toFixed(2));
+  };
+
+  const getICCCategory = (icc, sex) => {
+    if (!icc) return null;
+    const isFemale = sex === "Femenino";
+    if (isFemale) {
+      if (icc < 0.80) return { label: "Bajo riesgo", color: "bg-green-100 text-green-700" };
+      if (icc <= 0.85) return { label: "Riesgo moderado", color: "bg-yellow-100 text-yellow-700" };
+      return { label: "Alto riesgo", color: "bg-red-100 text-red-700" };
+    } else {
+      if (icc < 0.95) return { label: "Bajo riesgo", color: "bg-green-100 text-green-700" };
+      if (icc <= 1.0) return { label: "Riesgo moderado", color: "bg-yellow-100 text-yellow-700" };
+      return { label: "Alto riesgo", color: "bg-red-100 text-red-700" };
+    }
   };
 
   const handleSubmit = (e) => {
@@ -89,8 +85,8 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
     const cleanData = {};
     Object.keys(formData).forEach(key => {
       if (formData[key] !== "" && formData[key] !== null) {
-        cleanData[key] = key === "measurement_date" || key === "observations" 
-          ? formData[key] 
+        cleanData[key] = key === "measurement_date" || key === "observations"
+          ? formData[key]
           : parseFloat(formData[key]) || formData[key];
       }
     });
@@ -105,256 +101,222 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
     return <TrendingDown className="w-4 h-4 text-green-500" />;
   };
 
-  const sortedMeasurements = [...measurements].sort((a, b) => 
-    new Date(b.measurement_date) - new Date(a.measurement_date)
-  );
+  const sorted = [...measurements].sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date));
+  const latest = sorted[0];
+  const previous = sorted[1];
+  const sex = patient?.sex || "Femenino";
 
-  const latestMeasurement = sortedMeasurements[0];
-  const previousMeasurement = sortedMeasurements[1];
-  const currentIMC = latestMeasurement ? calculateIMC(latestMeasurement.weight, latestMeasurement.height) : null;
+  const currentIMC = latest ? calculateIMC(latest.weight, latest.height) : null;
   const imcCategory = getIMCCategory(currentIMC);
+  const currentICC = latest ? calculateICC(latest.abdomen_mid, latest.hip) : null;
+  const iccCategory = getICCCategory(currentICC, sex);
+
+  const chartData = [...sorted].reverse().slice(-10).map(m => ({
+    date: format(new Date(m.measurement_date), "dd/MM"),
+    Peso: m.weight,
+    IMC: calculateIMC(m.weight, m.height),
+    "Abd. Medio": m.abdomen_mid
+  }));
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-6"
-    >
-      {/* Summary Card */}
-      {latestMeasurement && (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+      {/* Última medición */}
+      {latest && (
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
               <Ruler className="w-5 h-5 text-teal-600" />
               Última Medición
             </h3>
             <span className="text-sm text-slate-500">
-              {format(new Date(latestMeasurement.measurement_date), "d 'de' MMMM 'de' yyyy", { locale: es })}
+              {format(new Date(latest.measurement_date), "d 'de' MMMM yyyy", { locale: es })}
             </span>
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {latestMeasurement.weight && (
-              <div className="bg-slate-50 rounded-xl p-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {latest.weight && (
+              <div className="bg-slate-50 rounded-xl p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-500 uppercase">Peso</span>
-                  {getTrend(latestMeasurement.weight, previousMeasurement?.weight)}
+                  {getTrend(latest.weight, previous?.weight)}
                 </div>
-                <p className="text-2xl font-bold text-slate-800">{latestMeasurement.weight} <span className="text-sm font-normal">kg</span></p>
+                <p className="text-xl font-bold text-slate-800">{latest.weight} <span className="text-sm font-normal">kg</span></p>
               </div>
             )}
-            {latestMeasurement.height && (
-              <div className="bg-slate-50 rounded-xl p-4">
+            {latest.height && (
+              <div className="bg-slate-50 rounded-xl p-3">
                 <span className="text-xs text-slate-500 uppercase">Talla</span>
-                <p className="text-2xl font-bold text-slate-800">{latestMeasurement.height} <span className="text-sm font-normal">cm</span></p>
+                <p className="text-xl font-bold text-slate-800">{latest.height} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
             {currentIMC && (
-              <div className="bg-slate-50 rounded-xl p-4">
+              <div className="bg-slate-50 rounded-xl p-3">
                 <span className="text-xs text-slate-500 uppercase">IMC</span>
-                <p className="text-2xl font-bold text-slate-800">{currentIMC}</p>
-                {imcCategory && (
-                  <Badge className={`mt-1 ${imcCategory.color}`}>{imcCategory.label}</Badge>
-                )}
+                <p className="text-xl font-bold text-slate-800">{currentIMC}</p>
+                {imcCategory && <Badge className={`mt-1 text-xs ${imcCategory.color}`}>{imcCategory.label}</Badge>}
               </div>
             )}
-            {latestMeasurement.body_fat_percentage && (
-              <div className="bg-slate-50 rounded-xl p-4">
+            {currentICC && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">ICC</span>
+                <p className="text-xl font-bold text-slate-800">{currentICC}</p>
+                {iccCategory && <Badge className={`mt-1 text-xs ${iccCategory.color}`}>{iccCategory.label}</Badge>}
+              </div>
+            )}
+            {latest.abdomen_high && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Abd. Alto</span>
+                <p className="text-xl font-bold text-slate-800">{latest.abdomen_high} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.abdomen_mid && (
+              <div className="bg-slate-50 rounded-xl p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500 uppercase">% Grasa</span>
-                  {getTrend(latestMeasurement.body_fat_percentage, previousMeasurement?.body_fat_percentage)}
+                  <span className="text-xs text-slate-500 uppercase">Abd. Medio</span>
+                  {getTrend(latest.abdomen_mid, previous?.abdomen_mid)}
                 </div>
-                <p className="text-2xl font-bold text-slate-800">{latestMeasurement.body_fat_percentage}%</p>
+                <p className="text-xl font-bold text-slate-800">{latest.abdomen_mid} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
-            {latestMeasurement.muscle_mass_percentage && (
-              <div className="bg-slate-50 rounded-xl p-4">
-                <span className="text-xs text-slate-500 uppercase">% Músculo</span>
-                <p className="text-2xl font-bold text-slate-800">{latestMeasurement.muscle_mass_percentage}%</p>
+            {latest.abdomen_low && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Abd. Bajo</span>
+                <p className="text-xl font-bold text-slate-800">{latest.abdomen_low} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.hip && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Cadera</span>
+                <p className="text-xl font-bold text-slate-800">{latest.hip} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Add New Measurement */}
+      {/* Gráficas */}
+      {chartData.length > 1 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h3 className="text-base font-semibold text-slate-800 mb-4">Evolución de Peso</h3>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} />
+              <Tooltip />
+              <Line type="monotone" dataKey="Peso" stroke="#14b8a6" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="IMC" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* Historial */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-lg font-semibold text-slate-800">Historial de Mediciones</h3>
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-                <Plus className="w-4 h-4 mr-2" />
-                Nueva Medición
+                <Plus className="w-4 h-4 mr-2" />Nueva Medición
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Registrar Nueva Medición</DialogTitle>
-              </DialogHeader>
+              <DialogHeader><DialogTitle>Registrar Nueva Medición</DialogTitle></DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div>
                   <Label>Fecha de medición</Label>
-                  <Input
-                    type="date"
-                    value={formData.measurement_date}
-                    onChange={(e) => setFormData(prev => ({ ...prev, measurement_date: e.target.value }))}
-                    className="mt-1 rounded-xl"
-                  />
+                  <Input type="date" value={formData.measurement_date}
+                    onChange={(e) => setFormData(p => ({ ...p, measurement_date: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Peso (kg)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.weight}
-                      onChange={(e) => setFormData(prev => ({ ...prev, weight: e.target.value }))}
-                      placeholder="Ej: 65.5"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.weight}
+                      onChange={(e) => setFormData(p => ({ ...p, weight: e.target.value }))}
+                      placeholder="Ej: 65.5" className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Talla (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.height}
-                      onChange={(e) => setFormData(prev => ({ ...prev, height: e.target.value }))}
-                      placeholder="Ej: 165"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.height}
+                      onChange={(e) => setFormData(p => ({ ...p, height: e.target.value }))}
+                      placeholder="Ej: 165" className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>% Grasa corporal</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.body_fat_percentage}
-                      onChange={(e) => setFormData(prev => ({ ...prev, body_fat_percentage: e.target.value }))}
-                      placeholder="Ej: 25"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.body_fat_percentage}
+                      onChange={(e) => setFormData(p => ({ ...p, body_fat_percentage: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>% Masa muscular</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.muscle_mass_percentage}
-                      onChange={(e) => setFormData(prev => ({ ...prev, muscle_mass_percentage: e.target.value }))}
-                      placeholder="Ej: 35"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.muscle_mass_percentage}
+                      onChange={(e) => setFormData(p => ({ ...p, muscle_mass_percentage: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>% Agua corporal</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.water_percentage}
-                      onChange={(e) => setFormData(prev => ({ ...prev, water_percentage: e.target.value }))}
-                      placeholder="Ej: 55"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.water_percentage}
+                      onChange={(e) => setFormData(p => ({ ...p, water_percentage: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
                 <div className="grid grid-cols-3 gap-4">
                   <div>
-                    <Label>Cintura (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.waist}
-                      onChange={(e) => setFormData(prev => ({ ...prev, waist: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Abdomen alto (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.abdomen_high}
+                      onChange={(e) => setFormData(p => ({ ...p, abdomen_high: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
-                    <Label>Cadera (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.hip}
-                      onChange={(e) => setFormData(prev => ({ ...prev, hip: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Abdomen medio (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.abdomen_mid}
+                      onChange={(e) => setFormData(p => ({ ...p, abdomen_mid: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
-                    <Label>Abdomen (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.abdomen}
-                      onChange={(e) => setFormData(prev => ({ ...prev, abdomen: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Abdomen bajo (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.abdomen_low}
+                      onChange={(e) => setFormData(p => ({ ...p, abdomen_low: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
                 <div className="grid grid-cols-4 gap-4">
                   <div>
-                    <Label>Brazo Der. (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.arm_right}
-                      onChange={(e) => setFormData(prev => ({ ...prev, arm_right: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Cadera (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.hip}
+                      onChange={(e) => setFormData(p => ({ ...p, hip: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
-                    <Label>Brazo Izq. (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.arm_left}
-                      onChange={(e) => setFormData(prev => ({ ...prev, arm_left: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Brazo Der. (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.arm_right}
+                      onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Muslo Der. (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.thigh_right}
-                      onChange={(e) => setFormData(prev => ({ ...prev, thigh_right: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.thigh_right}
+                      onChange={(e) => setFormData(p => ({ ...p, thigh_right: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Muslo Izq. (cm)</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={formData.thigh_left}
-                      onChange={(e) => setFormData(prev => ({ ...prev, thigh_left: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="number" step="0.1" value={formData.thigh_left}
+                      onChange={(e) => setFormData(p => ({ ...p, thigh_left: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
                 <div>
                   <Label>Observaciones</Label>
-                  <Textarea
-                    value={formData.observations}
-                    onChange={(e) => setFormData(prev => ({ ...prev, observations: e.target.value }))}
-                    placeholder="Notas adicionales..."
-                    className="mt-1 rounded-xl"
-                    rows={2}
-                  />
+                  <Textarea value={formData.observations}
+                    onChange={(e) => setFormData(p => ({ ...p, observations: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
                 </div>
-
                 <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">
-                    Cancelar
-                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">Cancelar</Button>
                   <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                     Guardar
@@ -365,10 +327,8 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
           </Dialog>
         </div>
 
-        {sortedMeasurements.length === 0 ? (
-          <div className="text-center py-8 text-slate-400">
-            No hay mediciones registradas
-          </div>
+        {sorted.length === 0 ? (
+          <div className="text-center py-8 text-slate-400">No hay mediciones registradas</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -377,22 +337,39 @@ export default function MeasurementsSection({ patientId, measurements = [], onUp
                   <th className="text-left py-3 px-2 font-medium text-slate-600">Fecha</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600">Peso</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600">IMC</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600">% Grasa</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600">Cintura</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600">Cadera</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">Clasificación IMC</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">ICC</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Abd. Medio</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Cadera</th>
                 </tr>
               </thead>
               <tbody>
-                {sortedMeasurements.map((m) => (
-                  <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
-                    <td className="py-3 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
-                    <td className="text-right py-3 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
-                    <td className="text-right py-3 px-2">{calculateIMC(m.weight, m.height) || "-"}</td>
-                    <td className="text-right py-3 px-2">{m.body_fat_percentage ? `${m.body_fat_percentage}%` : "-"}</td>
-                    <td className="text-right py-3 px-2">{m.waist ? `${m.waist} cm` : "-"}</td>
-                    <td className="text-right py-3 px-2">{m.hip ? `${m.hip} cm` : "-"}</td>
-                  </tr>
-                ))}
+                {sorted.map((m) => {
+                  const imc = calculateIMC(m.weight, m.height);
+                  const imcCat = getIMCCategory(imc);
+                  const icc = calculateICC(m.abdomen_mid, m.hip);
+                  const iccCat = getICCCategory(icc, sex);
+                  return (
+                    <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
+                      <td className="py-3 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
+                      <td className="text-right py-3 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
+                      <td className="text-right py-3 px-2 font-medium">{imc || "-"}</td>
+                      <td className="text-right py-3 px-2 hidden md:table-cell">
+                        {imcCat ? <span className={`px-2 py-0.5 rounded-full text-xs ${imcCat.color}`}>{imcCat.label}</span> : "-"}
+                      </td>
+                      <td className="text-right py-3 px-2 hidden md:table-cell">
+                        {icc ? (
+                          <span>
+                            {icc}
+                            {iccCat && <span className={`ml-1 px-1.5 py-0.5 rounded text-xs ${iccCat.color}`}>{iccCat.label}</span>}
+                          </span>
+                        ) : "-"}
+                      </td>
+                      <td className="text-right py-3 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
+                      <td className="text-right py-3 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

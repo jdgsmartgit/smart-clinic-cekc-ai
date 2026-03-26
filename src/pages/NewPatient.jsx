@@ -17,10 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function NewPatient() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+  const [duplicatePatient, setDuplicatePatient] = useState(null);
   
   const [formData, setFormData] = useState({
     first_name: "",
@@ -57,12 +60,20 @@ export default function NewPatient() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.first_name || !formData.last_name || !formData.document_type || !formData.document_number) {
       toast.error("Por favor completa los campos obligatorios");
       return;
     }
+    setCheckingDuplicate(true);
+    const byDoc = await base44.entities.Patient.filter({ document_number: formData.document_number });
+    if (byDoc.length > 0) { setDuplicatePatient(byDoc[0]); setCheckingDuplicate(false); return; }
+    if (formData.phone) {
+      const byPhone = await base44.entities.Patient.filter({ phone: formData.phone });
+      if (byPhone.length > 0) { setDuplicatePatient(byPhone[0]); setCheckingDuplicate(false); return; }
+    }
+    setCheckingDuplicate(false);
     createPatientMutation.mutate(formData);
   };
 
@@ -89,6 +100,26 @@ export default function NewPatient() {
           <p className="text-slate-500">Registra los datos del paciente</p>
         </div>
       </motion.div>
+
+      {/* Duplicate alert */}
+      <AlertDialog open={!!duplicatePatient} onOpenChange={() => setDuplicatePatient(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>⚠️ Paciente ya existe en el sistema</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ya existe un paciente con ese documento o número de celular:<br />
+              <strong>{duplicatePatient?.first_name} {duplicatePatient?.last_name}</strong><br />
+              Doc: {duplicatePatient?.document_number} — Tel: {duplicatePatient?.phone}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDuplicatePatient(null)}>Cancelar creación</AlertDialogCancel>
+            <AlertDialogAction onClick={() => navigate(createPageUrl(`PatientProfile?id=${duplicatePatient?.id}`))} className="bg-teal-500 hover:bg-teal-600">
+              Abrir paciente existente
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <form onSubmit={handleSubmit}>
         <motion.div
@@ -343,7 +374,7 @@ export default function NewPatient() {
           </Button>
           <Button
             type="submit"
-            disabled={createPatientMutation.isPending}
+            disabled={createPatientMutation.isPending || checkingDuplicate}
             className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-11 px-6 shadow-lg shadow-teal-200"
           >
             {createPatientMutation.isPending ? (

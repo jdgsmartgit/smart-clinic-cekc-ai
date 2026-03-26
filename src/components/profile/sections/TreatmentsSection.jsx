@@ -2,25 +2,19 @@ import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
-import { Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight } from "lucide-react";
+import {
+  Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
+  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
@@ -34,97 +28,501 @@ const treatmentTypeColors = {
   "Médico-estético": "bg-teal-100 text-teal-700",
   "Combinado": "bg-amber-100 text-amber-700"
 };
-
 const statusColors = {
   "Activo": "bg-green-100 text-green-700",
   "Completado": "bg-blue-100 text-blue-700",
   "Pausado": "bg-yellow-100 text-yellow-700",
   "Cancelado": "bg-red-100 text-red-700"
 };
+const photoTypeColors = {
+  "Antes": "bg-amber-100 text-amber-700",
+  "Durante": "bg-blue-100 text-blue-700",
+  "Después": "bg-green-100 text-green-700"
+};
 
-export default function TreatmentsSection({ patientId, treatments = [], sessions = [], onUpdate, professionalName }) {
+// ─── Treatment Detail View ────────────────────────────────────────────────────
+function TreatmentDetailView({ treatment, sessions, photos, patientId, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
+  const queryClient = useQueryClient();
+  const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
+  const [deleteSessionId, setDeleteSessionId] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [activeTab, setActiveTab] = useState("sessions");
+
+  const [sessionForm, setSessionForm] = useState({
+    session_date: format(new Date(), "yyyy-MM-dd"),
+    session_number: sessions.length + 1,
+    treated_area: "",
+    procedure_performed: "",
+    equipment_params: "",
+    patient_reaction: "",
+    observed_changes: "",
+    post_session_recommendations: "",
+    professional_name: professionalName || "",
+    professional_signature: false
+  });
+
+  const [photoForm, setPhotoForm] = useState({
+    photo_url: "", photo_type: "",
+    photo_date: format(new Date(), "yyyy-MM-dd"),
+    body_area: "", notes: "", image_consent: false
+  });
+
+  const sessionMutation = useMutation({
+    mutationFn: (data) => base44.entities.SessionEvolution.create({
+      ...data,
+      patient_id: patientId,
+      treatment_plan_id: treatment.id,
+      session_number: parseInt(data.session_number),
+      procedure_performed: [data.treated_area, data.procedure_performed].filter(Boolean).join(" | "),
+      equipment_used: data.equipment_params ? [data.equipment_params] : [],
+      products_used: []
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
+      toast.success("Sesión registrada");
+      setSessionDialogOpen(false);
+      setSessionForm(p => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false }));
+      onSessionsUpdate?.();
+      onTreatmentUpdate?.();
+    },
+    onError: () => toast.error("Error al guardar")
+  });
+
+  const deleteSessionMutation = useMutation({
+    mutationFn: (id) => base44.entities.SessionEvolution.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
+      toast.success("Sesión eliminada");
+      setDeleteSessionId(null);
+      onSessionsUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
+  });
+
+  const photoMutation = useMutation({
+    mutationFn: (data) => base44.entities.PhotoRecord.create({ ...data, patient_id: patientId, treatment_plan_id: treatment.id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
+      toast.success("Foto guardada");
+      setPhotoDialogOpen(false);
+      setPhotoForm({ photo_url: "", photo_type: "", photo_date: format(new Date(), "yyyy-MM-dd"), body_area: "", notes: "", image_consent: false });
+      setPreviewUrl(null);
+      onPhotosUpdate?.();
+    },
+    onError: () => toast.error("Error al guardar")
+  });
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setPhotoForm(p => ({ ...p, photo_url: file_url }));
+      setPreviewUrl(file_url);
+      toast.success("Imagen subida");
+    } catch { toast.error("Error al subir la imagen"); }
+    finally { setUploading(false); }
+  };
+
+  const sortedSessions = [...sessions].sort((a, b) => new Date(b.session_date) - new Date(a.session_date));
+  const completedCount = sessions.length;
+  const progress = treatment.total_sessions ? Math.round((completedCount / treatment.total_sessions) * 100) : 0;
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+        <div className="flex items-start justify-between">
+          <div className="flex items-start gap-3">
+            <Button variant="ghost" size="sm" onClick={onBack} className="mt-0.5 text-slate-500 rounded-xl">
+              <ArrowLeft className="w-4 h-4 mr-1" /> Volver
+            </Button>
+            <div>
+              <h3 className="font-bold text-slate-800 text-lg">{treatment.treatment_name}</h3>
+              <div className="flex flex-wrap gap-2 mt-1">
+                <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
+                <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
+                {treatment.start_date && (
+                  <span className="text-xs text-slate-500 flex items-center gap-1">
+                    <Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+        {treatment.objective && <p className="text-sm text-slate-600 mt-3">{treatment.objective}</p>}
+        {treatment.total_sessions && (
+          <div className="mt-3 space-y-1">
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">Sesión {completedCount} de {treatment.total_sessions}</span>
+              <span className="font-medium text-teal-600">{progress}%</span>
+            </div>
+            <Progress value={progress} className="h-2" />
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2">
+        <button onClick={() => setActiveTab("sessions")}
+          className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "sessions" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
+          <CalendarDays className="w-4 h-4 inline mr-1" />Sesiones ({sessions.length})
+        </button>
+        <button onClick={() => setActiveTab("photos")}
+          className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "photos" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
+          <Camera className="w-4 h-4 inline mr-1" />Fotografías ({photos.length})
+        </button>
+      </div>
+
+      {/* Sessions Tab */}
+      {activeTab === "sessions" && (
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+          <div className="flex items-center justify-between mb-4">
+            <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
+            <Dialog open={sessionDialogOpen} onOpenChange={setSessionDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
+                  <Plus className="w-4 h-4 mr-1" />Nueva Sesión
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>Registrar Sesión - {treatment.treatment_name}</DialogTitle></DialogHeader>
+                <form onSubmit={(e) => { e.preventDefault(); sessionMutation.mutate(sessionForm); }} className="space-y-4 mt-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Fecha de sesión</Label>
+                      <Input type="date" value={sessionForm.session_date}
+                        onChange={(e) => setSessionForm(p => ({ ...p, session_date: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>N° de sesión</Label>
+                      <Input type="number" min="1" value={sessionForm.session_number}
+                        onChange={(e) => setSessionForm(p => ({ ...p, session_number: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Área tratada</Label>
+                    <Input value={sessionForm.treated_area}
+                      onChange={(e) => setSessionForm(p => ({ ...p, treated_area: e.target.value }))}
+                      placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Procedimiento realizado</Label>
+                    <Textarea value={sessionForm.procedure_performed}
+                      onChange={(e) => setSessionForm(p => ({ ...p, procedure_performed: e.target.value }))}
+                      placeholder="Describe el procedimiento..." className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Parámetros del equipo</Label>
+                    <Input value={sessionForm.equipment_params}
+                      onChange={(e) => setSessionForm(p => ({ ...p, equipment_params: e.target.value }))}
+                      placeholder="Ej: Radiofrecuencia 40W, 10min..." className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Reacción del paciente</Label>
+                    <Textarea value={sessionForm.patient_reaction}
+                      onChange={(e) => setSessionForm(p => ({ ...p, patient_reaction: e.target.value }))}
+                      className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Cambios observados</Label>
+                    <Textarea value={sessionForm.observed_changes}
+                      onChange={(e) => setSessionForm(p => ({ ...p, observed_changes: e.target.value }))}
+                      className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Recomendaciones post sesión</Label>
+                    <Textarea value={sessionForm.post_session_recommendations}
+                      onChange={(e) => setSessionForm(p => ({ ...p, post_session_recommendations: e.target.value }))}
+                      className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div className="flex-1">
+                      <Label>Profesional</Label>
+                      <Input value={sessionForm.professional_name}
+                        onChange={(e) => setSessionForm(p => ({ ...p, professional_name: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div className="flex items-center gap-2 mt-6">
+                      <Checkbox id="sig" checked={sessionForm.professional_signature}
+                        onCheckedChange={(v) => setSessionForm(p => ({ ...p, professional_signature: v }))} />
+                      <label htmlFor="sig" className="text-sm cursor-pointer">Firmar</label>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setSessionDialogOpen(false)} className="rounded-xl">Cancelar</Button>
+                    <Button type="submit" disabled={sessionMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                      {sessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                      Guardar Sesión
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {sortedSessions.length === 0 ? (
+            <div className="text-center py-8 text-slate-400">
+              <CalendarDays className="w-10 h-10 mx-auto mb-2 text-slate-200" />
+              No hay sesiones registradas
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {sortedSessions.map((session) => (
+                <div key={session.id} className="p-4 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-100 to-teal-200 flex items-center justify-center">
+                        <span className="font-bold text-teal-700 text-sm">{session.session_number}</span>
+                      </div>
+                      <div>
+                        <p className="font-medium text-slate-800">Sesión #{session.session_number}</p>
+                        <p className="text-xs text-slate-500">{format(new Date(session.session_date), "d 'de' MMMM yyyy", { locale: es })}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {session.professional_signature && (
+                        <Badge className="bg-green-100 text-green-700 text-xs">
+                          <CheckCircle className="w-3 h-3 mr-1" />Firmado
+                        </Badge>
+                      )}
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => setDeleteSessionId(session.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  {session.procedure_performed && (
+                    <p className="text-sm text-slate-600 mt-2"><span className="font-medium">Procedimiento: </span>{session.procedure_performed}</p>
+                  )}
+                  {session.observed_changes && (
+                    <p className="text-sm text-slate-600 mt-1"><span className="font-medium">Cambios: </span>{session.observed_changes}</p>
+                  )}
+                  {session.post_session_recommendations && (
+                    <p className="text-sm text-slate-500 mt-1"><span className="font-medium">Recomendaciones: </span>{session.post_session_recommendations}</p>
+                  )}
+                  {session.professional_name && (
+                    <p className="text-xs text-slate-400 mt-2 border-t border-slate-50 pt-2">Realizado por: {session.professional_name}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Photos Tab */}
+      {activeTab === "photos" && (
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+          <div className="flex items-center justify-between mb-4">
+            <h4 className="font-semibold text-slate-800">Registro Fotográfico</h4>
+            <Dialog open={photoDialogOpen} onOpenChange={setPhotoDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
+                  <Plus className="w-4 h-4 mr-1" />Agregar Foto
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <DialogHeader><DialogTitle>Agregar Fotografía</DialogTitle></DialogHeader>
+                <form onSubmit={(e) => { e.preventDefault(); if (!photoForm.photo_url || !photoForm.photo_type) { toast.error("Sube una foto y selecciona el tipo"); return; } photoMutation.mutate(photoForm); }} className="space-y-4 mt-4">
+                  <div>
+                    <Label>Imagen</Label>
+                    <div className="mt-2">
+                      {previewUrl ? (
+                        <div className="relative">
+                          <img src={previewUrl} alt="Preview" className="w-full h-48 object-cover rounded-xl" />
+                          <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-8 w-8"
+                            onClick={() => { setPreviewUrl(null); setPhotoForm(p => ({ ...p, photo_url: "" })); }}>
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
+                          {uploading ? <Loader2 className="w-8 h-8 text-slate-400 animate-spin" /> : (
+                            <><Upload className="w-7 h-7 text-slate-400 mb-1" /><span className="text-sm text-slate-500">Subir imagen</span></>
+                          )}
+                          <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={uploading} />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Tipo de foto *</Label>
+                      <Select value={photoForm.photo_type} onValueChange={(v) => setPhotoForm(p => ({ ...p, photo_type: v }))}>
+                        <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Antes">Antes</SelectItem>
+                          <SelectItem value="Durante">Durante</SelectItem>
+                          <SelectItem value="Después">Después</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Fecha</Label>
+                      <Input type="date" value={photoForm.photo_date}
+                        onChange={(e) => setPhotoForm(p => ({ ...p, photo_date: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Área del cuerpo</Label>
+                    <Input value={photoForm.body_area}
+                      onChange={(e) => setPhotoForm(p => ({ ...p, body_area: e.target.value }))}
+                      placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Notas</Label>
+                    <Textarea value={photoForm.notes}
+                      onChange={(e) => setPhotoForm(p => ({ ...p, notes: e.target.value }))}
+                      className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                    <Label className="text-slate-700 text-sm">Autorización uso de imagen</Label>
+                    <Switch checked={photoForm.image_consent} onCheckedChange={(v) => setPhotoForm(p => ({ ...p, image_consent: v }))} />
+                  </div>
+                  <div className="flex justify-end gap-3">
+                    <Button type="button" variant="outline" onClick={() => setPhotoDialogOpen(false)} className="rounded-xl">Cancelar</Button>
+                    <Button type="submit" disabled={photoMutation.isPending || !photoForm.photo_url} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                      {photoMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                      Guardar
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {photos.length === 0 ? (
+            <div className="text-center py-8 text-slate-400">
+              <Image className="w-10 h-10 mx-auto mb-2 text-slate-200" />
+              No hay fotografías registradas
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {photos.map((photo) => (
+                <div key={photo.id} className="relative group cursor-pointer" onClick={() => setSelectedPhoto(photo)}>
+                  <img src={photo.photo_url} alt={photo.photo_type} className="w-full h-36 object-cover rounded-xl" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
+                    <Eye className="w-5 h-5 text-white" />
+                  </div>
+                  <Badge className={`absolute top-2 left-2 text-xs ${photoTypeColors[photo.photo_type]}`}>{photo.photo_type}</Badge>
+                  <p className="absolute bottom-2 left-2 right-2 text-xs text-white bg-black/50 px-1.5 py-0.5 rounded">
+                    {format(new Date(photo.photo_date), "dd/MM/yyyy")}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Delete session confirm */}
+      <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar sesión?</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteSessionMutation.mutate(deleteSessionId)} className="bg-red-500 hover:bg-red-600">
+              {deleteSessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Photo preview */}
+      <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
+        <DialogContent className="max-w-2xl">
+          {selectedPhoto && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Badge className={photoTypeColors[selectedPhoto.photo_type]}>{selectedPhoto.photo_type}</Badge>
+                  {selectedPhoto.body_area && <span>- {selectedPhoto.body_area}</span>}
+                </DialogTitle>
+              </DialogHeader>
+              <img src={selectedPhoto.photo_url} alt="Foto" className="w-full max-h-[60vh] object-contain rounded-xl" />
+              {selectedPhoto.notes && <p className="text-sm text-slate-600"><strong>Notas:</strong> {selectedPhoto.notes}</p>}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ─── Treatments List ──────────────────────────────────────────────────────────
+export default function TreatmentsSection({ patientId, treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
+  const [deleteTreatmentId, setDeleteTreatmentId] = useState(null);
   const [formData, setFormData] = useState({
-    treatment_name: "",
-    treatment_type: "",
-    objective: "",
-    total_sessions: "",
-    frequency: "",
-    equipment_used: "",
-    products_used: "",
-    home_recommendations: "",
-    start_date: format(new Date(), "yyyy-MM-dd"),
-    end_date: "",
-    responsible_professional: professionalName || "",
-    status: "Activo",
-    completed_sessions: 0
+    treatment_name: "", treatment_type: "", objective: "",
+    total_sessions: "", frequency: "", equipment_used: "", products_used: "",
+    home_recommendations: "", start_date: format(new Date(), "yyyy-MM-dd"), end_date: "",
+    responsible_professional: professionalName || "", status: "Activo"
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => {
-      const cleanData = {
-        ...data,
-        patient_id: patientId,
-        total_sessions: data.total_sessions ? parseInt(data.total_sessions) : null,
-        equipment_used: data.equipment_used ? data.equipment_used.split(",").map(s => s.trim()) : [],
-        products_used: data.products_used ? data.products_used.split(",").map(s => s.trim()) : []
-      };
-      return base44.entities.TreatmentPlan.create(cleanData);
-    },
+    mutationFn: (data) => base44.entities.TreatmentPlan.create({
+      ...data,
+      patient_id: patientId,
+      total_sessions: data.total_sessions ? parseInt(data.total_sessions) : null,
+      equipment_used: data.equipment_used ? data.equipment_used.split(",").map(s => s.trim()) : [],
+      products_used: data.products_used ? data.products_used.split(",").map(s => s.trim()) : []
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Tratamiento creado");
       setIsOpen(false);
-      resetForm();
+      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: format(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo" });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });
 
-  const resetForm = () => {
-    setFormData({
-      treatment_name: "",
-      treatment_type: "",
-      objective: "",
-      total_sessions: "",
-      frequency: "",
-      equipment_used: "",
-      products_used: "",
-      home_recommendations: "",
-      start_date: format(new Date(), "yyyy-MM-dd"),
-      end_date: "",
-      responsible_professional: professionalName || "",
-      status: "Activo",
-      completed_sessions: 0
-    });
-  };
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.TreatmentPlan.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
+      toast.success("Plan eliminado");
+      setDeleteTreatmentId(null);
+      onUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
+  });
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!formData.treatment_name || !formData.treatment_type) {
-      toast.error("Completa los campos obligatorios");
-      return;
-    }
-    saveMutation.mutate(formData);
-  };
+  const selectedTreatment = treatments.find(t => t.id === selectedTreatmentId);
 
-  const getCompletedSessions = (treatmentId) => {
-    return sessions.filter(s => s.treatment_plan_id === treatmentId).length;
-  };
-
-  const getProgress = (treatmentId, total) => {
-    if (!total) return 0;
-    const completed = getCompletedSessions(treatmentId);
-    return Math.round((completed / total) * 100);
-  };
+  if (selectedTreatment) {
+    return (
+      <TreatmentDetailView
+        treatment={selectedTreatment}
+        sessions={sessions.filter(s => s.treatment_plan_id === selectedTreatmentId)}
+        photos={photos.filter(p => p.treatment_plan_id === selectedTreatmentId)}
+        patientId={patientId}
+        professionalName={professionalName}
+        onBack={() => setSelectedTreatmentId(null)}
+        onSessionsUpdate={onSessionsUpdate}
+        onPhotosUpdate={onPhotosUpdate}
+        onTreatmentUpdate={onUpdate}
+      />
+    );
+  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-6"
-    >
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
@@ -134,35 +532,23 @@ export default function TreatmentsSection({ patientId, treatments = [], sessions
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-                <Plus className="w-4 h-4 mr-2" />
-                Nuevo Tratamiento
+                <Plus className="w-4 h-4 mr-2" />Nuevo Tratamiento
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Crear Plan de Tratamiento</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <DialogHeader><DialogTitle>Crear Plan de Tratamiento</DialogTitle></DialogHeader>
+              <form onSubmit={(e) => { e.preventDefault(); if (!formData.treatment_name || !formData.treatment_type) { toast.error("Completa los campos obligatorios"); return; } saveMutation.mutate(formData); }} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label>Nombre del tratamiento *</Label>
-                    <Input
-                      value={formData.treatment_name}
-                      onChange={(e) => setFormData(prev => ({ ...prev, treatment_name: e.target.value }))}
-                      placeholder="Ej: Radiofrecuencia Facial"
-                      className="mt-1 rounded-xl"
-                      required
-                    />
+                    <Label>Nombre *</Label>
+                    <Input value={formData.treatment_name}
+                      onChange={(e) => setFormData(p => ({ ...p, treatment_name: e.target.value }))}
+                      placeholder="Ej: Radiofrecuencia Facial" className="mt-1 rounded-xl" required />
                   </div>
                   <div>
-                    <Label>Tipo de tratamiento *</Label>
-                    <Select
-                      value={formData.treatment_type}
-                      onValueChange={(value) => setFormData(prev => ({ ...prev, treatment_type: value }))}
-                    >
-                      <SelectTrigger className="mt-1 rounded-xl">
-                        <SelectValue placeholder="Seleccionar" />
-                      </SelectTrigger>
+                    <Label>Tipo *</Label>
+                    <Select value={formData.treatment_type} onValueChange={(v) => setFormData(p => ({ ...p, treatment_type: v }))}>
+                      <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Facial">Facial</SelectItem>
                         <SelectItem value="Corporal">Corporal</SelectItem>
@@ -173,107 +559,63 @@ export default function TreatmentsSection({ patientId, treatments = [], sessions
                     </Select>
                   </div>
                 </div>
-
                 <div>
-                  <Label>Objetivo del tratamiento</Label>
-                  <Textarea
-                    value={formData.objective}
-                    onChange={(e) => setFormData(prev => ({ ...prev, objective: e.target.value }))}
-                    placeholder="¿Qué se busca lograr con este tratamiento?"
-                    className="mt-1 rounded-xl"
-                    rows={2}
-                  />
+                  <Label>Objetivo</Label>
+                  <Textarea value={formData.objective}
+                    onChange={(e) => setFormData(p => ({ ...p, objective: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label>Número de sesiones</Label>
-                    <Input
-                      type="number"
-                      value={formData.total_sessions}
-                      onChange={(e) => setFormData(prev => ({ ...prev, total_sessions: e.target.value }))}
-                      placeholder="Ej: 10"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>N° de sesiones</Label>
+                    <Input type="number" value={formData.total_sessions}
+                      onChange={(e) => setFormData(p => ({ ...p, total_sessions: e.target.value }))}
+                      placeholder="Ej: 10" className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Frecuencia</Label>
-                    <Input
-                      value={formData.frequency}
-                      onChange={(e) => setFormData(prev => ({ ...prev, frequency: e.target.value }))}
-                      placeholder="Ej: 2 veces por semana"
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input value={formData.frequency}
+                      onChange={(e) => setFormData(p => ({ ...p, frequency: e.target.value }))}
+                      placeholder="Ej: 2 veces/semana" className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
                 <div>
-                  <Label>Aparatología utilizada</Label>
-                  <Input
-                    value={formData.equipment_used}
-                    onChange={(e) => setFormData(prev => ({ ...prev, equipment_used: e.target.value }))}
-                    placeholder="Separar por comas: Radiofrecuencia, Ultrasonido"
-                    className="mt-1 rounded-xl"
-                  />
+                  <Label>Aparatología</Label>
+                  <Input value={formData.equipment_used}
+                    onChange={(e) => setFormData(p => ({ ...p, equipment_used: e.target.value }))}
+                    placeholder="Separar por comas" className="mt-1 rounded-xl" />
                 </div>
-
-                <div>
-                  <Label>Productos utilizados</Label>
-                  <Input
-                    value={formData.products_used}
-                    onChange={(e) => setFormData(prev => ({ ...prev, products_used: e.target.value }))}
-                    placeholder="Separar por comas: Sérum Vitamina C, Ácido Hialurónico"
-                    className="mt-1 rounded-xl"
-                  />
-                </div>
-
                 <div>
                   <Label>Recomendaciones en casa</Label>
-                  <Textarea
-                    value={formData.home_recommendations}
-                    onChange={(e) => setFormData(prev => ({ ...prev, home_recommendations: e.target.value }))}
-                    placeholder="Cuidados que debe seguir el paciente..."
-                    className="mt-1 rounded-xl"
-                    rows={2}
-                  />
+                  <Textarea value={formData.home_recommendations}
+                    onChange={(e) => setFormData(p => ({ ...p, home_recommendations: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
                 </div>
-
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>Fecha inicio</Label>
-                    <Input
-                      type="date"
-                      value={formData.start_date}
-                      onChange={(e) => setFormData(prev => ({ ...prev, start_date: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Input type="date" value={formData.start_date}
+                      onChange={(e) => setFormData(p => ({ ...p, start_date: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
-                    <Label>Fecha fin estimada</Label>
-                    <Input
-                      type="date"
-                      value={formData.end_date}
-                      onChange={(e) => setFormData(prev => ({ ...prev, end_date: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Fecha fin</Label>
+                    <Input type="date" value={formData.end_date}
+                      onChange={(e) => setFormData(p => ({ ...p, end_date: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                   <div>
-                    <Label>Profesional responsable</Label>
-                    <Input
-                      value={formData.responsible_professional}
-                      onChange={(e) => setFormData(prev => ({ ...prev, responsible_professional: e.target.value }))}
-                      className="mt-1 rounded-xl"
-                    />
+                    <Label>Profesional</Label>
+                    <Input value={formData.responsible_professional}
+                      onChange={(e) => setFormData(p => ({ ...p, responsible_professional: e.target.value }))}
+                      className="mt-1 rounded-xl" />
                   </div>
                 </div>
-
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">
-                    Cancelar
-                  </Button>
+                <div className="flex justify-end gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">Cancelar</Button>
                   <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Crear Tratamiento
+                    Crear
                   </Button>
                 </div>
               </form>
@@ -287,55 +629,45 @@ export default function TreatmentsSection({ patientId, treatments = [], sessions
             <p className="text-slate-400">No hay tratamientos registrados</p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {treatments.map((treatment) => {
-              const completedSessions = getCompletedSessions(treatment.id);
-              const progress = getProgress(treatment.id, treatment.total_sessions);
+              const completedSessions = sessions.filter(s => s.treatment_plan_id === treatment.id).length;
+              const treatmentPhotos = photos.filter(p => p.treatment_plan_id === treatment.id).length;
+              const progress = treatment.total_sessions ? Math.round((completedSessions / treatment.total_sessions) * 100) : 0;
               return (
-                <div
-                  key={treatment.id}
-                  className="p-4 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors"
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div>
-                      <h4 className="font-semibold text-slate-800">{treatment.treatment_name}</h4>
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
-                        <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>
-                          {treatment.treatment_type}
-                        </Badge>
-                        <Badge className={statusColors[treatment.status] || "bg-slate-100"}>
-                          {treatment.status}
-                        </Badge>
+                <div key={treatment.id}
+                  className="p-4 rounded-xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/30 transition-all cursor-pointer group"
+                  onClick={() => setSelectedTreatmentId(treatment.id)}>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-semibold text-slate-800 group-hover:text-teal-700 transition-colors">{treatment.treatment_name}</h4>
+                        <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
+                        <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
+                      </div>
+                      <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
+                        {treatment.start_date && (
+                          <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}</span>
+                        )}
+                        <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" />{completedSessions} sesiones</span>
+                        <span className="flex items-center gap-1"><Camera className="w-3 h-3" />{treatmentPhotos} fotos</span>
                       </div>
                     </div>
-                    {treatment.start_date && (
-                      <div className="text-sm text-slate-500 flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {format(new Date(treatment.start_date), "dd/MM/yyyy")}
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 ml-2">
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => { e.stopPropagation(); setDeleteTreatmentId(treatment.id); }}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                      <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-teal-500 transition-colors" />
+                    </div>
                   </div>
-
-                  {treatment.objective && (
-                    <p className="text-sm text-slate-600 mb-3">{treatment.objective}</p>
-                  )}
-
                   {treatment.total_sessions && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-slate-500">
-                          Sesión {completedSessions} de {treatment.total_sessions}
-                        </span>
-                        <span className="font-medium text-teal-600">{progress}%</span>
+                    <div className="mt-3 space-y-1">
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>Sesión {completedSessions}/{treatment.total_sessions}</span>
+                        <span className="text-teal-600 font-medium">{progress}%</span>
                       </div>
-                      <Progress value={progress} className="h-2" />
-                    </div>
-                  )}
-
-                  {treatment.responsible_professional && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 text-sm text-slate-500">
-                      <User className="w-4 h-4" />
-                      {treatment.responsible_professional}
+                      <Progress value={progress} className="h-1.5" />
                     </div>
                   )}
                 </div>
@@ -344,6 +676,22 @@ export default function TreatmentsSection({ patientId, treatments = [], sessions
           </div>
         )}
       </div>
+
+      {/* Delete treatment confirm */}
+      <AlertDialog open={!!deleteTreatmentId} onOpenChange={() => setDeleteTreatmentId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar plan de tratamiento?</AlertDialogTitle>
+            <AlertDialogDescription>Se eliminará el plan. Las sesiones y fotos asociadas permanecerán. Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteMutation.mutate(deleteTreatmentId)} className="bg-red-500 hover:bg-red-600">
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

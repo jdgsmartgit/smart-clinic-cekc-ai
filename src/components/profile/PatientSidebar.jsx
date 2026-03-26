@@ -26,16 +26,13 @@ import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "../../utils";
 
 const navItems = [
-  { id: "general", label: "Datos del Paciente", icon: User },
+  { id: "general", label: "Paciente", icon: User },
   { id: "medical", label: "Antecedentes", icon: Heart },
   { id: "assessment", label: "Valoración Inicial", icon: ClipboardCheck },
   { id: "measurements", label: "Mediciones Corporales", icon: Ruler },
-  { id: "treatments", label: "Planes de Tratamiento", icon: Sparkles },
-  { id: "sessions", label: "Evolución por Sesión", icon: CalendarDays },
-  { id: "photos", label: "Registro Fotográfico", icon: Camera },
-  { id: "consents", label: "Consentimientos Informados", icon: FileCheck },
   { id: "lifestyle", label: "Hábitos y Estilo de Vida", icon: Leaf },
-  { id: "notes", label: "Seguimiento y Observaciones", icon: StickyNote },
+  { id: "consents", label: "Consentimiento Informado", icon: FileCheck },
+  { id: "treatments", label: "Planes de Tratamiento", icon: Sparkles },
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
 ];
 

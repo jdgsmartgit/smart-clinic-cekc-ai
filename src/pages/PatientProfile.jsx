@@ -14,11 +14,11 @@ import MedicalHistorySection from "../components/profile/sections/MedicalHistory
 import InitialAssessmentSection from "../components/profile/sections/InitialAssessmentSection";
 import MeasurementsSection from "../components/profile/sections/MeasurementsSection";
 import TreatmentsSection from "../components/profile/sections/TreatmentsSection";
-import SessionsSection from "../components/profile/sections/SessionsSection";
-import PhotosSection from "../components/profile/sections/PhotosSection";
+
+
 import ConsentsSection from "../components/profile/sections/ConsentsSection";
 import LifestyleSection from "../components/profile/sections/LifestyleSection";
-import NotesSection from "../components/profile/sections/NotesSection";
+
 import WeightControlSection from "../components/profile/sections/WeightControlSection";
 
 export default function PatientProfile() {
@@ -96,11 +96,7 @@ export default function PatientProfile() {
     enabled: !!patientId,
   });
 
-  const { data: notes = [], refetch: refetchNotes } = useQuery({
-    queryKey: ["notes", patientId],
-    queryFn: () => base44.entities.ClinicalNote.filter({ patient_id: patientId }, "-note_date"),
-    enabled: !!patientId,
-  });
+
 
   // Calcular estado de cada sección
   const sectionStatus = useMemo(() => ({
@@ -108,14 +104,11 @@ export default function PatientProfile() {
     medical: !!medicalHistory,
     assessment: !!initialAssessment,
     measurements: measurements.length > 0,
-    treatments: treatments.length > 0,
-    sessions: sessions.length > 0,
-    photos: photos.length > 0,
-    consents: consents.length > 0,
     lifestyle: !!lifestyle,
-    notes: notes.length > 0,
+    consents: consents.length > 0,
+    treatments: treatments.length > 0,
     weight: false,
-  }), [patient, medicalHistory, initialAssessment, measurements, treatments, sessions, photos, consents, lifestyle, notes]);
+  }), [patient, medicalHistory, initialAssessment, measurements, lifestyle, consents, treatments]);
 
   if (!patientId) {
     return (
@@ -184,6 +177,7 @@ export default function PatientProfile() {
           <MeasurementsSection
             {...sectionProps}
             measurements={measurements}
+            patient={patient}
             onUpdate={refetchMeasurements}
           />
         );
@@ -193,26 +187,10 @@ export default function PatientProfile() {
             {...sectionProps}
             treatments={treatments}
             sessions={sessions}
-            onUpdate={refetchTreatments}
-          />
-        );
-      case "sessions":
-        return (
-          <SessionsSection
-            {...sectionProps}
-            sessions={sessions}
-            treatments={treatments}
-            onUpdate={refetchSessions}
-            onTreatmentsUpdate={refetchTreatments}
-          />
-        );
-      case "photos":
-        return (
-          <PhotosSection
-            {...sectionProps}
             photos={photos}
-            treatments={treatments}
-            onUpdate={refetchPhotos}
+            onUpdate={refetchTreatments}
+            onSessionsUpdate={refetchSessions}
+            onPhotosUpdate={refetchPhotos}
           />
         );
       case "consents":
@@ -233,14 +211,7 @@ export default function PatientProfile() {
             onUpdate={refetchLifestyle}
           />
         );
-      case "notes":
-        return (
-          <NotesSection
-            {...sectionProps}
-            notes={notes}
-            onUpdate={refetchNotes}
-          />
-        );
+
       case "weight":
         return (
           <WeightControlSection
