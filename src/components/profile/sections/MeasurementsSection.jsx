@@ -314,9 +314,17 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                   </div>
                   <div>
                     <Label>Talla (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.height}
-                      onChange={(e) => setFormData(p => ({ ...p, height: e.target.value }))}
-                      placeholder="Ej: 165" className="mt-1 rounded-xl" />
+                    <Input
+                      type="number" step="1" min="50" max="250"
+                      value={formData.height}
+                      onKeyDown={e => { if (e.key === "." || e.key === ",") e.preventDefault(); }}
+                      onChange={(e) => setFormData(p => ({ ...p, height: e.target.value.replace(/[.,]/g, "") }))}
+                      placeholder="Ej: 165"
+                      className="mt-1 rounded-xl"
+                    />
+                    {formData.height && parseFloat(formData.height) < 50 && (
+                      <p className="text-xs text-red-500 mt-1">Ingrese la talla en cm (ej: 165)</p>
+                    )}
                   </div>
                 </div>
                 {/* Navy body fat preview */}

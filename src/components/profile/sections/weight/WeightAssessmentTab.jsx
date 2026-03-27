@@ -142,9 +142,27 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
           <Scale className="w-4 h-4 text-teal-600" /> Medidas Antropométricas
         </h4>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {/* Peso */}
+          <div>
+            <Label className="text-xs text-slate-600">Peso (kg) *</Label>
+            <Input type="number" step="0.1" value={form.weight} onChange={e => set("weight", e.target.value)} placeholder="70.5" className="mt-1 rounded-xl" />
+          </div>
+          {/* Talla - solo enteros en cm, sin punto */}
+          <div>
+            <Label className="text-xs text-slate-600">Talla (cm) *</Label>
+            <Input
+              type="number" step="1" min="50" max="250"
+              value={form.height}
+              onKeyDown={e => { if (e.key === "." || e.key === ",") e.preventDefault(); }}
+              onChange={e => set("height", e.target.value.replace(/[.,]/g, ""))}
+              placeholder="165"
+              className="mt-1 rounded-xl"
+            />
+            {form.height && parseFloat(form.height) < 50 && (
+              <p className="text-xs text-red-500 mt-1">Ingrese la talla en cm (ej: 165)</p>
+            )}
+          </div>
           {[
-            { label: "Peso (kg) *", key: "weight", placeholder: "70.5" },
-            { label: "Talla (cm) *", key: "height", placeholder: "165" },
             { label: "Circunferencia cintura (cm)", key: "waist", placeholder: "88" },
             { label: "Circunferencia cadera (cm)", key: "hip", placeholder: "100" },
             { label: "% Grasa corporal", key: "body_fat_percentage", placeholder: "28" },
