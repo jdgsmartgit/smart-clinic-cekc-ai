@@ -42,6 +42,12 @@ export default function WeightControlSection({ patientId, professionalName, pati
     enabled: !!patientId,
   });
 
+  const { data: latestMeasurement } = useQuery({
+    queryKey: ["latestMeasurement", patientId],
+    queryFn: () => base44.entities.BodyMeasurement.filter({ patient_id: patientId }, "-measurement_date", 1).then(res => res[0] || null),
+    enabled: !!patientId,
+  });
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -94,6 +100,7 @@ export default function WeightControlSection({ patientId, professionalName, pati
                   professionalName={professionalName}
                   initialAssessment={initialAssessment}
                   lifestyle={lifestyle}
+                  latestMeasurement={latestMeasurement}
                 />
               )}
               {activeTab === "diagnosis" && (

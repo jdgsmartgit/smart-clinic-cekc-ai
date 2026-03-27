@@ -21,7 +21,7 @@ const EMPTY_FORM = {
   assessment_date: format(new Date(), "yyyy-MM-dd"),
 };
 
-export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle }) {
+export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle, latestMeasurement }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -29,13 +29,17 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
     if (assessment) {
       setForm({ ...EMPTY_FORM, ...assessment });
     } else {
-      // Autocarga desde valoración inicial y hábitos
       const preload = { ...EMPTY_FORM, professional_name: professionalName || "" };
-      if (initialAssessment) {
-        // No hay peso/talla en InitialAssessment, pero se pueden traer datos si existen
+      // Autocarga desde última medición corporal
+      if (latestMeasurement) {
+        if (latestMeasurement.weight) preload.weight = String(latestMeasurement.weight);
+        if (latestMeasurement.height) preload.height = String(latestMeasurement.height);
+        if (latestMeasurement.abdomen_mid) preload.waist = String(latestMeasurement.abdomen_mid);
+        if (latestMeasurement.hip) preload.hip = String(latestMeasurement.hip);
+        if (latestMeasurement.body_fat_percentage) preload.body_fat_percentage = String(latestMeasurement.body_fat_percentage);
+        if (latestMeasurement.muscle_mass_percentage) preload.muscle_mass_percentage = String(latestMeasurement.muscle_mass_percentage);
       }
       if (lifestyle) {
-        // Mapear hábitos al formato de esta sección
         const actMap = { "Sedentario": "Sedentario", "Leve (1-2 días/semana)": "Leve", "Moderado (3-4 días/semana)": "Moderado", "Intenso (5+ días/semana)": "Intenso" };
         const dietMap = { "Excelente": "Excelente", "Buena": "Buena", "Regular": "Regular", "Deficiente": "Deficiente" };
         if (lifestyle.physical_activity) preload.physical_activity = actMap[lifestyle.physical_activity] || "";
@@ -46,7 +50,7 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
       }
       setForm(preload);
     }
-  }, [assessment, professionalName, initialAssessment, lifestyle]);
+  }, [assessment, professionalName, initialAssessment, lifestyle, latestMeasurement]);
 
   const imc = form.weight && form.height
     ? (parseFloat(form.weight) / Math.pow(parseFloat(form.height) / 100, 2)).toFixed(1)
