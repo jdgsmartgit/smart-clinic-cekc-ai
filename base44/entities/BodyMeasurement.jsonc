@@ -47,6 +47,14 @@
       "type": "number",
       "description": "Cadera en cm"
     },
+    "neck": {
+      "type": "number",
+      "description": "Cuello en cm"
+    },
+    "perimetro_muneca": {
+      "type": "number",
+      "description": "Per\u00edmetro de mu\u00f1eca en cm"
+    },
     "arm_right": {
       "type": "number",
       "description": "Brazo derecho en cm"

@@ -19,7 +19,8 @@ const EMPTY_FORM = {
   measurement_date: "", weight: "", height: "",
   body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
   abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-  hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
+  hip: "", neck: "", perimetro_muneca: "",
+  arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
   observations: ""
 };
 
@@ -33,7 +34,8 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     weight: "", height: "",
     body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
     abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-    hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
+    hip: "", neck: "", perimetro_muneca: "",
+    arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
     observations: ""
   });
 
@@ -115,6 +117,38 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     }
   };
 
+  const calculateNavyBodyFat = (abdomenMid, hip, neck, height, sex) => {
+    if (!abdomenMid || !neck || !height) return null;
+    const isFemale = sex === "Femenino";
+    let fat;
+    if (isFemale) {
+      if (!hip) return null;
+      fat = 163.205 * Math.log10(abdomenMid + hip - neck) - 97.684 * Math.log10(height) - 78.387;
+    } else {
+      fat = 86.010 * Math.log10(abdomenMid - neck) - 70.041 * Math.log10(height) + 36.76;
+    }
+    if (fat <= 0 || fat >= 100) return null;
+    return parseFloat(fat.toFixed(1));
+  };
+
+  const calculateBodyComposition = (bodyFat, sex) => {
+    if (bodyFat === null || bodyFat === undefined) return { water: null, muscle: null };
+    const isFemale = sex === "Femenino";
+    const water = parseFloat((100 - bodyFat * (isFemale ? 0.73 : 0.75)).toFixed(1));
+    const muscle = parseFloat((100 - bodyFat - water).toFixed(1));
+    return { water, muscle };
+  };
+
+  const getNavyComposition = (fd, patientSex) => {
+    const fat = calculateNavyBodyFat(
+      parseFloat(fd.abdomen_mid), parseFloat(fd.hip),
+      parseFloat(fd.neck), parseFloat(fd.height), patientSex
+    );
+    if (fat === null) return null;
+    const { water, muscle } = calculateBodyComposition(fat, patientSex);
+    return { fat, water, muscle };
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const cleanData = {};
@@ -125,6 +159,13 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
           : parseFloat(formData[key]) || formData[key];
       }
     });
+    // Auto-inject Navy body composition if calculable
+    const navyComp = getNavyComposition(formData, sex);
+    if (navyComp) {
+      cleanData.body_fat_percentage = navyComp.fat;
+      cleanData.water_percentage = navyComp.water;
+      cleanData.muscle_mass_percentage = navyComp.muscle;
+    }
     saveMutation.mutate(cleanData);
   };
 
@@ -278,26 +319,30 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       placeholder="Ej: 165" className="mt-1 rounded-xl" />
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <Label>% Grasa corporal</Label>
-                    <Input type="number" step="0.1" value={formData.body_fat_percentage}
-                      onChange={(e) => setFormData(p => ({ ...p, body_fat_percentage: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>% Masa muscular</Label>
-                    <Input type="number" step="0.1" value={formData.muscle_mass_percentage}
-                      onChange={(e) => setFormData(p => ({ ...p, muscle_mass_percentage: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>% Agua corporal</Label>
-                    <Input type="number" step="0.1" value={formData.water_percentage}
-                      onChange={(e) => setFormData(p => ({ ...p, water_percentage: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                </div>
+                {/* Navy body fat preview */}
+                {(() => {
+                  const comp = getNavyComposition(formData, sex);
+                  if (!comp) return null;
+                  return (
+                    <div className="rounded-xl bg-teal-50 border border-teal-200 p-4">
+                      <p className="text-xs font-semibold text-teal-700 uppercase mb-3">Composición corporal calculada (Fórmula Navy) — se guardará automáticamente</p>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="text-center">
+                          <p className="text-xs text-teal-600">% Grasa</p>
+                          <p className="text-2xl font-bold text-teal-800">{comp.fat}%</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-xs text-blue-600">% Agua</p>
+                          <p className="text-2xl font-bold text-blue-800">{comp.water}%</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-xs text-purple-600">% Músculo</p>
+                          <p className="text-2xl font-bold text-purple-800">{comp.muscle}%</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>Abdomen alto (cm)</Label>
@@ -318,7 +363,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       className="mt-1 rounded-xl" />
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div>
                     <Label>Cadera (cm)</Label>
                     <Input type="number" step="0.1" value={formData.hip}
@@ -326,11 +371,25 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       className="mt-1 rounded-xl" />
                   </div>
                   <div>
+                    <Label>Cuello (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.neck}
+                      onChange={(e) => setFormData(p => ({ ...p, neck: e.target.value }))}
+                      placeholder="Ej: 34" className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Muñeca (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.perimetro_muneca}
+                      onChange={(e) => setFormData(p => ({ ...p, perimetro_muneca: e.target.value }))}
+                      placeholder="Ej: 16" className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
                     <Label>Brazo Der. (cm)</Label>
                     <Input type="number" step="0.1" value={formData.arm_right}
                       onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
                       className="mt-1 rounded-xl" />
                   </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Muslo Der. (cm)</Label>
                     <Input type="number" step="0.1" value={formData.thigh_right}
