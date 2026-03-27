@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
-import { FileCheck, Save, Loader2, Plus, CheckCircle, AlertCircle } from "lucide-react";
+import { FileCheck, Save, Loader2, Plus, CheckCircle, AlertCircle, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -39,6 +40,8 @@ const consentTypes = [
 export default function ConsentsSection({ patientId, consents = [], treatments = [], patientName, onUpdate }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
   const [formData, setFormData] = useState({
     consent_type: "",
     treatment_plan_id: "",
@@ -49,16 +52,39 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => base44.entities.Consent.create({ ...data, patient_id: patientId }),
+    mutationFn: (data) => {
+      const payload = { ...data, patient_id: patientId };
+      return editingId
+        ? base44.entities.Consent.update(editingId, payload)
+        : base44.entities.Consent.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["consents", patientId] });
-      toast.success("Consentimiento guardado");
+      toast.success(editingId ? "Consentimiento actualizado" : "Consentimiento guardado");
       setIsOpen(false);
+      setEditingId(null);
       resetForm();
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.Consent.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["consents", patientId] });
+      toast.success("Consentimiento eliminado");
+      setDeleteId(null);
+      onUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
+  });
+
+  const openEdit = (c) => {
+    setEditingId(c.id);
+    setFormData({ consent_type: c.consent_type || "", treatment_plan_id: c.treatment_plan_id || "", consent_date: c.consent_date || format(new Date(), "yyyy-MM-dd"), digital_acceptance: c.digital_acceptance || false, signature_name: c.signature_name || "", notes: c.notes || "" });
+    setIsOpen(true);
+  };
 
   const resetForm = () => {
     setFormData({
@@ -116,7 +142,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
             <FileCheck className="w-5 h-5 text-teal-600" />
             Consentimientos Informados
           </h3>
-          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          <Dialog open={isOpen} onOpenChange={(o) => { if (!o) { setIsOpen(false); setEditingId(null); resetForm(); } }}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
                 <Plus className="w-4 h-4 mr-2" />
@@ -125,7 +151,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader>
-                <DialogTitle>Registrar Consentimiento</DialogTitle>
+                <DialogTitle>{editingId ? "Editar Consentimiento" : "Registrar Consentimiento"}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div>
@@ -219,7 +245,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
                   </Button>
                   <Button type="submit" disabled={saveMutation.isPending || !formData.digital_acceptance} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Guardar
+                    {editingId ? "Actualizar" : "Guardar"}
                   </Button>
                 </div>
               </form>
@@ -239,8 +265,8 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
                 key={consent.id}
                 className="p-4 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors flex items-center justify-between"
               >
-                <div className="flex items-center gap-4">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${consent.digital_acceptance ? 'bg-green-100' : 'bg-slate-100'}`}>
+                <div className="flex items-start gap-4 flex-1">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${consent.digital_acceptance ? 'bg-green-100' : 'bg-slate-100'}`}>
                     {consent.digital_acceptance ? (
                       <CheckCircle className="w-5 h-5 text-green-600" />
                     ) : (
@@ -265,11 +291,29 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
                     )}
                   </div>
                 </div>
+                <div className="flex gap-1 ml-2">
+                  <button onClick={() => openEdit(consent)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600 transition-colors" title="Editar"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => setDeleteId(consent.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600 transition-colors" title="Eliminar"><Trash2 className="w-4 h-4" /></button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar consentimiento?</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteMutation.mutate(deleteId)} className="bg-red-500 hover:bg-red-600">
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

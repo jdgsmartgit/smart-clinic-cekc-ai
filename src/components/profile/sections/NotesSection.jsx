@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
-import { StickyNote, Save, Loader2, Plus, AlertTriangle, MessageSquare, Bell, ClipboardList } from "lucide-react";
+import { StickyNote, Save, Loader2, Plus, AlertTriangle, MessageSquare, Bell, ClipboardList, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -43,6 +44,8 @@ const noteTypeColors = {
 export default function NotesSection({ patientId, notes = [], onUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
   const [formData, setFormData] = useState({
     note_date: format(new Date(), "yyyy-MM-dd"),
     note_type: "",
@@ -52,16 +55,39 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => base44.entities.ClinicalNote.create({ ...data, patient_id: patientId }),
+    mutationFn: (data) => {
+      const payload = { ...data, patient_id: patientId };
+      return editingId
+        ? base44.entities.ClinicalNote.update(editingId, payload)
+        : base44.entities.ClinicalNote.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notes", patientId] });
-      toast.success("Nota guardada");
+      toast.success(editingId ? "Nota actualizada" : "Nota guardada");
       setIsOpen(false);
+      setEditingId(null);
       resetForm();
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.ClinicalNote.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notes", patientId] });
+      toast.success("Nota eliminada");
+      setDeleteId(null);
+      onUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
+  });
+
+  const openEdit = (note) => {
+    setEditingId(note.id);
+    setFormData({ note_date: note.note_date || format(new Date(), "yyyy-MM-dd"), note_type: note.note_type || "", content: note.content || "", is_alert: note.is_alert || false, professional_name: note.professional_name || "" });
+    setIsOpen(true);
+  };
 
   const resetForm = () => {
     setFormData({
@@ -120,7 +146,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
             <StickyNote className="w-5 h-5 text-teal-600" />
             Notas y Observaciones
           </h3>
-          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          <Dialog open={isOpen} onOpenChange={(o) => { if (!o) { setIsOpen(false); setEditingId(null); resetForm(); } }}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
                 <Plus className="w-4 h-4 mr-2" />
@@ -129,7 +155,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader>
-                <DialogTitle>Agregar Nota</DialogTitle>
+                <DialogTitle>{editingId ? "Editar Nota" : "Agregar Nota"}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -200,7 +226,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
                   </Button>
                   <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Guardar
+                    {editingId ? "Actualizar" : "Guardar"}
                   </Button>
                 </div>
               </form>
@@ -233,13 +259,19 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
                       <Icon className={`w-5 h-5 ${note.is_alert ? 'text-red-600' : 'text-slate-500'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2">
                         <Badge className={noteTypeColors[note.note_type] || 'bg-slate-100'}>
                           {note.note_type}
                         </Badge>
-                        {note.is_alert && (
-                          <Badge className="bg-red-100 text-red-700">Alerta</Badge>
-                        )}
+                          {note.is_alert && (
+                            <Badge className="bg-red-100 text-red-700">Alerta</Badge>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          <button onClick={() => openEdit(note)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600 transition-colors"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setDeleteId(note.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
                       </div>
                       <p className="text-slate-700 mb-2">{note.content}</p>
                       <div className="flex items-center gap-3 text-xs text-slate-500">
@@ -259,6 +291,21 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
           </div>
         )}
       </div>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar nota?</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteMutation.mutate(deleteId)} className="bg-red-500 hover:bg-red-600">
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

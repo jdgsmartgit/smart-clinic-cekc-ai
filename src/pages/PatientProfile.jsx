@@ -18,6 +18,7 @@ import TreatmentsSection from "../components/profile/sections/TreatmentsSection"
 
 import ConsentsSection from "../components/profile/sections/ConsentsSection";
 import LifestyleSection from "../components/profile/sections/LifestyleSection";
+import NotesSection from "../components/profile/sections/NotesSection";
 
 import WeightControlSection from "../components/profile/sections/WeightControlSection";
 
@@ -96,6 +97,12 @@ export default function PatientProfile() {
     enabled: !!patientId,
   });
 
+  const { data: notes = [], refetch: refetchNotes } = useQuery({
+    queryKey: ["notes", patientId],
+    queryFn: () => base44.entities.ClinicalNote.filter({ patient_id: patientId }, "-note_date"),
+    enabled: !!patientId,
+  });
+
 
 
   // Calcular estado de cada sección
@@ -107,8 +114,9 @@ export default function PatientProfile() {
     lifestyle: !!lifestyle,
     consents: consents.length > 0,
     treatments: treatments.length > 0,
+    notes: notes.length > 0,
     weight: false,
-  }), [patient, medicalHistory, initialAssessment, measurements, lifestyle, consents, treatments]);
+  }), [patient, medicalHistory, initialAssessment, measurements, lifestyle, consents, treatments, notes]);
 
   if (!patientId) {
     return (
@@ -212,11 +220,21 @@ export default function PatientProfile() {
           />
         );
 
+      case "notes":
+        return (
+          <NotesSection
+            {...sectionProps}
+            notes={notes}
+            onUpdate={refetchNotes}
+          />
+        );
       case "weight":
         return (
           <WeightControlSection
             {...sectionProps}
             patient={patient}
+            initialAssessment={initialAssessment}
+            lifestyle={lifestyle}
           />
         );
       default:

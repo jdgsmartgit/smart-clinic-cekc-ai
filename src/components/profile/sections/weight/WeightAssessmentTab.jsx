@@ -21,7 +21,7 @@ const EMPTY_FORM = {
   assessment_date: format(new Date(), "yyyy-MM-dd"),
 };
 
-export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName }) {
+export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -29,9 +29,24 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
     if (assessment) {
       setForm({ ...EMPTY_FORM, ...assessment });
     } else {
-      setForm({ ...EMPTY_FORM, professional_name: professionalName || "" });
+      // Autocarga desde valoración inicial y hábitos
+      const preload = { ...EMPTY_FORM, professional_name: professionalName || "" };
+      if (initialAssessment) {
+        // No hay peso/talla en InitialAssessment, pero se pueden traer datos si existen
+      }
+      if (lifestyle) {
+        // Mapear hábitos al formato de esta sección
+        const actMap = { "Sedentario": "Sedentario", "Leve (1-2 días/semana)": "Leve", "Moderado (3-4 días/semana)": "Moderado", "Intenso (5+ días/semana)": "Intenso" };
+        const dietMap = { "Excelente": "Excelente", "Buena": "Buena", "Regular": "Regular", "Deficiente": "Deficiente" };
+        if (lifestyle.physical_activity) preload.physical_activity = actMap[lifestyle.physical_activity] || "";
+        if (lifestyle.diet_quality) preload.diet_quality = dietMap[lifestyle.diet_quality] || "";
+        if (lifestyle.sleep_hours) preload.sleep_hours = lifestyle.sleep_hours;
+        if (lifestyle.stress_level) preload.stress_level = lifestyle.stress_level;
+        if (lifestyle.daily_water_intake) preload.hydration = lifestyle.daily_water_intake;
+      }
+      setForm(preload);
     }
-  }, [assessment, professionalName]);
+  }, [assessment, professionalName, initialAssessment, lifestyle]);
 
   const imc = form.weight && form.height
     ? (parseFloat(form.weight) / Math.pow(parseFloat(form.height) / 100, 2)).toFixed(1)

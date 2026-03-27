@@ -2,21 +2,32 @@ import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
-import { Ruler, Save, Loader2, Plus, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Ruler, Save, Loader2, Plus, TrendingUp, TrendingDown, Minus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
+const EMPTY_FORM = {
+  measurement_date: "", weight: "", height: "",
+  body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
+  abdomen_high: "", abdomen_mid: "", abdomen_low: "",
+  hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
+  observations: ""
+};
+
 export default function MeasurementsSection({ patientId, measurements = [], patient, onUpdate }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
   const [formData, setFormData] = useState({
     measurement_date: format(new Date(), "yyyy-MM-dd"),
     weight: "", height: "",
@@ -27,23 +38,47 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => base44.entities.BodyMeasurement.create({ ...data, patient_id: patientId }),
+    mutationFn: (data) => {
+      const payload = { ...data, patient_id: patientId };
+      return editingId
+        ? base44.entities.BodyMeasurement.update(editingId, payload)
+        : base44.entities.BodyMeasurement.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
-      toast.success("Medición registrada");
+      toast.success(editingId ? "Medición actualizada" : "Medición registrada");
       setIsOpen(false);
-      setFormData({
-        measurement_date: format(new Date(), "yyyy-MM-dd"),
-        weight: "", height: "",
-        body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
-        abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-        hip: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
-        observations: ""
-      });
+      setEditingId(null);
+      setFormData({ ...EMPTY_FORM, measurement_date: format(new Date(), "yyyy-MM-dd") });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.BodyMeasurement.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
+      toast.success("Medición eliminada");
+      setDeleteId(null);
+      onUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
+  });
+
+  const openEdit = (m) => {
+    setEditingId(m.id);
+    const f = {};
+    Object.keys({ ...EMPTY_FORM }).forEach(k => { f[k] = m[k] !== undefined ? String(m[k]) : ""; });
+    setFormData(f);
+    setIsOpen(true);
+  };
+
+  const openNew = () => {
+    setEditingId(null);
+    setFormData({ ...EMPTY_FORM, measurement_date: format(new Date(), "yyyy-MM-dd") });
+    setIsOpen(true);
+  };
 
   const calculateIMC = (weight, height) => {
     if (!weight || !height) return null;
@@ -214,14 +249,14 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-lg font-semibold text-slate-800">Historial de Mediciones</h3>
-          <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-                <Plus className="w-4 h-4 mr-2" />Nueva Medición
-              </Button>
-            </DialogTrigger>
+          <Button onClick={openNew} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
+            <Plus className="w-4 h-4 mr-2" />Nueva Medición
+          </Button>
+        </div>
+
+        <Dialog open={isOpen} onOpenChange={(o) => { if (!o) { setIsOpen(false); setEditingId(null); } else setIsOpen(true); }}>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader><DialogTitle>Registrar Nueva Medición</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>{editingId ? "Editar Medición" : "Registrar Nueva Medición"}</DialogTitle></DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div>
                   <Label>Fecha de medición</Label>
@@ -316,16 +351,15 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                     className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">Cancelar</Button>
+                  <Button type="button" variant="outline" onClick={() => { setIsOpen(false); setEditingId(null); }} className="rounded-xl">Cancelar</Button>
                   <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Guardar
+                    {editingId ? "Actualizar" : "Guardar"}
                   </Button>
                 </div>
               </form>
             </DialogContent>
-          </Dialog>
-        </div>
+        </Dialog>
 
         {sorted.length === 0 ? (
           <div className="text-center py-8 text-slate-400">No hay mediciones registradas</div>
@@ -341,6 +375,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                   <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">ICC</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Abd. Medio</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Cadera</th>
+              <th className="py-3 px-2"></th>
                 </tr>
               </thead>
               <tbody>
@@ -367,6 +402,12 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       </td>
                       <td className="text-right py-3 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
                       <td className="text-right py-3 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
+                      <td className="py-2 px-2">
+                        <div className="flex gap-1 justify-end">
+                          <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600 transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setDeleteId(m.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600 transition-colors" title="Eliminar"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -375,6 +416,21 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
           </div>
         )}
       </div>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar medición?</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteMutation.mutate(deleteId)} className="bg-red-500 hover:bg-red-600">
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

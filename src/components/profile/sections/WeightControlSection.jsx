@@ -21,7 +21,7 @@ const TABS = [
   { id: "results", label: "Resultados", icon: BarChart3 },
 ];
 
-export default function WeightControlSection({ patientId, professionalName, patient }) {
+export default function WeightControlSection({ patientId, professionalName, patient, initialAssessment, lifestyle }) {
   const [activeTab, setActiveTab] = useState("assessment");
 
   const { data: assessment, refetch: refetchAssessment } = useQuery({
@@ -92,6 +92,8 @@ export default function WeightControlSection({ patientId, professionalName, pati
                   assessment={assessment}
                   onUpdate={refetchAssessment}
                   professionalName={professionalName}
+                  initialAssessment={initialAssessment}
+                  lifestyle={lifestyle}
                 />
               )}
               {activeTab === "diagnosis" && (

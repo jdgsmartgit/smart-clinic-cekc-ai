@@ -33,6 +33,7 @@ const navItems = [
   { id: "lifestyle", label: "Hábitos y Estilo de Vida", icon: Leaf },
   { id: "consents", label: "Consentimiento Informado", icon: FileCheck },
   { id: "treatments", label: "Planes de Tratamiento", icon: Sparkles },
+  { id: "notes", label: "Notas y Seguimiento", icon: StickyNote },
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
 ];
 
