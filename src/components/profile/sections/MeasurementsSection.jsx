@@ -69,7 +69,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
   const openEdit = (m) => {
     setEditingId(m.id);
     const f = {};
-    Object.keys({ ...EMPTY_FORM }).forEach(k => { f[k] = m[k] !== undefined ? String(m[k]) : ""; });
+    Object.keys({ ...EMPTY_FORM }).forEach(k => { f[k] = (m[k] !== undefined && m[k] !== null) ? String(m[k]) : ""; });
     setFormData(f);
     setIsOpen(true);
   };
