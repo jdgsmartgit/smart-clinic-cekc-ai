@@ -149,6 +149,59 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     return { fat, water, muscle };
   };
 
+  const getFatCategory = (fat, sex) => {
+    if (!fat) return null;
+    const f = parseFloat(fat);
+    const isFemale = sex === "Femenino";
+    if (isFemale) {
+      if (f <= 13) return { label: "Grasa esencial", color: "bg-blue-100 text-blue-700" };
+      if (f <= 20) return { label: "Atlético", color: "bg-green-100 text-green-700" };
+      if (f <= 24) return { label: "Fitness", color: "bg-teal-100 text-teal-700" };
+      if (f <= 31) return { label: "Normal", color: "bg-yellow-100 text-yellow-700" };
+      if (f <= 38) return { label: "Sobrepeso", color: "bg-orange-100 text-orange-700" };
+      return { label: "Obesidad", color: "bg-red-100 text-red-700" };
+    } else {
+      if (f <= 5) return { label: "Grasa esencial", color: "bg-blue-100 text-blue-700" };
+      if (f <= 13) return { label: "Atlético", color: "bg-green-100 text-green-700" };
+      if (f <= 17) return { label: "Fitness", color: "bg-teal-100 text-teal-700" };
+      if (f <= 24) return { label: "Normal", color: "bg-yellow-100 text-yellow-700" };
+      if (f <= 30) return { label: "Sobrepeso", color: "bg-orange-100 text-orange-700" };
+      return { label: "Obesidad", color: "bg-red-100 text-red-700" };
+    }
+  };
+
+  const getMuscleCategory = (muscle, sex) => {
+    if (!muscle) return null;
+    const m = parseFloat(muscle);
+    const isFemale = sex === "Femenino";
+    if (isFemale) {
+      if (m < 30) return { label: "Bajo", color: "bg-red-100 text-red-700" };
+      if (m <= 35) return { label: "Normal", color: "bg-yellow-100 text-yellow-700" };
+      if (m <= 40) return { label: "Bueno", color: "bg-teal-100 text-teal-700" };
+      return { label: "Alto", color: "bg-green-100 text-green-700" };
+    } else {
+      if (m < 33) return { label: "Bajo", color: "bg-red-100 text-red-700" };
+      if (m <= 39) return { label: "Normal", color: "bg-yellow-100 text-yellow-700" };
+      if (m <= 44) return { label: "Bueno", color: "bg-teal-100 text-teal-700" };
+      return { label: "Alto", color: "bg-green-100 text-green-700" };
+    }
+  };
+
+  const getWaterCategory = (water, sex) => {
+    if (!water) return null;
+    const w = parseFloat(water);
+    const isFemale = sex === "Femenino";
+    if (isFemale) {
+      if (w < 45) return { label: "Bajo", color: "bg-red-100 text-red-700" };
+      if (w <= 55) return { label: "Normal", color: "bg-green-100 text-green-700" };
+      return { label: "Alto", color: "bg-blue-100 text-blue-700" };
+    } else {
+      if (w < 50) return { label: "Bajo", color: "bg-red-100 text-red-700" };
+      if (w <= 60) return { label: "Normal", color: "bg-green-100 text-green-700" };
+      return { label: "Alto", color: "bg-blue-100 text-blue-700" };
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const cleanData = {};
@@ -166,6 +219,13 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
       cleanData.water_percentage = navyComp.water;
       cleanData.muscle_mass_percentage = navyComp.muscle;
     }
+    // Classifications
+    const fatVal = cleanData.body_fat_percentage;
+    const muscleVal = cleanData.muscle_mass_percentage;
+    const waterVal = cleanData.water_percentage;
+    if (fatVal) { const c = getFatCategory(fatVal, sex); if (c) cleanData.clasificacion_grasa = c.label; }
+    if (muscleVal) { const c = getMuscleCategory(muscleVal, sex); if (c) cleanData.clasificacion_musculo = c.label; }
+    if (waterVal) { const c = getWaterCategory(waterVal, sex); if (c) cleanData.clasificacion_agua = c.label; }
     saveMutation.mutate(cleanData);
   };
 
@@ -266,6 +326,32 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
               </div>
             )}
           </div>
+          {/* Composición corporal con clasificaciones */}
+          {(latest.body_fat_percentage || latest.muscle_mass_percentage || latest.water_percentage) && (
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              {latest.body_fat_percentage && (() => { const c = getFatCategory(latest.body_fat_percentage, sex); return (
+                <div className="bg-orange-50 rounded-xl p-3 text-center">
+                  <span className="text-xs text-orange-600 uppercase font-medium">% Grasa</span>
+                  <p className="text-xl font-bold text-orange-800">{latest.body_fat_percentage}%</p>
+                  {c && <span className={`text-xs px-2 py-0.5 rounded-full ${c.color}`}>{c.label}</span>}
+                </div>
+              ); })()}
+              {latest.muscle_mass_percentage && (() => { const c = getMuscleCategory(latest.muscle_mass_percentage, sex); return (
+                <div className="bg-purple-50 rounded-xl p-3 text-center">
+                  <span className="text-xs text-purple-600 uppercase font-medium">% Músculo</span>
+                  <p className="text-xl font-bold text-purple-800">{latest.muscle_mass_percentage}%</p>
+                  {c && <span className={`text-xs px-2 py-0.5 rounded-full ${c.color}`}>{c.label}</span>}
+                </div>
+              ); })()}
+              {latest.water_percentage && (() => { const c = getWaterCategory(latest.water_percentage, sex); return (
+                <div className="bg-blue-50 rounded-xl p-3 text-center">
+                  <span className="text-xs text-blue-600 uppercase font-medium">% Agua</span>
+                  <p className="text-xl font-bold text-blue-800">{latest.water_percentage}%</p>
+                  {c && <span className={`text-xs px-2 py-0.5 rounded-full ${c.color}`}>{c.label}</span>}
+                </div>
+              ); })()}
+            </div>
+          )}
         </div>
       )}
 
@@ -438,11 +524,11 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                   <th className="text-left py-3 px-2 font-medium text-slate-600">Fecha</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600">Peso</th>
                   <th className="text-right py-3 px-2 font-medium text-slate-600">IMC</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">Clasificación IMC</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">ICC</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Abd. Medio</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">Cadera</th>
-              <th className="py-3 px-2"></th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden md:table-cell">Clasif. IMC</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">% Grasa</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">% Músculo</th>
+                  <th className="text-right py-3 px-2 font-medium text-slate-600 hidden lg:table-cell">% Agua</th>
+                  <th className="py-3 px-2"></th>
                 </tr>
               </thead>
               <tbody>
@@ -451,6 +537,9 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                   const imcCat = getIMCCategory(imc);
                   const icc = calculateICC(m.abdomen_mid, m.hip);
                   const iccCat = getICCCategory(icc, sex);
+                  const fatCat = getFatCategory(m.body_fat_percentage, sex);
+                  const muscleCat = getMuscleCategory(m.muscle_mass_percentage, sex);
+                  const waterCat = getWaterCategory(m.water_percentage, sex);
                   return (
                     <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
                       <td className="py-3 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
@@ -459,16 +548,30 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       <td className="text-right py-3 px-2 hidden md:table-cell">
                         {imcCat ? <span className={`px-2 py-0.5 rounded-full text-xs ${imcCat.color}`}>{imcCat.label}</span> : "-"}
                       </td>
-                      <td className="text-right py-3 px-2 hidden md:table-cell">
-                        {icc ? (
-                          <span>
-                            {icc}
-                            {iccCat && <span className={`ml-1 px-1.5 py-0.5 rounded text-xs ${iccCat.color}`}>{iccCat.label}</span>}
+                      <td className="text-right py-3 px-2 hidden lg:table-cell">
+                        {m.body_fat_percentage ? (
+                          <span className="flex flex-col items-end gap-0.5">
+                            <span className="font-medium">{m.body_fat_percentage}%</span>
+                            {fatCat && <span className={`px-1.5 py-0.5 rounded text-xs ${fatCat.color}`}>{fatCat.label}</span>}
                           </span>
                         ) : "-"}
                       </td>
-                      <td className="text-right py-3 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
-                      <td className="text-right py-3 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
+                      <td className="text-right py-3 px-2 hidden lg:table-cell">
+                        {m.muscle_mass_percentage ? (
+                          <span className="flex flex-col items-end gap-0.5">
+                            <span className="font-medium">{m.muscle_mass_percentage}%</span>
+                            {muscleCat && <span className={`px-1.5 py-0.5 rounded text-xs ${muscleCat.color}`}>{muscleCat.label}</span>}
+                          </span>
+                        ) : "-"}
+                      </td>
+                      <td className="text-right py-3 px-2 hidden lg:table-cell">
+                        {m.water_percentage ? (
+                          <span className="flex flex-col items-end gap-0.5">
+                            <span className="font-medium">{m.water_percentage}%</span>
+                            {waterCat && <span className={`px-1.5 py-0.5 rounded text-xs ${waterCat.color}`}>{waterCat.label}</span>}
+                          </span>
+                        ) : "-"}
+                      </td>
                       <td className="py-2 px-2">
                         <div className="flex gap-1 justify-end">
                           <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600 transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>

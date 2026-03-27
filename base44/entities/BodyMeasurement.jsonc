@@ -23,13 +23,25 @@
       "type": "number",
       "description": "% grasa corporal"
     },
+    "clasificacion_grasa": {
+      "type": "string",
+      "description": "Clasificaci\u00f3n % grasa"
+    },
     "muscle_mass_percentage": {
       "type": "number",
       "description": "% masa muscular"
     },
+    "clasificacion_musculo": {
+      "type": "string",
+      "description": "Clasificaci\u00f3n % m\u00fasculo"
+    },
     "water_percentage": {
       "type": "number",
       "description": "% agua corporal"
+    },
+    "clasificacion_agua": {
+      "type": "string",
+      "description": "Clasificaci\u00f3n % agua"
     },
     "abdomen_high": {
       "type": "number",
