@@ -136,7 +136,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     return <TrendingDown className="w-4 h-4 text-green-500" />;
   };
 
-  const sorted = [...measurements].sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date));
+  const sorted = [...(Array.isArray(measurements) ? measurements : [])].sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date));
   const latest = sorted[0];
   const previous = sorted[1];
   const sex = patient?.sex || "Femenino";
