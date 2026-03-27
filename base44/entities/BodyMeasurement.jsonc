@@ -1,0 +1,75 @@
+{
+  "name": "BodyMeasurement",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "measurement_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de medici\u00f3n"
+    },
+    "weight": {
+      "type": "number",
+      "description": "Peso en kg"
+    },
+    "height": {
+      "type": "number",
+      "description": "Talla en cm"
+    },
+    "body_fat_percentage": {
+      "type": "number",
+      "description": "% grasa corporal"
+    },
+    "muscle_mass_percentage": {
+      "type": "number",
+      "description": "% masa muscular"
+    },
+    "water_percentage": {
+      "type": "number",
+      "description": "% agua corporal"
+    },
+    "abdomen_high": {
+      "type": "number",
+      "description": "Abdomen alto en cm"
+    },
+    "abdomen_mid": {
+      "type": "number",
+      "description": "Abdomen medio en cm"
+    },
+    "abdomen_low": {
+      "type": "number",
+      "description": "Abdomen bajo en cm"
+    },
+    "hip": {
+      "type": "number",
+      "description": "Cadera en cm"
+    },
+    "arm_right": {
+      "type": "number",
+      "description": "Brazo derecho en cm"
+    },
+    "arm_left": {
+      "type": "number",
+      "description": "Brazo izquierdo en cm"
+    },
+    "thigh_right": {
+      "type": "number",
+      "description": "Muslo derecho en cm"
+    },
+    "thigh_left": {
+      "type": "number",
+      "description": "Muslo izquierdo en cm"
+    },
+    "observations": {
+      "type": "string",
+      "description": "Observaciones"
+    }
+  },
+  "required": [
+    "patient_id",
+    "measurement_date"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "Consent",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "consent_type": {
+      "type": "string",
+      "enum": [
+        "General",
+        "Tratamiento facial",
+        "Tratamiento corporal",
+        "Sueroterapia",
+        "M\u00e9dico-est\u00e9tico",
+        "Uso de imagen"
+      ],
+      "description": "Tipo de consentimiento"
+    },
+    "treatment_plan_id": {
+      "type": "string",
+      "description": "ID del plan de tratamiento (si aplica)"
+    },
+    "consent_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del consentimiento"
+    },
+    "digital_acceptance": {
+      "type": "boolean",
+      "default": false,
+      "description": "Aceptaci\u00f3n digital"
+    },
+    "signature_name": {
+      "type": "string",
+      "description": "Nombre de quien firma"
+    },
+    "document_url": {
+      "type": "string",
+      "description": "URL del documento firmado"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notas adicionales"
+    }
+  },
+  "required": [
+    "patient_id",
+    "consent_type",
+    "consent_date",
+    "digital_acceptance"
+  ]
+}

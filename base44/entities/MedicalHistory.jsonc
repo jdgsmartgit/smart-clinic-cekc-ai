@@ -1,0 +1,64 @@
+{
+  "name": "MedicalHistory",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "pathologies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Patolog\u00edas seleccionadas"
+    },
+    "pathologies_notes": {
+      "type": "string",
+      "description": "Notas adicionales sobre patolog\u00edas"
+    },
+    "surgical_history": {
+      "type": "string",
+      "description": "Antecedentes quir\u00fargicos"
+    },
+    "allergies": {
+      "type": "string",
+      "description": "Alergias"
+    },
+    "current_medications": {
+      "type": "string",
+      "description": "Medicamentos actuales"
+    },
+    "previous_aesthetic_history": {
+      "type": "string",
+      "description": "Antecedentes est\u00e9ticos previos"
+    },
+    "pregnancy_lactation": {
+      "type": "string",
+      "enum": [
+        "No aplica",
+        "Embarazo",
+        "Lactancia",
+        "Ninguno"
+      ],
+      "description": "Estado de embarazo/lactancia"
+    },
+    "has_pacemaker": {
+      "type": "boolean",
+      "default": false,
+      "description": "Tiene marcapasos"
+    },
+    "has_metal_prosthesis": {
+      "type": "boolean",
+      "default": false,
+      "description": "Tiene pr\u00f3tesis met\u00e1licas"
+    },
+    "clinical_observations": {
+      "type": "string",
+      "description": "Observaciones cl\u00ednicas"
+    }
+  },
+  "required": [
+    "patient_id"
+  ]
+}

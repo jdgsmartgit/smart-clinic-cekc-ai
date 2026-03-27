@@ -1,0 +1,75 @@
+{
+  "name": "InitialAssessment",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "consultation_reason": {
+      "type": "string",
+      "description": "Motivo de consulta"
+    },
+    "patient_expectation": {
+      "type": "string",
+      "description": "Expectativa del paciente"
+    },
+    "professional_evaluation": {
+      "type": "string",
+      "description": "Evaluaci\u00f3n del profesional"
+    },
+    "skin_type": {
+      "type": "string",
+      "enum": [
+        "Normal",
+        "Seca",
+        "Grasa",
+        "Mixta",
+        "Sensible"
+      ],
+      "description": "Tipo de piel"
+    },
+    "body_biotype": {
+      "type": "string",
+      "enum": [
+        "Ectomorfo",
+        "Mesomorfo",
+        "Endomorfo",
+        "Mixto"
+      ],
+      "description": "Biotipo corporal"
+    },
+    "treatment_areas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Zonas a tratar"
+    },
+    "aesthetic_diagnosis": {
+      "type": "string",
+      "description": "Diagn\u00f3stico est\u00e9tico"
+    },
+    "contraindications": {
+      "type": "string",
+      "description": "Contraindicaciones"
+    },
+    "initial_recommendations": {
+      "type": "string",
+      "description": "Recomendaciones iniciales"
+    },
+    "assessment_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de valoraci\u00f3n"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional que realiza la valoraci\u00f3n"
+    }
+  },
+  "required": [
+    "patient_id",
+    "consultation_reason"
+  ]
+}

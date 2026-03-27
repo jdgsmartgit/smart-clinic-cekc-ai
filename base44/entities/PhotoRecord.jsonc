@@ -1,0 +1,51 @@
+{
+  "name": "PhotoRecord",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "treatment_plan_id": {
+      "type": "string",
+      "description": "ID del plan de tratamiento (opcional)"
+    },
+    "photo_url": {
+      "type": "string",
+      "description": "URL de la foto"
+    },
+    "photo_type": {
+      "type": "string",
+      "enum": [
+        "Antes",
+        "Durante",
+        "Despu\u00e9s"
+      ],
+      "description": "Tipo de foto"
+    },
+    "photo_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la foto"
+    },
+    "body_area": {
+      "type": "string",
+      "description": "\u00c1rea del cuerpo"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notas sobre la foto"
+    },
+    "image_consent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Autorizaci\u00f3n de uso de imagen"
+    }
+  },
+  "required": [
+    "patient_id",
+    "photo_url",
+    "photo_type",
+    "photo_date"
+  ]
+}

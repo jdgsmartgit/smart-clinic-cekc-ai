@@ -1,0 +1,67 @@
+{
+  "name": "SessionEvolution",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "treatment_plan_id": {
+      "type": "string",
+      "description": "ID del plan de tratamiento"
+    },
+    "session_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la sesi\u00f3n"
+    },
+    "session_number": {
+      "type": "number",
+      "description": "N\u00famero de sesi\u00f3n"
+    },
+    "procedure_performed": {
+      "type": "string",
+      "description": "Procedimiento realizado"
+    },
+    "equipment_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Aparatolog\u00eda utilizada"
+    },
+    "products_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Productos utilizados"
+    },
+    "patient_reaction": {
+      "type": "string",
+      "description": "Reacci\u00f3n del paciente"
+    },
+    "observed_changes": {
+      "type": "string",
+      "description": "Cambios observados"
+    },
+    "post_session_recommendations": {
+      "type": "string",
+      "description": "Recomendaciones post sesi\u00f3n"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional que realiza la sesi\u00f3n"
+    },
+    "professional_signature": {
+      "type": "boolean",
+      "default": false,
+      "description": "Firma del profesional"
+    }
+  },
+  "required": [
+    "patient_id",
+    "session_date",
+    "session_number"
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "name": "TreatmentPlan",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "treatment_name": {
+      "type": "string",
+      "description": "Nombre del tratamiento"
+    },
+    "treatment_type": {
+      "type": "string",
+      "enum": [
+        "Facial",
+        "Corporal",
+        "Sueroterapia",
+        "M\u00e9dico-est\u00e9tico",
+        "Combinado"
+      ],
+      "description": "Tipo de tratamiento"
+    },
+    "objective": {
+      "type": "string",
+      "description": "Objetivo del tratamiento"
+    },
+    "total_sessions": {
+      "type": "number",
+      "description": "N\u00famero de sesiones"
+    },
+    "frequency": {
+      "type": "string",
+      "description": "Frecuencia"
+    },
+    "equipment_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Aparatolog\u00eda utilizada"
+    },
+    "products_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Productos utilizados"
+    },
+    "home_recommendations": {
+      "type": "string",
+      "description": "Recomendaciones en casa"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de inicio"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de fin"
+    },
+    "responsible_professional": {
+      "type": "string",
+      "description": "Profesional responsable"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Completado",
+        "Pausado",
+        "Cancelado"
+      ],
+      "default": "Activo",
+      "description": "Estado del tratamiento"
+    },
+    "completed_sessions": {
+      "type": "number",
+      "default": 0,
+      "description": "Sesiones completadas"
+    }
+  },
+  "required": [
+    "patient_id",
+    "treatment_name",
+    "treatment_type"
+  ]
+}

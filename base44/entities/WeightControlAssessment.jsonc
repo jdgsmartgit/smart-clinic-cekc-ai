@@ -1,0 +1,115 @@
+{
+  "name": "WeightControlAssessment",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "assessment_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de valoraci\u00f3n"
+    },
+    "weight": {
+      "type": "number",
+      "description": "Peso en kg"
+    },
+    "height": {
+      "type": "number",
+      "description": "Talla en cm"
+    },
+    "waist": {
+      "type": "number",
+      "description": "Circunferencia cintura en cm"
+    },
+    "hip": {
+      "type": "number",
+      "description": "Circunferencia cadera en cm"
+    },
+    "body_fat_percentage": {
+      "type": "number",
+      "description": "% grasa corporal"
+    },
+    "muscle_mass_percentage": {
+      "type": "number",
+      "description": "% masa muscular"
+    },
+    "visceral_fat": {
+      "type": "number",
+      "description": "Grasa visceral (nivel)"
+    },
+    "metabolic_age": {
+      "type": "number",
+      "description": "Edad metab\u00f3lica"
+    },
+    "physical_activity": {
+      "type": "string",
+      "enum": [
+        "Sedentario",
+        "Leve",
+        "Moderado",
+        "Intenso"
+      ],
+      "description": "Nivel de actividad f\u00edsica"
+    },
+    "diet_quality": {
+      "type": "string",
+      "enum": [
+        "Deficiente",
+        "Regular",
+        "Buena",
+        "Excelente"
+      ],
+      "description": "Calidad de dieta"
+    },
+    "sleep_hours": {
+      "type": "string",
+      "enum": [
+        "Menos de 5h",
+        "5-6h",
+        "6-7h",
+        "7-8h",
+        "M\u00e1s de 8h"
+      ],
+      "description": "Horas de sue\u00f1o"
+    },
+    "stress_level": {
+      "type": "string",
+      "enum": [
+        "Bajo",
+        "Moderado",
+        "Alto",
+        "Muy alto"
+      ],
+      "description": "Nivel de estr\u00e9s"
+    },
+    "hydration": {
+      "type": "string",
+      "enum": [
+        "Menos de 1L",
+        "1-2L",
+        "2-3L",
+        "M\u00e1s de 3L"
+      ],
+      "description": "Hidrataci\u00f3n diaria"
+    },
+    "medical_conditions": {
+      "type": "string",
+      "description": "Condiciones m\u00e9dicas relevantes"
+    },
+    "target_weight": {
+      "type": "number",
+      "description": "Peso meta en kg"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional que realiza la valoraci\u00f3n"
+    }
+  },
+  "required": [
+    "patient_id",
+    "weight",
+    "height"
+  ]
+}

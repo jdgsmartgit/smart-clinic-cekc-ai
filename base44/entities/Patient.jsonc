@@ -1,0 +1,103 @@
+{
+  "name": "Patient",
+  "type": "object",
+  "properties": {
+    "first_name": {
+      "type": "string",
+      "description": "Nombres del paciente"
+    },
+    "last_name": {
+      "type": "string",
+      "description": "Apellidos del paciente"
+    },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "CC",
+        "CE",
+        "TI",
+        "PA",
+        "RC"
+      ],
+      "description": "Tipo de documento"
+    },
+    "document_number": {
+      "type": "string",
+      "description": "N\u00famero de documento"
+    },
+    "birth_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de nacimiento"
+    },
+    "sex": {
+      "type": "string",
+      "enum": [
+        "Femenino",
+        "Masculino",
+        "Otro"
+      ],
+      "description": "Sexo"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Tel\u00e9fono"
+    },
+    "whatsapp": {
+      "type": "string",
+      "description": "WhatsApp"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Correo electr\u00f3nico"
+    },
+    "address": {
+      "type": "string",
+      "description": "Direcci\u00f3n"
+    },
+    "occupation": {
+      "type": "string",
+      "description": "Ocupaci\u00f3n"
+    },
+    "marital_status": {
+      "type": "string",
+      "enum": [
+        "Soltero/a",
+        "Casado/a",
+        "Uni\u00f3n libre",
+        "Divorciado/a",
+        "Viudo/a"
+      ],
+      "description": "Estado civil"
+    },
+    "emergency_contact_name": {
+      "type": "string",
+      "description": "Nombre contacto de emergencia"
+    },
+    "emergency_contact_phone": {
+      "type": "string",
+      "description": "Tel\u00e9fono contacto de emergencia"
+    },
+    "profile_photo": {
+      "type": "string",
+      "description": "Foto de perfil del paciente"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Inactivo",
+        "Archivado"
+      ],
+      "default": "Activo",
+      "description": "Estado del paciente"
+    }
+  },
+  "required": [
+    "first_name",
+    "last_name",
+    "document_type",
+    "document_number"
+  ]
+}

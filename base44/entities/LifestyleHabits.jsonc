@@ -1,0 +1,106 @@
+{
+  "name": "LifestyleHabits",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "diet_quality": {
+      "type": "string",
+      "enum": [
+        "Excelente",
+        "Buena",
+        "Regular",
+        "Deficiente"
+      ],
+      "description": "Calidad de alimentaci\u00f3n"
+    },
+    "diet_notes": {
+      "type": "string",
+      "description": "Notas sobre alimentaci\u00f3n"
+    },
+    "daily_water_intake": {
+      "type": "string",
+      "enum": [
+        "Menos de 1L",
+        "1-2L",
+        "2-3L",
+        "M\u00e1s de 3L"
+      ],
+      "description": "Hidrataci\u00f3n diaria"
+    },
+    "physical_activity": {
+      "type": "string",
+      "enum": [
+        "Sedentario",
+        "Leve (1-2 d\u00edas/semana)",
+        "Moderado (3-4 d\u00edas/semana)",
+        "Intenso (5+ d\u00edas/semana)"
+      ],
+      "description": "Actividad f\u00edsica"
+    },
+    "activity_type": {
+      "type": "string",
+      "description": "Tipo de actividad f\u00edsica"
+    },
+    "sleep_quality": {
+      "type": "string",
+      "enum": [
+        "Excelente",
+        "Buena",
+        "Regular",
+        "Deficiente"
+      ],
+      "description": "Calidad del sue\u00f1o"
+    },
+    "sleep_hours": {
+      "type": "string",
+      "enum": [
+        "Menos de 5h",
+        "5-6h",
+        "6-7h",
+        "7-8h",
+        "M\u00e1s de 8h"
+      ],
+      "description": "Horas de sue\u00f1o"
+    },
+    "stress_level": {
+      "type": "string",
+      "enum": [
+        "Bajo",
+        "Moderado",
+        "Alto",
+        "Muy alto"
+      ],
+      "description": "Nivel de estr\u00e9s"
+    },
+    "smoking": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fuma"
+    },
+    "alcohol_consumption": {
+      "type": "string",
+      "enum": [
+        "Nunca",
+        "Ocasional",
+        "Frecuente",
+        "Diario"
+      ],
+      "description": "Consumo de alcohol"
+    },
+    "observations": {
+      "type": "string",
+      "description": "Observaciones generales"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date",
+      "description": "\u00daltima actualizaci\u00f3n"
+    }
+  },
+  "required": [
+    "patient_id"
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "name": "WeightControlTracking",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "tracking_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del seguimiento"
+    },
+    "week_number": {
+      "type": "number",
+      "description": "N\u00famero de semana"
+    },
+    "weight": {
+      "type": "number",
+      "description": "Peso en kg"
+    },
+    "body_fat_percentage": {
+      "type": "number",
+      "description": "% grasa corporal"
+    },
+    "muscle_mass_percentage": {
+      "type": "number",
+      "description": "% masa muscular"
+    },
+    "waist": {
+      "type": "number",
+      "description": "Cintura en cm"
+    },
+    "hip": {
+      "type": "number",
+      "description": "Cadera en cm"
+    },
+    "diet_compliance": {
+      "type": "string",
+      "enum": [
+        "Excelente",
+        "Bueno",
+        "Regular",
+        "Deficiente"
+      ],
+      "description": "Cumplimiento de dieta"
+    },
+    "exercise_compliance": {
+      "type": "string",
+      "enum": [
+        "Excelente",
+        "Bueno",
+        "Regular",
+        "Deficiente"
+      ],
+      "description": "Cumplimiento de ejercicio"
+    },
+    "symptoms": {
+      "type": "string",
+      "description": "S\u00edntomas reportados"
+    },
+    "motivation_level": {
+      "type": "string",
+      "enum": [
+        "Muy alta",
+        "Alta",
+        "Media",
+        "Baja"
+      ],
+      "description": "Nivel de motivaci\u00f3n"
+    },
+    "observations": {
+      "type": "string",
+      "description": "Observaciones cl\u00ednicas"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional"
+    }
+  },
+  "required": [
+    "patient_id",
+    "tracking_date",
+    "weight"
+  ]
+}

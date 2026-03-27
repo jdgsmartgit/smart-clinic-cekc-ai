@@ -1,0 +1,47 @@
+{
+  "name": "ObesityPhenotypeQuickTest",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "test_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del test"
+    },
+    "brain_hunger_score": {
+      "type": "number",
+      "description": "Puntaje cerebro hambriento (0-4)"
+    },
+    "emotional_hunger_score": {
+      "type": "number",
+      "description": "Puntaje hambre emocional (0-4)"
+    },
+    "gut_hunger_score": {
+      "type": "number",
+      "description": "Puntaje intestino hambriento (0-4)"
+    },
+    "slow_burner_score": {
+      "type": "number",
+      "description": "Puntaje quemador lento (0-4)"
+    },
+    "predominant_phenotype": {
+      "type": "string",
+      "description": "Fenotipo predominante identificado"
+    },
+    "observations": {
+      "type": "string",
+      "description": "Observaciones cl\u00ednicas"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional que aplica el test"
+    }
+  },
+  "required": [
+    "patient_id",
+    "test_date"
+  ]
+}

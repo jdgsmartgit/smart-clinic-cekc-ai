@@ -1,0 +1,57 @@
+{
+  "name": "WeightControlPlan",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "plan_type": {
+      "type": "string",
+      "enum": [
+        "P\u00e9rdida de peso",
+        "Recomposici\u00f3n corporal",
+        "Control de peso",
+        "Ganancia muscular"
+      ],
+      "description": "Tipo de plan"
+    },
+    "duration_weeks": {
+      "type": "number",
+      "description": "Duraci\u00f3n en semanas"
+    },
+    "sessions_per_week": {
+      "type": "number",
+      "description": "Sesiones por semana"
+    },
+    "treatments_included": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Tratamientos incluidos"
+    },
+    "expected_goal": {
+      "type": "string",
+      "description": "Meta esperada"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de inicio"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional responsable"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notas del plan"
+    }
+  },
+  "required": [
+    "patient_id",
+    "plan_type",
+    "start_date"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "ClinicalNote",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "note_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la nota"
+    },
+    "note_type": {
+      "type": "string",
+      "enum": [
+        "Observaci\u00f3n general",
+        "Alerta importante",
+        "Recomendaci\u00f3n",
+        "Seguimiento"
+      ],
+      "description": "Tipo de nota"
+    },
+    "content": {
+      "type": "string",
+      "description": "Contenido de la nota"
+    },
+    "is_alert": {
+      "type": "boolean",
+      "default": false,
+      "description": "Es alerta importante"
+    },
+    "professional_name": {
+      "type": "string",
+      "description": "Profesional que escribe la nota"
+    }
+  },
+  "required": [
+    "patient_id",
+    "note_date",
+    "content"
+  ]
+}
