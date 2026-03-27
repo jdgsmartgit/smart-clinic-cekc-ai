@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Save, Loader2, Scale, Target } from "lucide-react";
+import { Save, Loader2, Scale, Target, Info, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -21,7 +21,31 @@ const EMPTY_FORM = {
   assessment_date: format(new Date(), "yyyy-MM-dd"),
 };
 
-export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle }) {
+const IMC_CATEGORIES = [
+  { max: 18.5, label: "Bajo peso", color: "bg-blue-100 text-blue-700" },
+  { max: 25, label: "Normal", color: "bg-green-100 text-green-700" },
+  { max: 30, label: "Sobrepeso", color: "bg-yellow-100 text-yellow-700" },
+  { max: 35, label: "Obesidad grado I", color: "bg-orange-100 text-orange-700" },
+  { max: 40, label: "Obesidad grado II", color: "bg-red-100 text-red-700" },
+  { max: Infinity, label: "Obesidad grado III", color: "bg-red-200 text-red-800" },
+];
+
+const getIMCCategory = (imc) => IMC_CATEGORIES.find(c => parseFloat(imc) < c.max) || null;
+
+const getICCCategory = (icc, sex) => {
+  const val = parseFloat(icc);
+  if (sex === "Femenino") {
+    if (val < 0.80) return { label: "Bajo riesgo", color: "bg-green-100 text-green-700" };
+    if (val <= 0.85) return { label: "Riesgo moderado", color: "bg-yellow-100 text-yellow-700" };
+    return { label: "Alto riesgo", color: "bg-red-100 text-red-700" };
+  } else {
+    if (val < 0.95) return { label: "Bajo riesgo", color: "bg-green-100 text-green-700" };
+    if (val <= 1.0) return { label: "Riesgo moderado", color: "bg-yellow-100 text-yellow-700" };
+    return { label: "Alto riesgo", color: "bg-red-100 text-red-700" };
+  }
+};
+
+export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle, latestMeasurement, patient }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -29,13 +53,17 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
     if (assessment) {
       setForm({ ...EMPTY_FORM, ...assessment });
     } else {
-      // Autocarga desde valoración inicial y hábitos
       const preload = { ...EMPTY_FORM, professional_name: professionalName || "" };
-      if (initialAssessment) {
-        // No hay peso/talla en InitialAssessment, pero se pueden traer datos si existen
+      // Autocarga desde última medición corporal
+      if (latestMeasurement) {
+        if (latestMeasurement.weight) preload.weight = String(latestMeasurement.weight);
+        if (latestMeasurement.height) preload.height = String(latestMeasurement.height);
+        if (latestMeasurement.abdomen_mid) preload.waist = String(latestMeasurement.abdomen_mid);
+        if (latestMeasurement.hip) preload.hip = String(latestMeasurement.hip);
+        if (latestMeasurement.body_fat_percentage) preload.body_fat_percentage = String(latestMeasurement.body_fat_percentage);
+        if (latestMeasurement.muscle_mass_percentage) preload.muscle_mass_percentage = String(latestMeasurement.muscle_mass_percentage);
       }
       if (lifestyle) {
-        // Mapear hábitos al formato de esta sección
         const actMap = { "Sedentario": "Sedentario", "Leve (1-2 días/semana)": "Leve", "Moderado (3-4 días/semana)": "Moderado", "Intenso (5+ días/semana)": "Intenso" };
         const dietMap = { "Excelente": "Excelente", "Buena": "Buena", "Regular": "Regular", "Deficiente": "Deficiente" };
         if (lifestyle.physical_activity) preload.physical_activity = actMap[lifestyle.physical_activity] || "";
@@ -46,7 +74,7 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
       }
       setForm(preload);
     }
-  }, [assessment, professionalName, initialAssessment, lifestyle]);
+  }, [assessment, professionalName, initialAssessment, lifestyle, latestMeasurement]);
 
   const imc = form.weight && form.height
     ? (parseFloat(form.weight) / Math.pow(parseFloat(form.height) / 100, 2)).toFixed(1)
@@ -55,6 +83,9 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
   const icc = form.waist && form.hip
     ? (parseFloat(form.waist) / parseFloat(form.hip)).toFixed(2)
     : null;
+
+  const imcCat = imc ? getIMCCategory(imc) : null;
+  const iccCat = icc ? getICCCategory(icc, patient?.sex || "Femenino") : null;
 
   const mutation = useMutation({
     mutationFn: (data) => {
@@ -83,8 +114,28 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
+  // Datos adicionales desde medición corporal
+  const m = latestMeasurement;
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Banner de medición cargada */}
+      {!assessment && m && (
+        <div className="flex items-start gap-3 bg-teal-50 border border-teal-200 rounded-xl p-4 text-sm text-teal-800">
+          <Info className="w-4 h-4 mt-0.5 shrink-0 text-teal-600" />
+          <div>
+            <p className="font-medium">Datos precargados desde Mediciones Corporales</p>
+            <p className="text-teal-700 text-xs mt-0.5">Fecha de medición: {m.measurement_date}</p>
+          </div>
+        </div>
+      )}
+      {!assessment && !m && (
+        <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <p>No existen mediciones corporales registradas para este paciente. Complete primero la sección de Mediciones Corporales o ingrese los datos manualmente.</p>
+        </div>
+      )}
+
       {/* Medidas principales */}
       <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
         <h4 className="font-semibold text-slate-700 mb-4 flex items-center gap-2">
@@ -115,6 +166,17 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
           ))}
         </div>
 
+        {/* Datos adicionales de medición corporal */}
+        {m && (
+          <div className="mt-4 grid grid-cols-3 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <p className="col-span-3 text-xs font-semibold text-slate-500 uppercase mb-1">Perímetros (desde mediciones corporales)</p>
+            {m.abdomen_high && <div className="text-center"><p className="text-xs text-slate-500">Abd. Alto</p><p className="font-bold text-slate-700">{m.abdomen_high} cm</p></div>}
+            {m.abdomen_mid && <div className="text-center"><p className="text-xs text-slate-500">Abd. Medio</p><p className="font-bold text-slate-700">{m.abdomen_mid} cm</p></div>}
+            {m.abdomen_low && <div className="text-center"><p className="text-xs text-slate-500">Abd. Bajo</p><p className="font-bold text-slate-700">{m.abdomen_low} cm</p></div>}
+            {m.water_percentage && <div className="text-center"><p className="text-xs text-slate-500">% Agua</p><p className="font-bold text-slate-700">{m.water_percentage}%</p></div>}
+          </div>
+        )}
+
         {/* Cálculos automáticos */}
         {(imc || icc) && (
           <div className="mt-4 flex flex-wrap gap-3">
@@ -122,12 +184,14 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
               <div className="bg-teal-50 rounded-xl px-4 py-2 text-center">
                 <p className="text-xs text-teal-600 font-medium">IMC calculado</p>
                 <p className="text-xl font-bold text-teal-700">{imc}</p>
+                {imcCat && <span className={`text-xs px-2 py-0.5 rounded-full ${imcCat.color}`}>{imcCat.label}</span>}
               </div>
             )}
             {icc && (
               <div className="bg-rose-50 rounded-xl px-4 py-2 text-center">
                 <p className="text-xs text-rose-600 font-medium">ICC calculado</p>
                 <p className="text-xl font-bold text-rose-700">{icc}</p>
+                {iccCat && <span className={`text-xs px-2 py-0.5 rounded-full ${iccCat.color}`}>{iccCat.label}</span>}
               </div>
             )}
             {form.weight && form.target_weight && (

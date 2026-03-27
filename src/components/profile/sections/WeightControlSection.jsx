@@ -24,6 +24,12 @@ const TABS = [
 export default function WeightControlSection({ patientId, professionalName, patient, initialAssessment, lifestyle }) {
   const [activeTab, setActiveTab] = useState("assessment");
 
+  const { data: latestMeasurement } = useQuery({
+    queryKey: ["measurements", patientId],
+    queryFn: () => base44.entities.BodyMeasurement.filter({ patient_id: patientId }, "-measurement_date", 1).then(res => res[0] || null),
+    enabled: !!patientId,
+  });
+
   const { data: assessment, refetch: refetchAssessment } = useQuery({
     queryKey: ["weightAssessment", patientId],
     queryFn: () => base44.entities.WeightControlAssessment.filter({ patient_id: patientId }).then(res => res[0]),
@@ -94,6 +100,8 @@ export default function WeightControlSection({ patientId, professionalName, pati
                   professionalName={professionalName}
                   initialAssessment={initialAssessment}
                   lifestyle={lifestyle}
+                  latestMeasurement={latestMeasurement}
+                  patient={patient}
                 />
               )}
               {activeTab === "diagnosis" && (
