@@ -14,22 +14,22 @@ import ActiveTreatments from "../components/dashboard/ActiveTreatments";
 export default function Dashboard() {
   const { data: patients = [], isLoading: loadingPatients } = useQuery({
     queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 100)
+    queryFn: () => base44.entities.Patient.list("-created_date", 100),
   });
 
   const { data: treatments = [], isLoading: loadingTreatments } = useQuery({
     queryKey: ["treatments"],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ status: "Activo" }, "-created_date", 50)
+    queryFn: () => base44.entities.TreatmentPlan.filter({ status: "Activo" }, "-created_date", 50),
   });
 
   const { data: sessions = [] } = useQuery({
     queryKey: ["sessions"],
-    queryFn: () => base44.entities.SessionEvolution.list("-session_date", 100)
+    queryFn: () => base44.entities.SessionEvolution.list("-session_date", 100),
   });
 
-  const activePatients = patients.filter((p) => p.status !== "Inactivo").length;
+  const activePatients = patients.filter(p => p.status !== "Inactivo").length;
   const activeTreatments = treatments.length;
-  const thisMonthSessions = sessions.filter((s) => {
+  const thisMonthSessions = sessions.filter(s => {
     if (!s.session_date) return false;
     const sessionDate = new Date(s.session_date);
     const now = new Date();
@@ -44,16 +44,16 @@ export default function Dashboard() {
           <Skeleton className="h-10 w-36" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) =>
-          <Skeleton key={i} className="h-32 rounded-2xl" />
-          )}
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-2xl" />
+          ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Skeleton className="h-96 rounded-2xl" />
           <Skeleton className="h-96 rounded-2xl" />
         </div>
-      </div>);
-
+      </div>
+    );
   }
 
   return (
@@ -62,8 +62,8 @@ export default function Dashboard() {
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      >
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-slate-800">
             Bienvenido a KC Estética
@@ -88,27 +88,27 @@ export default function Dashboard() {
           subtitle={`${activePatients} activos`}
           icon={Users}
           gradient="bg-gradient-to-br from-blue-400 to-blue-600"
-          delay={0} />
-        
+          delay={0}
+        />
         <StatsCard
           title="Tratamientos Activos"
           value={activeTreatments}
           subtitle="En curso"
           icon={Sparkles}
           gradient="bg-gradient-to-br from-purple-400 to-purple-600"
-          delay={0.1} />
-        
+          delay={0.1}
+        />
         <StatsCard
           title="Sesiones del Mes"
           value={thisMonthSessions}
           subtitle="Realizadas"
           icon={CalendarCheck}
           gradient="bg-gradient-to-br from-teal-400 to-teal-600"
-          delay={0.2} />
-        
+          delay={0.2}
+        />
         <StatsCard
           title="Nuevos este mes"
-          value={patients.filter((p) => {
+          value={patients.filter(p => {
             if (!p.created_date) return false;
             const created = new Date(p.created_date);
             const now = new Date();
@@ -117,8 +117,8 @@ export default function Dashboard() {
           subtitle="Pacientes"
           icon={TrendingUp}
           gradient="bg-gradient-to-br from-rose-400 to-rose-600"
-          delay={0.3} />
-        
+          delay={0.3}
+        />
       </div>
 
       {/* Content Grid */}
@@ -128,29 +128,29 @@ export default function Dashboard() {
       </div>
 
       {/* Quick Actions */}
-      
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      
-    </div>);
-
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.4 }}
+        className="bg-gradient-to-r from-slate-800 to-slate-900 rounded-2xl p-6 text-white"
+      >
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h3 className="text-xl font-semibold mb-1">¿Necesitas ayuda?</h3>
+            <p className="text-slate-300 text-sm">
+              Accede rápidamente a las funciones más utilizadas
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link to={createPageUrl("Patients")}>
+              <Button variant="secondary" className="rounded-xl">
+                Ver Pacientes
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
 }
