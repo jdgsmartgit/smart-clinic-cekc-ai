@@ -1,25 +1,21 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { FileText, Download, Printer, Mail, Eye, Loader2, CheckCircle, ImageIcon } from "lucide-react";
+import { es } from "date-fns/locale";
+import { FileText, Download, Printer, Mail, Eye, Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { base44 } from "@/api/base44Client";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
-// ─── Config centro (editable) ─────────────────────────────────────────────────
-const CENTRO_DEFAULT = {
+const CENTRO = {
   nombre: "KC Estética Integral",
   direccion: "Dirección del Centro",
-  telefono: "+57 000 000 0000",
-  email: "contacto@kcestética.com",
-  logo: "",
+  telefono: "Tel: +57 000 000 0000",
 };
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 function calcIMC(w, h) {
   if (!w || !h) return null;
   return parseFloat((w / Math.pow(h / 100, 2)).toFixed(1));
@@ -32,52 +28,38 @@ function fmtDate(d) {
   if (!d) return "—";
   try { return format(new Date(d), "dd/MM/yyyy"); } catch { return d; }
 }
-function val(v, unit = "") { return v != null ? `${v}${unit}` : "—"; }
+function val(v, unit = "") {
+  return v != null ? `${v}${unit}` : "—";
+}
 
-// ─── Encabezado corporativo (renderizado en HTML para preview y captura) ──────
-function CorporateHeader({ centro }) {
+// ─── Cabecera del documento ───────────────────────────────────────────────────
+function DocHeader({ patient, tipo, generated }) {
   return (
-    <div id="pdf-header" style={{
-      display: "flex", alignItems: "center", justifyContent: "space-between",
-      padding: "14px 24px", background: "white", width: "100%", boxSizing: "border-box"
-    }}>
-      {/* Logo izquierda */}
-      <div style={{ display: "flex", alignItems: "center", minWidth: 100 }}>
-        {centro.logo ? (
-          <img
-            src={centro.logo}
-            alt="Logo"
-            style={{ maxHeight: 60, maxWidth: 160, objectFit: "contain" }}
-            crossOrigin="anonymous"
-          />
-        ) : (
-          <div style={{
-            width: 60, height: 60, borderRadius: 12,
-            background: "linear-gradient(135deg, #99f6e4, #f9a8d4)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 22, fontWeight: 800, color: "white"
-          }}>
-            KC
+    <div style={{ borderBottom: "2px solid #0d9488", paddingBottom: 12, marginBottom: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "#0d9488" }}>{CENTRO.nombre}</div>
+          <div style={{ fontSize: 11, color: "#64748b" }}>{CENTRO.direccion}</div>
+          <div style={{ fontSize: 11, color: "#64748b" }}>{CENTRO.telefono}</div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: "#1e293b" }}>
+            Historia Clínica — {tipo === "COMPLETA" ? "Historial Completo" : "Resumen"}
           </div>
-        )}
+          <div style={{ fontSize: 11, color: "#64748b" }}>Generado: {fmtDate(generated)}</div>
+        </div>
       </div>
-      {/* Info derecha */}
-      <div style={{ textAlign: "right" }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: "#0d9488" }}>{centro.nombre}</div>
-        <div style={{ fontSize: 11, color: "#475569", marginTop: 2 }}>{centro.direccion}</div>
-        <div style={{ fontSize: 11, color: "#475569" }}>{centro.telefono}</div>
-        <div style={{ fontSize: 11, color: "#0d9488" }}>{centro.email}</div>
+      <div style={{ marginTop: 14, padding: "10px 14px", background: "#f0fdfa", borderRadius: 8, display: "flex", gap: 40 }}>
+        <div><span style={{ fontSize: 11, color: "#64748b" }}>Paciente: </span><strong style={{ fontSize: 13 }}>{patient?.first_name} {patient?.last_name}</strong></div>
+        <div><span style={{ fontSize: 11, color: "#64748b" }}>Documento: </span><span style={{ fontSize: 12 }}>{patient?.document_type} {patient?.document_number}</span></div>
+        <div><span style={{ fontSize: 11, color: "#64748b" }}>Sexo: </span><span style={{ fontSize: 12 }}>{patient?.sex || "—"}</span></div>
+        {patient?.email && <div><span style={{ fontSize: 11, color: "#64748b" }}>Email: </span><span style={{ fontSize: 12 }}>{patient.email}</span></div>}
       </div>
     </div>
   );
 }
 
-// Línea separadora
-function HeaderSeparator() {
-  return <div style={{ height: 2, background: "linear-gradient(to right, #0d9488, #f9a8d4)", margin: "0 0 16px 0" }} />;
-}
-
-// ─── Subcomponentes de contenido ──────────────────────────────────────────────
+// ─── Tabla simple ─────────────────────────────────────────────────────────────
 function Table({ rows }) {
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, marginBottom: 8 }}>
@@ -93,6 +75,7 @@ function Table({ rows }) {
   );
 }
 
+// ─── Sección con título ───────────────────────────────────────────────────────
 function Section({ title, color = "#0d9488", children }) {
   return (
     <div style={{ marginBottom: 18 }}>
@@ -104,27 +87,7 @@ function Section({ title, color = "#0d9488", children }) {
   );
 }
 
-// ─── Info del paciente ────────────────────────────────────────────────────────
-function PatientInfo({ patient, tipo, generated }) {
-  return (
-    <div style={{ marginBottom: 18 }}>
-      <div style={{ fontSize: 14, fontWeight: 700, color: "#1e293b", marginBottom: 8 }}>
-        Historia Clínica — {tipo === "COMPLETA" ? "Historial Completo" : "Resumen"}
-        <span style={{ fontSize: 11, fontWeight: 400, color: "#94a3b8", marginLeft: 12 }}>
-          Generado: {fmtDate(generated)}
-        </span>
-      </div>
-      <div style={{ padding: "10px 14px", background: "#f0fdfa", borderRadius: 8, display: "flex", flexWrap: "wrap", gap: 24 }}>
-        <div><span style={{ fontSize: 11, color: "#64748b" }}>Paciente: </span><strong style={{ fontSize: 13 }}>{patient?.first_name} {patient?.last_name}</strong></div>
-        <div><span style={{ fontSize: 11, color: "#64748b" }}>Doc: </span><span style={{ fontSize: 12 }}>{patient?.document_type} {patient?.document_number}</span></div>
-        <div><span style={{ fontSize: 11, color: "#64748b" }}>Sexo: </span><span style={{ fontSize: 12 }}>{patient?.sex || "—"}</span></div>
-        {patient?.email && <div><span style={{ fontSize: 11, color: "#64748b" }}>Email: </span><span style={{ fontSize: 12 }}>{patient.email}</span></div>}
-      </div>
-    </div>
-  );
-}
-
-// ─── Contenidos ───────────────────────────────────────────────────────────────
+// ─── Vista COMPLETA ───────────────────────────────────────────────────────────
 function VistaCompleta({ measurements, sessions }) {
   const sorted = [...measurements].sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
   return (
@@ -135,7 +98,7 @@ function VistaCompleta({ measurements, sessions }) {
           const imc = calcIMC(m.weight, m.height);
           const icc = calcICC(m.abdomen_mid, m.hip);
           return (
-            <div key={m.id} style={{ marginBottom: 14, padding: 10, border: "1px solid #e2e8f0", borderRadius: 8 }}>
+            <div key={m.id} style={{ marginBottom: 14, padding: 10, border: "1px solid #e2e8f0", borderRadius: 8, pageBreakInside: "avoid" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#0d9488", marginBottom: 6 }}>
                 Registro #{i + 1} — {fmtDate(m.measurement_date)}
               </div>
@@ -143,21 +106,31 @@ function VistaCompleta({ measurements, sessions }) {
                 <div>
                   <div style={{ fontSize: 10, fontWeight: 600, color: "#64748b", marginBottom: 4 }}>MEDICIONES</div>
                   <Table rows={[
-                    ["Peso", val(m.weight, " kg")], ["Talla", val(m.height, " cm")],
-                    ["IMC", imc ? `${imc}` : "—"], ["Cuello", val(m.neck, " cm")],
-                    ["Busto", val(m.busto, " cm")], ["Brazo Derecho", val(m.arm_right, " cm")],
-                    ["Brazo Izquierdo", val(m.arm_left, " cm")], ["Muñeca", val(m.perimetro_muneca, " cm")],
-                    ["Abdomen Alto", val(m.abdomen_high, " cm")], ["Abdomen Medio", val(m.abdomen_mid, " cm")],
-                    ["Abdomen Bajo", val(m.abdomen_low, " cm")], ["Cadera", val(m.hip, " cm")],
-                    ["Muslo Derecho", val(m.thigh_right, " cm")], ["Muslo Izquierdo", val(m.thigh_left, " cm")],
+                    ["Peso", val(m.weight, " kg")],
+                    ["Talla", val(m.height, " cm")],
+                    ["IMC", imc ? `${imc}` : "—"],
+                    ["Cuello", val(m.neck, " cm")],
+                    ["Busto", val(m.busto, " cm")],
+                    ["Brazo Derecho", val(m.arm_right, " cm")],
+                    ["Brazo Izquierdo", val(m.arm_left, " cm")],
+                    ["Muñeca", val(m.perimetro_muneca, " cm")],
+                    ["Abdomen Alto", val(m.abdomen_high, " cm")],
+                    ["Abdomen Medio", val(m.abdomen_mid, " cm")],
+                    ["Abdomen Bajo", val(m.abdomen_low, " cm")],
+                    ["Cadera", val(m.hip, " cm")],
+                    ["Muslo Derecho", val(m.thigh_right, " cm")],
+                    ["Muslo Izquierdo", val(m.thigh_left, " cm")],
                   ]} />
                 </div>
                 <div>
                   <div style={{ fontSize: 10, fontWeight: 600, color: "#64748b", marginBottom: 4 }}>INDICADORES</div>
                   <Table rows={[
-                    ["% Grasa", val(m.body_fat_percentage, "%")], ["Clasif. Grasa", m.clasificacion_grasa || "—"],
-                    ["% Músculo", val(m.muscle_mass_percentage, "%")], ["Clasif. Músculo", m.clasificacion_musculo || "—"],
-                    ["% Agua", val(m.water_percentage, "%")], ["Clasif. Agua", m.clasificacion_agua || "—"],
+                    ["% Grasa", val(m.body_fat_percentage, "%")],
+                    ["Clasif. Grasa", m.clasificacion_grasa || "—"],
+                    ["% Músculo", val(m.muscle_mass_percentage, "%")],
+                    ["Clasif. Músculo", m.clasificacion_musculo || "—"],
+                    ["% Agua", val(m.water_percentage, "%")],
+                    ["Clasif. Agua", m.clasificacion_agua || "—"],
                     ["Índice Cintura-Cadera", icc ? `${icc}` : "—"],
                   ]} />
                   {m.observations && (
@@ -171,31 +144,36 @@ function VistaCompleta({ measurements, sessions }) {
           );
         })}
       </Section>
+
       {sessions.length > 0 && (
         <Section title="Historial de Sesiones" color="#7c3aed">
-          {[...sessions].sort((a, b) => new Date(a.session_date) - new Date(b.session_date)).map((s) => (
-            <div key={s.id} style={{ marginBottom: 10, padding: 8, background: "#faf5ff", borderRadius: 6 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#7c3aed" }}>
-                Sesión #{s.session_number} — {fmtDate(s.session_date)}
+          {[...sessions]
+            .sort((a, b) => new Date(a.session_date) - new Date(b.session_date))
+            .map((s, i) => (
+              <div key={s.id} style={{ marginBottom: 10, padding: 8, background: "#faf5ff", borderRadius: 6, pageBreakInside: "avoid" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#7c3aed" }}>
+                  Sesión #{s.session_number} — {fmtDate(s.session_date)}
+                </div>
+                <Table rows={[
+                  ["Procedimiento", s.procedure_performed || "—"],
+                  ["Observaciones clínicas", s.observed_changes || "—"],
+                  ["Recomendaciones post", s.post_session_recommendations || "—"],
+                  ["Profesional", s.professional_name || "—"],
+                ]} />
               </div>
-              <Table rows={[
-                ["Procedimiento", s.procedure_performed || "—"],
-                ["Cambios observados", s.observed_changes || "—"],
-                ["Recomendaciones post", s.post_session_recommendations || "—"],
-                ["Profesional", s.professional_name || "—"],
-              ]} />
-            </div>
-          ))}
+            ))}
         </Section>
       )}
     </div>
   );
 }
 
+// ─── Vista RESUMEN ────────────────────────────────────────────────────────────
 function VistaResumen({ measurements }) {
   const sorted = [...measurements].sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
   const ini = sorted[0];
   const cur = sorted[sorted.length - 1];
+
   const VARS = [
     { label: "Peso (kg)", key: "weight" },
     { label: "IMC", calc: m => calcIMC(m.weight, m.height) },
@@ -205,55 +183,56 @@ function VistaResumen({ measurements }) {
     { label: "Abdomen Medio (cm)", key: "abdomen_mid" },
     { label: "Cadera (cm)", key: "hip" },
   ];
+
   const get = (m, v) => m ? (v.calc ? v.calc(m) : m[v.key]) : null;
+
   return (
-    <Section title="Comparativa Inicial vs Actual">
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-        <thead>
-          <tr style={{ background: "#0d9488", color: "white" }}>
-            <th style={{ padding: "6px 10px", textAlign: "left" }}>Variable</th>
-            <th style={{ padding: "6px 10px", textAlign: "right" }}>Inicial ({fmtDate(ini?.measurement_date)})</th>
-            <th style={{ padding: "6px 10px", textAlign: "right" }}>Actual ({fmtDate(cur?.measurement_date)})</th>
-            <th style={{ padding: "6px 10px", textAlign: "right" }}>Cambio</th>
-          </tr>
-        </thead>
-        <tbody>
-          {VARS.map((v, i) => {
-            const iniVal = get(ini, v);
-            const curVal = get(cur, v);
-            const diff = iniVal != null && curVal != null ? parseFloat((curVal - iniVal).toFixed(2)) : null;
-            return (
-              <tr key={i} style={{ background: i % 2 === 0 ? "#f0fdfa" : "white" }}>
-                <td style={{ padding: "5px 10px", fontWeight: 500 }}>{v.label}</td>
-                <td style={{ padding: "5px 10px", textAlign: "right" }}>{iniVal ?? "—"}</td>
-                <td style={{ padding: "5px 10px", textAlign: "right", fontWeight: 600 }}>{curVal ?? "—"}</td>
-                <td style={{ padding: "5px 10px", textAlign: "right", fontWeight: 700, color: diff === null ? "#94a3b8" : diff < 0 ? "#16a34a" : diff > 0 ? "#dc2626" : "#64748b" }}>
-                  {diff !== null ? (diff > 0 ? `+${diff}` : `${diff}`) : "—"}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </Section>
+    <div>
+      <Section title="Comparativa Inicial vs Actual">
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+          <thead>
+            <tr style={{ background: "#0d9488", color: "white" }}>
+              <th style={{ padding: "6px 10px", textAlign: "left" }}>Variable</th>
+              <th style={{ padding: "6px 10px", textAlign: "right" }}>Inicial ({fmtDate(ini?.measurement_date)})</th>
+              <th style={{ padding: "6px 10px", textAlign: "right" }}>Actual ({fmtDate(cur?.measurement_date)})</th>
+              <th style={{ padding: "6px 10px", textAlign: "right" }}>Cambio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {VARS.map((v, i) => {
+              const iniVal = get(ini, v);
+              const curVal = get(cur, v);
+              const diff = iniVal != null && curVal != null ? parseFloat((curVal - iniVal).toFixed(2)) : null;
+              return (
+                <tr key={i} style={{ background: i % 2 === 0 ? "#f0fdfa" : "white" }}>
+                  <td style={{ padding: "5px 10px", fontWeight: 500 }}>{v.label}</td>
+                  <td style={{ padding: "5px 10px", textAlign: "right" }}>{iniVal ?? "—"}</td>
+                  <td style={{ padding: "5px 10px", textAlign: "right", fontWeight: 600 }}>{curVal ?? "—"}</td>
+                  <td style={{ padding: "5px 10px", textAlign: "right", fontWeight: 700, color: diff === null ? "#94a3b8" : diff < 0 ? "#16a34a" : diff > 0 ? "#dc2626" : "#64748b" }}>
+                    {diff !== null ? (diff > 0 ? `+${diff}` : `${diff}`) : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Section>
+    </div>
   );
 }
 
-// ─── Documento para preview ───────────────────────────────────────────────────
-function Documento({ tipo, patient, measurements, sessions, centro }) {
+// ─── Documento completo ───────────────────────────────────────────────────────
+function Documento({ tipo, patient, measurements, sessions }) {
+  const generated = new Date().toISOString().split("T")[0];
   return (
-    <div style={{ fontFamily: "Arial, sans-serif", background: "white", width: 794, color: "#1e293b", boxSizing: "border-box" }}>
-      <CorporateHeader centro={centro} />
-      <HeaderSeparator />
-      <div style={{ padding: "0 24px 24px" }}>
-        <PatientInfo patient={patient} tipo={tipo} generated={new Date().toISOString().split("T")[0]} />
-        {tipo === "COMPLETA"
-          ? <VistaCompleta measurements={measurements} sessions={sessions} />
-          : <VistaResumen measurements={measurements} />
-        }
-        <div style={{ marginTop: 32, borderTop: "1px solid #e2e8f0", paddingTop: 8, fontSize: 10, color: "#94a3b8", textAlign: "center" }}>
-          {centro.nombre} — {centro.direccion} — {centro.telefono} — {centro.email}
-        </div>
+    <div id="pdf-content" style={{ fontFamily: "Arial, sans-serif", padding: 32, background: "white", width: 794, minHeight: 1123, color: "#1e293b", boxSizing: "border-box" }}>
+      <DocHeader patient={patient} tipo={tipo} generated={generated} />
+      {tipo === "COMPLETA"
+        ? <VistaCompleta measurements={measurements} sessions={sessions} />
+        : <VistaResumen measurements={measurements} />
+      }
+      <div style={{ marginTop: 40, borderTop: "1px solid #e2e8f0", paddingTop: 10, fontSize: 10, color: "#94a3b8", textAlign: "center" }}>
+        {CENTRO.nombre} — {CENTRO.direccion} — {CENTRO.telefono}
       </div>
     </div>
   );
@@ -265,63 +244,29 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
   const [preview, setPreview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
-  const [centro, setCentro] = useState(CENTRO_DEFAULT);
-  const [showCentroConfig, setShowCentroConfig] = useState(false);
+  const contentRef = useRef();
 
   const filename = `Historia_Clinica_${patient?.first_name}_${patient?.last_name}.pdf`.replace(/\s+/g, "_");
 
-  const getPDF = async () => {
-    // 1) Capturar cabecera
-    const headerEl = document.getElementById("export-header-capture");
-    const headerCanvas = await html2canvas(headerEl, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
-
-    // 2) Capturar cuerpo
-    const bodyEl = document.getElementById("export-body-capture");
-    const bodyCanvas = await html2canvas(bodyEl, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
-
+  const getPDFBlob = async () => {
+    const el = document.getElementById("pdf-content");
+    const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+    const imgData = canvas.toDataURL("image/png");
     const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: "letter" });
     const pdfW = pdf.internal.pageSize.getWidth();
     const pdfH = pdf.internal.pageSize.getHeight();
-
-    // Dimensiones cabecera en PDF
-    const headerRatio = pdfW / headerCanvas.width;
-    const headerH = headerCanvas.height * headerRatio;
-    const separatorH = 3;
-    const contentOffsetY = headerH + separatorH + 8;
-
-    // Dimensiones cuerpo
-    const bodyRatio = pdfW / bodyCanvas.width;
-    const bodyTotalH = bodyCanvas.height * bodyRatio;
-    const usableH = pdfH - contentOffsetY - 20; // 20 for footer
-
-    const headerImgData = headerCanvas.toDataURL("image/png");
-    const bodyImgData = bodyCanvas.toDataURL("image/png");
-
-    let bodyY = 0;
+    const ratio = pdfW / canvas.width;
+    let y = 0;
+    const imgHeight = canvas.height * ratio;
     let page = 0;
-    const totalPages = Math.ceil(bodyTotalH / usableH);
-
-    while (bodyY < bodyTotalH) {
+    while (y < imgHeight) {
       if (page > 0) pdf.addPage();
-
-      // Cabecera en cada página
-      pdf.addImage(headerImgData, "PNG", 0, 0, pdfW, headerH);
-
-      // Línea separadora
-      pdf.setDrawColor(13, 148, 136);
-      pdf.setLineWidth(1.5);
-      pdf.line(0, headerH + separatorH, pdfW, headerH + separatorH);
-
-      // Porción del cuerpo para esta página
-      pdf.addImage(bodyImgData, "PNG", 0, contentOffsetY - bodyY, pdfW, bodyTotalH);
-
-      // Footer: página
-      pdf.setFontSize(8);
-      pdf.setTextColor(180);
-      pdf.text(`Página ${page + 1} de ${totalPages}`, pdfW / 2, pdfH - 8, { align: "center" });
-      pdf.setTextColor(0);
-
-      bodyY += usableH;
+      pdf.addImage(imgData, "PNG", 0, -y, pdfW, imgHeight);
+      // Page number
+      pdf.setFontSize(9);
+      pdf.setTextColor(150);
+      pdf.text(`Pág. ${page + 1}`, pdfW - 30, pdfH - 10);
+      y += pdfH;
       page++;
     }
     return pdf;
@@ -329,39 +274,34 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
 
   const handleDownload = async () => {
     setLoading(true);
-    const pdf = await getPDF();
+    const pdf = await getPDFBlob();
     pdf.save(filename);
     setLoading(false);
   };
 
   const handlePrint = () => {
-    const header = document.getElementById("export-header-capture").outerHTML;
-    const body = document.getElementById("export-body-capture").outerHTML;
+    const el = document.getElementById("pdf-content");
     const w = window.open("", "_blank");
-    w.document.write(`<html><head><title>Historia Clínica</title>
-      <style>body{margin:0;padding:16px;font-family:Arial,sans-serif;}
-      @media print { @page { size: letter portrait; margin: 0; } }
-      </style></head><body>
-      ${header}
-      <hr style="border:none;border-top:2px solid #0d9488;margin:0 0 12px"/>
-      ${body}
-      </body></html>`);
+    w.document.write(`<html><head><title>Historia Clínica</title><style>body{margin:0;padding:0;}</style></head><body>`);
+    w.document.write(el.outerHTML);
+    w.document.write("</body></html>");
     w.document.close();
-    setTimeout(() => { w.focus(); w.print(); }, 600);
+    w.focus();
+    setTimeout(() => { w.print(); }, 500);
   };
 
   const handleEmail = async () => {
     if (!patient?.email) return alert("El paciente no tiene email registrado.");
     setLoading(true);
     try {
-      const pdf = await getPDF();
+      const pdf = await getPDFBlob();
       const blob = pdf.output("blob");
       const file = new File([blob], filename, { type: "application/pdf" });
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       await base44.integrations.Core.SendEmail({
         to: patient.email,
         subject: `Historia Clínica ${patient.first_name} ${patient.last_name}`,
-        body: `Estimado/a ${patient.first_name},\n\nAdjunto encontrará su historia clínica generada desde ${centro.nombre}.\n\nDescargue su documento aquí: ${file_url}\n\nSaludos,\n${centro.nombre}\n${centro.telefono} | ${centro.email}`,
+        body: `Estimado/a ${patient.first_name},\n\nAdjunto encontrará su historia clínica generada desde ${CENTRO.nombre}.\n\nDescargue su documento aquí: ${file_url}\n\nSaludos,\n${CENTRO.nombre}`,
       });
       setEmailSent(true);
       setTimeout(() => setEmailSent(false), 3000);
@@ -372,7 +312,6 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-
       {/* Configuración */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <div className="flex items-center gap-3 mb-6">
@@ -381,56 +320,32 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
           </div>
           <div>
             <h2 className="text-lg font-semibold text-slate-800">Exportar PDF</h2>
-            <p className="text-sm text-slate-500">Paciente: <strong>{patient?.first_name} {patient?.last_name}</strong></p>
+            <p className="text-sm text-slate-500">Genera el documento clínico del paciente</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <Label className="mb-2 block">Tipo de documento</Label>
-            <Select value={tipo} onValueChange={setTipo}>
-              <SelectTrigger className="rounded-xl">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="RESUMEN">Resumen (inicial vs actual)</SelectItem>
-                <SelectItem value="COMPLETA">Historial Completo</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label className="mb-2 block">URL del logo del centro (opcional)</Label>
-            <Input
-              value={centro.logo}
-              onChange={e => setCentro(p => ({ ...p, logo: e.target.value }))}
-              placeholder="https://... (URL pública de la imagen)"
-              className="rounded-xl"
-            />
-          </div>
+        <div className="max-w-xs">
+          <Label className="mb-2 block">Tipo de documento</Label>
+          <Select value={tipo} onValueChange={setTipo}>
+            <SelectTrigger className="rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="RESUMEN">Resumen (inicial vs actual)</SelectItem>
+              <SelectItem value="COMPLETA">Historial Completo</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-slate-400 mt-2">
+            {tipo === "RESUMEN"
+              ? "Muestra comparativa entre el primer y último registro con los cambios."
+              : "Incluye todos los registros históricos de mediciones y sesiones."}
+          </p>
         </div>
-
-        <button
-          onClick={() => setShowCentroConfig(!showCentroConfig)}
-          className="mt-3 text-xs text-teal-600 hover:underline"
-        >
-          {showCentroConfig ? "▲ Ocultar datos del centro" : "▼ Editar datos del centro (nombre, dirección, teléfono, email)"}
-        </button>
-
-        {showCentroConfig && (
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl">
-            {[["nombre", "Nombre del centro"], ["direccion", "Dirección"], ["telefono", "Teléfono"], ["email", "Email"]].map(([field, lbl]) => (
-              <div key={field}>
-                <Label className="text-xs mb-1 block">{lbl}</Label>
-                <Input value={centro[field]} onChange={e => setCentro(p => ({ ...p, [field]: e.target.value }))} className="rounded-lg text-sm" />
-              </div>
-            ))}
-          </div>
-        )}
 
         <div className="flex flex-wrap gap-3 mt-6">
           <Button onClick={() => setPreview(!preview)} variant="outline" className="rounded-xl">
             <Eye className="w-4 h-4 mr-2" />
-            {preview ? "Ocultar preview" : "Previsualizar"}
+            {preview ? "Ocultar previsualización" : "Previsualizar"}
           </Button>
           <Button onClick={handleDownload} disabled={loading} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Download className="w-4 h-4 mr-2" />}
@@ -447,42 +362,29 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
             }
           </Button>
         </div>
+
         {!patient?.email && (
-          <p className="text-xs text-orange-500 mt-2">⚠ El paciente no tiene email registrado.</p>
+          <p className="text-xs text-orange-500 mt-2">⚠ El paciente no tiene email registrado. No se podrá compartir por email.</p>
         )}
       </div>
 
-      {/* Preview visible */}
+      {/* Preview */}
       {preview && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
           <div className="px-6 py-3 border-b border-slate-100 bg-slate-50">
             <p className="text-sm font-medium text-slate-600">Previsualización del documento</p>
           </div>
-          <div className="overflow-x-auto p-4 bg-slate-100">
-            <div style={{ transform: "scale(0.82)", transformOrigin: "top left", width: "fit-content", boxShadow: "0 4px 24px rgba(0,0,0,0.12)" }}>
-              <Documento tipo={tipo} patient={patient} measurements={measurements} sessions={sessions} centro={centro} />
+          <div className="overflow-x-auto p-4">
+            <div style={{ transform: "scale(0.85)", transformOrigin: "top left", width: "fit-content" }}>
+              <Documento tipo={tipo} patient={patient} measurements={measurements} sessions={sessions} />
             </div>
           </div>
         </div>
       )}
 
-      {/* Elementos ocultos para captura PDF */}
-      <div style={{ position: "fixed", left: -9999, top: 0, zIndex: -1, background: "white" }}>
-        {/* Solo cabecera */}
-        <div id="export-header-capture" style={{ fontFamily: "Arial, sans-serif", width: 794, background: "white" }}>
-          <CorporateHeader centro={centro} />
-        </div>
-        {/* Solo cuerpo */}
-        <div id="export-body-capture" style={{ fontFamily: "Arial, sans-serif", width: 794, background: "white", padding: "0 24px 24px" }}>
-          <PatientInfo patient={patient} tipo={tipo} generated={new Date().toISOString().split("T")[0]} />
-          {tipo === "COMPLETA"
-            ? <VistaCompleta measurements={measurements} sessions={sessions} />
-            : <VistaResumen measurements={measurements} />
-          }
-          <div style={{ marginTop: 32, borderTop: "1px solid #e2e8f0", paddingTop: 8, fontSize: 10, color: "#94a3b8", textAlign: "center" }}>
-            {centro.nombre} — {centro.direccion} — {centro.telefono} — {centro.email}
-          </div>
-        </div>
+      {/* Elemento oculto para exportar (siempre renderizado) */}
+      <div style={{ position: "absolute", left: -9999, top: 0, zIndex: -1 }}>
+        <Documento tipo={tipo} patient={patient} measurements={measurements} sessions={sessions} />
       </div>
     </motion.div>
   );
