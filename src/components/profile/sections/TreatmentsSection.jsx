@@ -50,14 +50,25 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
   const [previewUrl, setPreviewUrl] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [activeTab, setActiveTab] = useState("sessions");
-  const [measurementChoiceOpen, setMeasurementChoiceOpen] = useState(false);
-  const [measurementFormOpen, setMeasurementFormOpen] = useState(false);
-  const [measurementFormData, setMeasurementFormData] = useState({
-    measurement_date: format(new Date(), "yyyy-MM-dd"),
-    weight: "", height: "", neck: "", abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-    hip: "", busto: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
-    perimetro_muneca: "", observations: ""
-  });
+
+  const EMPTY_SESSION_FORM = {
+    session_date: format(new Date(), "yyyy-MM-dd"),
+    session_number: sessions.length + 1,
+    treated_area: "",
+    procedure_performed: "",
+    equipment_params: "",
+    patient_reaction: "",
+    observed_changes: "",
+    post_session_recommendations: "",
+    professional_name: professionalName || "",
+    professional_signature: false,
+    // Measurement fields
+    m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "",
+    m_arm_right: "", m_arm_left: "",
+    m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "",
+    m_hip: "", m_thigh_right: "", m_thigh_left: "",
+    m_observations: ""
+  };
 
   const [sessionForm, setSessionForm] = useState({
     session_date: format(new Date(), "yyyy-MM-dd"),
@@ -69,7 +80,12 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
     observed_changes: "",
     post_session_recommendations: "",
     professional_name: professionalName || "",
-    professional_signature: false
+    professional_signature: false,
+    m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "",
+    m_arm_right: "", m_arm_left: "",
+    m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "",
+    m_hip: "", m_thigh_right: "", m_thigh_left: "",
+    m_observations: ""
   });
 
   const [photoForm, setPhotoForm] = useState({
@@ -79,20 +95,41 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
   });
 
   const sessionMutation = useMutation({
-    mutationFn: (data) => base44.entities.SessionEvolution.create({
-      ...data,
-      patient_id: patientId,
-      treatment_plan_id: treatment.id,
-      session_number: parseInt(data.session_number),
-      procedure_performed: [data.treated_area, data.procedure_performed].filter(Boolean).join(" | "),
-      equipment_used: data.equipment_params ? [data.equipment_params] : [],
-      products_used: []
-    }),
+    mutationFn: async (data) => {
+      const session = await base44.entities.SessionEvolution.create({
+        patient_id: patientId,
+        treatment_plan_id: treatment.id,
+        session_number: parseInt(data.session_number),
+        session_date: data.session_date,
+        procedure_performed: [data.treated_area, data.procedure_performed].filter(Boolean).join(" | "),
+        equipment_used: data.equipment_params ? [data.equipment_params] : [],
+        products_used: [],
+        patient_reaction: data.patient_reaction,
+        observed_changes: data.observed_changes,
+        post_session_recommendations: data.post_session_recommendations,
+        professional_name: data.professional_name,
+        professional_signature: data.professional_signature
+      });
+      // Save measurements if any field is filled
+      const measurementFields = { weight: data.m_weight, height: data.m_height, neck: data.m_neck, busto: data.m_busto,
+        perimetro_muneca: data.m_perimetro_muneca, arm_right: data.m_arm_right, arm_left: data.m_arm_left,
+        abdomen_high: data.m_abdomen_high, abdomen_mid: data.m_abdomen_mid, abdomen_low: data.m_abdomen_low,
+        hip: data.m_hip, thigh_right: data.m_thigh_right, thigh_left: data.m_thigh_left };
+      const hasMeasurement = Object.values(measurementFields).some(v => v !== "");
+      if (hasMeasurement) {
+        const cleanMeasure = { patient_id: patientId, treatment_plan_id: treatment.id, session_evolution_id: session.id, measurement_date: data.session_date };
+        Object.entries(measurementFields).forEach(([k, v]) => { if (v !== "") cleanMeasure[k] = parseFloat(v); });
+        if (data.m_observations) cleanMeasure.observations = data.m_observations;
+        await base44.entities.BodyMeasurement.create(cleanMeasure);
+      }
+      return session;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
+      queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
       toast.success("Sesión registrada");
       setSessionDialogOpen(false);
-      setSessionForm(p => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false }));
+      setSessionForm(p => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false, m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "", m_arm_right: "", m_arm_left: "", m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "", m_hip: "", m_thigh_right: "", m_thigh_left: "", m_observations: "" }));
       onSessionsUpdate?.();
       onTreatmentUpdate?.();
     },
@@ -109,51 +146,6 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
     },
     onError: () => toast.error("Error al eliminar")
   });
-
-  const importMeasurementMutation = useMutation({
-    mutationFn: async () => {
-      const allMeasurements = await base44.entities.BodyMeasurement.filter({ patient_id: patientId });
-      const globalMeasurements = allMeasurements.filter(m => !m.treatment_plan_id);
-      if (!globalMeasurements.length) throw new Error("No se encontraron mediciones base globales para este paciente.");
-      const latest = globalMeasurements.sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date))[0];
-      const { id, created_date, updated_date, created_by, ...data } = latest;
-      return base44.entities.BodyMeasurement.create({ ...data, treatment_plan_id: treatment.id });
-    },
-    onSuccess: () => {
-      toast.success("Mediciones base importadas al tratamiento");
-      setMeasurementChoiceOpen(false);
-      setSessionDialogOpen(true);
-    },
-    onError: (e) => toast.error(e.message || "Error al importar mediciones")
-  });
-
-  const saveMeasurementMutation = useMutation({
-    mutationFn: (data) => {
-      const cleanData = { patient_id: patientId, treatment_plan_id: treatment.id };
-      Object.keys(data).forEach(k => {
-        if (data[k] !== "" && data[k] !== null) {
-          cleanData[k] = k === "measurement_date" || k === "observations" ? data[k] : parseFloat(data[k]) || data[k];
-        }
-      });
-      return base44.entities.BodyMeasurement.create(cleanData);
-    },
-    onSuccess: () => {
-      toast.success("Mediciones registradas");
-      setMeasurementFormOpen(false);
-      setMeasurementChoiceOpen(false);
-      setMeasurementFormData({ measurement_date: format(new Date(), "yyyy-MM-dd"), weight: "", height: "", neck: "", abdomen_high: "", abdomen_mid: "", abdomen_low: "", hip: "", busto: "", arm_right: "", arm_left: "", thigh_right: "", thigh_left: "", perimetro_muneca: "", observations: "" });
-      setSessionDialogOpen(true);
-    },
-    onError: () => toast.error("Error al guardar mediciones")
-  });
-
-  const handleNewSessionClick = () => {
-    if (sessions.length === 0) {
-      setMeasurementChoiceOpen(true);
-    } else {
-      setSessionDialogOpen(true);
-    }
-  };
 
   const photoMutation = useMutation({
     mutationFn: (data) => base44.entities.PhotoRecord.create({ ...data, patient_id: patientId, treatment_plan_id: treatment.id }),
@@ -237,7 +229,7 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
-            <Button onClick={handleNewSessionClick} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
+            <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
               <Plus className="w-4 h-4 mr-1" />Nueva Sesión
             </Button>
             <Dialog open={sessionDialogOpen} onOpenChange={setSessionDialogOpen}>
@@ -294,7 +286,41 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
                     onChange={(e) => setSessionForm(p => ({ ...p, post_session_recommendations: e.target.value }))}
                     className="mt-1 rounded-xl" rows={2} />
                 </div>
-                <div className="flex items-center gap-4">
+
+                {/* Mediciones Antropométricas */}
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="text-sm font-semibold text-slate-700 mb-3">Mediciones Antropométricas <span className="text-xs font-normal text-slate-400">(opcional)</span></p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><Label className="text-xs">Peso (kg)</Label><Input type="number" step="0.1" value={sessionForm.m_weight} onChange={(e) => setSessionForm(p => ({ ...p, m_weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Talla (cm)</Label><Input type="number" step="1" value={sessionForm.m_height} onChange={(e) => setSessionForm(p => ({ ...p, m_height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Superior</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div><Label className="text-xs">Cuello</Label><Input type="number" step="0.1" value={sessionForm.m_neck} onChange={(e) => setSessionForm(p => ({ ...p, m_neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Busto</Label><Input type="number" step="0.1" value={sessionForm.m_busto} onChange={(e) => setSessionForm(p => ({ ...p, m_busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muñeca</Label><Input type="number" step="0.1" value={sessionForm.m_perimetro_muneca} onChange={(e) => setSessionForm(p => ({ ...p, m_perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Brazo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_right} onChange={(e) => setSessionForm(p => ({ ...p, m_arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Brazo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_left} onChange={(e) => setSessionForm(p => ({ ...p, m_arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Abdomen</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div><Label className="text-xs">Alto</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_high} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Medio</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_mid} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Bajo</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_low} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Inferior</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div><Label className="text-xs">Cadera</Label><Input type="number" step="0.1" value={sessionForm.m_hip} onChange={(e) => setSessionForm(p => ({ ...p, m_hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muslo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_right} onChange={(e) => setSessionForm(p => ({ ...p, m_thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muslo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_left} onChange={(e) => setSessionForm(p => ({ ...p, m_thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  </div>
+                  <div className="mt-3">
+                    <Label className="text-xs">Observaciones de medición</Label>
+                    <Textarea value={sessionForm.m_observations} onChange={(e) => setSessionForm(p => ({ ...p, m_observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 pt-2">
                   <div className="flex-1">
                     <Label>Profesional</Label>
                     <Input value={sessionForm.professional_name}
@@ -474,97 +500,6 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
           )}
         </div>
       )}
-
-      {/* Measurement choice dialog */}
-      <Dialog open={measurementChoiceOpen} onOpenChange={setMeasurementChoiceOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Mediciones Antropométricas — Primera Sesión</DialogTitle>
-          </DialogHeader>
-          <div className="py-2 space-y-3">
-            <p className="text-sm text-slate-600">Para garantizar la trazabilidad, ¿cómo deseas registrar las medidas iniciales de este tratamiento?</p>
-            <button
-              onClick={() => importMeasurementMutation.mutate()}
-              disabled={importMeasurementMutation.isPending}
-              className="w-full flex items-start gap-4 p-4 rounded-xl border-2 border-teal-200 bg-teal-50 hover:bg-teal-100 transition-colors text-left disabled:opacity-70"
-            >
-              <div className="w-10 h-10 rounded-xl bg-teal-500 flex items-center justify-center flex-shrink-0">
-                {importMeasurementMutation.isPending ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <span className="text-white text-lg">📥</span>}
-              </div>
-              <div>
-                <p className="font-semibold text-teal-800">Importar medidas base globales</p>
-                <p className="text-xs text-teal-600 mt-0.5">Usa las mediciones antropométricas iniciales ya registradas para este paciente como punto de partida.</p>
-              </div>
-            </button>
-            <button
-              onClick={() => { setMeasurementChoiceOpen(false); setMeasurementFormOpen(true); }}
-              className="w-full flex items-start gap-4 p-4 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
-            >
-              <div className="w-10 h-10 rounded-xl bg-slate-500 flex items-center justify-center flex-shrink-0">
-                <span className="text-white text-lg">📏</span>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-800">Tomar nuevas medidas</p>
-                <p className="text-xs text-slate-500 mt-0.5">Registra mediciones específicas para este tratamiento desde cero.</p>
-              </div>
-            </button>
-            <button
-              onClick={() => { setMeasurementChoiceOpen(false); setSessionDialogOpen(true); }}
-              className="w-full text-center text-xs text-slate-400 hover:text-slate-600 py-2 transition-colors"
-            >
-              Continuar sin registrar medidas
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* New measurement form dialog */}
-      <Dialog open={measurementFormOpen} onOpenChange={setMeasurementFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Registrar Medidas — {treatment.treatment_name}</DialogTitle></DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); saveMeasurementMutation.mutate(measurementFormData); }} className="space-y-4 mt-4">
-            <div><Label>Fecha</Label><Input type="date" value={measurementFormData.measurement_date} onChange={(e) => setMeasurementFormData(p => ({ ...p, measurement_date: e.target.value }))} className="mt-1 rounded-xl" /></div>
-            <div className="grid grid-cols-2 gap-4">
-              <div><Label>Peso (kg)</Label><Input type="number" step="0.1" value={measurementFormData.weight} onChange={(e) => setMeasurementFormData(p => ({ ...p, weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
-              <div><Label>Talla (cm)</Label><Input type="number" step="1" value={measurementFormData.height} onChange={(e) => setMeasurementFormData(p => ({ ...p, height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Tren Superior</p>
-              <div className="grid grid-cols-3 gap-4">
-                <div><Label>Cuello (cm)</Label><Input type="number" step="0.1" value={measurementFormData.neck} onChange={(e) => setMeasurementFormData(p => ({ ...p, neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Busto (cm)</Label><Input type="number" step="0.1" value={measurementFormData.busto} onChange={(e) => setMeasurementFormData(p => ({ ...p, busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Muñeca (cm)</Label><Input type="number" step="0.1" value={measurementFormData.perimetro_muneca} onChange={(e) => setMeasurementFormData(p => ({ ...p, perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Brazo Der.</Label><Input type="number" step="0.1" value={measurementFormData.arm_right} onChange={(e) => setMeasurementFormData(p => ({ ...p, arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Brazo Izq.</Label><Input type="number" step="0.1" value={measurementFormData.arm_left} onChange={(e) => setMeasurementFormData(p => ({ ...p, arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Abdomen</p>
-              <div className="grid grid-cols-3 gap-4">
-                <div><Label>Abd. Alto</Label><Input type="number" step="0.1" value={measurementFormData.abdomen_high} onChange={(e) => setMeasurementFormData(p => ({ ...p, abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Abd. Medio</Label><Input type="number" step="0.1" value={measurementFormData.abdomen_mid} onChange={(e) => setMeasurementFormData(p => ({ ...p, abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Abd. Bajo</Label><Input type="number" step="0.1" value={measurementFormData.abdomen_low} onChange={(e) => setMeasurementFormData(p => ({ ...p, abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Tren Inferior</p>
-              <div className="grid grid-cols-3 gap-4">
-                <div><Label>Cadera (cm)</Label><Input type="number" step="0.1" value={measurementFormData.hip} onChange={(e) => setMeasurementFormData(p => ({ ...p, hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Muslo Der.</Label><Input type="number" step="0.1" value={measurementFormData.thigh_right} onChange={(e) => setMeasurementFormData(p => ({ ...p, thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Muslo Izq.</Label><Input type="number" step="0.1" value={measurementFormData.thigh_left} onChange={(e) => setMeasurementFormData(p => ({ ...p, thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
-              </div>
-            </div>
-            <div><Label>Observaciones</Label><Textarea value={measurementFormData.observations} onChange={(e) => setMeasurementFormData(p => ({ ...p, observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} /></div>
-            <div className="flex justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={() => setMeasurementFormOpen(false)} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={saveMeasurementMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
-                {saveMeasurementMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                Guardar y Continuar
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete session confirm */}
       <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>
