@@ -6,6 +6,14 @@
       "type": "string",
       "description": "ID del paciente"
     },
+    "treatment_plan_id": {
+      "type": "string",
+      "description": "ID del plan de tratamiento (opcional, si la medici\u00f3n est\u00e1 ligada a un tratamiento)"
+    },
+    "session_evolution_id": {
+      "type": "string",
+      "description": "ID de la sesi\u00f3n de evoluci\u00f3n (opcional, si la medici\u00f3n est\u00e1 ligada a una sesi\u00f3n)"
+    },
     "measurement_date": {
       "type": "string",
       "format": "date",
