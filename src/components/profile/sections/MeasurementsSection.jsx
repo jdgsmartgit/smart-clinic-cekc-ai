@@ -275,7 +275,8 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
               {format(new Date(latest.measurement_date), "d 'de' MMMM yyyy", { locale: es })}
             </span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {/* Datos básicos */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {latest.weight && (
               <div className="bg-slate-50 rounded-xl p-3">
                 <div className="flex items-center justify-between">
@@ -305,76 +306,100 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                 {iccCategory && <Badge className={`mt-1 text-xs ${iccCategory.color}`}>{iccCategory.label}</Badge>}
               </div>
             )}
-            {latest.neck && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Cuello</span>
-                <p className="text-xl font-bold text-slate-800">{latest.neck} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.busto && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Busto</span>
-                <p className="text-xl font-bold text-slate-800">{latest.busto} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.arm_right && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Brazo Der.</span>
-                <p className="text-xl font-bold text-slate-800">{latest.arm_right} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.arm_left && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Brazo Izq.</span>
-                <p className="text-xl font-bold text-slate-800">{latest.arm_left} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.perimetro_muneca && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Muñeca</span>
-                <p className="text-xl font-bold text-slate-800">{latest.perimetro_muneca} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.abdomen_high && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Abd. Alto</span>
-                <p className="text-xl font-bold text-slate-800">{latest.abdomen_high} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.abdomen_mid && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500 uppercase">Abd. Medio</span>
-                  {getTrend(latest.abdomen_mid, previous?.abdomen_mid)}
-                </div>
-                <p className="text-xl font-bold text-slate-800">{latest.abdomen_mid} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.abdomen_low && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Abd. Bajo</span>
-                <p className="text-xl font-bold text-slate-800">{latest.abdomen_low} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.hip && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Cadera</span>
-                <p className="text-xl font-bold text-slate-800">{latest.hip} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.thigh_right && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Muslo Der.</span>
-                <p className="text-xl font-bold text-slate-800">{latest.thigh_right} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
-            {latest.thigh_left && (
-              <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Muslo Izq.</span>
-                <p className="text-xl font-bold text-slate-800">{latest.thigh_left} <span className="text-sm font-normal">cm</span></p>
-              </div>
-            )}
           </div>
+          {/* Tren superior */}
+          {(latest.neck || latest.busto || latest.arm_right || latest.arm_left || latest.perimetro_muneca) && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Tren Superior</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {latest.neck && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Cuello</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.neck} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.busto && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Busto</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.busto} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.arm_right && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Brazo Der.</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.arm_right} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.arm_left && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Brazo Izq.</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.arm_left} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.perimetro_muneca && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Muñeca</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.perimetro_muneca} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {/* Abdomen */}
+          {(latest.abdomen_high || latest.abdomen_mid || latest.abdomen_low) && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Abdomen</p>
+              <div className="grid grid-cols-3 gap-3">
+                {latest.abdomen_high && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Abd. Alto</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.abdomen_high} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.abdomen_mid && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-500 uppercase">Abd. Medio</span>
+                      {getTrend(latest.abdomen_mid, previous?.abdomen_mid)}
+                    </div>
+                    <p className="text-xl font-bold text-slate-800">{latest.abdomen_mid} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.abdomen_low && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Abd. Bajo</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.abdomen_low} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {/* Tren inferior */}
+          {(latest.hip || latest.thigh_right || latest.thigh_left) && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Tren Inferior</p>
+              <div className="grid grid-cols-3 gap-3">
+                {latest.hip && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Cadera</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.hip} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.thigh_right && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Muslo Der.</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.thigh_right} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+                {latest.thigh_left && (
+                  <div className="bg-slate-50 rounded-xl p-3">
+                    <span className="text-xs text-slate-500 uppercase">Muslo Izq.</span>
+                    <p className="text-xl font-bold text-slate-800">{latest.thigh_left} <span className="text-sm font-normal">cm</span></p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
           {/* Composición corporal con clasificaciones */}
           {(latest.body_fat_percentage || latest.muscle_mass_percentage || latest.water_percentage) && (
             <div className="mt-4 grid grid-cols-3 gap-3">
@@ -508,80 +533,88 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                     </div>
                   );
                 })()}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  <div>
-                    <Label>Cuello (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.neck}
-                      onChange={(e) => setFormData(p => ({ ...p, neck: e.target.value }))}
-                      placeholder="Ej: 34" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Busto (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.busto}
-                      onChange={(e) => setFormData(p => ({ ...p, busto: e.target.value }))}
-                      placeholder="Ej: 90" className="mt-1 rounded-xl" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  <div>
-                    <Label>Brazo Der. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.arm_right}
-                      onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Brazo Izq. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.arm_left}
-                      onChange={(e) => setFormData(p => ({ ...p, arm_left: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Muñeca (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.perimetro_muneca}
-                      onChange={(e) => setFormData(p => ({ ...p, perimetro_muneca: e.target.value }))}
-                      placeholder="Ej: 16" className="mt-1 rounded-xl" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <Label>Abdomen alto (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.abdomen_high}
-                      onChange={(e) => setFormData(p => ({ ...p, abdomen_high: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Abdomen medio (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.abdomen_mid}
-                      onChange={(e) => setFormData(p => ({ ...p, abdomen_mid: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Abdomen bajo (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.abdomen_low}
-                      onChange={(e) => setFormData(p => ({ ...p, abdomen_low: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                {/* Tren superior */}
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Tren Superior</p>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <Label>Cuello (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.neck}
+                        onChange={(e) => setFormData(p => ({ ...p, neck: e.target.value }))}
+                        placeholder="Ej: 34" className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Busto (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.busto}
+                        onChange={(e) => setFormData(p => ({ ...p, busto: e.target.value }))}
+                        placeholder="Ej: 90" className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Brazo Der. (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.arm_right}
+                        onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Brazo Izq. (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.arm_left}
+                        onChange={(e) => setFormData(p => ({ ...p, arm_left: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Muñeca (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.perimetro_muneca}
+                        onChange={(e) => setFormData(p => ({ ...p, perimetro_muneca: e.target.value }))}
+                        placeholder="Ej: 16" className="mt-1 rounded-xl" />
+                    </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  <div>
-                    <Label>Cadera (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.hip}
-                      onChange={(e) => setFormData(p => ({ ...p, hip: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                {/* Abdomen */}
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Abdomen</p>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <Label>Abdomen alto (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.abdomen_high}
+                        onChange={(e) => setFormData(p => ({ ...p, abdomen_high: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Abdomen medio (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.abdomen_mid}
+                        onChange={(e) => setFormData(p => ({ ...p, abdomen_mid: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Abdomen bajo (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.abdomen_low}
+                        onChange={(e) => setFormData(p => ({ ...p, abdomen_low: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Muslo Der. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.thigh_right}
-                      onChange={(e) => setFormData(p => ({ ...p, thigh_right: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Muslo Izq. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.thigh_left}
-                      onChange={(e) => setFormData(p => ({ ...p, thigh_left: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                {/* Tren inferior */}
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Tren Inferior</p>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <Label>Cadera (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.hip}
+                        onChange={(e) => setFormData(p => ({ ...p, hip: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Muslo Der. (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.thigh_right}
+                        onChange={(e) => setFormData(p => ({ ...p, thigh_right: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>Muslo Izq. (cm)</Label>
+                      <Input type="number" step="0.1" value={formData.thigh_left}
+                        onChange={(e) => setFormData(p => ({ ...p, thigh_left: e.target.value }))}
+                        className="mt-1 rounded-xl" />
+                    </div>
                   </div>
                 </div>
                 <div>
