@@ -195,6 +195,7 @@ export default function PatientProfile() {
           <TreatmentsSection
             {...sectionProps}
             patient={patient}
+            measurements={measurements}
             treatments={treatments}
             sessions={sessions}
             photos={photos}

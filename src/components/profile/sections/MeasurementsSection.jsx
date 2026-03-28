@@ -237,7 +237,10 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     return <TrendingDown className="w-4 h-4 text-green-500" />;
   };
 
-  const sorted = [...(Array.isArray(measurements) ? measurements : [])].sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date));
+  // Only show global (baseline) measurements — not linked to any treatment
+  const sorted = [...(Array.isArray(measurements) ? measurements : [])]
+    .filter(m => !m.treatment_plan_id)
+    .sort((a, b) => new Date(b.measurement_date) - new Date(a.measurement_date));
   const latest = sorted[0];
   const previous = sorted[1];
   const sex = patient?.sex || "Femenino";
@@ -426,45 +429,6 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
               ); })()}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Gráficas */}
-      {chartData.length > 1 && (
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-          <h3 className="text-base font-semibold text-slate-800 mb-4">Evolución de Peso</h3>
-          <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip />
-              <Line type="monotone" dataKey="Peso" stroke="#14b8a6" strokeWidth={2} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="IMC" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {compositionChartData.length > 1 && (
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-          <h3 className="text-base font-semibold text-slate-800 mb-4">Evolución de Composición Corporal</h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={compositionChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} />
-              <Tooltip formatter={(value) => value !== null ? `${value}%` : "-"} />
-              <Line type="monotone" dataKey="% Grasa" stroke="#f97316" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
-              <Line type="monotone" dataKey="% Músculo" stroke="#a855f7" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
-              <Line type="monotone" dataKey="% Agua" stroke="#3b82f6" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
-            </LineChart>
-          </ResponsiveContainer>
-          <div className="flex gap-4 mt-2 justify-center">
-            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-orange-500 inline-block"></span>% Grasa</span>
-            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-purple-500 inline-block"></span>% Músculo</span>
-            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>% Agua</span>
-          </div>
         </div>
       )}
 

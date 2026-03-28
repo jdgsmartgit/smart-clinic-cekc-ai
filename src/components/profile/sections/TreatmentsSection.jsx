@@ -20,6 +20,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const treatmentTypeColors = {
   "Facial": "bg-pink-100 text-pink-700",
@@ -90,7 +91,7 @@ function getWaterCategory(water, sex) {
   else { if (w < 50) return "Bajo"; if (w <= 60) return "Normal"; return "Alto"; }
 }
 
-function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
+function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
   const queryClient = useQueryClient();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
@@ -286,6 +287,30 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, 
   const sortedSessions = [...sessions].sort((a, b) => new Date(b.session_date) - new Date(a.session_date));
   const completedCount = sessions.length;
   const progress = treatment.total_sessions ? Math.round((completedCount / treatment.total_sessions) * 100) : 0;
+
+  // Measurements filtered and sorted for charts
+  const treatmentMeasurements = [...measurements]
+    .filter(m => m.treatment_plan_id === treatment.id)
+    .sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
+
+  const calculateIMC = (weight, height) => {
+    if (!weight || !height) return null;
+    const h = height / 100;
+    return parseFloat((weight / (h * h)).toFixed(1));
+  };
+
+  const weightChartData = treatmentMeasurements.map(m => ({
+    date: format(new Date(m.measurement_date), "dd/MM"),
+    Peso: m.weight ?? null,
+    IMC: calculateIMC(m.weight, m.height)
+  })).filter(d => d.Peso !== null);
+
+  const compChartData = treatmentMeasurements.map(m => ({
+    date: format(new Date(m.measurement_date), "dd/MM"),
+    "% Grasa": m.body_fat_percentage ?? null,
+    "% Músculo": m.muscle_mass_percentage ?? null,
+    "% Agua": m.water_percentage ?? null
+  })).filter(d => d["% Grasa"] !== null || d["% Músculo"] !== null);
 
   return (
     <div className="space-y-4">
@@ -590,7 +615,6 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, 
               </DialogContent>
             </Dialog>
           </div>
-
           {photos.length === 0 ? (
             <div className="text-center py-8 text-slate-400">
               <Image className="w-10 h-10 mx-auto mb-2 text-slate-200" />
@@ -612,6 +636,84 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, 
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* 3. Gráfica Evolución de Peso */}
+      {weightChartData.length > 1 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Peso</h4>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={weightChartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} />
+              <Tooltip />
+              <Line type="monotone" dataKey="Peso" stroke="#14b8a6" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="IMC" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* 4. Gráfica Evolución de Composición Corporal */}
+      {compChartData.length > 1 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Composición Corporal</h4>
+          <ResponsiveContainer width="100%" height={200}>
+            <LineChart data={compChartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} />
+              <Tooltip formatter={(v) => v !== null ? `${v}%` : "-"} />
+              <Line type="monotone" dataKey="% Grasa" stroke="#f97316" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              <Line type="monotone" dataKey="% Músculo" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              <Line type="monotone" dataKey="% Agua" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+            </LineChart>
+          </ResponsiveContainer>
+          <div className="flex gap-4 mt-2 justify-center">
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-orange-500 inline-block"></span>% Grasa</span>
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-purple-500 inline-block"></span>% Músculo</span>
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>% Agua</span>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Historial de Medición del Tratamiento */}
+      {treatmentMeasurements.length > 0 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h4 className="text-base font-semibold text-slate-800 mb-4">Historial de Medición</h4>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  <th className="text-left py-2 px-2 font-medium text-slate-600">Fecha</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600">Peso</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600">IMC</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden md:table-cell">% Grasa</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden md:table-cell">% Músculo</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden lg:table-cell">Abd. Medio</th>
+                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden lg:table-cell">Cadera</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...treatmentMeasurements].reverse().map((m) => {
+                  const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
+                  return (
+                    <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
+                      <td className="py-2 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
+                      <td className="text-right py-2 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
+                      <td className="text-right py-2 px-2 font-medium">{imc ?? "-"}</td>
+                      <td className="text-right py-2 px-2 hidden md:table-cell">{m.body_fat_percentage ? `${m.body_fat_percentage}%` : "-"}</td>
+                      <td className="text-right py-2 px-2 hidden md:table-cell">{m.muscle_mass_percentage ? `${m.muscle_mass_percentage}%` : "-"}</td>
+                      <td className="text-right py-2 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
+                      <td className="text-right py-2 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -653,7 +755,7 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, 
 }
 
 // ─── Treatments List ──────────────────────────────────────────────────────────
-export default function TreatmentsSection({ patientId, patient, treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
+export default function TreatmentsSection({ patientId, patient, measurements = [], treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
@@ -702,6 +804,7 @@ export default function TreatmentsSection({ patientId, patient, treatments = [],
         treatment={selectedTreatment}
         sessions={sessions.filter(s => s.treatment_plan_id === selectedTreatmentId)}
         photos={photos.filter(p => p.treatment_plan_id === selectedTreatmentId)}
+        measurements={measurements}
         patientId={patientId}
         patient={patient}
         professionalName={professionalName}
