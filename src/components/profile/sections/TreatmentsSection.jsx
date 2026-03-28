@@ -697,11 +697,16 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                 </tr>
               </thead>
               <tbody>
-                {[...treatmentMeasurements].reverse().map((m) => {
+                {[...treatmentMeasurements].map((m) => {
                   const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
                   return (
                     <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="py-2 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                            {format(new Date(m.measurement_date), "dd/MM/yyyy")}
+                            {m.created_date && (
+                              <span className="ml-1 text-slate-400 text-xs">{format(new Date(m.created_date), "HH:mm")}</span>
+                            )}
+                          </td>
                       <td className="text-right py-2 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
                       <td className="text-right py-2 px-2 font-medium">{imc ?? "-"}</td>
                       <td className="text-right py-2 px-2 hidden md:table-cell">{m.body_fat_percentage ? `${m.body_fat_percentage}%` : "-"}</td>
