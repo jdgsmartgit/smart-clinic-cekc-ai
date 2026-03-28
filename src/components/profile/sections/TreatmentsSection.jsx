@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
-  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image
+  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,7 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
   const [deleteSessionId, setDeleteSessionId] = useState(null);
+  const [editingSession, setEditingSession] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -94,9 +95,50 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
     body_area: "", notes: "", image_consent: false
   });
 
+  const openEditSession = async (session) => {
+    // Load existing measurement for this session if any
+    let measurement = null;
+    try {
+      const allM = await base44.entities.BodyMeasurement.filter({ session_evolution_id: session.id });
+      if (allM.length) measurement = allM[0];
+    } catch {}
+    // Parse treated_area and procedure from combined field
+    const parts = (session.procedure_performed || "").split(" | ");
+    setSessionForm({
+      session_date: session.session_date || format(new Date(), "yyyy-MM-dd"),
+      session_number: session.session_number || "",
+      treated_area: parts.length > 1 ? parts[0] : "",
+      procedure_performed: parts.length > 1 ? parts.slice(1).join(" | ") : (session.procedure_performed || ""),
+      equipment_params: (session.equipment_used || [])[0] || "",
+      patient_reaction: session.patient_reaction || "",
+      observed_changes: session.observed_changes || "",
+      post_session_recommendations: session.post_session_recommendations || "",
+      professional_name: session.professional_name || professionalName || "",
+      professional_signature: session.professional_signature || false,
+      m_weight: measurement?.weight != null ? String(measurement.weight) : "",
+      m_height: measurement?.height != null ? String(measurement.height) : "",
+      m_neck: measurement?.neck != null ? String(measurement.neck) : "",
+      m_busto: measurement?.busto != null ? String(measurement.busto) : "",
+      m_perimetro_muneca: measurement?.perimetro_muneca != null ? String(measurement.perimetro_muneca) : "",
+      m_arm_right: measurement?.arm_right != null ? String(measurement.arm_right) : "",
+      m_arm_left: measurement?.arm_left != null ? String(measurement.arm_left) : "",
+      m_abdomen_high: measurement?.abdomen_high != null ? String(measurement.abdomen_high) : "",
+      m_abdomen_mid: measurement?.abdomen_mid != null ? String(measurement.abdomen_mid) : "",
+      m_abdomen_low: measurement?.abdomen_low != null ? String(measurement.abdomen_low) : "",
+      m_hip: measurement?.hip != null ? String(measurement.hip) : "",
+      m_thigh_right: measurement?.thigh_right != null ? String(measurement.thigh_right) : "",
+      m_thigh_left: measurement?.thigh_left != null ? String(measurement.thigh_left) : "",
+      m_observations: measurement?.observations || "",
+      _measurementId: measurement?.id || null
+    });
+    setEditingSession({ session, measurementId: measurement?.id || null });
+    setSessionDialogOpen(true);
+  };
+
   const sessionMutation = useMutation({
     mutationFn: async (data) => {
-      const session = await base44.entities.SessionEvolution.create({
+      const isEdit = !!editingSession;
+      const sessionPayload = {
         patient_id: patientId,
         treatment_plan_id: treatment.id,
         session_number: parseInt(data.session_number),
@@ -109,26 +151,35 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
         post_session_recommendations: data.post_session_recommendations,
         professional_name: data.professional_name,
         professional_signature: data.professional_signature
-      });
-      // Save measurements if any field is filled
+      };
+      const session = isEdit
+        ? await base44.entities.SessionEvolution.update(editingSession.session.id, sessionPayload)
+        : await base44.entities.SessionEvolution.create(sessionPayload);
+      const sessionId = isEdit ? editingSession.session.id : session.id;
+      // Handle measurements
       const measurementFields = { weight: data.m_weight, height: data.m_height, neck: data.m_neck, busto: data.m_busto,
         perimetro_muneca: data.m_perimetro_muneca, arm_right: data.m_arm_right, arm_left: data.m_arm_left,
         abdomen_high: data.m_abdomen_high, abdomen_mid: data.m_abdomen_mid, abdomen_low: data.m_abdomen_low,
         hip: data.m_hip, thigh_right: data.m_thigh_right, thigh_left: data.m_thigh_left };
       const hasMeasurement = Object.values(measurementFields).some(v => v !== "");
       if (hasMeasurement) {
-        const cleanMeasure = { patient_id: patientId, treatment_plan_id: treatment.id, session_evolution_id: session.id, measurement_date: data.session_date };
+        const cleanMeasure = { patient_id: patientId, treatment_plan_id: treatment.id, session_evolution_id: sessionId, measurement_date: data.session_date };
         Object.entries(measurementFields).forEach(([k, v]) => { if (v !== "") cleanMeasure[k] = parseFloat(v); });
         if (data.m_observations) cleanMeasure.observations = data.m_observations;
-        await base44.entities.BodyMeasurement.create(cleanMeasure);
+        if (isEdit && editingSession.measurementId) {
+          await base44.entities.BodyMeasurement.update(editingSession.measurementId, cleanMeasure);
+        } else {
+          await base44.entities.BodyMeasurement.create(cleanMeasure);
+        }
       }
       return session;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
       queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
-      toast.success("Sesión registrada");
+      toast.success(editingSession ? "Sesión actualizada" : "Sesión registrada");
       setSessionDialogOpen(false);
+      setEditingSession(null);
       setSessionForm(p => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false, m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "", m_arm_right: "", m_arm_left: "", m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "", m_hip: "", m_thigh_right: "", m_thigh_left: "", m_observations: "" }));
       onSessionsUpdate?.();
       onTreatmentUpdate?.();
@@ -232,9 +283,9 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
             <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
               <Plus className="w-4 h-4 mr-1" />Nueva Sesión
             </Button>
-            <Dialog open={sessionDialogOpen} onOpenChange={setSessionDialogOpen}>
+            <Dialog open={sessionDialogOpen} onOpenChange={(o) => { if (!o) { setEditingSession(null); } setSessionDialogOpen(o); }}>
              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader><DialogTitle>Registrar Sesión - {treatment.treatment_name}</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
               <form onSubmit={(e) => { e.preventDefault(); sessionMutation.mutate(sessionForm); }} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -337,7 +388,7 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
                   <Button type="button" variant="outline" onClick={() => setSessionDialogOpen(false)} className="rounded-xl">Cancelar</Button>
                   <Button type="submit" disabled={sessionMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {sessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Guardar Sesión
+                    {editingSession ? "Actualizar Sesión" : "Guardar Sesión"}
                   </Button>
                 </div>
               </form>
@@ -370,6 +421,10 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
                           <CheckCircle className="w-3 h-3 mr-1" />Firmado
                         </Badge>
                       )}
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-teal-400 hover:text-teal-600 hover:bg-teal-50"
+                        onClick={() => openEditSession(session)}>
+                        <Pencil className="w-3.5 h-3.5" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
                         onClick={() => setDeleteSessionId(session.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
