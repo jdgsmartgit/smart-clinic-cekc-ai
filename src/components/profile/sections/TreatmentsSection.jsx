@@ -4,8 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
-  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil } from
-"lucide-react";
+  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil,
+  TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,30 +65,52 @@ function calcBodyComposition(bodyFat, sex) {
   return { water, muscle };
 }
 
+function getIMCCategory(imc) {
+  if (!imc) return null;
+  if (imc < 18.5) return { label: "Bajo peso", color: "text-blue-500" };
+  if (imc < 25) return { label: "Normal", color: "text-green-500" };
+  if (imc < 30) return { label: "Sobrepeso", color: "text-yellow-500" };
+  if (imc < 35) return { label: "Ob. I", color: "text-orange-500" };
+  if (imc < 40) return { label: "Ob. II", color: "text-red-500" };
+  return { label: "Ob. III", color: "text-red-700" };
+}
 function getFatCategory(fat, sex) {
   if (!fat) return null;
   const f = parseFloat(fat);const isFemale = sex === "Femenino";
   if (isFemale) {
-    if (f <= 13) return "Grasa esencial";if (f <= 20) return "Atlético";
-    if (f <= 24) return "Fitness";if (f <= 31) return "Normal";
-    if (f <= 38) return "Sobrepeso";return "Obesidad";
+    if (f <= 13) return { label: "Esencial", color: "text-blue-500" };if (f <= 20) return { label: "Atlético", color: "text-green-500" };
+    if (f <= 24) return { label: "Fitness", color: "text-teal-500" };if (f <= 31) return { label: "Normal", color: "text-yellow-500" };
+    if (f <= 38) return { label: "Sobrepeso", color: "text-orange-500" };return { label: "Obesidad", color: "text-red-500" };
   } else {
-    if (f <= 5) return "Grasa esencial";if (f <= 13) return "Atlético";
-    if (f <= 17) return "Fitness";if (f <= 24) return "Normal";
-    if (f <= 30) return "Sobrepeso";return "Obesidad";
+    if (f <= 5) return { label: "Esencial", color: "text-blue-500" };if (f <= 13) return { label: "Atlético", color: "text-green-500" };
+    if (f <= 17) return { label: "Fitness", color: "text-teal-500" };if (f <= 24) return { label: "Normal", color: "text-yellow-500" };
+    if (f <= 30) return { label: "Sobrepeso", color: "text-orange-500" };return { label: "Obesidad", color: "text-red-500" };
   }
 }
 function getMuscleCategory(muscle, sex) {
   if (!muscle) return null;
   const m = parseFloat(muscle);const isFemale = sex === "Femenino";
-  if (isFemale) {if (m < 30) return "Bajo";if (m <= 35) return "Normal";if (m <= 40) return "Bueno";return "Alto";} else
-  {if (m < 33) return "Bajo";if (m <= 39) return "Normal";if (m <= 44) return "Bueno";return "Alto";}
+  if (isFemale) {if (m < 30) return { label: "Bajo", color: "text-red-500" };if (m <= 35) return { label: "Normal", color: "text-yellow-500" };if (m <= 40) return { label: "Bueno", color: "text-teal-500" };return { label: "Alto", color: "text-green-500" };} else
+  {if (m < 33) return { label: "Bajo", color: "text-red-500" };if (m <= 39) return { label: "Normal", color: "text-yellow-500" };if (m <= 44) return { label: "Bueno", color: "text-teal-500" };return { label: "Alto", color: "text-green-500" };}
 }
 function getWaterCategory(water, sex) {
   if (!water) return null;
   const w = parseFloat(water);const isFemale = sex === "Femenino";
-  if (isFemale) {if (w < 45) return "Bajo";if (w <= 55) return "Normal";return "Alto";} else
-  {if (w < 50) return "Bajo";if (w <= 60) return "Normal";return "Alto";}
+  if (isFemale) {if (w < 45) return { label: "Bajo", color: "text-red-500" };if (w <= 55) return { label: "Normal", color: "text-green-500" };return { label: "Alto", color: "text-blue-500" };} else
+  {if (w < 50) return { label: "Bajo", color: "text-red-500" };if (w <= 60) return { label: "Normal", color: "text-green-500" };return { label: "Alto", color: "text-blue-500" };}
+}
+
+function WeightTrend({ current, previous }) {
+  if (!current || !previous) return <Minus className="w-3 h-3 text-slate-300" />;
+  const diff = current - previous;
+  if (Math.abs(diff) < 0.05) return <Minus className="w-3 h-3 text-slate-400" />;
+  if (diff > 0) return <TrendingUp className="w-3 h-3 text-red-500" />;
+  return <TrendingDown className="w-3 h-3 text-green-500" />;
+}
+
+function ClassIcon({ cat }) {
+  if (!cat) return <span className="text-slate-300">—</span>;
+  return <span className={`text-xs font-medium ${cat.color}`}>{cat.label}</span>;
 }
 
 function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
@@ -684,38 +706,49 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
           <h4 className="text-base font-semibold text-slate-800 mb-4">Historial de Medición</h4>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-100">
-                  <th className="text-left py-2 px-2 font-medium text-slate-600">Fecha</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600">Peso</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600">IMC</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden md:table-cell">% Grasa</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden md:table-cell">% Músculo</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden lg:table-cell">Abd. Medio</th>
-                  <th className="text-right py-2 px-2 font-medium text-slate-600 hidden lg:table-cell">Cadera</th>
+                <tr className="border-b border-slate-100 text-slate-500 font-medium">
+                  <th className="text-left py-2 px-1 whitespace-nowrap">Fecha</th>
+                  <th className="text-right py-2 px-1">Peso</th>
+                  <th className="py-2 px-1"></th>
+                  <th className="text-right py-2 px-1">IMC</th>
+                  <th className="text-left py-2 px-1">Clasif.</th>
+                  <th className="text-right py-2 px-1">%Grasa</th>
+                  <th className="py-2 px-1"></th>
+                  <th className="text-right py-2 px-1">%Músc.</th>
+                  <th className="py-2 px-1"></th>
+                  <th className="text-right py-2 px-1">%Agua</th>
+                  <th className="py-2 px-1"></th>
                 </tr>
               </thead>
               <tbody>
-                {[...treatmentMeasurements].map((m) => {
-                const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
-                return (
-                  <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="pt-2 pb-2 whitespace-nowrap">
-                            {format(new Date(m.measurement_date), "dd/MM/yyyy")}
-                            {m.created_date &&
-                      <span className="ml-1 text-slate-400 text-xs">{format(new Date(m.created_date), "HH:mm")}</span>
-                      }
-                          </td>
-                      <td className="text-right py-2 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
-                      <td className="text-right py-2 px-2 font-medium">{imc ?? "-"}</td>
-                      <td className="text-right py-2 px-2 hidden md:table-cell">{m.body_fat_percentage ? `${m.body_fat_percentage}%` : "-"}</td>
-                      <td className="text-right py-2 px-2 hidden md:table-cell">{m.muscle_mass_percentage ? `${m.muscle_mass_percentage}%` : "-"}</td>
-                      <td className="text-right py-2 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
-                      <td className="text-right py-2 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
-                    </tr>);
-
-              })}
+                {treatmentMeasurements.map((m, idx) => {
+                  const prev = treatmentMeasurements[idx - 1];
+                  const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
+                  const imcCat = getIMCCategory(imc);
+                  const fatCat = getFatCategory(m.body_fat_percentage, patient?.sex);
+                  const muscleCat = getMuscleCategory(m.muscle_mass_percentage, patient?.sex);
+                  const waterCat = getWaterCategory(m.water_percentage, patient?.sex);
+                  return (
+                    <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
+                      <td className="py-1.5 px-1 whitespace-nowrap">
+                        {format(new Date(m.measurement_date), "dd/MM/yy")}
+                        {m.created_date && <span className="ml-1 text-slate-400">{format(new Date(m.created_date), "HH:mm")}</span>}
+                      </td>
+                      <td className="text-right py-1.5 px-1 font-medium">{m.weight ? `${m.weight}` : "—"}</td>
+                      <td className="py-1.5 px-1"><WeightTrend current={m.weight} previous={prev?.weight} /></td>
+                      <td className="text-right py-1.5 px-1 font-medium">{imc ?? "—"}</td>
+                      <td className="py-1.5 px-1"><ClassIcon cat={imcCat} /></td>
+                      <td className="text-right py-1.5 px-1">{m.body_fat_percentage ? `${m.body_fat_percentage}%` : "—"}</td>
+                      <td className="py-1.5 px-1"><ClassIcon cat={fatCat} /></td>
+                      <td className="text-right py-1.5 px-1">{m.muscle_mass_percentage ? `${m.muscle_mass_percentage}%` : "—"}</td>
+                      <td className="py-1.5 px-1"><ClassIcon cat={muscleCat} /></td>
+                      <td className="text-right py-1.5 px-1">{m.water_percentage ? `${m.water_percentage}%` : "—"}</td>
+                      <td className="py-1.5 px-1"><ClassIcon cat={waterCat} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
