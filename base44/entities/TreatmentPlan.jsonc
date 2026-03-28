@@ -21,6 +21,11 @@
       ],
       "description": "Tipo de tratamiento"
     },
+    "is_invasive": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si el tratamiento es invasivo"
+    },
     "objective": {
       "type": "string",
       "description": "Objetivo del tratamiento"

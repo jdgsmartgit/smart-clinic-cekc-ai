@@ -802,7 +802,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
     treatment_name: "", treatment_type: "", objective: "",
     total_sessions: "", frequency: "", equipment_used: "", products_used: "",
     home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "",
-    responsible_professional: professionalName || "", status: "Activo"
+    responsible_professional: professionalName || "", status: "Activo", is_invasive: false
   });
 
   const saveMutation = useMutation({
@@ -817,7 +817,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Tratamiento creado");
       setIsOpen(false);
-      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo" });
+      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo", is_invasive: false });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -924,6 +924,17 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                   onChange={(e) => setFormData((p) => ({ ...p, home_recommendations: e.target.value }))}
                   className="mt-1 rounded-xl" rows={2} />
                 </div>
+                <div className="flex items-center gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl">
+                  <input
+                    type="checkbox"
+                    id="is_invasive"
+                    checked={!!formData.is_invasive}
+                    onChange={(e) => setFormData((p) => ({ ...p, is_invasive: e.target.checked }))}
+                    className="w-4 h-4 accent-orange-500 cursor-pointer"
+                  />
+                  <Label htmlFor="is_invasive" className="cursor-pointer text-orange-800 font-medium">Invasivo</Label>
+                  <span className="text-xs text-orange-600">Marcar si el tratamiento implica procedimientos invasivos</span>
+                </div>
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>Fecha inicio</Label>
@@ -975,8 +986,9 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-semibold text-slate-800 group-hover:text-teal-700 transition-colors">{treatment.treatment_name}</h4>
-                        <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
-                        <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
+                         <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
+                         <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
+                         {treatment.is_invasive && <Badge className="bg-orange-100 text-orange-700 border border-orange-200">Invasivo</Badge>}
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                         {treatment.start_date &&
