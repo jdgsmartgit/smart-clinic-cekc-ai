@@ -19,7 +19,8 @@ import {
   ChevronRight,
   CheckCircle2,
   ArrowLeft,
-  Scale
+  Scale,
+  BarChart2
 } from "lucide-react";
 import { differenceInYears } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -35,6 +36,7 @@ const navItems = [
   { id: "treatments", label: "Planes de Tratamiento", icon: Sparkles },
   { id: "notes", label: "Notas y Seguimiento", icon: StickyNote },
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
+  { id: "progress", label: "Comparativa y Progreso", icon: BarChart2 },
 ];
 
 export default function PatientSidebar({

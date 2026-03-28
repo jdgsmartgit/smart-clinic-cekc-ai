@@ -24,7 +24,8 @@ import {
   StickyNote,
   CheckCircle2,
   ArrowLeft,
-  Scale
+  Scale,
+  BarChart2
 } from "lucide-react";
 import { differenceInYears } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +43,7 @@ const navItems = [
   { id: "lifestyle", label: "Hábitos y Estilo de Vida", icon: Leaf },
   { id: "notes", label: "Seguimiento y Observaciones", icon: StickyNote },
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
+  { id: "progress", label: "Comparativa y Progreso", icon: BarChart2 },
 ];
 
 export default function MobileSectionNav({

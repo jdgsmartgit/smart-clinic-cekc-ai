@@ -21,6 +21,7 @@ import LifestyleSection from "../components/profile/sections/LifestyleSection";
 import NotesSection from "../components/profile/sections/NotesSection";
 
 import WeightControlSection from "../components/profile/sections/WeightControlSection";
+import BodyProgressSection from "../components/profile/sections/BodyProgressSection";
 
 export default function PatientProfile() {
   const navigate = useNavigate();
@@ -235,6 +236,12 @@ export default function PatientProfile() {
             patient={patient}
             initialAssessment={initialAssessment}
             lifestyle={lifestyle}
+          />
+        );
+      case "progress":
+        return (
+          <BodyProgressSection
+            measurements={measurements}
           />
         );
       default:
