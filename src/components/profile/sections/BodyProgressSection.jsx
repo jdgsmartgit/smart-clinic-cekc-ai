@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from "recharts";
@@ -71,7 +71,7 @@ export default function BodyProgressSection({ measurements = [] }) {
   const selectedVars = ALL_VARIABLES.filter(v => selected.includes(v.key));
 
   const chartData = sorted.map(m => {
-    const row = { date: format(new Date(m.measurement_date), "dd/MM/yy") };
+    const row = { date: formatBogota(m.measurement_date, "dd/MM/yy") };
     selectedVars.forEach(v => { row[v.label] = m[v.key] ?? null; });
     return row;
   });
@@ -158,13 +158,13 @@ export default function BodyProgressSection({ measurements = [] }) {
                     <th className="text-right py-2 px-3 font-medium text-slate-600">
                       Inicial<br />
                       <span className="text-xs font-normal text-slate-400">
-                        {initial ? format(new Date(initial.measurement_date), "dd/MM/yyyy") : "—"}
+                        {initial ? formatBogota(initial.measurement_date, "dd/MM/yyyy") : "—"}
                       </span>
                     </th>
                     <th className="text-right py-2 px-3 font-medium text-slate-600">
                       Actual<br />
                       <span className="text-xs font-normal text-slate-400">
-                        {current ? format(new Date(current.measurement_date), "dd/MM/yyyy") : "—"}
+                        {current ? formatBogota(current.measurement_date, "dd/MM/yyyy") : "—"}
                       </span>
                     </th>
                     <th className="text-right py-2 px-3 font-medium text-slate-600">Cambio</th>

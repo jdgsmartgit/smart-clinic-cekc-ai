@@ -25,8 +25,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 
 const consentTypes = [
   "General",
@@ -45,7 +45,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
   const [formData, setFormData] = useState({
     consent_type: "",
     treatment_plan_id: "",
-    consent_date: format(new Date(), "yyyy-MM-dd"),
+    consent_date: formatBogota(new Date(), "yyyy-MM-dd"),
     digital_acceptance: false,
     signature_name: patientName || "",
     notes: ""
@@ -82,7 +82,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
 
   const openEdit = (c) => {
     setEditingId(c.id);
-    setFormData({ consent_type: c.consent_type || "", treatment_plan_id: c.treatment_plan_id || "", consent_date: c.consent_date || format(new Date(), "yyyy-MM-dd"), digital_acceptance: c.digital_acceptance || false, signature_name: c.signature_name || "", notes: c.notes || "" });
+    setFormData({ consent_type: c.consent_type || "", treatment_plan_id: c.treatment_plan_id || "", consent_date: c.consent_date || formatBogota(new Date(), "yyyy-MM-dd"), digital_acceptance: c.digital_acceptance || false, signature_name: c.signature_name || "", notes: c.notes || "" });
     setIsOpen(true);
   };
 
@@ -90,7 +90,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
     setFormData({
       consent_type: "",
       treatment_plan_id: "",
-      consent_date: format(new Date(), "yyyy-MM-dd"),
+      consent_date: formatBogota(new Date(), "yyyy-MM-dd"),
       digital_acceptance: false,
       signature_name: patientName || "",
       notes: ""
@@ -281,7 +281,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
                       )}
                     </div>
                     <p className="text-sm text-slate-500">
-                      {format(new Date(consent.consent_date), "d 'de' MMMM 'de' yyyy", { locale: es })}
+                      {formatBogota(consent.consent_date, "d 'de' MMMM 'de' yyyy", { locale: es })}
                       {consent.signature_name && <span> • {consent.signature_name}</span>}
                     </p>
                     {consent.treatment_plan_id && (

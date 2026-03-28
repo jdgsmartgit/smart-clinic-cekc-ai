@@ -24,8 +24,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 
 const noteTypeIcons = {
   "Observación general": MessageSquare,
@@ -47,7 +47,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
   const [editingId, setEditingId] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [formData, setFormData] = useState({
-    note_date: format(new Date(), "yyyy-MM-dd"),
+    note_date: formatBogota(new Date(), "yyyy-MM-dd"),
     note_type: "",
     content: "",
     is_alert: false,
@@ -85,13 +85,13 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
 
   const openEdit = (note) => {
     setEditingId(note.id);
-    setFormData({ note_date: note.note_date || format(new Date(), "yyyy-MM-dd"), note_type: note.note_type || "", content: note.content || "", is_alert: note.is_alert || false, professional_name: note.professional_name || "" });
+    setFormData({ note_date: note.note_date || formatBogota(new Date(), "yyyy-MM-dd"), note_type: note.note_type || "", content: note.content || "", is_alert: note.is_alert || false, professional_name: note.professional_name || "" });
     setIsOpen(true);
   };
 
   const resetForm = () => {
     setFormData({
-      note_date: format(new Date(), "yyyy-MM-dd"),
+      note_date: formatBogota(new Date(), "yyyy-MM-dd"),
       note_type: "",
       content: "",
       is_alert: false,
@@ -132,7 +132,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
               <div key={alert.id} className="bg-white/80 rounded-lg p-3">
                 <p className="text-sm text-red-700">{alert.content}</p>
                 <p className="text-xs text-red-500 mt-1">
-                  {format(new Date(alert.note_date), "dd/MM/yyyy")} - {alert.professional_name || "Sin asignar"}
+                  {formatBogota(alert.note_date, "dd/MM/yyyy")} - {alert.professional_name || "Sin asignar"}
                 </p>
               </div>
             ))}
@@ -275,7 +275,7 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
                       </div>
                       <p className="text-slate-700 mb-2">{note.content}</p>
                       <div className="flex items-center gap-3 text-xs text-slate-500">
-                        <span>{format(new Date(note.note_date), "d 'de' MMMM 'de' yyyy", { locale: es })}</span>
+                        <span>{formatBogota(note.note_date, "d 'de' MMMM 'de' yyyy", { locale: es })}</span>
                         {note.professional_name && (
                           <>
                             <span>•</span>

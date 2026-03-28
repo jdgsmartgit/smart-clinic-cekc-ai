@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Save, Loader2, Scale, Target, Info, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { formatBogota } from "../../../../utils/timezone";
 
 const EMPTY_FORM = {
   weight: "", height: "", waist: "", hip: "",
@@ -18,7 +18,7 @@ const EMPTY_FORM = {
   physical_activity: "", diet_quality: "", sleep_hours: "",
   stress_level: "", hydration: "", medical_conditions: "",
   target_weight: "", professional_name: "",
-  assessment_date: format(new Date(), "yyyy-MM-dd"),
+  assessment_date: formatBogota(new Date(), "yyyy-MM-dd"),
 };
 
 const IMC_CATEGORIES = [

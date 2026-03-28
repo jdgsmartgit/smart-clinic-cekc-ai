@@ -18,8 +18,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const treatmentTypeColors = {
@@ -125,7 +125,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [activeTab, setActiveTab] = useState("sessions");
 
   const EMPTY_SESSION_FORM = {
-    session_date: format(new Date(), "yyyy-MM-dd"),
+    session_date: formatBogota(new Date(), "yyyy-MM-dd"),
     session_number: sessions.length + 1,
     treated_area: "",
     procedure_performed: "",
@@ -144,7 +144,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   };
 
   const [sessionForm, setSessionForm] = useState({
-    session_date: format(new Date(), "yyyy-MM-dd"),
+    session_date: formatBogota(new Date(), "yyyy-MM-dd"),
     session_number: sessions.length + 1,
     treated_area: "",
     procedure_performed: "",
@@ -163,7 +163,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 
   const [photoForm, setPhotoForm] = useState({
     photo_url: "", photo_type: "",
-    photo_date: format(new Date(), "yyyy-MM-dd"),
+    photo_date: formatBogota(new Date(), "yyyy-MM-dd"),
     body_area: "", notes: "", image_consent: false
   });
 
@@ -177,7 +177,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     // Parse treated_area and procedure from combined field
     const parts = (session.procedure_performed || "").split(" | ");
     setSessionForm({
-      session_date: session.session_date || format(new Date(), "yyyy-MM-dd"),
+      session_date: session.session_date || formatBogota(new Date(), "yyyy-MM-dd"),
       session_number: session.session_number || "",
       treated_area: parts.length > 1 ? parts[0] : "",
       procedure_performed: parts.length > 1 ? parts.slice(1).join(" | ") : session.procedure_performed || "",
@@ -286,7 +286,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
       toast.success("Foto guardada");
       setPhotoDialogOpen(false);
-      setPhotoForm({ photo_url: "", photo_type: "", photo_date: format(new Date(), "yyyy-MM-dd"), body_area: "", notes: "", image_consent: false });
+      setPhotoForm({ photo_url: "", photo_type: "", photo_date: formatBogota(new Date(), "yyyy-MM-dd"), body_area: "", notes: "", image_consent: false });
       setPreviewUrl(null);
       onPhotosUpdate?.();
     },
@@ -322,13 +322,13 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   };
 
   const weightChartData = treatmentMeasurements.map((m) => ({
-    date: format(new Date(m.measurement_date), "dd/MM"),
+    date: formatBogota(m.measurement_date, "dd/MM"),
     Peso: m.weight ?? null,
     IMC: calculateIMC(m.weight, m.height)
   })).filter((d) => d.Peso !== null);
 
   const compChartData = treatmentMeasurements.map((m) => ({
-    date: format(new Date(m.measurement_date), "dd/MM"),
+    date: formatBogota(m.measurement_date, "dd/MM"),
     "% Grasa": m.body_fat_percentage ?? null,
     "% Músculo": m.muscle_mass_percentage ?? null,
     "% Agua": m.water_percentage ?? null
@@ -350,7 +350,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                 <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
                 {treatment.start_date &&
                 <span className="text-xs text-slate-500 flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}
+                    <Calendar className="w-3 h-3" />{formatBogota(treatment.start_date, "dd/MM/yyyy")}
                   </span>
                 }
               </div>
@@ -518,7 +518,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                       </div>
                       <div>
                         <p className="font-medium text-slate-800">Sesión #{session.session_number}</p>
-                        <p className="text-xs text-slate-500">{format(new Date(session.session_date), "d 'de' MMMM yyyy", { locale: es })}</p>
+                        <p className="text-xs text-slate-500">{formatBogota(session.session_date, "d 'de' MMMM yyyy", { locale: es })}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -652,7 +652,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                   </div>
                   <Badge className={`absolute top-2 left-2 text-xs ${photoTypeColors[photo.photo_type]}`}>{photo.photo_type}</Badge>
                   <p className="absolute bottom-2 left-2 right-2 text-xs text-white bg-black/50 px-1.5 py-0.5 rounded">
-                    {format(new Date(photo.photo_date), "dd/MM/yyyy")}
+                    {formatBogota(photo.photo_date, "dd/MM/yyyy")}
                   </p>
                 </div>
           )}
@@ -733,8 +733,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                   return (
                     <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
                       <td className="py-1.5 px-1 whitespace-nowrap">
-                        {format(new Date(m.measurement_date), "dd/MM/yy")}
-                        {m.created_date && <span className="ml-1 text-slate-400">{format(new Date(m.created_date), "HH:mm")}</span>}
+                       {formatBogota(m.measurement_date, "dd/MM/yy")}
+                       {m.created_date && <span className="ml-1 text-slate-400">{formatBogota(m.created_date, "HH:mm")}</span>}
                       </td>
                       <td className="text-right py-1.5 px-1 font-medium">{m.weight ? `${m.weight}` : "—"}</td>
                       <td className="py-1.5 px-1"><WeightTrend current={m.weight} previous={prev?.weight} /></td>
@@ -801,7 +801,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
   const [formData, setFormData] = useState({
     treatment_name: "", treatment_type: "", objective: "",
     total_sessions: "", frequency: "", equipment_used: "", products_used: "",
-    home_recommendations: "", start_date: format(new Date(), "yyyy-MM-dd"), end_date: "",
+    home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "",
     responsible_professional: professionalName || "", status: "Activo"
   });
 
@@ -817,7 +817,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Tratamiento creado");
       setIsOpen(false);
-      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: format(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo" });
+      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo" });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -980,7 +980,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                         {treatment.start_date &&
-                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}</span>
+                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatBogota(treatment.start_date, "dd/MM/yyyy")}</span>
                       }
                         <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" />{completedSessions} sesiones</span>
                         <span className="flex items-center gap-1"><Camera className="w-3 h-3" />{treatmentPhotos} fotos</span>

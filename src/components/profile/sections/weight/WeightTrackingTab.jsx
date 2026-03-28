@@ -10,11 +10,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Save, Loader2, Plus, Calendar, TrendingDown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../../utils/timezone";
 
 const EMPTY = {
-  tracking_date: format(new Date(), "yyyy-MM-dd"),
+  tracking_date: formatBogota(new Date(), "yyyy-MM-dd"),
   week_number: "",
   weight: "", body_fat_percentage: "", muscle_mass_percentage: "",
   waist: "", hip: "",
@@ -155,7 +155,7 @@ export default function WeightTrackingTab({ patientId, trackings = [], assessmen
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <span className="text-xs text-slate-400">Semana {t.week_number} • </span>
-                    <span className="text-xs text-slate-500">{format(new Date(t.tracking_date), "dd/MM/yyyy")}</span>
+                    <span className="text-xs text-slate-500">{formatBogota(t.tracking_date, "dd/MM/yyyy")}</span>
                   </div>
                   <div className="flex gap-2 flex-wrap justify-end">
                     {t.diet_compliance && <Badge className={complianceColor[t.diet_compliance] || "bg-slate-100"}>{t.diet_compliance} dieta</Badge>}

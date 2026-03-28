@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 
 const photoTypeColors = {
   "Antes": "bg-amber-100 text-amber-700",
@@ -42,7 +42,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
   const [formData, setFormData] = useState({
     photo_url: "",
     photo_type: "",
-    photo_date: format(new Date(), "yyyy-MM-dd"),
+    photo_date: formatBogota(new Date(), "yyyy-MM-dd"),
     body_area: "",
     treatment_plan_id: "",
     notes: "",
@@ -65,7 +65,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
     setFormData({
       photo_url: "",
       photo_type: "",
-      photo_date: format(new Date(), "yyyy-MM-dd"),
+      photo_date: formatBogota(new Date(), "yyyy-MM-dd"),
       body_area: "",
       treatment_plan_id: "",
       notes: "",
@@ -297,7 +297,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
                       </Badge>
                       <div className="absolute bottom-2 left-2 right-2">
                         <p className="text-xs text-white bg-black/50 px-2 py-1 rounded">
-                          {format(new Date(photo.photo_date), "dd/MM/yyyy")}
+                          {formatBogota(photo.photo_date, "dd/MM/yyyy")}
                         </p>
                       </div>
                     </div>
@@ -329,7 +329,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
                   className="w-full max-h-[60vh] object-contain rounded-xl"
                 />
                 <div className="mt-4 text-sm text-slate-600">
-                  <p><strong>Fecha:</strong> {format(new Date(selectedPhoto.photo_date), "d 'de' MMMM 'de' yyyy", { locale: es })}</p>
+                  <p><strong>Fecha:</strong> {formatBogota(selectedPhoto.photo_date, "d 'de' MMMM 'de' yyyy", { locale: es })}</p>
                   {selectedPhoto.treatment_plan_id && (
                     <p><strong>Tratamiento:</strong> {getTreatmentName(selectedPhoto.treatment_plan_id)}</p>
                   )}

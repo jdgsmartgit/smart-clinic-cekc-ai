@@ -11,8 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { formatBogota } from "../../../utils/timezone";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const EMPTY_FORM = {
@@ -30,7 +30,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
   const [editingId, setEditingId] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [formData, setFormData] = useState({
-    measurement_date: format(new Date(), "yyyy-MM-dd"),
+    measurement_date: formatBogota(new Date(), "yyyy-MM-dd"),
     weight: "", height: "",
     body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
     abdomen_high: "", abdomen_mid: "", abdomen_low: "",
@@ -51,7 +51,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
       toast.success(editingId ? "Medición actualizada" : "Medición registrada");
       setIsOpen(false);
       setEditingId(null);
-      setFormData({ ...EMPTY_FORM, measurement_date: format(new Date(), "yyyy-MM-dd") });
+      setFormData({ ...EMPTY_FORM, measurement_date: formatBogota(new Date(), "yyyy-MM-dd") });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -251,14 +251,14 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
   const iccCategory = getICCCategory(currentICC, sex);
 
   const chartData = [...sorted].reverse().slice(-10).map(m => ({
-    date: format(new Date(m.measurement_date), "dd/MM"),
+    date: formatBogota(m.measurement_date, "dd/MM"),
     Peso: m.weight,
     IMC: calculateIMC(m.weight, m.height),
     "Abd. Medio": m.abdomen_mid
   }));
 
   const compositionChartData = [...sorted].reverse().slice(-10).map(m => ({
-    date: format(new Date(m.measurement_date), "dd/MM"),
+    date: formatBogota(m.measurement_date, "dd/MM"),
     "% Grasa": m.body_fat_percentage ?? null,
     "% Músculo": m.muscle_mass_percentage ?? null,
     "% Agua": m.water_percentage ?? null
@@ -275,7 +275,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
               Última Medición
             </h3>
             <span className="text-sm text-slate-500">
-              {format(new Date(latest.measurement_date), "d 'de' MMMM yyyy", { locale: es })}
+              {formatBogota(latest.measurement_date, "d 'de' MMMM yyyy", { locale: es })}
             </span>
           </div>
           {/* Datos básicos */}
@@ -626,7 +626,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                   const waterCat = getWaterCategory(m.water_percentage, sex);
                   return (
                     <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="py-3 px-2">{format(new Date(m.measurement_date), "dd/MM/yyyy")}</td>
+                      <td className="py-3 px-2">{formatBogota(m.measurement_date, "dd/MM/yyyy")}</td>
                       <td className="text-right py-3 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
                       <td className="text-right py-3 px-2 font-medium">{imc || "-"}</td>
                       <td className="text-right py-3 px-2 hidden md:table-cell">
