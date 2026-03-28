@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
   CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil,
-  TrendingUp, TrendingDown, Minus } from "lucide-react";
+  TrendingUp, TrendingDown, Minus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -988,7 +988,9 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                         <h4 className="font-semibold text-slate-800 group-hover:text-teal-700 transition-colors">{treatment.treatment_name}</h4>
                          <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
                          <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
-                         {treatment.is_invasive && <Badge className="bg-orange-100 text-orange-700 border border-orange-200">Invasivo</Badge>}
+                         {treatment.is_invasive
+                           ? <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" title="Tratamiento invasivo" />
+                           : <Star className="w-4 h-4 text-slate-300" title="No invasivo" />}
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                         {treatment.start_date &&
