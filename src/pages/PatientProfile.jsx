@@ -22,6 +22,7 @@ import NotesSection from "../components/profile/sections/NotesSection";
 
 import WeightControlSection from "../components/profile/sections/WeightControlSection";
 import BodyProgressSection from "../components/profile/sections/BodyProgressSection";
+import ExportPDFSection from "../components/profile/sections/ExportPDFSection";
 
 export default function PatientProfile() {
   const navigate = useNavigate();
@@ -242,6 +243,14 @@ export default function PatientProfile() {
         return (
           <BodyProgressSection
             measurements={measurements}
+          />
+        );
+      case "export":
+        return (
+          <ExportPDFSection
+            patient={patient}
+            measurements={measurements}
+            sessions={sessions}
           />
         );
       default:
