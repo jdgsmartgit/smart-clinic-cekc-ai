@@ -20,8 +20,7 @@ import {
   CheckCircle2,
   ArrowLeft,
   Scale,
-  BarChart2,
-  FileDown
+  BarChart2
 } from "lucide-react";
 import { differenceInYears } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -38,7 +37,6 @@ const navItems = [
   { id: "notes", label: "Notas y Seguimiento", icon: StickyNote },
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
   { id: "progress", label: "Comparativa y Progreso", icon: BarChart2 },
-  { id: "export", label: "Exportar PDF", icon: FileDown },
 ];
 
 export default function PatientSidebar({
