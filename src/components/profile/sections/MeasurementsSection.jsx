@@ -305,6 +305,36 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                 {iccCategory && <Badge className={`mt-1 text-xs ${iccCategory.color}`}>{iccCategory.label}</Badge>}
               </div>
             )}
+            {latest.neck && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Cuello</span>
+                <p className="text-xl font-bold text-slate-800">{latest.neck} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.busto && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Busto</span>
+                <p className="text-xl font-bold text-slate-800">{latest.busto} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.arm_right && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Brazo Der.</span>
+                <p className="text-xl font-bold text-slate-800">{latest.arm_right} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.arm_left && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Brazo Izq.</span>
+                <p className="text-xl font-bold text-slate-800">{latest.arm_left} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.perimetro_muneca && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Muñeca</span>
+                <p className="text-xl font-bold text-slate-800">{latest.perimetro_muneca} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
             {latest.abdomen_high && (
               <div className="bg-slate-50 rounded-xl p-3">
                 <span className="text-xs text-slate-500 uppercase">Abd. Alto</span>
@@ -332,16 +362,16 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                 <p className="text-xl font-bold text-slate-800">{latest.hip} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
-            {latest.busto && (
+            {latest.thigh_right && (
               <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Busto</span>
-                <p className="text-xl font-bold text-slate-800">{latest.busto} <span className="text-sm font-normal">cm</span></p>
+                <span className="text-xs text-slate-500 uppercase">Muslo Der.</span>
+                <p className="text-xl font-bold text-slate-800">{latest.thigh_right} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
-            {latest.arm_left && (
+            {latest.thigh_left && (
               <div className="bg-slate-50 rounded-xl p-3">
-                <span className="text-xs text-slate-500 uppercase">Brazo Izq.</span>
-                <p className="text-xl font-bold text-slate-800">{latest.arm_left} <span className="text-sm font-normal">cm</span></p>
+                <span className="text-xs text-slate-500 uppercase">Muslo Izq.</span>
+                <p className="text-xl font-bold text-slate-800">{latest.thigh_left} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
           </div>
@@ -478,6 +508,40 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                     </div>
                   );
                 })()}
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  <div>
+                    <Label>Cuello (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.neck}
+                      onChange={(e) => setFormData(p => ({ ...p, neck: e.target.value }))}
+                      placeholder="Ej: 34" className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Busto (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.busto}
+                      onChange={(e) => setFormData(p => ({ ...p, busto: e.target.value }))}
+                      placeholder="Ej: 90" className="mt-1 rounded-xl" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  <div>
+                    <Label>Brazo Der. (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.arm_right}
+                      onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Brazo Izq. (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.arm_left}
+                      onChange={(e) => setFormData(p => ({ ...p, arm_left: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Muñeca (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.perimetro_muneca}
+                      onChange={(e) => setFormData(p => ({ ...p, perimetro_muneca: e.target.value }))}
+                      placeholder="Ej: 16" className="mt-1 rounded-xl" />
+                  </div>
+                </div>
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>Abdomen alto (cm)</Label>
@@ -503,36 +567,6 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                     <Label>Cadera (cm)</Label>
                     <Input type="number" step="0.1" value={formData.hip}
                       onChange={(e) => setFormData(p => ({ ...p, hip: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Busto (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.busto}
-                      onChange={(e) => setFormData(p => ({ ...p, busto: e.target.value }))}
-                      placeholder="Ej: 90" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Cuello (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.neck}
-                      onChange={(e) => setFormData(p => ({ ...p, neck: e.target.value }))}
-                      placeholder="Ej: 34" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Muñeca (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.perimetro_muneca}
-                      onChange={(e) => setFormData(p => ({ ...p, perimetro_muneca: e.target.value }))}
-                      placeholder="Ej: 16" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Brazo Der. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.arm_right}
-                      onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
-                      className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Brazo Izq. (cm)</Label>
-                    <Input type="number" step="0.1" value={formData.arm_left}
-                      onChange={(e) => setFormData(p => ({ ...p, arm_left: e.target.value }))}
                       className="mt-1 rounded-xl" />
                   </div>
                 </div>
