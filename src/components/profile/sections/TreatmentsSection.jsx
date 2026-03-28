@@ -802,7 +802,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
     treatment_name: "", treatment_type: "", objective: "",
     total_sessions: "", frequency: "", equipment_used: "", products_used: "",
     home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "",
-    responsible_professional: professionalName || "", status: "Activo", is_standard: false
+    responsible_professional: professionalName || "", status: "Activo"
   });
 
   const saveMutation = useMutation({
@@ -817,7 +817,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Tratamiento creado");
       setIsOpen(false);
-      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo", is_standard: false });
+      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo" });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -944,17 +944,9 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                     className="mt-1 rounded-xl" />
                   </div>
                 </div>
-                <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <Checkbox id="is_standard" checked={formData.is_standard}
-                    onCheckedChange={(v) => setFormData((p) => ({ ...p, is_standard: !!v }))} />
-                  <div>
-                    <label htmlFor="is_standard" className="text-sm font-medium text-slate-700 cursor-pointer">Standard</label>
-                    <p className="text-xs text-slate-400">Este tratamiento será excluido de la exportación de historia clínica</p>
-                  </div>
-                </div>
                 <div className="flex justify-end gap-3 pt-2">
-                   <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">Cancelar</Button>
-                   <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">Cancelar</Button>
+                  <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                     Crear
                   </Button>
@@ -983,9 +975,8 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-semibold text-slate-800 group-hover:text-teal-700 transition-colors">{treatment.treatment_name}</h4>
-                         <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
-                         <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
-                         {treatment.is_standard && <Badge className="bg-slate-100 text-slate-500 border border-slate-300">Standard</Badge>}
+                        <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
+                        <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                         {treatment.start_date &&

@@ -80,11 +80,6 @@
       "type": "number",
       "default": 0,
       "description": "Sesiones completadas"
-    },
-    "is_standard": {
-      "type": "boolean",
-      "default": false,
-      "description": "Tratamiento est\u00e1ndar \u2014 excluido de exportaci\u00f3n de historia cl\u00ednica"
     }
   },
   "required": [
