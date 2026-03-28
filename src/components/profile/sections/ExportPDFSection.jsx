@@ -315,18 +315,10 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
       // Porción del cuerpo para esta página
       pdf.addImage(bodyImgData, "PNG", 0, contentOffsetY - bodyY, pdfW, bodyTotalH);
 
-      // Footer
-      const footerY = pdfH - 14;
-      pdf.setDrawColor(13, 148, 136);
-      pdf.setLineWidth(0.5);
-      pdf.line(20, footerY - 4, pdfW - 20, footerY - 4);
+      // Footer: página
       pdf.setFontSize(8);
-      pdf.setTextColor(120);
-      const patientName = `${patient?.first_name || ''} ${patient?.last_name || ''}`.trim();
-      const genDate = format(new Date(), 'dd/MM/yyyy');
-      pdf.text(patientName, 20, footerY + 4);
-      pdf.text(`Generado: ${genDate}`, pdfW / 2, footerY + 4, { align: 'center' });
-      pdf.text(`Página ${page + 1} de ${totalPages}`, pdfW - 20, footerY + 4, { align: 'right' });
+      pdf.setTextColor(180);
+      pdf.text(`Página ${page + 1} de ${totalPages}`, pdfW / 2, pdfH - 8, { align: "center" });
       pdf.setTextColor(0);
 
       bodyY += usableH;
@@ -346,21 +338,13 @@ export default function ExportPDFSection({ patient, measurements = [], sessions 
     const header = document.getElementById("export-header-capture").outerHTML;
     const body = document.getElementById("export-body-capture").outerHTML;
     const w = window.open("", "_blank");
-    const patName = `${patient?.first_name || ''} ${patient?.last_name || ''}`.trim();
-    const genDate = format(new Date(), 'dd/MM/yyyy');
     w.document.write(`<html><head><title>Historia Clínica</title>
-      <style>body{margin:0;padding:16px 16px 60px;font-family:Arial,sans-serif;}
-      @media print { @page { size: letter portrait; margin: 0; } body { padding-bottom: 60px; } }
-      .pdf-footer{position:fixed;bottom:0;left:0;right:0;padding:6px 20px;border-top:1px solid #0d9488;display:flex;justify-content:space-between;font-size:9px;color:#888;background:white;}
+      <style>body{margin:0;padding:16px;font-family:Arial,sans-serif;}
+      @media print { @page { size: letter portrait; margin: 0; } }
       </style></head><body>
       ${header}
       <hr style="border:none;border-top:2px solid #0d9488;margin:0 0 12px"/>
       ${body}
-      <div class="pdf-footer">
-        <span>${patName}</span>
-        <span>Generado: ${genDate}</span>
-        <span>Página 1</span>
-      </div>
       </body></html>`);
     w.document.close();
     setTimeout(() => { w.focus(); w.print(); }, 600);
