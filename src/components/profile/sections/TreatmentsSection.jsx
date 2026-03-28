@@ -103,7 +103,7 @@ function getWaterCategory(water, sex) {
 function WeightTrend({ current, previous }) {
   if (!current || !previous) return <Minus className="w-3 h-3 text-slate-300" />;
   const diff = current - previous;
-  if (Math.abs(diff) < 0.05) return <Minus className="w-3 h-3 text-slate-400" />;
+  if (Math.abs(diff) < 0.05) return <Minus className="w-3 h-3 text-yellow-500" />;
   if (diff > 0) return <TrendingUp className="w-3 h-3 text-red-500" />;
   return <TrendingDown className="w-3 h-3 text-green-500" />;
 }
