@@ -4,8 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
-  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil
-} from "lucide-react";
+  CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil } from
+"lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,28 +67,28 @@ function calcBodyComposition(bodyFat, sex) {
 
 function getFatCategory(fat, sex) {
   if (!fat) return null;
-  const f = parseFloat(fat); const isFemale = sex === "Femenino";
+  const f = parseFloat(fat);const isFemale = sex === "Femenino";
   if (isFemale) {
-    if (f <= 13) return "Grasa esencial"; if (f <= 20) return "Atlético";
-    if (f <= 24) return "Fitness"; if (f <= 31) return "Normal";
-    if (f <= 38) return "Sobrepeso"; return "Obesidad";
+    if (f <= 13) return "Grasa esencial";if (f <= 20) return "Atlético";
+    if (f <= 24) return "Fitness";if (f <= 31) return "Normal";
+    if (f <= 38) return "Sobrepeso";return "Obesidad";
   } else {
-    if (f <= 5) return "Grasa esencial"; if (f <= 13) return "Atlético";
-    if (f <= 17) return "Fitness"; if (f <= 24) return "Normal";
-    if (f <= 30) return "Sobrepeso"; return "Obesidad";
+    if (f <= 5) return "Grasa esencial";if (f <= 13) return "Atlético";
+    if (f <= 17) return "Fitness";if (f <= 24) return "Normal";
+    if (f <= 30) return "Sobrepeso";return "Obesidad";
   }
 }
 function getMuscleCategory(muscle, sex) {
   if (!muscle) return null;
-  const m = parseFloat(muscle); const isFemale = sex === "Femenino";
-  if (isFemale) { if (m < 30) return "Bajo"; if (m <= 35) return "Normal"; if (m <= 40) return "Bueno"; return "Alto"; }
-  else { if (m < 33) return "Bajo"; if (m <= 39) return "Normal"; if (m <= 44) return "Bueno"; return "Alto"; }
+  const m = parseFloat(muscle);const isFemale = sex === "Femenino";
+  if (isFemale) {if (m < 30) return "Bajo";if (m <= 35) return "Normal";if (m <= 40) return "Bueno";return "Alto";} else
+  {if (m < 33) return "Bajo";if (m <= 39) return "Normal";if (m <= 44) return "Bueno";return "Alto";}
 }
 function getWaterCategory(water, sex) {
   if (!water) return null;
-  const w = parseFloat(water); const isFemale = sex === "Femenino";
-  if (isFemale) { if (w < 45) return "Bajo"; if (w <= 55) return "Normal"; return "Alto"; }
-  else { if (w < 50) return "Bajo"; if (w <= 60) return "Normal"; return "Alto"; }
+  const w = parseFloat(water);const isFemale = sex === "Femenino";
+  if (isFemale) {if (w < 45) return "Bajo";if (w <= 55) return "Normal";return "Alto";} else
+  {if (w < 50) return "Bajo";if (w <= 60) return "Normal";return "Alto";}
 }
 
 function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
@@ -158,7 +158,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       session_date: session.session_date || format(new Date(), "yyyy-MM-dd"),
       session_number: session.session_number || "",
       treated_area: parts.length > 1 ? parts[0] : "",
-      procedure_performed: parts.length > 1 ? parts.slice(1).join(" | ") : (session.procedure_performed || ""),
+      procedure_performed: parts.length > 1 ? parts.slice(1).join(" | ") : session.procedure_performed || "",
       equipment_params: (session.equipment_used || [])[0] || "",
       patient_reaction: session.patient_reaction || "",
       observed_changes: session.observed_changes || "",
@@ -202,20 +202,20 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
         professional_name: data.professional_name,
         professional_signature: data.professional_signature
       };
-      const session = isEdit
-        ? await base44.entities.SessionEvolution.update(editingSession.session.id, sessionPayload)
-        : await base44.entities.SessionEvolution.create(sessionPayload);
+      const session = isEdit ?
+      await base44.entities.SessionEvolution.update(editingSession.session.id, sessionPayload) :
+      await base44.entities.SessionEvolution.create(sessionPayload);
       const sessionId = isEdit ? editingSession.session.id : session.id;
       // Handle measurements
       const measurementFields = { weight: data.m_weight, height: data.m_height, neck: data.m_neck, busto: data.m_busto,
         perimetro_muneca: data.m_perimetro_muneca, arm_right: data.m_arm_right, arm_left: data.m_arm_left,
         abdomen_high: data.m_abdomen_high, abdomen_mid: data.m_abdomen_mid, abdomen_low: data.m_abdomen_low,
         hip: data.m_hip, thigh_right: data.m_thigh_right, thigh_left: data.m_thigh_left };
-      const hasMeasurement = Object.values(measurementFields).some(v => v !== "");
+      const hasMeasurement = Object.values(measurementFields).some((v) => v !== "");
       if (hasMeasurement) {
         const sex = patient?.sex || "Femenino";
         const cleanMeasure = { patient_id: patientId, treatment_plan_id: treatment.id, session_evolution_id: sessionId, measurement_date: data.session_date };
-        Object.entries(measurementFields).forEach(([k, v]) => { if (v !== "") cleanMeasure[k] = parseFloat(v); });
+        Object.entries(measurementFields).forEach(([k, v]) => {if (v !== "") cleanMeasure[k] = parseFloat(v);});
         if (data.m_observations) cleanMeasure.observations = data.m_observations;
         // Calculate body composition
         const fat = calcNavyBodyFat(cleanMeasure.abdomen_mid, cleanMeasure.hip, cleanMeasure.neck, cleanMeasure.height, sex);
@@ -223,8 +223,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
           cleanMeasure.body_fat_percentage = fat;
           cleanMeasure.clasificacion_grasa = getFatCategory(fat, sex);
           const { water, muscle } = calcBodyComposition(fat, sex);
-          if (water != null) { cleanMeasure.water_percentage = water; cleanMeasure.clasificacion_agua = getWaterCategory(water, sex); }
-          if (muscle != null) { cleanMeasure.muscle_mass_percentage = muscle; cleanMeasure.clasificacion_musculo = getMuscleCategory(muscle, sex); }
+          if (water != null) {cleanMeasure.water_percentage = water;cleanMeasure.clasificacion_agua = getWaterCategory(water, sex);}
+          if (muscle != null) {cleanMeasure.muscle_mass_percentage = muscle;cleanMeasure.clasificacion_musculo = getMuscleCategory(muscle, sex);}
         }
         if (isEdit && editingSession.measurementId) {
           await base44.entities.BodyMeasurement.update(editingSession.measurementId, cleanMeasure);
@@ -240,7 +240,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       toast.success(editingSession ? "Sesión actualizada" : "Sesión registrada");
       setSessionDialogOpen(false);
       setEditingSession(null);
-      setSessionForm(p => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false, m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "", m_arm_right: "", m_arm_left: "", m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "", m_hip: "", m_thigh_right: "", m_thigh_left: "", m_observations: "" }));
+      setSessionForm((p) => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false, m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "", m_arm_right: "", m_arm_left: "", m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "", m_hip: "", m_thigh_right: "", m_thigh_left: "", m_observations: "" }));
       onSessionsUpdate?.();
       onTreatmentUpdate?.();
     },
@@ -277,21 +277,21 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     setUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setPhotoForm(p => ({ ...p, photo_url: file_url }));
+      setPhotoForm((p) => ({ ...p, photo_url: file_url }));
       setPreviewUrl(file_url);
       toast.success("Imagen subida");
-    } catch { toast.error("Error al subir la imagen"); }
-    finally { setUploading(false); }
+    } catch {toast.error("Error al subir la imagen");} finally
+    {setUploading(false);}
   };
 
   const sortedSessions = [...sessions].sort((a, b) => new Date(b.session_date) - new Date(a.session_date));
   const completedCount = sessions.length;
-  const progress = treatment.total_sessions ? Math.round((completedCount / treatment.total_sessions) * 100) : 0;
+  const progress = treatment.total_sessions ? Math.round(completedCount / treatment.total_sessions * 100) : 0;
 
   // Measurements filtered and sorted for charts
-  const treatmentMeasurements = [...measurements]
-    .filter(m => m.treatment_plan_id === treatment.id)
-    .sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
+  const treatmentMeasurements = [...measurements].
+  filter((m) => m.treatment_plan_id === treatment.id).
+  sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
 
   const calculateIMC = (weight, height) => {
     if (!weight || !height) return null;
@@ -299,18 +299,18 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     return parseFloat((weight / (h * h)).toFixed(1));
   };
 
-  const weightChartData = treatmentMeasurements.map(m => ({
+  const weightChartData = treatmentMeasurements.map((m) => ({
     date: format(new Date(m.measurement_date), "dd/MM"),
     Peso: m.weight ?? null,
     IMC: calculateIMC(m.weight, m.height)
-  })).filter(d => d.Peso !== null);
+  })).filter((d) => d.Peso !== null);
 
-  const compChartData = treatmentMeasurements.map(m => ({
+  const compChartData = treatmentMeasurements.map((m) => ({
     date: format(new Date(m.measurement_date), "dd/MM"),
     "% Grasa": m.body_fat_percentage ?? null,
     "% Músculo": m.muscle_mass_percentage ?? null,
     "% Agua": m.water_percentage ?? null
-  })).filter(d => d["% Grasa"] !== null || d["% Músculo"] !== null);
+  })).filter((d) => d["% Grasa"] !== null || d["% Músculo"] !== null);
 
   return (
     <div className="space-y-4">
@@ -326,132 +326,132 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               <div className="flex flex-wrap gap-2 mt-1">
                 <Badge className={treatmentTypeColors[treatment.treatment_type] || "bg-slate-100"}>{treatment.treatment_type}</Badge>
                 <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
-                {treatment.start_date && (
-                  <span className="text-xs text-slate-500 flex items-center gap-1">
+                {treatment.start_date &&
+                <span className="text-xs text-slate-500 flex items-center gap-1">
                     <Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}
                   </span>
-                )}
+                }
               </div>
             </div>
           </div>
         </div>
         {treatment.objective && <p className="text-sm text-slate-600 mt-3">{treatment.objective}</p>}
-        {treatment.total_sessions && (
-          <div className="mt-3 space-y-1">
+        {treatment.total_sessions &&
+        <div className="mt-3 space-y-1">
             <div className="flex justify-between text-sm">
               <span className="text-slate-500">Sesión {completedCount} de {treatment.total_sessions}</span>
               <span className="font-medium text-teal-600">{progress}%</span>
             </div>
             <Progress value={progress} className="h-2" />
           </div>
-        )}
+        }
       </div>
 
       {/* Tabs */}
       <div className="flex gap-2">
         <button onClick={() => setActiveTab("sessions")}
-          className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "sessions" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
+        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "sessions" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
           <CalendarDays className="w-4 h-4 inline mr-1" />Sesiones ({sessions.length})
         </button>
         <button onClick={() => setActiveTab("photos")}
-          className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "photos" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
+        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${activeTab === "photos" ? "bg-teal-500 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}`}>
           <Camera className="w-4 h-4 inline mr-1" />Fotografías ({photos.length})
         </button>
       </div>
 
       {/* Sessions Tab */}
-      {activeTab === "sessions" && (
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+      {activeTab === "sessions" &&
+      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
             <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
               <Plus className="w-4 h-4 mr-1" />Nueva Sesión
             </Button>
-            <Dialog open={sessionDialogOpen} onOpenChange={(o) => { if (!o) { setEditingSession(null); } setSessionDialogOpen(o); }}>
+            <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null);}setSessionDialogOpen(o);}}>
              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
-              <form onSubmit={(e) => { e.preventDefault(); sessionMutation.mutate(sessionForm); }} className="space-y-4 mt-4">
+              <form onSubmit={(e) => {e.preventDefault();sessionMutation.mutate(sessionForm);}} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Fecha de sesión</Label>
                     <Input type="date" value={sessionForm.session_date}
-                      onChange={(e) => setSessionForm(p => ({ ...p, session_date: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setSessionForm((p) => ({ ...p, session_date: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>N° de sesión</Label>
                     <Input type="number" min="1" value={sessionForm.session_number}
-                      onChange={(e) => setSessionForm(p => ({ ...p, session_number: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setSessionForm((p) => ({ ...p, session_number: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                 </div>
                 <div>
                   <Label>Área tratada</Label>
                   <Input value={sessionForm.treated_area}
-                    onChange={(e) => setSessionForm(p => ({ ...p, treated_area: e.target.value }))}
-                    placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, treated_area: e.target.value }))}
+                  placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
                 </div>
                 <div>
                   <Label>Procedimiento realizado</Label>
                   <Textarea value={sessionForm.procedure_performed}
-                    onChange={(e) => setSessionForm(p => ({ ...p, procedure_performed: e.target.value }))}
-                    placeholder="Describe el procedimiento..." className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, procedure_performed: e.target.value }))}
+                  placeholder="Describe el procedimiento..." className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div>
                   <Label>Parámetros del equipo</Label>
                   <Input value={sessionForm.equipment_params}
-                    onChange={(e) => setSessionForm(p => ({ ...p, equipment_params: e.target.value }))}
-                    placeholder="Ej: Radiofrecuencia 40W, 10min..." className="mt-1 rounded-xl" />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, equipment_params: e.target.value }))}
+                  placeholder="Ej: Radiofrecuencia 40W, 10min..." className="mt-1 rounded-xl" />
                 </div>
                 <div>
                   <Label>Reacción del paciente</Label>
                   <Textarea value={sessionForm.patient_reaction}
-                    onChange={(e) => setSessionForm(p => ({ ...p, patient_reaction: e.target.value }))}
-                    className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, patient_reaction: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div>
                   <Label>Cambios observados</Label>
                   <Textarea value={sessionForm.observed_changes}
-                    onChange={(e) => setSessionForm(p => ({ ...p, observed_changes: e.target.value }))}
-                    className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, observed_changes: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div>
                   <Label>Recomendaciones post sesión</Label>
                   <Textarea value={sessionForm.post_session_recommendations}
-                    onChange={(e) => setSessionForm(p => ({ ...p, post_session_recommendations: e.target.value }))}
-                    className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setSessionForm((p) => ({ ...p, post_session_recommendations: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                 </div>
 
                 {/* Mediciones Antropométricas */}
                 <div className="border-t border-slate-100 pt-4">
                   <p className="text-sm font-semibold text-slate-700 mb-3">Mediciones Antropométricas <span className="text-xs font-normal text-slate-400">(opcional)</span></p>
                   <div className="grid grid-cols-2 gap-3">
-                    <div><Label className="text-xs">Peso (kg)</Label><Input type="number" step="0.1" value={sessionForm.m_weight} onChange={(e) => setSessionForm(p => ({ ...p, m_weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Talla (cm)</Label><Input type="number" step="1" value={sessionForm.m_height} onChange={(e) => setSessionForm(p => ({ ...p, m_height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Peso (kg)</Label><Input type="number" step="0.1" value={sessionForm.m_weight} onChange={(e) => setSessionForm((p) => ({ ...p, m_weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Talla (cm)</Label><Input type="number" step="1" value={sessionForm.m_height} onChange={(e) => setSessionForm((p) => ({ ...p, m_height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
                   </div>
                   <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Superior</p>
                   <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Cuello</Label><Input type="number" step="0.1" value={sessionForm.m_neck} onChange={(e) => setSessionForm(p => ({ ...p, m_neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Busto</Label><Input type="number" step="0.1" value={sessionForm.m_busto} onChange={(e) => setSessionForm(p => ({ ...p, m_busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muñeca</Label><Input type="number" step="0.1" value={sessionForm.m_perimetro_muneca} onChange={(e) => setSessionForm(p => ({ ...p, m_perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Brazo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_right} onChange={(e) => setSessionForm(p => ({ ...p, m_arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Brazo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_left} onChange={(e) => setSessionForm(p => ({ ...p, m_arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Cuello</Label><Input type="number" step="0.1" value={sessionForm.m_neck} onChange={(e) => setSessionForm((p) => ({ ...p, m_neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Busto</Label><Input type="number" step="0.1" value={sessionForm.m_busto} onChange={(e) => setSessionForm((p) => ({ ...p, m_busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muñeca</Label><Input type="number" step="0.1" value={sessionForm.m_perimetro_muneca} onChange={(e) => setSessionForm((p) => ({ ...p, m_perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Brazo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Brazo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
                   </div>
                   <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Abdomen</p>
                   <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Alto</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_high} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Medio</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_mid} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Bajo</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_low} onChange={(e) => setSessionForm(p => ({ ...p, m_abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Alto</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_high} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Medio</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_mid} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Bajo</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_low} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
                   </div>
                   <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Inferior</p>
                   <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Cadera</Label><Input type="number" step="0.1" value={sessionForm.m_hip} onChange={(e) => setSessionForm(p => ({ ...p, m_hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muslo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_right} onChange={(e) => setSessionForm(p => ({ ...p, m_thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muslo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_left} onChange={(e) => setSessionForm(p => ({ ...p, m_thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Cadera</Label><Input type="number" step="0.1" value={sessionForm.m_hip} onChange={(e) => setSessionForm((p) => ({ ...p, m_hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muslo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                    <div><Label className="text-xs">Muslo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
                   </div>
                   <div className="mt-3">
                     <Label className="text-xs">Observaciones de medición</Label>
-                    <Textarea value={sessionForm.m_observations} onChange={(e) => setSessionForm(p => ({ ...p, m_observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
+                    <Textarea value={sessionForm.m_observations} onChange={(e) => setSessionForm((p) => ({ ...p, m_observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
                   </div>
                 </div>
 
@@ -459,12 +459,12 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                   <div className="flex-1">
                     <Label>Profesional</Label>
                     <Input value={sessionForm.professional_name}
-                      onChange={(e) => setSessionForm(p => ({ ...p, professional_name: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setSessionForm((p) => ({ ...p, professional_name: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                   <div className="flex items-center gap-2 mt-6">
                     <Checkbox id="sig" checked={sessionForm.professional_signature}
-                      onCheckedChange={(v) => setSessionForm(p => ({ ...p, professional_signature: v }))} />
+                    onCheckedChange={(v) => setSessionForm((p) => ({ ...p, professional_signature: v }))} />
                     <label htmlFor="sig" className="text-sm cursor-pointer">Firmar</label>
                   </div>
                 </div>
@@ -480,15 +480,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             </Dialog>
             </div>
 
-          {sortedSessions.length === 0 ? (
-            <div className="text-center py-8 text-slate-400">
+          {sortedSessions.length === 0 ?
+        <div className="text-center py-8 text-slate-400">
               <CalendarDays className="w-10 h-10 mx-auto mb-2 text-slate-200" />
               No hay sesiones registradas
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {sortedSessions.map((session) => (
-                <div key={session.id} className="p-4 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors">
+            </div> :
+
+        <div className="space-y-3">
+              {sortedSessions.map((session) =>
+          <div key={session.id} className="p-4 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-100 to-teal-200 flex items-center justify-center">
@@ -500,43 +500,43 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {session.professional_signature && (
-                        <Badge className="bg-green-100 text-green-700 text-xs">
+                      {session.professional_signature &&
+                <Badge className="bg-green-100 text-green-700 text-xs">
                           <CheckCircle className="w-3 h-3 mr-1" />Firmado
                         </Badge>
-                      )}
+                }
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-teal-400 hover:text-teal-600 hover:bg-teal-50"
-                        onClick={() => openEditSession(session)}>
+                onClick={() => openEditSession(session)}>
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
-                        onClick={() => setDeleteSessionId(session.id)}>
+                onClick={() => setDeleteSessionId(session.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
                   </div>
-                  {session.procedure_performed && (
-                    <p className="text-sm text-slate-600 mt-2"><span className="font-medium">Procedimiento: </span>{session.procedure_performed}</p>
-                  )}
-                  {session.observed_changes && (
-                    <p className="text-sm text-slate-600 mt-1"><span className="font-medium">Cambios: </span>{session.observed_changes}</p>
-                  )}
-                  {session.post_session_recommendations && (
-                    <p className="text-sm text-slate-500 mt-1"><span className="font-medium">Recomendaciones: </span>{session.post_session_recommendations}</p>
-                  )}
-                  {session.professional_name && (
-                    <p className="text-xs text-slate-400 mt-2 border-t border-slate-50 pt-2">Realizado por: {session.professional_name}</p>
-                  )}
+                  {session.procedure_performed &&
+            <p className="text-sm text-slate-600 mt-2"><span className="font-medium">Procedimiento: </span>{session.procedure_performed}</p>
+            }
+                  {session.observed_changes &&
+            <p className="text-sm text-slate-600 mt-1"><span className="font-medium">Cambios: </span>{session.observed_changes}</p>
+            }
+                  {session.post_session_recommendations &&
+            <p className="text-sm text-slate-500 mt-1"><span className="font-medium">Recomendaciones: </span>{session.post_session_recommendations}</p>
+            }
+                  {session.professional_name &&
+            <p className="text-xs text-slate-400 mt-2 border-t border-slate-50 pt-2">Realizado por: {session.professional_name}</p>
+            }
                 </div>
-              ))}
-            </div>
           )}
+            </div>
+        }
         </div>
-      )}
+      }
 
       {/* Photos Tab */}
-      {activeTab === "photos" && (
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+      {activeTab === "photos" &&
+      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Registro Fotográfico</h4>
             <Dialog open={photoDialogOpen} onOpenChange={setPhotoDialogOpen}>
@@ -547,32 +547,32 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               </DialogTrigger>
               <DialogContent className="max-w-lg">
                 <DialogHeader><DialogTitle>Agregar Fotografía</DialogTitle></DialogHeader>
-                <form onSubmit={(e) => { e.preventDefault(); if (!photoForm.photo_url || !photoForm.photo_type) { toast.error("Sube una foto y selecciona el tipo"); return; } photoMutation.mutate(photoForm); }} className="space-y-4 mt-4">
+                <form onSubmit={(e) => {e.preventDefault();if (!photoForm.photo_url || !photoForm.photo_type) {toast.error("Sube una foto y selecciona el tipo");return;}photoMutation.mutate(photoForm);}} className="space-y-4 mt-4">
                   <div>
                     <Label>Imagen</Label>
                     <div className="mt-2">
-                      {previewUrl ? (
-                        <div className="relative">
+                      {previewUrl ?
+                    <div className="relative">
                           <img src={previewUrl} alt="Preview" className="w-full h-48 object-cover rounded-xl" />
                           <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-8 w-8"
-                            onClick={() => { setPreviewUrl(null); setPhotoForm(p => ({ ...p, photo_url: "" })); }}>
+                      onClick={() => {setPreviewUrl(null);setPhotoForm((p) => ({ ...p, photo_url: "" }));}}>
                             <X className="w-4 h-4" />
                           </Button>
-                        </div>
-                      ) : (
-                        <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
-                          {uploading ? <Loader2 className="w-8 h-8 text-slate-400 animate-spin" /> : (
-                            <><Upload className="w-7 h-7 text-slate-400 mb-1" /><span className="text-sm text-slate-500">Subir imagen</span></>
-                          )}
+                        </div> :
+
+                    <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
+                          {uploading ? <Loader2 className="w-8 h-8 text-slate-400 animate-spin" /> :
+                      <><Upload className="w-7 h-7 text-slate-400 mb-1" /><span className="text-sm text-slate-500">Subir imagen</span></>
+                      }
                           <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={uploading} />
                         </label>
-                      )}
+                    }
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Tipo de foto *</Label>
-                      <Select value={photoForm.photo_type} onValueChange={(v) => setPhotoForm(p => ({ ...p, photo_type: v }))}>
+                      <Select value={photoForm.photo_type} onValueChange={(v) => setPhotoForm((p) => ({ ...p, photo_type: v }))}>
                         <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Antes">Antes</SelectItem>
@@ -584,25 +584,25 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                     <div>
                       <Label>Fecha</Label>
                       <Input type="date" value={photoForm.photo_date}
-                        onChange={(e) => setPhotoForm(p => ({ ...p, photo_date: e.target.value }))}
-                        className="mt-1 rounded-xl" />
+                    onChange={(e) => setPhotoForm((p) => ({ ...p, photo_date: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                     </div>
                   </div>
                   <div>
                     <Label>Área del cuerpo</Label>
                     <Input value={photoForm.body_area}
-                      onChange={(e) => setPhotoForm(p => ({ ...p, body_area: e.target.value }))}
-                      placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+                  onChange={(e) => setPhotoForm((p) => ({ ...p, body_area: e.target.value }))}
+                  placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Notas</Label>
                     <Textarea value={photoForm.notes}
-                      onChange={(e) => setPhotoForm(p => ({ ...p, notes: e.target.value }))}
-                      className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setPhotoForm((p) => ({ ...p, notes: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                   </div>
                   <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                     <Label className="text-slate-700 text-sm">Autorización uso de imagen</Label>
-                    <Switch checked={photoForm.image_consent} onCheckedChange={(v) => setPhotoForm(p => ({ ...p, image_consent: v }))} />
+                    <Switch checked={photoForm.image_consent} onCheckedChange={(v) => setPhotoForm((p) => ({ ...p, image_consent: v }))} />
                   </div>
                   <div className="flex justify-end gap-3">
                     <Button type="button" variant="outline" onClick={() => setPhotoDialogOpen(false)} className="rounded-xl">Cancelar</Button>
@@ -615,15 +615,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               </DialogContent>
             </Dialog>
           </div>
-          {photos.length === 0 ? (
-            <div className="text-center py-8 text-slate-400">
+          {photos.length === 0 ?
+        <div className="text-center py-8 text-slate-400">
               <Image className="w-10 h-10 mx-auto mb-2 text-slate-200" />
               No hay fotografías registradas
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {photos.map((photo) => (
-                <div key={photo.id} className="relative group cursor-pointer" onClick={() => setSelectedPhoto(photo)}>
+            </div> :
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {photos.map((photo) =>
+          <div key={photo.id} className="relative group cursor-pointer" onClick={() => setSelectedPhoto(photo)}>
                   <img src={photo.photo_url} alt={photo.photo_type} className="w-full h-36 object-cover rounded-xl" />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
                     <Eye className="w-5 h-5 text-white" />
@@ -633,15 +633,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                     {format(new Date(photo.photo_date), "dd/MM/yyyy")}
                   </p>
                 </div>
-              ))}
-            </div>
           )}
+            </div>
+        }
         </div>
-      )}
+      }
 
       {/* 3. Gráfica Evolución de Peso */}
-      {weightChartData.length > 1 && (
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+      {weightChartData.length > 1 &&
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
           <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Peso</h4>
           <ResponsiveContainer width="100%" height={180}>
             <LineChart data={weightChartData}>
@@ -654,11 +654,11 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             </LineChart>
           </ResponsiveContainer>
         </div>
-      )}
+      }
 
       {/* 4. Gráfica Evolución de Composición Corporal */}
-      {compChartData.length > 1 && (
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+      {compChartData.length > 1 &&
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
           <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Composición Corporal</h4>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={compChartData}>
@@ -677,11 +677,11 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>% Agua</span>
           </div>
         </div>
-      )}
+      }
 
       {/* 5. Historial de Medición del Tratamiento */}
-      {treatmentMeasurements.length > 0 && (
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+      {treatmentMeasurements.length > 0 &&
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
           <h4 className="text-base font-semibold text-slate-800 mb-4">Historial de Medición</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -698,14 +698,14 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               </thead>
               <tbody>
                 {[...treatmentMeasurements].map((m) => {
-                  const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
-                  return (
-                    <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="py-2 px-2 whitespace-nowrap">
+                const imc = m.weight && m.height ? parseFloat((m.weight / Math.pow(m.height / 100, 2)).toFixed(1)) : null;
+                return (
+                  <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50">
+                      <td className="pt-2 pb-2 whitespace-nowrap">
                             {format(new Date(m.measurement_date), "dd/MM/yyyy")}
-                            {m.created_date && (
-                              <span className="ml-1 text-slate-400 text-xs">{format(new Date(m.created_date), "HH:mm")}</span>
-                            )}
+                            {m.created_date &&
+                      <span className="ml-1 text-slate-400 text-xs">{format(new Date(m.created_date), "HH:mm")}</span>
+                      }
                           </td>
                       <td className="text-right py-2 px-2">{m.weight ? `${m.weight} kg` : "-"}</td>
                       <td className="text-right py-2 px-2 font-medium">{imc ?? "-"}</td>
@@ -713,14 +713,14 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                       <td className="text-right py-2 px-2 hidden md:table-cell">{m.muscle_mass_percentage ? `${m.muscle_mass_percentage}%` : "-"}</td>
                       <td className="text-right py-2 px-2 hidden lg:table-cell">{m.abdomen_mid ? `${m.abdomen_mid} cm` : "-"}</td>
                       <td className="text-right py-2 px-2 hidden lg:table-cell">{m.hip ? `${m.hip} cm` : "-"}</td>
-                    </tr>
-                  );
-                })}
+                    </tr>);
+
+              })}
               </tbody>
             </table>
           </div>
         </div>
-      )}
+      }
 
       {/* Delete session confirm */}
       <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>
@@ -741,8 +741,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       {/* Photo preview */}
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
         <DialogContent className="max-w-2xl">
-          {selectedPhoto && (
-            <>
+          {selectedPhoto &&
+          <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Badge className={photoTypeColors[selectedPhoto.photo_type]}>{selectedPhoto.photo_type}</Badge>
@@ -752,11 +752,11 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               <img src={selectedPhoto.photo_url} alt="Foto" className="w-full max-h-[60vh] object-contain rounded-xl" />
               {selectedPhoto.notes && <p className="text-sm text-slate-600"><strong>Notas:</strong> {selectedPhoto.notes}</p>}
             </>
-          )}
+          }
         </DialogContent>
       </Dialog>
-    </div>
-  );
+    </div>);
+
 }
 
 // ─── Treatments List ──────────────────────────────────────────────────────────
@@ -777,8 +777,8 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       ...data,
       patient_id: patientId,
       total_sessions: data.total_sessions ? parseInt(data.total_sessions) : null,
-      equipment_used: data.equipment_used ? data.equipment_used.split(",").map(s => s.trim()) : [],
-      products_used: data.products_used ? data.products_used.split(",").map(s => s.trim()) : []
+      equipment_used: data.equipment_used ? data.equipment_used.split(",").map((s) => s.trim()) : [],
+      products_used: data.products_used ? data.products_used.split(",").map((s) => s.trim()) : []
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
@@ -801,14 +801,14 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
     onError: () => toast.error("Error al eliminar")
   });
 
-  const selectedTreatment = treatments.find(t => t.id === selectedTreatmentId);
+  const selectedTreatment = treatments.find((t) => t.id === selectedTreatmentId);
 
   if (selectedTreatment) {
     return (
       <TreatmentDetailView
         treatment={selectedTreatment}
-        sessions={sessions.filter(s => s.treatment_plan_id === selectedTreatmentId)}
-        photos={photos.filter(p => p.treatment_plan_id === selectedTreatmentId)}
+        sessions={sessions.filter((s) => s.treatment_plan_id === selectedTreatmentId)}
+        photos={photos.filter((p) => p.treatment_plan_id === selectedTreatmentId)}
         measurements={measurements}
         patientId={patientId}
         patient={patient}
@@ -816,9 +816,9 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
         onBack={() => setSelectedTreatmentId(null)}
         onSessionsUpdate={onSessionsUpdate}
         onPhotosUpdate={onPhotosUpdate}
-        onTreatmentUpdate={onUpdate}
-      />
-    );
+        onTreatmentUpdate={onUpdate} />);
+
+
   }
 
   return (
@@ -837,17 +837,17 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Crear Plan de Tratamiento</DialogTitle></DialogHeader>
-              <form onSubmit={(e) => { e.preventDefault(); if (!formData.treatment_name || !formData.treatment_type) { toast.error("Completa los campos obligatorios"); return; } saveMutation.mutate(formData); }} className="space-y-4 mt-4">
+              <form onSubmit={(e) => {e.preventDefault();if (!formData.treatment_name || !formData.treatment_type) {toast.error("Completa los campos obligatorios");return;}saveMutation.mutate(formData);}} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Nombre *</Label>
                     <Input value={formData.treatment_name}
-                      onChange={(e) => setFormData(p => ({ ...p, treatment_name: e.target.value }))}
-                      placeholder="Ej: Radiofrecuencia Facial" className="mt-1 rounded-xl" required />
+                    onChange={(e) => setFormData((p) => ({ ...p, treatment_name: e.target.value }))}
+                    placeholder="Ej: Radiofrecuencia Facial" className="mt-1 rounded-xl" required />
                   </div>
                   <div>
                     <Label>Tipo *</Label>
-                    <Select value={formData.treatment_type} onValueChange={(v) => setFormData(p => ({ ...p, treatment_type: v }))}>
+                    <Select value={formData.treatment_type} onValueChange={(v) => setFormData((p) => ({ ...p, treatment_type: v }))}>
                       <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Facial">Facial</SelectItem>
@@ -862,53 +862,53 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                 <div>
                   <Label>Objetivo</Label>
                   <Textarea value={formData.objective}
-                    onChange={(e) => setFormData(p => ({ ...p, objective: e.target.value }))}
-                    className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setFormData((p) => ({ ...p, objective: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>N° de sesiones</Label>
                     <Input type="number" value={formData.total_sessions}
-                      onChange={(e) => setFormData(p => ({ ...p, total_sessions: e.target.value }))}
-                      placeholder="Ej: 10" className="mt-1 rounded-xl" />
+                    onChange={(e) => setFormData((p) => ({ ...p, total_sessions: e.target.value }))}
+                    placeholder="Ej: 10" className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Frecuencia</Label>
                     <Input value={formData.frequency}
-                      onChange={(e) => setFormData(p => ({ ...p, frequency: e.target.value }))}
-                      placeholder="Ej: 2 veces/semana" className="mt-1 rounded-xl" />
+                    onChange={(e) => setFormData((p) => ({ ...p, frequency: e.target.value }))}
+                    placeholder="Ej: 2 veces/semana" className="mt-1 rounded-xl" />
                   </div>
                 </div>
                 <div>
                   <Label>Aparatología</Label>
                   <Input value={formData.equipment_used}
-                    onChange={(e) => setFormData(p => ({ ...p, equipment_used: e.target.value }))}
-                    placeholder="Separar por comas" className="mt-1 rounded-xl" />
+                  onChange={(e) => setFormData((p) => ({ ...p, equipment_used: e.target.value }))}
+                  placeholder="Separar por comas" className="mt-1 rounded-xl" />
                 </div>
                 <div>
                   <Label>Recomendaciones en casa</Label>
                   <Textarea value={formData.home_recommendations}
-                    onChange={(e) => setFormData(p => ({ ...p, home_recommendations: e.target.value }))}
-                    className="mt-1 rounded-xl" rows={2} />
+                  onChange={(e) => setFormData((p) => ({ ...p, home_recommendations: e.target.value }))}
+                  className="mt-1 rounded-xl" rows={2} />
                 </div>
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label>Fecha inicio</Label>
                     <Input type="date" value={formData.start_date}
-                      onChange={(e) => setFormData(p => ({ ...p, start_date: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setFormData((p) => ({ ...p, start_date: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Fecha fin</Label>
                     <Input type="date" value={formData.end_date}
-                      onChange={(e) => setFormData(p => ({ ...p, end_date: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setFormData((p) => ({ ...p, end_date: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Profesional</Label>
                     <Input value={formData.responsible_professional}
-                      onChange={(e) => setFormData(p => ({ ...p, responsible_professional: e.target.value }))}
-                      className="mt-1 rounded-xl" />
+                    onChange={(e) => setFormData((p) => ({ ...p, responsible_professional: e.target.value }))}
+                    className="mt-1 rounded-xl" />
                   </div>
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
@@ -923,21 +923,21 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
           </Dialog>
         </div>
 
-        {treatments.length === 0 ? (
-          <div className="text-center py-12">
+        {treatments.length === 0 ?
+        <div className="text-center py-12">
             <Sparkles className="w-12 h-12 text-slate-200 mx-auto mb-3" />
             <p className="text-slate-400">No hay tratamientos registrados</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
+          </div> :
+
+        <div className="space-y-3">
             {treatments.map((treatment) => {
-              const completedSessions = sessions.filter(s => s.treatment_plan_id === treatment.id).length;
-              const treatmentPhotos = photos.filter(p => p.treatment_plan_id === treatment.id).length;
-              const progress = treatment.total_sessions ? Math.round((completedSessions / treatment.total_sessions) * 100) : 0;
-              return (
-                <div key={treatment.id}
-                  className="p-4 rounded-xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/30 transition-all cursor-pointer group"
-                  onClick={() => setSelectedTreatmentId(treatment.id)}>
+            const completedSessions = sessions.filter((s) => s.treatment_plan_id === treatment.id).length;
+            const treatmentPhotos = photos.filter((p) => p.treatment_plan_id === treatment.id).length;
+            const progress = treatment.total_sessions ? Math.round(completedSessions / treatment.total_sessions * 100) : 0;
+            return (
+              <div key={treatment.id}
+              className="p-4 rounded-xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/30 transition-all cursor-pointer group"
+              onClick={() => setSelectedTreatmentId(treatment.id)}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -946,35 +946,35 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                         <Badge className={statusColors[treatment.status] || "bg-slate-100"}>{treatment.status}</Badge>
                       </div>
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
-                        {treatment.start_date && (
-                          <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}</span>
-                        )}
+                        {treatment.start_date &&
+                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{format(new Date(treatment.start_date), "dd/MM/yyyy")}</span>
+                      }
                         <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" />{completedSessions} sesiones</span>
                         <span className="flex items-center gap-1"><Camera className="w-3 h-3" />{treatmentPhotos} fotos</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 ml-2">
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => { e.stopPropagation(); setDeleteTreatmentId(treatment.id); }}>
+                    onClick={(e) => {e.stopPropagation();setDeleteTreatmentId(treatment.id);}}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                       <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-teal-500 transition-colors" />
                     </div>
                   </div>
-                  {treatment.total_sessions && (
-                    <div className="mt-3 space-y-1">
+                  {treatment.total_sessions &&
+                <div className="mt-3 space-y-1">
                       <div className="flex justify-between text-xs text-slate-500">
                         <span>Sesión {completedSessions}/{treatment.total_sessions}</span>
                         <span className="text-teal-600 font-medium">{progress}%</span>
                       </div>
                       <Progress value={progress} className="h-1.5" />
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                }
+                </div>);
+
+          })}
           </div>
-        )}
+        }
       </div>
 
       {/* Delete treatment confirm */}
@@ -992,6 +992,6 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </motion.div>
-  );
+    </motion.div>);
+
 }
