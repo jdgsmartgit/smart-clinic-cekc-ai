@@ -19,7 +19,7 @@ const EMPTY_FORM = {
   measurement_date: "", weight: "", height: "",
   body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
   abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-  hip: "", neck: "", perimetro_muneca: "",
+  hip: "", busto: "", neck: "", perimetro_muneca: "",
   arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
   observations: ""
 };
@@ -34,7 +34,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     weight: "", height: "",
     body_fat_percentage: "", muscle_mass_percentage: "", water_percentage: "",
     abdomen_high: "", abdomen_mid: "", abdomen_low: "",
-    hip: "", neck: "", perimetro_muneca: "",
+    hip: "", busto: "", neck: "", perimetro_muneca: "",
     arm_right: "", arm_left: "", thigh_right: "", thigh_left: "",
     observations: ""
   });
@@ -332,6 +332,18 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                 <p className="text-xl font-bold text-slate-800">{latest.hip} <span className="text-sm font-normal">cm</span></p>
               </div>
             )}
+            {latest.busto && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Busto</span>
+                <p className="text-xl font-bold text-slate-800">{latest.busto} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
+            {latest.arm_left && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <span className="text-xs text-slate-500 uppercase">Brazo Izq.</span>
+                <p className="text-xl font-bold text-slate-800">{latest.arm_left} <span className="text-sm font-normal">cm</span></p>
+              </div>
+            )}
           </div>
           {/* Composición corporal con clasificaciones */}
           {(latest.body_fat_percentage || latest.muscle_mass_percentage || latest.water_percentage) && (
@@ -486,12 +498,18 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                       className="mt-1 rounded-xl" />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <div>
                     <Label>Cadera (cm)</Label>
                     <Input type="number" step="0.1" value={formData.hip}
                       onChange={(e) => setFormData(p => ({ ...p, hip: e.target.value }))}
                       className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Busto (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.busto}
+                      onChange={(e) => setFormData(p => ({ ...p, busto: e.target.value }))}
+                      placeholder="Ej: 90" className="mt-1 rounded-xl" />
                   </div>
                   <div>
                     <Label>Cuello (cm)</Label>
@@ -509,6 +527,12 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
                     <Label>Brazo Der. (cm)</Label>
                     <Input type="number" step="0.1" value={formData.arm_right}
                       onChange={(e) => setFormData(p => ({ ...p, arm_right: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Brazo Izq. (cm)</Label>
+                    <Input type="number" step="0.1" value={formData.arm_left}
+                      onChange={(e) => setFormData(p => ({ ...p, arm_left: e.target.value }))}
                       className="mt-1 rounded-xl" />
                   </div>
                 </div>

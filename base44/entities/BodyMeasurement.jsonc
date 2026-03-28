@@ -59,6 +59,10 @@
       "type": "number",
       "description": "Cadera en cm"
     },
+    "busto": {
+      "type": "number",
+      "description": "Busto en cm"
+    },
     "neck": {
       "type": "number",
       "description": "Cuello en cm"
