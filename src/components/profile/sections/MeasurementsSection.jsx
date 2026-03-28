@@ -254,6 +254,13 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     "Abd. Medio": m.abdomen_mid
   }));
 
+  const compositionChartData = [...sorted].reverse().slice(-10).map(m => ({
+    date: format(new Date(m.measurement_date), "dd/MM"),
+    "% Grasa": m.body_fat_percentage ?? null,
+    "% Músculo": m.muscle_mass_percentage ?? null,
+    "% Agua": m.water_percentage ?? null
+  })).filter(d => d["% Grasa"] !== null || d["% Músculo"] !== null || d["% Agua"] !== null);
+
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       {/* Última medición */}
@@ -369,6 +376,28 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
               <Line type="monotone" dataKey="IMC" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
+        </div>
+      )}
+
+      {compositionChartData.length > 1 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h3 className="text-base font-semibold text-slate-800 mb-4">Evolución de Composición Corporal</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={compositionChartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} />
+              <Tooltip formatter={(value) => value !== null ? `${value}%` : "-"} />
+              <Line type="monotone" dataKey="% Grasa" stroke="#f97316" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
+              <Line type="monotone" dataKey="% Músculo" stroke="#a855f7" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
+              <Line type="monotone" dataKey="% Agua" stroke="#3b82f6" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls />
+            </LineChart>
+          </ResponsiveContainer>
+          <div className="flex gap-4 mt-2 justify-center">
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-orange-500 inline-block"></span>% Grasa</span>
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-purple-500 inline-block"></span>% Músculo</span>
+            <span className="flex items-center gap-1 text-xs text-slate-500"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>% Agua</span>
+          </div>
         </div>
       )}
 
