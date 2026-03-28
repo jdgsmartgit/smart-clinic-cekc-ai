@@ -41,7 +41,56 @@ const photoTypeColors = {
 };
 
 // ─── Treatment Detail View ────────────────────────────────────────────────────
-function TreatmentDetailView({ treatment, sessions, photos, patientId, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
+// ─── Body Composition Calculations ──────────────────────────────────────────
+function calcNavyBodyFat(abdomenMid, hip, neck, height, sex) {
+  if (!abdomenMid || !neck || !height) return null;
+  const isFemale = sex === "Femenino";
+  let fat;
+  if (isFemale) {
+    if (!hip) return null;
+    fat = 163.205 * Math.log10(abdomenMid + hip - neck) - 97.684 * Math.log10(height) - 78.387;
+  } else {
+    fat = 86.010 * Math.log10(abdomenMid - neck) - 70.041 * Math.log10(height) + 36.76;
+  }
+  if (fat <= 0 || fat >= 100) return null;
+  return parseFloat(fat.toFixed(1));
+}
+
+function calcBodyComposition(bodyFat, sex) {
+  if (bodyFat == null) return { water: null, muscle: null };
+  const isFemale = sex === "Femenino";
+  const water = parseFloat((100 - bodyFat * (isFemale ? 0.73 : 0.75)).toFixed(1));
+  const muscle = parseFloat((100 - bodyFat - water).toFixed(1));
+  return { water, muscle };
+}
+
+function getFatCategory(fat, sex) {
+  if (!fat) return null;
+  const f = parseFloat(fat); const isFemale = sex === "Femenino";
+  if (isFemale) {
+    if (f <= 13) return "Grasa esencial"; if (f <= 20) return "Atlético";
+    if (f <= 24) return "Fitness"; if (f <= 31) return "Normal";
+    if (f <= 38) return "Sobrepeso"; return "Obesidad";
+  } else {
+    if (f <= 5) return "Grasa esencial"; if (f <= 13) return "Atlético";
+    if (f <= 17) return "Fitness"; if (f <= 24) return "Normal";
+    if (f <= 30) return "Sobrepeso"; return "Obesidad";
+  }
+}
+function getMuscleCategory(muscle, sex) {
+  if (!muscle) return null;
+  const m = parseFloat(muscle); const isFemale = sex === "Femenino";
+  if (isFemale) { if (m < 30) return "Bajo"; if (m <= 35) return "Normal"; if (m <= 40) return "Bueno"; return "Alto"; }
+  else { if (m < 33) return "Bajo"; if (m <= 39) return "Normal"; if (m <= 44) return "Bueno"; return "Alto"; }
+}
+function getWaterCategory(water, sex) {
+  if (!water) return null;
+  const w = parseFloat(water); const isFemale = sex === "Femenino";
+  if (isFemale) { if (w < 45) return "Bajo"; if (w <= 55) return "Normal"; return "Alto"; }
+  else { if (w < 50) return "Bajo"; if (w <= 60) return "Normal"; return "Alto"; }
+}
+
+function TreatmentDetailView({ treatment, sessions, photos, patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
   const queryClient = useQueryClient();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
@@ -163,9 +212,19 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
         hip: data.m_hip, thigh_right: data.m_thigh_right, thigh_left: data.m_thigh_left };
       const hasMeasurement = Object.values(measurementFields).some(v => v !== "");
       if (hasMeasurement) {
+        const sex = patient?.sex || "Femenino";
         const cleanMeasure = { patient_id: patientId, treatment_plan_id: treatment.id, session_evolution_id: sessionId, measurement_date: data.session_date };
         Object.entries(measurementFields).forEach(([k, v]) => { if (v !== "") cleanMeasure[k] = parseFloat(v); });
         if (data.m_observations) cleanMeasure.observations = data.m_observations;
+        // Calculate body composition
+        const fat = calcNavyBodyFat(cleanMeasure.abdomen_mid, cleanMeasure.hip, cleanMeasure.neck, cleanMeasure.height, sex);
+        if (fat != null) {
+          cleanMeasure.body_fat_percentage = fat;
+          cleanMeasure.clasificacion_grasa = getFatCategory(fat, sex);
+          const { water, muscle } = calcBodyComposition(fat, sex);
+          if (water != null) { cleanMeasure.water_percentage = water; cleanMeasure.clasificacion_agua = getWaterCategory(water, sex); }
+          if (muscle != null) { cleanMeasure.muscle_mass_percentage = muscle; cleanMeasure.clasificacion_musculo = getMuscleCategory(muscle, sex); }
+        }
         if (isEdit && editingSession.measurementId) {
           await base44.entities.BodyMeasurement.update(editingSession.measurementId, cleanMeasure);
         } else {
@@ -594,7 +653,7 @@ function TreatmentDetailView({ treatment, sessions, photos, patientId, professio
 }
 
 // ─── Treatments List ──────────────────────────────────────────────────────────
-export default function TreatmentsSection({ patientId, treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
+export default function TreatmentsSection({ patientId, patient, treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
@@ -644,6 +703,7 @@ export default function TreatmentsSection({ patientId, treatments = [], sessions
         sessions={sessions.filter(s => s.treatment_plan_id === selectedTreatmentId)}
         photos={photos.filter(p => p.treatment_plan_id === selectedTreatmentId)}
         patientId={patientId}
+        patient={patient}
         professionalName={professionalName}
         onBack={() => setSelectedTreatmentId(null)}
         onSessionsUpdate={onSessionsUpdate}
