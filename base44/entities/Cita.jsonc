@@ -8,15 +8,11 @@
     "paciente_id": {
       "type": "string"
     },
-    "tratamiento_id": {
-      "type": "string"
-    },
     "servicio": {
       "type": "string"
     },
-    "numero_sesion": {
-      "type": "number",
-      "description": "N\u00famero de sesi\u00f3n calculado autom\u00e1ticamente"
+    "treatment_plan_id": {
+      "type": "string"
     },
     "fecha": {
       "type": "string",
@@ -40,6 +36,9 @@
         "Cancelada"
       ],
       "default": "Pendiente"
+    },
+    "numero_sesion": {
+      "type": "number"
     },
     "notas": {
       "type": "string"
