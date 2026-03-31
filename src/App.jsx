@@ -50,6 +50,11 @@ const AuthenticatedApp = () => {
           <Services />
         </LayoutWrapper>
       } />
+      <Route path="/Services" element={
+        <LayoutWrapper currentPageName="Services">
+          <Services />
+        </LayoutWrapper>
+      } />
       <Route path="/" element={
         <LayoutWrapper currentPageName={mainPageKey}>
           <MainPage />

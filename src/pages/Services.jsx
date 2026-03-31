@@ -2,59 +2,343 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Loader2, Save, ArrowLeft, Layers, DollarSign, Clock, Hash, Trash2 } from "lucide-react";
+import {
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import SesionesSection from "../components/services/SesionesSection";
 
 const TIPO_COLORS = {
   Corporal: "bg-blue-100 text-blue-700",
-  Facial: "bg-rose-100 text-rose-700",
-  Medico: "bg-purple-100 text-purple-700",
+  Facial: "bg-pink-100 text-pink-700",
+  Medico: "bg-red-100 text-red-700",
   Bienestar: "bg-green-100 text-green-700",
   Otro: "bg-slate-100 text-slate-700"
 };
 
-const EMPTY_FORM = { nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" };
+const fmt = (n) => n !== undefined && n !== null && !isNaN(n)
+  ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n)
+  : "-";
 
+// ─── ComponenteSesionRow ───────────────────────────────────────────────────────
+function ComponenteRow({ comp, onDelete }) {
+  return (
+    <tr className="border-b border-slate-50 hover:bg-slate-50 text-sm">
+      <td className="py-2 px-3"><Badge className={`text-xs ${TIPO_COLORS[comp.tipo_componente] || "bg-slate-100 text-slate-700"}`}>{comp.tipo_componente}</Badge></td>
+      <td className="py-2 px-3 font-medium text-slate-700">{comp.nombre_componente}</td>
+      <td className="py-2 px-3 text-right">{comp.cantidad}</td>
+      <td className="py-2 px-3 text-right">{fmt(comp.valor_unitario)}</td>
+      <td className="py-2 px-3 text-right font-semibold text-teal-700">{fmt(comp.costo_total)}</td>
+      <td className="py-2 px-3 text-right">{comp.tiempo_minutos ? `${comp.tiempo_minutos} min` : "-"}</td>
+      <td className="py-2 px-3 text-right">
+        <button onClick={() => onDelete(comp.id)} className="p-1 hover:bg-red-50 rounded text-slate-400 hover:text-red-500">
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+// ─── SesionCard ───────────────────────────────────────────────────────────────
+function SesionCard({ sesion, onDeleteSesion }) {
+  const queryClient = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+
+  const { data: componentes = [] } = useQuery({
+    queryKey: ["componentes", sesion.id],
+    queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: sesion.id })
+  });
+
+  const addMutation = useMutation({
+    mutationFn: (data) => base44.entities.ComponenteSesion.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] });
+      queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
+      setShowForm(false);
+      setForm({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+      toast.success("Componente agregado");
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.ComponenteSesion.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] });
+      queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
+    }
+  });
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    const cant = parseFloat(form.cantidad) || 0;
+    const val = parseFloat(form.valor_unitario) || 0;
+    addMutation.mutate({
+      sesion_id: sesion.id,
+      tipo_componente: form.tipo_componente,
+      nombre_componente: form.nombre_componente,
+      cantidad: cant,
+      valor_unitario: val,
+      costo_total: cant * val,
+      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined
+    });
+  };
+
+  const totalSesion = componentes.reduce((s, c) => s + (c.costo_total || 0), 0);
+
+  return (
+    <div className="border border-slate-200 rounded-xl overflow-hidden">
+      <div
+        className="flex items-center justify-between px-4 py-3 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <div className="flex items-center gap-3">
+          <span className="w-7 h-7 rounded-full bg-teal-100 text-teal-700 text-sm font-bold flex items-center justify-center">{sesion.numero_sesion}</span>
+          <span className="font-medium text-slate-700">{sesion.nombre_sesion || `Sesión ${sesion.numero_sesion}`}</span>
+          {sesion.duracion_minutos && <span className="text-xs text-slate-400">{sesion.duracion_minutos} min</span>}
+        </div>
+        <div className="flex items-center gap-3">
+          {totalSesion > 0 && <span className="text-sm font-semibold text-teal-700">{fmt(totalSesion)}</span>}
+          <button onClick={(e) => { e.stopPropagation(); onDeleteSesion(sesion.id); }} className="p-1 hover:bg-red-50 rounded text-slate-300 hover:text-red-500">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          {expanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="p-4 space-y-4">
+          {componentes.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-xs text-slate-500 uppercase">
+                    <th className="text-left py-2 px-3">Tipo</th>
+                    <th className="text-left py-2 px-3">Nombre</th>
+                    <th className="text-right py-2 px-3">Cantidad</th>
+                    <th className="text-right py-2 px-3">Valor unit.</th>
+                    <th className="text-right py-2 px-3">Costo total</th>
+                    <th className="text-right py-2 px-3">Tiempo</th>
+                    <th className="py-2 px-3"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {componentes.map(c => <ComponenteRow key={c.id} comp={c} onDelete={(id) => deleteMutation.mutate(id)} />)}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {showForm ? (
+            <form onSubmit={handleAdd} className="bg-slate-50 rounded-xl p-4 space-y-3">
+              <p className="text-sm font-medium text-slate-700">Nuevo componente</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <div>
+                  <Label className="text-xs">Tipo</Label>
+                  <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
+                    <SelectTrigger className="mt-1 h-8 text-sm rounded-lg"><SelectValue placeholder="Tipo" /></SelectTrigger>
+                    <SelectContent>
+                      {["Recurso","Equipo","Insumo","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="md:col-span-2">
+                  <Label className="text-xs">Nombre *</Label>
+                  <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Ej: Quemador de grasa" />
+                </div>
+                <div>
+                  <Label className="text-xs">Cantidad</Label>
+                  <Input type="number" step="0.01" value={form.cantidad} onChange={e => setForm(p => ({ ...p, cantidad: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="5" />
+                </div>
+                <div>
+                  <Label className="text-xs">Valor unitario</Label>
+                  <Input type="number" value={form.valor_unitario} onChange={e => setForm(p => ({ ...p, valor_unitario: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="2800" />
+                </div>
+                <div>
+                  <Label className="text-xs">Tiempo (min)</Label>
+                  <Input type="number" value={form.tiempo_minutos} onChange={e => setForm(p => ({ ...p, tiempo_minutos: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="30" />
+                </div>
+              </div>
+              {form.cantidad && form.valor_unitario && (
+                <p className="text-sm text-teal-700 font-semibold">
+                  Costo total: {fmt(parseFloat(form.cantidad) * parseFloat(form.valor_unitario))}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button type="submit" size="sm" disabled={addMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg h-8">
+                  {addMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1" />} Guardar
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowForm(false)} className="rounded-lg h-8">Cancelar</Button>
+              </div>
+            </form>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setShowForm(true)} className="rounded-lg">
+              <Plus className="w-3.5 h-3.5 mr-1" /> Agregar componente
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── ServiceDetail ────────────────────────────────────────────────────────────
+function ServiceDetail({ servicio, onBack }) {
+  const queryClient = useQueryClient();
+  const [showSesionForm, setShowSesionForm] = useState(false);
+  const [sesionForm, setSesionForm] = useState({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
+
+  const { data: sesiones = [] } = useQuery({
+    queryKey: ["sesiones", servicio.id],
+    queryFn: () => base44.entities.SesionServicio.filter({ servicio_id: servicio.id })
+  });
+
+  // Load all componentes to calculate total
+  const { data: allComponentes = [] } = useQuery({
+    queryKey: ["componentes_all", servicio.id],
+    queryFn: async () => {
+      if (!sesiones.length) return [];
+      const results = await Promise.all(sesiones.map(s => base44.entities.ComponenteSesion.filter({ sesion_id: s.id })));
+      return results.flat();
+    },
+    enabled: sesiones.length > 0
+  });
+
+  const costoTotal = allComponentes.reduce((s, c) => s + (c.costo_total || 0), 0);
+
+  const addSesionMutation = useMutation({
+    mutationFn: (data) => base44.entities.SesionServicio.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] });
+      setShowSesionForm(false);
+      setSesionForm({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
+      toast.success("Sesión creada");
+    }
+  });
+
+  const deleteSesionMutation = useMutation({
+    mutationFn: (id) => base44.entities.SesionServicio.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] })
+  });
+
+  const handleAddSesion = (e) => {
+    e.preventDefault();
+    addSesionMutation.mutate({
+      servicio_id: servicio.id,
+      numero_sesion: parseInt(sesionForm.numero_sesion),
+      nombre_sesion: sesionForm.nombre_sesion,
+      duracion_minutos: sesionForm.duracion_minutos ? parseInt(sesionForm.duracion_minutos) : undefined
+    });
+  };
+
+  const sorted = [...sesiones].sort((a, b) => a.numero_sesion - b.numero_sesion);
+
+  return (
+    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack} className="rounded-xl">
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <div>
+          <h2 className="text-xl font-bold text-slate-800">{servicio.nombre}</h2>
+          <div className="flex items-center gap-2 mt-1">
+            <Badge className={`text-xs ${TIPO_COLORS[servicio.tipo_servicio] || ""}`}>{servicio.tipo_servicio}</Badge>
+            {servicio.precio && <span className="text-sm text-slate-600">{fmt(servicio.precio)}</span>}
+            {servicio.numero_sesiones && <span className="text-sm text-slate-500">{servicio.numero_sesiones} sesiones</span>}
+          </div>
+        </div>
+      </div>
+
+      {costoTotal > 0 && (
+        <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 flex items-center justify-between">
+          <span className="text-teal-700 font-medium">Costo total del servicio</span>
+          <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-slate-800">Configuración de Sesiones</h3>
+          <Button size="sm" onClick={() => setShowSesionForm(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl">
+            <Plus className="w-4 h-4 mr-1" /> Nueva Sesión
+          </Button>
+        </div>
+
+        {showSesionForm && (
+          <form onSubmit={handleAddSesion} className="bg-slate-50 rounded-xl p-4 space-y-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label className="text-xs">N° Sesión *</Label>
+                <Input required type="number" value={sesionForm.numero_sesion} onChange={e => setSesionForm(p => ({ ...p, numero_sesion: e.target.value }))} className="mt-1 h-9 rounded-lg" placeholder="1" />
+              </div>
+              <div>
+                <Label className="text-xs">Nombre</Label>
+                <Input value={sesionForm.nombre_sesion} onChange={e => setSesionForm(p => ({ ...p, nombre_sesion: e.target.value }))} className="mt-1 h-9 rounded-lg" placeholder="Ej: Sesión inicial" />
+              </div>
+              <div>
+                <Label className="text-xs">Duración (min)</Label>
+                <Input type="number" value={sesionForm.duracion_minutos} onChange={e => setSesionForm(p => ({ ...p, duracion_minutos: e.target.value }))} className="mt-1 h-9 rounded-lg" placeholder="60" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={addSesionMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg">
+                {addSesionMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1" />} Guardar
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setShowSesionForm(false)} className="rounded-lg">Cancelar</Button>
+            </div>
+          </form>
+        )}
+
+        {sorted.length === 0 ? (
+          <div className="text-center py-10 text-slate-400">No hay sesiones configuradas</div>
+        ) : (
+          <div className="space-y-3">
+            {sorted.map(s => (
+              <SesionCard key={s.id} sesion={s} onDeleteSesion={(id) => deleteSesionMutation.mutate(id)} />
+            ))}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Services (main page) ─────────────────────────────────────────────────────
 export default function Services() {
   const queryClient = useQueryClient();
-  const [view, setView] = useState("list"); // "list" | "form" | "detail"
   const [selected, setSelected] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [deleteId, setDeleteId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" });
 
   const { data: servicios = [], isLoading } = useQuery({
     queryKey: ["servicios"],
     queryFn: () => base44.entities.Servicio.list("-created_date")
   });
 
-  const { data: allSesiones = [] } = useQuery({
-    queryKey: ["all_sesiones"],
-    queryFn: () => base44.entities.SesionServicio.list(),
-    enabled: view === "detail"
-  });
-
-  const { data: allComponentes = [] } = useQuery({
-    queryKey: ["componentes"],
-    queryFn: () => base44.entities.ComponenteSesion.list(),
-    enabled: view === "detail"
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Servicio.create(data),
-    onSuccess: (newServicio) => {
+  const saveMutation = useMutation({
+    mutationFn: (data) => editingId
+      ? base44.entities.Servicio.update(editingId, data)
+      : base44.entities.Servicio.create(data),
+    onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
-      toast.success("Servicio creado");
-      setSelected(newServicio);
-      setView("detail");
-    },
-    onError: () => toast.error("Error al guardar servicio")
+      setShowForm(false);
+      setEditingId(null);
+      resetForm();
+      toast.success(editingId ? "Servicio actualizado" : "Servicio creado");
+      if (!editingId) setSelected(saved);
+    }
   });
 
   const deleteMutation = useMutation({
@@ -62,218 +346,134 @@ export default function Services() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       toast.success("Servicio eliminado");
-      setDeleteId(null);
-    },
-    onError: () => toast.error("Error al eliminar")
+    }
   });
 
-  const handleSave = (e) => {
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" });
+
+  const openEdit = (s) => {
+    setEditingId(s.id);
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "" });
+    setShowForm(true);
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.nombre || !form.tipo_servicio) { toast.error("Nombre y tipo son obligatorios"); return; }
-    createMutation.mutate({
-      ...form,
+    saveMutation.mutate({
+      nombre: form.nombre,
+      descripcion: form.descripcion,
+      tipo_servicio: form.tipo_servicio,
       precio: form.precio ? parseFloat(form.precio) : undefined,
       duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
       numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined
     });
   };
 
-  const getCostoTotal = (servicioId) => {
-    const sIds = allSesiones.filter(s => s.servicio_id === servicioId).map(s => s.id);
-    return allComponentes
-      .filter(c => sIds.includes(c.sesion_id))
-      .reduce((sum, c) => sum + (c.cantidad ?? 0) * (c.valor_unitario ?? 0), 0);
-  };
-
-  const fmt = (n) => n != null ? new Intl.NumberFormat("es-CO").format(n) : "-";
+  if (selected) return (
+    <div className="p-6 lg:p-8 max-w-5xl mx-auto">
+      <ServiceDetail servicio={selected} onBack={() => setSelected(null)} />
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-teal-50/20 p-4 md:p-6 lg:p-8">
-      <AnimatePresence mode="wait">
-        {/* LIST VIEW */}
-        {view === "list" && (
-          <motion.div key="list" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
-            <div className="flex items-center justify-between mb-6">
+    <div className="p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">Servicios</h1>
+          <p className="text-slate-500 text-sm mt-1">Gestiona los servicios y su configuración de sesiones</p>
+        </div>
+        <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
+          <Plus className="w-4 h-4 mr-2" /> Nuevo Servicio
+        </Button>
+      </div>
+
+      <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Editar Servicio" : "Nuevo Servicio"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+            <div>
+              <Label>Nombre *</Label>
+              <Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Reducción de medidas" />
+            </div>
+            <div>
+              <Label>Descripción</Label>
+              <Textarea value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" rows={3} placeholder="Descripción del servicio..." />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-                  <Layers className="w-6 h-6 text-teal-600" /> Servicios
-                </h1>
-                <p className="text-sm text-slate-500 mt-1">Gestiona los servicios y sus sesiones</p>
+                <Label>Tipo de servicio *</Label>
+                <Select value={form.tipo_servicio} onValueChange={v => setForm(p => ({ ...p, tipo_servicio: v }))}>
+                  <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                  <SelectContent>
+                    {["Corporal","Facial","Medico","Bienestar","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <Button onClick={() => { setForm(EMPTY_FORM); setView("form"); }} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-                <Plus className="w-4 h-4 mr-2" /> Nuevo Servicio
+              <div>
+                <Label>Precio</Label>
+                <Input type="number" value={form.precio} onChange={e => setForm(p => ({ ...p, precio: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
+              </div>
+              <div>
+                <Label>Duración (min)</Label>
+                <Input type="number" value={form.duracion_minutos} onChange={e => setForm(p => ({ ...p, duracion_minutos: e.target.value }))} className="mt-1 rounded-xl" placeholder="60" />
+              </div>
+              <div>
+                <Label>N° de sesiones</Label>
+                <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
+              <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                {editingId ? "Actualizar" : "Crear Servicio"}
               </Button>
             </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-            {isLoading ? (
-              <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>
-            ) : servicios.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-16 text-center">
-                <Layers className="w-12 h-12 text-slate-200 mx-auto mb-3" />
-                <p className="text-slate-400">No hay servicios registrados</p>
-              </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="text-left py-3 px-5 text-sm font-semibold text-slate-600">Nombre</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-slate-600">Tipo</th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-slate-600">Precio</th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-slate-600 hidden md:table-cell">Sesiones</th>
-                      <th className="py-3 px-4"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {servicios.map((s) => (
-                      <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => { setSelected(s); setView("detail"); }}>
-                        <td className="py-3.5 px-5">
-                          <p className="font-medium text-slate-800">{s.nombre}</p>
-                          {s.descripcion && <p className="text-xs text-slate-400 truncate max-w-xs">{s.descripcion}</p>}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <Badge className={TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}>{s.tipo_servicio}</Badge>
-                        </td>
-                        <td className="text-right py-3.5 px-4 font-semibold text-slate-800">{s.precio ? `$${fmt(s.precio)}` : "-"}</td>
-                        <td className="text-right py-3.5 px-4 text-slate-600 hidden md:table-cell">{s.numero_sesiones ?? "-"}</td>
-                        <td className="py-3.5 px-4 text-right">
-                          <button onClick={(e) => { e.stopPropagation(); setDeleteId(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 transition-colors">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Delete confirm */}
-            {deleteId && (
-              <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-                  <h3 className="font-semibold text-slate-800 mb-2">¿Eliminar servicio?</h3>
-                  <p className="text-sm text-slate-500 mb-4">Esta acción no se puede deshacer.</p>
-                  <div className="flex gap-2 justify-end">
-                    <Button variant="outline" onClick={() => setDeleteId(null)} className="rounded-xl">Cancelar</Button>
-                    <Button onClick={() => deleteMutation.mutate(deleteId)} disabled={deleteMutation.isPending} className="bg-red-500 hover:bg-red-600 text-white rounded-xl">
-                      {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Eliminar
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* FORM VIEW */}
-        {view === "form" && (
-          <motion.div key="form" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
-            <button onClick={() => setView("list")} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 mb-6 text-sm font-medium transition-colors">
-              <ArrowLeft className="w-4 h-4" /> Volver a servicios
-            </button>
-            <div className="max-w-2xl">
-              <h2 className="text-xl font-bold text-slate-800 mb-6">Nuevo Servicio</h2>
-              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
-                <div>
-                  <Label>Nombre *</Label>
-                  <Input value={form.nombre} onChange={(e) => setForm(p => ({ ...p, nombre: e.target.value }))} placeholder="Ej: Tratamiento reductivo" className="mt-1 rounded-xl" />
-                </div>
-                <div>
-                  <Label>Descripción</Label>
-                  <Textarea value={form.descripcion} onChange={(e) => setForm(p => ({ ...p, descripcion: e.target.value }))} placeholder="Describe el servicio..." className="mt-1 rounded-xl" rows={3} />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label>Tipo de servicio *</Label>
-                    <Select value={form.tipo_servicio} onValueChange={(v) => setForm(p => ({ ...p, tipo_servicio: v }))}>
-                      <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                      <SelectContent>
-                        {["Corporal","Facial","Medico","Bienestar","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Precio</Label>
-                    <Input type="number" value={form.precio} onChange={(e) => setForm(p => ({ ...p, precio: e.target.value }))} placeholder="0" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Duración total (min)</Label>
-                    <Input type="number" value={form.duracion_minutos} onChange={(e) => setForm(p => ({ ...p, duracion_minutos: e.target.value }))} placeholder="60" className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>Número de sesiones</Label>
-                    <Input type="number" value={form.numero_sesiones} onChange={(e) => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} placeholder="1" className="mt-1 rounded-xl" />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={() => setView("list")} className="rounded-xl">Cancelar</Button>
-                  <Button type="submit" disabled={createMutation.isPending} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-                    {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Guardar y configurar sesiones
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </motion.div>
-        )}
-
-        {/* DETAIL VIEW */}
-        {view === "detail" && selected && (
-          <motion.div key="detail" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
-            <button onClick={() => setView("list")} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 mb-6 text-sm font-medium transition-colors">
-              <ArrowLeft className="w-4 h-4" /> Volver a servicios
-            </button>
-
-            {/* Header */}
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-3 mb-1">
-                    <h2 className="text-xl font-bold text-slate-800">{selected.nombre}</h2>
-                    <Badge className={TIPO_COLORS[selected.tipo_servicio] || "bg-slate-100 text-slate-700"}>{selected.tipo_servicio}</Badge>
-                  </div>
-                  {selected.descripcion && <p className="text-slate-500 text-sm">{selected.descripcion}</p>}
-                </div>
-                <div className="flex items-center gap-6 text-right">
-                  {selected.precio && (
-                    <div>
-                      <div className="flex items-center gap-1 text-xs text-slate-400 justify-end"><DollarSign className="w-3 h-3" />Precio</div>
-                      <p className="font-bold text-slate-800">${fmt(selected.precio)}</p>
+      {isLoading ? (
+        <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>
+      ) : servicios.length === 0 ? (
+        <div className="text-center py-20 text-slate-400">
+          <Package className="w-14 h-14 mx-auto mb-3 text-slate-200" />
+          <p className="font-medium">No hay servicios registrados</p>
+          <p className="text-sm mt-1">Crea el primer servicio con el botón de arriba</p>
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50 text-xs text-slate-500 uppercase">
+                <th className="text-left py-3 px-4">Nombre</th>
+                <th className="text-left py-3 px-4">Tipo</th>
+                <th className="text-right py-3 px-4">Precio</th>
+                <th className="text-right py-3 px-4">Sesiones</th>
+                <th className="py-3 px-4"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {servicios.map(s => (
+                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
+                  <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
+                  <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || ""}`}>{s.tipo_servicio}</Badge></td>
+                  <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
+                  <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
+                  <td className="py-3 px-4 text-right">
+                    <div className="flex gap-1 justify-end">
+                      <button onClick={(e) => { e.stopPropagation(); openEdit(s); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
-                  )}
-                  {selected.duracion_minutos && (
-                    <div>
-                      <div className="flex items-center gap-1 text-xs text-slate-400 justify-end"><Clock className="w-3 h-3" />Duración</div>
-                      <p className="font-bold text-slate-800">{selected.duracion_minutos} min</p>
-                    </div>
-                  )}
-                  {selected.numero_sesiones && (
-                    <div>
-                      <div className="flex items-center gap-1 text-xs text-slate-400 justify-end"><Hash className="w-3 h-3" />Sesiones</div>
-                      <p className="font-bold text-slate-800">{selected.numero_sesiones}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Costo total calculado */}
-              {view === "detail" && (
-                <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
-                  <div className="bg-teal-50 rounded-xl px-4 py-2 text-right">
-                    <p className="text-xs text-teal-600 font-medium">Costo total del servicio</p>
-                    <p className="text-xl font-bold text-teal-700">${fmt(getCostoTotal(selected.id))}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-              <SesionesSection servicioId={selected.id} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

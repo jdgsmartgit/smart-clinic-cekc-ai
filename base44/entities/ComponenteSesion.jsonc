@@ -28,6 +28,10 @@
       "type": "number",
       "description": "Valor unitario"
     },
+    "costo_total": {
+      "type": "number",
+      "description": "Costo total (cantidad \u00d7 valor_unitario)"
+    },
     "tiempo_minutos": {
       "type": "number",
       "description": "Tiempo en minutos"
@@ -35,7 +39,6 @@
   },
   "required": [
     "sesion_id",
-    "tipo_componente",
     "nombre_componente"
   ]
 }
