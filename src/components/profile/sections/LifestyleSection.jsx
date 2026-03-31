@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-export default function LifestyleSection({ patientId, lifestyle, onUpdate }) {
+export default function LifestyleSection({ patientId, lifestyle, onUpdate, onSave }) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     diet_quality: "",
@@ -63,8 +63,8 @@ export default function LifestyleSection({ patientId, lifestyle, onUpdate }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["lifestyle", patientId] });
-      toast.success("Información guardada");
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });

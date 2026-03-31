@@ -36,7 +36,7 @@ const PATHOLOGIES = [
   "Ninguna"
 ];
 
-export default function MedicalHistorySection({ patientId, medicalHistory, onUpdate }) {
+export default function MedicalHistorySection({ patientId, medicalHistory, onUpdate, onSave }) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     pathologies: [],
@@ -78,8 +78,8 @@ export default function MedicalHistorySection({ patientId, medicalHistory, onUpd
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["medicalHistory", patientId] });
-      toast.success("Antecedentes guardados");
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });

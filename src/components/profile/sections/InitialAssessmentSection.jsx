@@ -41,7 +41,7 @@ const TREATMENT_AREAS = [
   "Piernas"
 ];
 
-export default function InitialAssessmentSection({ patientId, assessment, onUpdate, professionalName }) {
+export default function InitialAssessmentSection({ patientId, assessment, onUpdate, professionalName, onSave }) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     consultation_reason: "",
@@ -85,8 +85,8 @@ export default function InitialAssessmentSection({ patientId, assessment, onUpda
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["initialAssessment", patientId] });
-      toast.success("Valoración guardada");
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });

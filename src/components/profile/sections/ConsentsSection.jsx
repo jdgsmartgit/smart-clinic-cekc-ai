@@ -37,7 +37,7 @@ const consentTypes = [
   "Uso de imagen"
 ];
 
-export default function ConsentsSection({ patientId, consents = [], treatments = [], patientName, onUpdate }) {
+export default function ConsentsSection({ patientId, consents = [], treatments = [], patientName, onUpdate, onSave }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -60,11 +60,11 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["consents", patientId] });
-      toast.success(editingId ? "Consentimiento actualizado" : "Consentimiento guardado");
       setIsOpen(false);
       setEditingId(null);
       resetForm();
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });

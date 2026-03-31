@@ -24,7 +24,7 @@ const EMPTY_FORM = {
   observations: ""
 };
 
-export default function MeasurementsSection({ patientId, measurements = [], patient, onUpdate }) {
+export default function MeasurementsSection({ patientId, measurements = [], patient, onUpdate, onSave }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -48,11 +48,11 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
-      toast.success(editingId ? "Medición actualizada" : "Medición registrada");
       setIsOpen(false);
       setEditingId(null);
       setFormData({ ...EMPTY_FORM, measurement_date: formatBogota(new Date(), "yyyy-MM-dd") });
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });

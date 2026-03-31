@@ -6,6 +6,7 @@ import { createPageUrl } from "../utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 import PatientSidebar from "../components/profile/PatientSidebar";
 import MobileSectionNav from "../components/profile/MobileSectionNav";
@@ -157,10 +158,21 @@ export default function PatientProfile() {
   const professionalName = user?.full_name || "";
   const patientFullName = `${patient.first_name} ${patient.last_name}`;
 
+  const NAV_ORDER = ["general","medical","assessment","measurements","lifestyle","consents","treatments","notes","weight","progress","export"];
+
+  const handleSave = () => {
+    toast.success("Datos del paciente guardados", { position: "top-right" });
+    const currentIdx = NAV_ORDER.indexOf(activeSection);
+    if (currentIdx >= 0 && currentIdx < NAV_ORDER.length - 1) {
+      setTimeout(() => setActiveSection(NAV_ORDER[currentIdx + 1]), 900);
+    }
+  };
+
   const renderSection = () => {
     const sectionProps = {
       patientId,
       professionalName,
+      onSave: handleSave,
     };
 
     switch (activeSection) {
@@ -189,6 +201,7 @@ export default function PatientProfile() {
             measurements={measurements}
             patient={patient}
             onUpdate={refetchMeasurements}
+            onSave={handleSave}
           />
         );
       case "treatments":
@@ -213,6 +226,7 @@ export default function PatientProfile() {
             treatments={treatments}
             patientName={patientFullName}
             onUpdate={refetchConsents}
+            onSave={handleSave}
           />
         );
       case "lifestyle":
@@ -221,6 +235,7 @@ export default function PatientProfile() {
             {...sectionProps}
             lifestyle={lifestyle}
             onUpdate={refetchLifestyle}
+            onSave={handleSave}
           />
         );
 
@@ -230,6 +245,7 @@ export default function PatientProfile() {
             {...sectionProps}
             notes={notes}
             onUpdate={refetchNotes}
+            onSave={handleSave}
           />
         );
       case "weight":

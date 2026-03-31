@@ -41,7 +41,7 @@ const noteTypeColors = {
   "Seguimiento": "bg-purple-100 text-purple-700"
 };
 
-export default function NotesSection({ patientId, notes = [], onUpdate, professionalName }) {
+export default function NotesSection({ patientId, notes = [], onUpdate, professionalName, onSave }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -63,11 +63,11 @@ export default function NotesSection({ patientId, notes = [], onUpdate, professi
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notes", patientId] });
-      toast.success(editingId ? "Nota actualizada" : "Nota guardada");
       setIsOpen(false);
       setEditingId(null);
       resetForm();
       onUpdate?.();
+      onSave?.();
     },
     onError: () => toast.error("Error al guardar")
   });
