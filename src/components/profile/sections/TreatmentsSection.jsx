@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import {
@@ -798,6 +798,25 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
   const [isOpen, setIsOpen] = useState(false);
   const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
   const [deleteTreatmentId, setDeleteTreatmentId] = useState(null);
+
+  const { data: servicios = [] } = useQuery({
+    queryKey: ["servicios"],
+    queryFn: () => base44.entities.Servicio.list()
+  });
+
+  const TIPO_MAP = { Corporal: "Corporal", Facial: "Facial", Medico: "Médico-estético", Bienestar: "Combinado", Otro: "Combinado" };
+
+  const handleServicioSelect = (servicioId) => {
+    const s = servicios.find(x => x.id === servicioId);
+    if (!s) return;
+    setFormData(p => ({
+      ...p,
+      _servicio_id: servicioId,
+      treatment_name: s.nombre,
+      treatment_type: TIPO_MAP[s.tipo_servicio] || "Combinado",
+      total_sessions: s.numero_sesiones ? String(s.numero_sesiones) : p.total_sessions
+    }));
+  };
   const [formData, setFormData] = useState({
     treatment_name: "", treatment_type: "", objective: "",
     total_sessions: "", frequency: "", equipment_used: "", products_used: "",
@@ -817,7 +836,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
       toast.success("Tratamiento creado");
       setIsOpen(false);
-      setFormData({ treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo", is_invasive: false });
+      setFormData({ _servicio_id: "", treatment_name: "", treatment_type: "", objective: "", total_sessions: "", frequency: "", equipment_used: "", products_used: "", home_recommendations: "", start_date: formatBogota(new Date(), "yyyy-MM-dd"), end_date: "", responsible_professional: professionalName || "", status: "Activo", is_invasive: false });
       onUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -871,27 +890,43 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Crear Plan de Tratamiento</DialogTitle></DialogHeader>
               <form onSubmit={(e) => {e.preventDefault();if (!formData.treatment_name || !formData.treatment_type) {toast.error("Completa los campos obligatorios");return;}saveMutation.mutate(formData);}} className="space-y-4 mt-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Nombre *</Label>
-                    <Input value={formData.treatment_name}
-                    onChange={(e) => setFormData((p) => ({ ...p, treatment_name: e.target.value }))}
-                    placeholder="Ej: Radiofrecuencia Facial" className="mt-1 rounded-xl" required />
-                  </div>
-                  <div>
-                    <Label>Tipo *</Label>
-                    <Select value={formData.treatment_type} onValueChange={(v) => setFormData((p) => ({ ...p, treatment_type: v }))}>
-                      <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Facial">Facial</SelectItem>
-                        <SelectItem value="Corporal">Corporal</SelectItem>
-                        <SelectItem value="Sueroterapia">Sueroterapia</SelectItem>
-                        <SelectItem value="Médico-estético">Médico-estético</SelectItem>
-                        <SelectItem value="Combinado">Combinado</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                {/* Selector de servicio */}
+                <div>
+                  <Label>Servicio *</Label>
+                  <Select value={formData._servicio_id || ""} onValueChange={handleServicioSelect}>
+                    <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar servicio del catálogo..." /></SelectTrigger>
+                    <SelectContent>
+                      {servicios.map(s => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.nombre} · <span className="text-slate-400">{s.tipo_servicio}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {formData._servicio_id && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Nombre del tratamiento</Label>
+                      <Input value={formData.treatment_name} onChange={(e) => setFormData(p => ({ ...p, treatment_name: e.target.value }))} className="mt-1 rounded-xl" required />
+                    </div>
+                    <div>
+                      <Label>Tipo de tratamiento</Label>
+                      <Select value={formData.treatment_type} onValueChange={v => setFormData(p => ({ ...p, treatment_type: v }))}>
+                        <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Facial">Facial</SelectItem>
+                          <SelectItem value="Corporal">Corporal</SelectItem>
+                          <SelectItem value="Sueroterapia">Sueroterapia</SelectItem>
+                          <SelectItem value="Médico-estético">Médico-estético</SelectItem>
+                          <SelectItem value="Combinado">Combinado</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <Label>Objetivo</Label>
                   <Textarea value={formData.objective}
