@@ -1,0 +1,49 @@
+{
+  "name": "Cita",
+  "type": "object",
+  "properties": {
+    "paciente_nombre": {
+      "type": "string"
+    },
+    "paciente_id": {
+      "type": "string"
+    },
+    "servicio": {
+      "type": "string"
+    },
+    "servicio_id": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "hora": {
+      "type": "string"
+    },
+    "duracion": {
+      "type": "string"
+    },
+    "profesional": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Pendiente",
+        "Confirmada",
+        "Completada",
+        "Cancelada"
+      ],
+      "default": "Pendiente"
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "paciente_nombre",
+    "fecha",
+    "hora"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "name": "ActivoFijo",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "marca": {
+      "type": "string"
+    },
+    "modelo": {
+      "type": "string"
+    },
+    "serial": {
+      "type": "string"
+    },
+    "fecha_adquisicion": {
+      "type": "string",
+      "format": "date"
+    },
+    "valor_adquisicion": {
+      "type": "number"
+    },
+    "vida_util_a\u00f1os": {
+      "type": "number"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Operativo",
+        "En mantenimiento",
+        "Fuera de servicio",
+        "Dado de baja"
+      ],
+      "default": "Operativo"
+    },
+    "ubicacion": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

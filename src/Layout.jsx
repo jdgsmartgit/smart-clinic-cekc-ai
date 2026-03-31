@@ -10,7 +10,15 @@ import {
   X,
   LogOut,
   ChevronRight,
-  Heart
+  Heart,
+  Calendar,
+  Package,
+  Cpu,
+  UserCog,
+  BarChart2,
+  FileText,
+  Plug,
+  Settings
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -23,8 +31,16 @@ import {
 
 const navItems = [
   { name: "Dashboard", icon: LayoutDashboard, page: "Dashboard" },
+  { name: "Agenda", icon: Calendar, page: "Agenda" },
   { name: "Pacientes", icon: Users, page: "Patients" },
   { name: "Servicios", icon: Layers, page: "Services" },
+  { name: "Inventarios", icon: Package, page: "Inventarios" },
+  { name: "Activos Fijos", icon: Cpu, page: "ActivosFijos" },
+  { name: "Personal", icon: UserCog, page: "Personal" },
+  { name: "Reportes", icon: BarChart2, page: "Reportes" },
+  { name: "Formularios", icon: FileText, page: "Formularios" },
+  { name: "Integraciones", icon: Plug, page: "Integraciones" },
+  { name: "Configuración", icon: Settings, page: "Configuracion" },
 ];
 
 export default function Layout({ children, currentPageName }) {

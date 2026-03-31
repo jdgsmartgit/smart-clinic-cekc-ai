@@ -1,0 +1,47 @@
+{
+  "name": "Empleado",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "apellido": {
+      "type": "string"
+    },
+    "rol": {
+      "type": "string"
+    },
+    "telefono": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "documento": {
+      "type": "string"
+    },
+    "fecha_ingreso": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Inactivo",
+        "Vacaciones"
+      ],
+      "default": "Activo"
+    },
+    "especialidad": {
+      "type": "string"
+    },
+    "horario": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre",
+    "apellido"
+  ]
+}

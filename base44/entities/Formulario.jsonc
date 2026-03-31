@@ -1,0 +1,29 @@
+{
+  "name": "Formulario",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Consentimiento",
+        "Anamnesis",
+        "Evaluaci\u00f3n",
+        "Encuesta satisfacci\u00f3n",
+        "Otro"
+      ]
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

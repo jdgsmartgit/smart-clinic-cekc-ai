@@ -7,6 +7,14 @@ import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import PatientProfile from './pages/PatientProfile';
 import Services from './pages/Services';
+import Agenda from './pages/Agenda';
+import Inventarios from './pages/Inventarios';
+import ActivosFijos from './pages/ActivosFijos';
+import Personal from './pages/Personal';
+import Reportes from './pages/Reportes';
+import Formularios from './pages/Formularios';
+import Integraciones from './pages/Integraciones';
+import Configuracion from './pages/Configuracion';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 
@@ -45,11 +53,15 @@ const AuthenticatedApp = () => {
   return (
     <Routes>
       <Route path="/PatientProfile" element={<PatientProfile />} />
-      <Route path="/Services" element={
-        <LayoutWrapper currentPageName="Services">
-          <Services />
-        </LayoutWrapper>
-      } />
+      <Route path="/Services" element={<LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper>} />
+      <Route path="/Agenda" element={<LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper>} />
+      <Route path="/Inventarios" element={<LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper>} />
+      <Route path="/ActivosFijos" element={<LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper>} />
+      <Route path="/Personal" element={<LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper>} />
+      <Route path="/Reportes" element={<LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper>} />
+      <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
+      <Route path="/Integraciones" element={<LayoutWrapper currentPageName="Integraciones"><Integraciones /></LayoutWrapper>} />
+      <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">
           <Services />

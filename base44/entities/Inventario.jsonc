@@ -1,0 +1,36 @@
+{
+  "name": "Inventario",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "stock_actual": {
+      "type": "number"
+    },
+    "stock_minimo": {
+      "type": "number"
+    },
+    "unidad": {
+      "type": "string"
+    },
+    "precio_compra": {
+      "type": "number"
+    },
+    "precio_venta": {
+      "type": "number"
+    },
+    "proveedor": {
+      "type": "string"
+    },
+    "codigo": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}
