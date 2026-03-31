@@ -21,6 +21,11 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [form, setForm] = useState(emptyForm);
 
   // All patients
+  const { data: empleados = [] } = useQuery({
+    queryKey: ["empleados"],
+    queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
+  });
+
   const { data: pacientes = [] } = useQuery({
     queryKey: ["pacientes"],
     queryFn: () => base44.entities.Patient.list("first_name")
@@ -213,7 +218,19 @@ export default function NuevaCitaForm({ open, onClose }) {
             </div>
           </div>
 
-          <div><Label>Profesional</Label><Input value={form.profesional} onChange={e => setForm(p=>({...p, profesional: e.target.value}))} className="mt-1 rounded-xl" placeholder="Nombre del profesional" /></div>
+          <div>
+            <Label>Profesional</Label>
+            <Select value={form.profesional} onValueChange={v => setForm(p=>({...p, profesional: v}))}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar profesional..." /></SelectTrigger>
+              <SelectContent>
+                {empleados.map(e => (
+                  <SelectItem key={e.id} value={`${e.nombre} ${e.apellido}`}>
+                    {e.nombre} {e.apellido}{e.especialidad ? ` · ${e.especialidad}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div><Label>Notas</Label><Input value={form.notas} onChange={e => setForm(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl" placeholder="Observaciones..." /></div>
 
           <div className="flex justify-end gap-2 pt-1">
