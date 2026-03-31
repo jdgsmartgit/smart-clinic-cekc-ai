@@ -8,11 +8,15 @@
     "paciente_id": {
       "type": "string"
     },
+    "tratamiento_id": {
+      "type": "string"
+    },
     "servicio": {
       "type": "string"
     },
-    "servicio_id": {
-      "type": "string"
+    "numero_sesion": {
+      "type": "number",
+      "description": "N\u00famero de sesi\u00f3n calculado autom\u00e1ticamente"
     },
     "fecha": {
       "type": "string",
