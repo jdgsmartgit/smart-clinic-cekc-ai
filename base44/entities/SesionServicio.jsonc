@@ -1,0 +1,26 @@
+{
+  "name": "SesionServicio",
+  "type": "object",
+  "properties": {
+    "servicio_id": {
+      "type": "string",
+      "description": "ID del servicio"
+    },
+    "numero_sesion": {
+      "type": "number",
+      "description": "N\u00famero de sesi\u00f3n"
+    },
+    "nombre_sesion": {
+      "type": "string",
+      "description": "Nombre de la sesi\u00f3n"
+    },
+    "duracion_minutos": {
+      "type": "number",
+      "description": "Duraci\u00f3n en minutos"
+    }
+  },
+  "required": [
+    "servicio_id",
+    "numero_sesion"
+  ]
+}

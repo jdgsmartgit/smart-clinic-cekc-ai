@@ -6,6 +6,7 @@ import { pagesConfig } from './pages.config'
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import PatientProfile from './pages/PatientProfile';
+import Services from './pages/Services';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 
@@ -44,6 +45,11 @@ const AuthenticatedApp = () => {
   return (
     <Routes>
       <Route path="/PatientProfile" element={<PatientProfile />} />
+      <Route path="/Services" element={
+        <LayoutWrapper currentPageName="Services">
+          <Services />
+        </LayoutWrapper>
+      } />
       <Route path="/" element={
         <LayoutWrapper currentPageName={mainPageKey}>
           <MainPage />

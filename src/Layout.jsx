@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import {
   LayoutDashboard,
   Users,
-  UserPlus,
+  Layers,
   Menu,
   X,
   LogOut,
@@ -24,7 +24,7 @@ import {
 const navItems = [
   { name: "Dashboard", icon: LayoutDashboard, page: "Dashboard" },
   { name: "Pacientes", icon: Users, page: "Patients" },
-  { name: "Nuevo Paciente", icon: UserPlus, page: "NewPatient" },
+  { name: "Servicios", icon: Layers, page: "Services" },
 ];
 
 export default function Layout({ children, currentPageName }) {

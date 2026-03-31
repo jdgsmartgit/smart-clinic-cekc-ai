@@ -1,0 +1,41 @@
+{
+  "name": "ComponenteSesion",
+  "type": "object",
+  "properties": {
+    "sesion_id": {
+      "type": "string",
+      "description": "ID de la sesi\u00f3n"
+    },
+    "tipo_componente": {
+      "type": "string",
+      "enum": [
+        "Recurso",
+        "Equipo",
+        "Insumo",
+        "Otro"
+      ],
+      "description": "Tipo de componente"
+    },
+    "nombre_componente": {
+      "type": "string",
+      "description": "Nombre del componente"
+    },
+    "cantidad": {
+      "type": "number",
+      "description": "Cantidad"
+    },
+    "valor_unitario": {
+      "type": "number",
+      "description": "Valor unitario"
+    },
+    "tiempo_minutos": {
+      "type": "number",
+      "description": "Tiempo en minutos"
+    }
+  },
+  "required": [
+    "sesion_id",
+    "tipo_componente",
+    "nombre_componente"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Servicio",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del servicio"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del servicio"
+    },
+    "tipo_servicio": {
+      "type": "string",
+      "enum": [
+        "Corporal",
+        "Facial",
+        "Medico",
+        "Bienestar",
+        "Otro"
+      ],
+      "description": "Tipo de servicio"
+    },
+    "precio": {
+      "type": "number",
+      "description": "Precio del servicio"
+    },
+    "duracion_minutos": {
+      "type": "number",
+      "description": "Duraci\u00f3n total en minutos"
+    },
+    "numero_sesiones": {
+      "type": "number",
+      "description": "N\u00famero de sesiones"
+    }
+  },
+  "required": [
+    "nombre",
+    "tipo_servicio"
+  ]
+}
