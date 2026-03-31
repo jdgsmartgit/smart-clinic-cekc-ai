@@ -142,7 +142,7 @@ export default function ConsentsSection({ patientId, consents = [], treatments =
             <FileCheck className="w-5 h-5 text-teal-600" />
             Consentimientos Informados
           </h3>
-          <Dialog open={isOpen} onOpenChange={(o) => { if (!o) { setIsOpen(false); setEditingId(null); resetForm(); } }}>
+          <Dialog open={isOpen} onOpenChange={(o) => { if (!o) { setIsOpen(false); setEditingId(null); resetForm(); } else { setIsOpen(true); } }}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
                 <Plus className="w-4 h-4 mr-2" />

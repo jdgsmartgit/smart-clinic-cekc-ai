@@ -78,7 +78,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({ ...EMPTY_FORM, measurement_date: format(new Date(), "yyyy-MM-dd") });
+    setFormData({ ...EMPTY_FORM, measurement_date: formatBogota(new Date(), "yyyy-MM-dd") });
     setIsOpen(true);
   };
 
