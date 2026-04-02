@@ -1,0 +1,78 @@
+{
+  "name": "OrdenVenta",
+  "type": "object",
+  "properties": {
+    "numero_orden": {
+      "type": "string"
+    },
+    "cliente_id": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "cliente_email": {
+      "type": "string"
+    },
+    "cliente_whatsapp": {
+      "type": "string"
+    },
+    "es_cliente_temporal": {
+      "type": "boolean",
+      "default": false
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Borrador",
+        "Confirmada",
+        "Cancelada"
+      ],
+      "default": "Borrador"
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "descuento_tipo": {
+      "type": "string",
+      "enum": [
+        "monto",
+        "porcentaje"
+      ],
+      "default": "monto"
+    },
+    "descuento_valor": {
+      "type": "number",
+      "default": 0
+    },
+    "descuento_monto": {
+      "type": "number",
+      "default": 0
+    },
+    "cargo_servicio": {
+      "type": "number",
+      "default": 0
+    },
+    "propina": {
+      "type": "number",
+      "default": 0
+    },
+    "total": {
+      "type": "number",
+      "default": 0
+    },
+    "comentario": {
+      "type": "string"
+    },
+    "profesional_nombre": {
+      "type": "string"
+    },
+    "factura_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numero_orden"
+  ]
+}

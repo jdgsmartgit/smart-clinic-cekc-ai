@@ -16,6 +16,7 @@ import Formularios from './pages/Formularios';
 import Integraciones from './pages/Integraciones';
 import Configuracion from './pages/Configuracion';
 import Facturacion from './pages/Facturacion';
+import Ventas from './pages/Ventas';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 
@@ -64,6 +65,7 @@ const AuthenticatedApp = () => {
       <Route path="/Integraciones" element={<LayoutWrapper currentPageName="Integraciones"><Integraciones /></LayoutWrapper>} />
       <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
       <Route path="/Facturacion" element={<LayoutWrapper currentPageName="Facturacion"><Facturacion /></LayoutWrapper>} />
+      <Route path="/Ventas" element={<LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper>} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">
           <Services />

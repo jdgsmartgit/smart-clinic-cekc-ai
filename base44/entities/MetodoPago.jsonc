@@ -1,0 +1,33 @@
+{
+  "name": "MetodoPago",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del m\u00e9todo de pago"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Efectivo",
+        "Tarjeta d\u00e9bito",
+        "Tarjeta cr\u00e9dito",
+        "Transferencia",
+        "Nequi/Daviplata",
+        "Vale",
+        "Otro"
+      ]
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "icono": {
+      "type": "string",
+      "description": "Emoji icono del m\u00e9todo"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

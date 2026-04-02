@@ -1,0 +1,34 @@
+{
+  "name": "Membresia",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "precio": {
+      "type": "number"
+    },
+    "duracion_dias": {
+      "type": "number",
+      "description": "D\u00edas de vigencia"
+    },
+    "servicios_incluidos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs o nombres de servicios incluidos"
+    },
+    "activa": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre",
+    "precio"
+  ]
+}

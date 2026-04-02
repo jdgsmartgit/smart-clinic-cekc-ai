@@ -1,0 +1,95 @@
+{
+  "name": "FacturaVenta",
+  "type": "object",
+  "properties": {
+    "numero_factura": {
+      "type": "string"
+    },
+    "orden_id": {
+      "type": "string"
+    },
+    "cliente_id": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "cliente_email": {
+      "type": "string"
+    },
+    "cliente_whatsapp": {
+      "type": "string"
+    },
+    "estado_factura": {
+      "type": "string",
+      "enum": [
+        "Sin facturar",
+        "Facturada",
+        "Cancelada",
+        "Reembolsada",
+        "Abandonada"
+      ],
+      "default": "Facturada"
+    },
+    "estado_pago": {
+      "type": "string",
+      "enum": [
+        "Pendiente de pago",
+        "Pagada Parcial",
+        "Pagada Total"
+      ],
+      "default": "Pendiente de pago"
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "descuento_monto": {
+      "type": "number",
+      "default": 0
+    },
+    "cargo_servicio": {
+      "type": "number",
+      "default": 0
+    },
+    "propina": {
+      "type": "number",
+      "default": 0
+    },
+    "total": {
+      "type": "number",
+      "default": 0
+    },
+    "total_pagado": {
+      "type": "number",
+      "default": 0
+    },
+    "saldo": {
+      "type": "number",
+      "default": 0
+    },
+    "comentario": {
+      "type": "string"
+    },
+    "archivada": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_factura": {
+      "type": "string",
+      "format": "date"
+    },
+    "profesional_nombre": {
+      "type": "string"
+    },
+    "items_snapshot": {
+      "type": "string",
+      "description": "JSON de items para hist\u00f3rico"
+    }
+  },
+  "required": [
+    "numero_factura",
+    "total",
+    "fecha_factura"
+  ]
+}

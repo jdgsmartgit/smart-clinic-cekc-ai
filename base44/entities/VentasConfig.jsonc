@@ -1,0 +1,26 @@
+{
+  "name": "VentasConfig",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string"
+    },
+    "accesos_rapidos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Categor\u00edas en acceso r\u00e1pido: Servicio, Producto, Membres\u00eda, Tarjeta Regalo"
+    },
+    "dashboard_widgets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Widgets visibles en el dashboard"
+    }
+  },
+  "required": [
+    "user_id"
+  ]
+}

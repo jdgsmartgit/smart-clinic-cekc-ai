@@ -7,6 +7,7 @@ import {
   Users,
   Layers,
   Menu,
+  ShoppingBag,
   X,
   LogOut,
   ChevronRight,
@@ -41,6 +42,7 @@ const navItems = [
   { name: "Reportes", icon: BarChart2, page: "Reportes" },
   { name: "Formularios", icon: FileText, page: "Formularios" },
   { name: "Integraciones", icon: Plug, page: "Integraciones" },
+  { name: "Ventas", icon: ShoppingBag, page: "Ventas" },
   { name: "Facturación", icon: Receipt, page: "Facturacion" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },
 ];

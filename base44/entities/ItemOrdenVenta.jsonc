@@ -1,0 +1,43 @@
+{
+  "name": "ItemOrdenVenta",
+  "type": "object",
+  "properties": {
+    "orden_id": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Servicio",
+        "Producto",
+        "Membres\u00eda",
+        "Tarjeta Regalo",
+        "Sesi\u00f3n Cita"
+      ]
+    },
+    "referencia_id": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "cantidad": {
+      "type": "number",
+      "default": 1
+    },
+    "precio_unitario": {
+      "type": "number"
+    },
+    "subtotal": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "orden_id",
+    "nombre",
+    "precio_unitario"
+  ]
+}
