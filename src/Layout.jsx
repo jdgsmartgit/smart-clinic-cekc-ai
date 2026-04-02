@@ -7,6 +7,7 @@ import {
   Users,
   Layers,
   Menu,
+  ShoppingCart,
   X,
   LogOut,
   ChevronRight,
@@ -31,6 +32,7 @@ import {
 
 const navItems = [
   { name: "Dashboard", icon: LayoutDashboard, page: "Dashboard" },
+  { name: "Ventas", icon: ShoppingCart, page: "Ventas" },
   { name: "Agenda", icon: Calendar, page: "Agenda" },
   { name: "Pacientes", icon: Users, page: "Patients" },
   { name: "Servicios", icon: Layers, page: "Services" },

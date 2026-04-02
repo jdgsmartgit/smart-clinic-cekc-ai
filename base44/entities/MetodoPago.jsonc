@@ -1,0 +1,28 @@
+{
+  "name": "MetodoPago",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Efectivo",
+        "Tarjeta D\u00e9bito",
+        "Tarjeta Cr\u00e9dito",
+        "Transferencia Bancaria",
+        "Nequi",
+        "Daviplata",
+        "Otro"
+      ]
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

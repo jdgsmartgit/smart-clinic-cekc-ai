@@ -1,0 +1,43 @@
+{
+  "name": "CierreCaja",
+  "type": "object",
+  "properties": {
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "cerrado_por": {
+      "type": "string"
+    },
+    "total_ventas": {
+      "type": "number"
+    },
+    "efectivo_esperado": {
+      "type": "number"
+    },
+    "efectivo_real": {
+      "type": "number"
+    },
+    "diferencia": {
+      "type": "number"
+    },
+    "desglose_metodos": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Cuadre Exacto",
+        "Sobrante",
+        "Faltante"
+      ]
+    }
+  },
+  "required": [
+    "fecha",
+    "total_ventas"
+  ]
+}

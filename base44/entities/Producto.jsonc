@@ -1,0 +1,35 @@
+{
+  "name": "Producto",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "codigo": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "precio": {
+      "type": "number"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "stock": {
+      "type": "number"
+    },
+    "unidad": {
+      "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre",
+    "precio"
+  ]
+}

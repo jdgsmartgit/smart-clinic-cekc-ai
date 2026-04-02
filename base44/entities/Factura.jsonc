@@ -1,0 +1,62 @@
+{
+  "name": "Factura",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string"
+    },
+    "orden_id": {
+      "type": "string"
+    },
+    "orden_numero": {
+      "type": "string"
+    },
+    "cliente_id": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "subtotal": {
+      "type": "number"
+    },
+    "iva": {
+      "type": "number"
+    },
+    "total": {
+      "type": "number"
+    },
+    "saldo": {
+      "type": "number",
+      "default": 0
+    },
+    "estado_factura": {
+      "type": "string",
+      "enum": [
+        "Sin facturar",
+        "Facturada",
+        "Cancelada",
+        "Reembolsada",
+        "Abandonada"
+      ],
+      "default": "Sin facturar"
+    },
+    "estado_pago": {
+      "type": "string",
+      "enum": [
+        "Pendiente",
+        "Pagada Parcial",
+        "Pagada Total"
+      ],
+      "default": "Pendiente"
+    },
+    "archivada": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "numero",
+    "total"
+  ]
+}

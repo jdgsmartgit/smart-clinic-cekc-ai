@@ -1,0 +1,29 @@
+{
+  "name": "Membresia",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "precio": {
+      "type": "number"
+    },
+    "duracion_dias": {
+      "type": "number"
+    },
+    "num_sesiones": {
+      "type": "number"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre",
+    "precio"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "TransaccionPago",
+  "type": "object",
+  "properties": {
+    "factura_id": {
+      "type": "string"
+    },
+    "factura_numero": {
+      "type": "string"
+    },
+    "orden_numero": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "metodo": {
+      "type": "string"
+    },
+    "monto": {
+      "type": "number"
+    },
+    "referencia": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "factura_id",
+    "metodo",
+    "monto"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "LineaOrden",
+  "type": "object",
+  "properties": {
+    "orden_id": {
+      "type": "string"
+    },
+    "codigo": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Servicio",
+        "Producto",
+        "Membres\u00eda",
+        "Tarjeta Regalo",
+        "Sesi\u00f3n Individual"
+      ]
+    },
+    "precio": {
+      "type": "number"
+    },
+    "cantidad": {
+      "type": "number",
+      "default": 1
+    },
+    "descuento_tipo": {
+      "type": "string",
+      "enum": [
+        "Sin descuento",
+        "Porcentaje",
+        "Monto fijo"
+      ],
+      "default": "Sin descuento"
+    },
+    "descuento_valor": {
+      "type": "number",
+      "default": 0
+    },
+    "descuento_autorizado": {
+      "type": "string"
+    },
+    "cargos_linea": {
+      "type": "number",
+      "default": 0
+    },
+    "vendedor": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "subtotal": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "orden_id",
+    "nombre",
+    "precio",
+    "cantidad"
+  ]
+}
