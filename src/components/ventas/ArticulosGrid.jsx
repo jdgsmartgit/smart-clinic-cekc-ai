@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Plus, Zap, Settings } from "lucide-react";
+import { Search, Plus, Zap, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
@@ -10,7 +10,7 @@ const TAB_COLORS = { Sesiones: "bg-purple-100 text-purple-700", Servicios: "bg-t
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
-export default function ArticulosGrid({ onAdd }) {
+export default function ArticulosGrid({ onAdd, onBack }) {
   const [tab, setTab] = useState("Servicios");
   const [search, setSearch] = useState("");
 
@@ -44,6 +44,11 @@ export default function ArticulosGrid({ onAdd }) {
     <div className="flex-1 flex flex-col overflow-hidden bg-white">
       {/* Search */}
       <div className="px-4 pt-4 pb-2">
+        <div className="flex items-center gap-2 mb-2 md:hidden">
+          <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-teal-600 transition-colors">
+            <ArrowLeft className="w-4 h-4" /> Volver al carrito
+          </button>
+        </div>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar ítems..." className="pl-9 rounded-xl" />

@@ -23,7 +23,7 @@ export default function CartPanel({
   items, setItems, cliente, setCliente, comentario, setComentario,
   descGlobal, setDescGlobal, cargosGlobal, setCargosGlobal,
   descGlobalPct, setDescGlobalPct, cargosGlobalPct, setCargosGlobalPct,
-  propina, setPropina, ovNumero, onGuardarCotizacion, onNext, pacientes
+  propina, setPropina, ovNumero, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
   const qc = useQueryClient();
   const [editLinea, setEditLinea] = useState(null);
@@ -100,7 +100,7 @@ export default function CartPanel({
   };
 
   return (
-    <div className="w-[380px] shrink-0 flex flex-col bg-white border-l border-slate-100 h-full">
+    <div className="w-full md:w-[380px] shrink-0 flex flex-col bg-white border-l border-slate-100 h-full">
       {/* Cliente */}
       <div className="px-4 pt-3 pb-2 border-b border-slate-100 space-y-2">
         <div className="flex gap-2">
@@ -125,7 +125,12 @@ export default function CartPanel({
           <ShoppingCart className="w-4 h-4 text-teal-500" />
           Carrito ({items.length})
         </div>
-        <span className="text-xs font-mono text-teal-600 font-bold">{ovNumero}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-teal-600 font-bold">{ovNumero}</span>
+          <button onClick={onShowArticulos} className="md:hidden w-7 h-7 rounded-xl bg-teal-500 text-white flex items-center justify-center hover:bg-teal-600 transition-colors">
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Items */}

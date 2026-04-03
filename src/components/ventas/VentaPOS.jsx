@@ -16,6 +16,7 @@ function calcDescLinea(item) {
 export default function VentaPOS() {
   const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
+  const [mobileView, setMobileView] = useState("carrito");
   const [items, setItems] = useState([]);
   const [cliente, setCliente] = useState(null);
   const [comentario, setComentario] = useState("");
@@ -116,20 +117,25 @@ export default function VentaPOS() {
 
   if (step === 0) return (
     <div className="flex h-[calc(100vh-120px)] overflow-hidden">
-      <ArticulosGrid onAdd={item => setItems(p => [...p, item])} />
-      <CartPanel
-        items={items} setItems={setItems}
-        cliente={cliente} setCliente={setCliente}
-        comentario={comentario} setComentario={setComentario}
-        descGlobal={descGlobal} setDescGlobal={setDescGlobal}
-        cargosGlobal={cargosGlobal} setCargosGlobal={setCargosGlobal}
-        descGlobalPct={descGlobalPct} setDescGlobalPct={setDescGlobalPct}
-        cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
-        propina={propina} setPropina={setPropina}
-        ovNumero={ovNumero}
-        onNext={handleProcederPago}
-        pacientes={pacientes}
-      />
+      <div className={`${mobileView === 'articulos' ? 'flex' : 'hidden'} md:flex flex-1 flex-col overflow-hidden`}>
+        <ArticulosGrid onAdd={item => { setItems(p => [...p, item]); }} onBack={() => setMobileView('carrito')} />
+      </div>
+      <div className={`${mobileView === 'carrito' ? 'flex' : 'hidden'} md:flex flex-col w-full md:w-auto`}>
+        <CartPanel
+          items={items} setItems={setItems}
+          cliente={cliente} setCliente={setCliente}
+          comentario={comentario} setComentario={setComentario}
+          descGlobal={descGlobal} setDescGlobal={setDescGlobal}
+          cargosGlobal={cargosGlobal} setCargosGlobal={setCargosGlobal}
+          descGlobalPct={descGlobalPct} setDescGlobalPct={setDescGlobalPct}
+          cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
+          propina={propina} setPropina={setPropina}
+          ovNumero={ovNumero}
+          onNext={handleProcederPago}
+          pacientes={pacientes}
+          onShowArticulos={() => setMobileView('articulos')}
+        />
+      </div>
     </div>
   );
 
