@@ -95,6 +95,8 @@ export default function NuevaCitaForm({ open, onClose }) {
     e.preventDefault();
     if (!selectedPaciente) { toast.error("Selecciona un paciente"); return; }
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
+    const duplicada = citasPlan.find(c => c.estado !== "Cancelada" && c.numero_sesion === proximaSesion);
+    if (duplicada) { toast.error(`La sesión #${proximaSesion} ya está registrada para este tratamiento.`); return; }
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
