@@ -16,6 +16,7 @@ import Formularios from './pages/Formularios';
 import Integraciones from './pages/Integraciones';
 import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
+import Landing from './pages/Landing';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 
@@ -64,16 +65,13 @@ const AuthenticatedApp = () => {
       <Route path="/Integraciones" element={<LayoutWrapper currentPageName="Integraciones"><Integraciones /></LayoutWrapper>} />
       <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
       <Route path="/Ventas" element={<Ventas />} />
+      <Route path="/Landing" element={<Landing />} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">
           <Services />
         </LayoutWrapper>
       } />
-      <Route path="/" element={
-        <LayoutWrapper currentPageName={mainPageKey}>
-          <MainPage />
-        </LayoutWrapper>
-      } />
+      <Route path="/" element={<Landing />} />
       {Object.entries(Pages).map(([path, Page]) => (
         <Route
           key={path}

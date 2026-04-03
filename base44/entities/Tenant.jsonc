@@ -1,0 +1,40 @@
+{
+  "name": "Tenant",
+  "type": "object",
+  "properties": {
+    "nombre_clinica": {
+      "type": "string"
+    },
+    "ciudad": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Inactivo",
+        "Suspendido"
+      ],
+      "default": "Activo"
+    },
+    "telefono": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "string",
+      "enum": [
+        "B\u00e1sico",
+        "Profesional",
+        "Empresarial"
+      ],
+      "default": "B\u00e1sico"
+    }
+  },
+  "required": [
+    "nombre_clinica"
+  ]
+}

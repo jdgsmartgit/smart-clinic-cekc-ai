@@ -1,0 +1,35 @@
+{
+  "name": "UsuarioTenant",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "telefono": {
+      "type": "string"
+    },
+    "rol": {
+      "type": "string",
+      "enum": [
+        "administrador",
+        "usuario"
+      ],
+      "default": "administrador"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "ciudad": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre",
+    "email",
+    "tenant_id"
+  ]
+}
