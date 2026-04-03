@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { Badge } from "@/components/ui/badge";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -21,9 +22,14 @@ export default function EditLineaDialog({ linea, open, onClose, onSave }) {
   useEffect(() => { if (linea) setF({ ...linea }); }, [linea]);
 
   const { data: empleados = [] } = useQuery({ queryKey: ["empleados"], queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" }) });
+  const { data: impuestosDB = [] } = useQuery({ queryKey: ["impuestos"], queryFn: () => base44.entities.Impuesto.list() });
+  const impuestosActivos = impuestosDB.filter(i => i.activo && (!i.aplica_a?.length || i.aplica_a.includes(linea?.tipo)));
 
   const descuento = calcDesc(f);
-  const totalLinea = (f.precio || 0) * (f.cantidad || 1) - descuento + (f.cargos_linea || 0);
+  const baseLinea = (f.precio || 0) * (f.cantidad || 1) - descuento + (f.cargos_linea || 0);
+  const impuestoSeleccionado = impuestosActivos.find(i => i.id === f.impuesto_id);
+  const montoImpuesto = impuestoSeleccionado ? baseLinea * (impuestoSeleccionado.porcentaje / 100) : 0;
+  const totalLinea = baseLinea + montoImpuesto;
 
   if (!linea) return null;
 
@@ -59,6 +65,17 @@ export default function EditLineaDialog({ linea, open, onClose, onSave }) {
               <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
               <SelectContent>{empleados.map(e=><SelectItem key={e.id} value={`${e.nombre} ${e.apellido}`}>{e.nombre} {e.apellido}</SelectItem>)}</SelectContent>
             </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Impuesto</Label>
+            <Select value={f.impuesto_id || "ninguno"} onValueChange={v => setF(p=>({...p, impuesto_id: v === "ninguno" ? null : v}))}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Sin impuesto" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ninguno">Sin impuesto</SelectItem>
+                {impuestosActivos.map(i => <SelectItem key={i.id} value={i.id}>{i.nombre} ({i.porcentaje}%)</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {impuestoSeleccionado && <p className="text-xs text-teal-600 mt-1">+{fmt(montoImpuesto)} impuesto</p>}
           </div>
           <div><Label className="text-xs">Notas de Línea</Label><Textarea value={f.notas || ""} onChange={e => setF(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl text-sm" rows={2} /></div>
           <div className="flex justify-between items-center pt-2 border-t">

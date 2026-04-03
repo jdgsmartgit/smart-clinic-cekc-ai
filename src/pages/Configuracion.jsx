@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, Palette, Loader2 } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
 const TABS = [
@@ -12,6 +14,8 @@ const TABS = [
   { id: "horarios", label: "Horarios", icon: Clock },
   { id: "notificaciones", label: "Notificaciones", icon: Bell },
   { id: "seguridad", label: "Seguridad", icon: Shield },
+  { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
+  { id: "impuestos", label: "Impuestos", icon: Percent },
 ];
 
 export default function Configuracion() {
@@ -154,13 +158,159 @@ export default function Configuracion() {
             </>
           )}
 
-          <div className="pt-4 border-t border-slate-100">
-            <Button onClick={handleSave} disabled={saving} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
-              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} Guardar Cambios
-            </Button>
-          </div>
+          {activeTab === "metodos_pago" && <MetodosPagoSection />}
+          {activeTab === "impuestos" && <ImpuestosSection />}
+
+          {["negocio","horarios","notificaciones","seguridad"].includes(activeTab) && (
+            <div className="pt-4 border-t border-slate-100">
+              <Button onClick={handleSave} disabled={saving} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} Guardar Cambios
+              </Button>
+            </div>
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const TIPOS_METODO = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata","Otro"];
+const TIPOS_IMPUESTO = ["IVA","Consumo","Exento","Otro"];
+const TIPOS_ARTICULO = ["Servicio","Producto","Membresía"];
+
+const EMPTY_METODO = { nombre: "", tipo: "Efectivo", activo: true, permitir_referencia: false, requiere_comprobante: false };
+const EMPTY_IMPUESTO = { nombre: "", porcentaje: 0, tipo: "IVA", activo: true, aplicar_por_defecto: false, aplica_a: [] };
+
+function Toggle({ checked, onChange }) {
+  return (
+    <label className="relative inline-flex items-center cursor-pointer">
+      <input type="checkbox" className="sr-only" checked={!!checked} onChange={e => onChange(e.target.checked)} />
+      <div className={`w-10 h-6 rounded-full transition-colors ${checked ? "bg-teal-500" : "bg-slate-200"}`}>
+        <div className={`w-4 h-4 bg-white rounded-full shadow mt-1 transition-transform ${checked ? "translate-x-5" : "translate-x-1"}`} />
+      </div>
+    </label>
+  );
+}
+
+function MetodosPagoSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null); // null | 'new' | {id,...}
+  const [form, setForm] = useState(EMPTY_METODO);
+
+  const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
+  const createM = useMutation({ mutationFn: d => base44.entities.MetodoPago.create(d), onSuccess: () => { qc.invalidateQueries(["metodos_pago"]); setEditing(null); toast.success("Método creado"); } });
+  const updateM = useMutation({ mutationFn: ({id,d}) => base44.entities.MetodoPago.update(id,d), onSuccess: () => { qc.invalidateQueries(["metodos_pago"]); setEditing(null); toast.success("Método actualizado"); } });
+  const deleteM = useMutation({ mutationFn: id => base44.entities.MetodoPago.delete(id), onSuccess: () => { qc.invalidateQueries(["metodos_pago"]); toast.success("Método eliminado"); } });
+
+  const openNew = () => { setForm(EMPTY_METODO); setEditing("new"); };
+  const openEdit = (m) => { setForm({...m}); setEditing(m); };
+  const save = () => editing === "new" ? createM.mutate(form) : updateM.mutate({id: editing.id, d: form});
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-800">Métodos de Pago</h2><Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nuevo</Button></div>
+      <div className="space-y-2">
+        {metodos.map(m => (
+          <div key={m.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className={`w-2 h-2 rounded-full ${m.activo ? "bg-green-400" : "bg-slate-300"}`} />
+              <div><p className="font-medium text-slate-800 text-sm">{m.nombre}</p><p className="text-xs text-slate-400">{m.tipo}</p></div>
+            </div>
+            <div className="flex items-center gap-2">
+              {m.permitir_referencia && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg">Referencia</span>}
+              {m.requiere_comprobante && <span className="text-xs bg-purple-50 text-purple-600 px-2 py-0.5 rounded-lg">Comprobante</span>}
+              <button onClick={() => openEdit(m)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteM.mutate(m.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {metodos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay métodos configurados</p>}
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between"><h3 className="font-semibold text-slate-700">{editing === "new" ? "Nuevo método" : "Editar método"}</h3><button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2"><Label className="text-xs">Nombre</Label><Input value={form.nombre} onChange={e=>setForm(p=>({...p,nombre:e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div><Label className="text-xs">Tipo</Label>
+              <Select value={form.tipo} onValueChange={v=>setForm(p=>({...p,tipo:v}))}><SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_METODO.map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div className="flex flex-col gap-3 pt-1">
+              <div className="flex items-center justify-between"><Label className="text-xs">Activo</Label><Toggle checked={form.activo} onChange={v=>setForm(p=>({...p,activo:v}))} /></div>
+              <div className="flex items-center justify-between"><Label className="text-xs">Permitir referencia</Label><Toggle checked={form.permitir_referencia} onChange={v=>setForm(p=>({...p,permitir_referencia:v}))} /></div>
+              <div className="flex items-center justify-between"><Label className="text-xs">Requiere comprobante</Label><Toggle checked={form.requiere_comprobante} onChange={v=>setForm(p=>({...p,requiere_comprobante:v}))} /></div>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ImpuestosSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_IMPUESTO);
+
+  const { data: impuestos = [] } = useQuery({ queryKey: ["impuestos"], queryFn: () => base44.entities.Impuesto.list() });
+  const createI = useMutation({ mutationFn: d => base44.entities.Impuesto.create(d), onSuccess: () => { qc.invalidateQueries(["impuestos"]); setEditing(null); toast.success("Impuesto creado"); } });
+  const updateI = useMutation({ mutationFn: ({id,d}) => base44.entities.Impuesto.update(id,d), onSuccess: () => { qc.invalidateQueries(["impuestos"]); setEditing(null); toast.success("Impuesto actualizado"); } });
+  const deleteI = useMutation({ mutationFn: id => base44.entities.Impuesto.delete(id), onSuccess: () => { qc.invalidateQueries(["impuestos"]); toast.success("Impuesto eliminado"); } });
+
+  const openNew = () => { setForm(EMPTY_IMPUESTO); setEditing("new"); };
+  const openEdit = (imp) => { setForm({...imp, aplica_a: imp.aplica_a || []}); setEditing(imp); };
+  const save = () => editing === "new" ? createI.mutate(form) : updateI.mutate({id: editing.id, d: form});
+  const toggleTipo = (tipo) => setForm(p => ({ ...p, aplica_a: (p.aplica_a||[]).includes(tipo) ? p.aplica_a.filter(t=>t!==tipo) : [...(p.aplica_a||[]), tipo] }));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-800">Impuestos</h2><Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nuevo</Button></div>
+      <div className="space-y-2">
+        {impuestos.map(imp => (
+          <div key={imp.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className={`w-2 h-2 rounded-full ${imp.activo ? "bg-green-400" : "bg-slate-300"}`} />
+              <div><p className="font-medium text-slate-800 text-sm">{imp.nombre} <span className="text-teal-600 font-bold">{imp.porcentaje}%</span></p><p className="text-xs text-slate-400">{imp.tipo} · {(imp.aplica_a||[]).join(", ") || "Todos"}</p></div>
+            </div>
+            <div className="flex items-center gap-2">
+              {imp.aplicar_por_defecto && <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded-lg">Por defecto</span>}
+              <button onClick={() => openEdit(imp)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteI.mutate(imp.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {impuestos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay impuestos configurados</p>}
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between"><h3 className="font-semibold text-slate-700">{editing === "new" ? "Nuevo impuesto" : "Editar impuesto"}</h3><button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre</Label><Input value={form.nombre} onChange={e=>setForm(p=>({...p,nombre:e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div><Label className="text-xs">Porcentaje (%)</Label><Input type="number" min={0} max={100} value={form.porcentaje} onChange={e=>setForm(p=>({...p,porcentaje:+e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div><Label className="text-xs">Tipo</Label>
+              <Select value={form.tipo} onValueChange={v=>setForm(p=>({...p,tipo:v}))}><SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_IMPUESTO.map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between"><Label className="text-xs">Activo</Label><Toggle checked={form.activo} onChange={v=>setForm(p=>({...p,activo:v}))} /></div>
+              <div className="flex items-center justify-between"><Label className="text-xs">Aplicar por defecto</Label><Toggle checked={form.aplicar_por_defecto} onChange={v=>setForm(p=>({...p,aplicar_por_defecto:v}))} /></div>
+            </div>
+          </div>
+          <div><Label className="text-xs mb-2 block">Aplica a</Label>
+            <div className="flex gap-2 flex-wrap">{TIPOS_ARTICULO.map(t=>(
+              <button key={t} onClick={() => toggleTipo(t)} className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${(form.aplica_a||[]).includes(t) ? "bg-teal-500 text-white border-teal-500" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>{t}</button>
+            ))}</div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

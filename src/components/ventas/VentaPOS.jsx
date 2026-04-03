@@ -37,13 +37,17 @@ export default function VentaPOS() {
   const descLineas = items.reduce((s, i) => s + calcDescLinea(i), 0);
   const cargosLineas = items.reduce((s, i) => s + (i.cargos_linea || 0), 0);
   const subtotal = subtotalSinDesc - descLineas + cargosLineas - (descGlobal || 0) + (cargosGlobal || 0) + (propina || 0);
-  const iva = subtotal * 0.19;
-  const total = subtotal + iva;
-  const totales = { subtotalSinDesc, descLineas, cargosLineas, descGlobal, cargosGlobal, subtotal, iva, total };
+  const totalImpuestos = items.reduce((s, i) => {
+    if (!i.impuesto_porcentaje) return s;
+    const base = i.precio * i.cantidad - calcDescLinea(i) + (i.cargos_linea || 0);
+    return s + base * (i.impuesto_porcentaje / 100);
+  }, 0);
+  const total = subtotal + totalImpuestos;
+  const totales = { subtotalSinDesc, descLineas, cargosLineas, descGlobal, cargosGlobal, subtotal, iva: totalImpuestos, total };
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
-      const ovData = { numero: ovNumero, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobal, cargos_global: cargosGlobal, propina, subtotal, iva, total, comentarios: comentario, estado };
+      const ovData = { numero: ovNumero, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobal, cargos_global: cargosGlobal, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create(ovData);
       for (const it of items) {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
@@ -56,7 +60,7 @@ export default function VentaPOS() {
     mutationFn: async ({ ov, pagos }) => {
       const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
       const estadoPago = totalPagado >= total ? "Pagada Total" : totalPagado > 0 ? "Pagada Parcial" : "Pendiente";
-      const fac = await base44.entities.Factura.create({ numero: facNumero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
+      const fac = await base44.entities.Factura.create({ numero: facNumero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
       for (const pago of pagos) {
         await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_numero: ov.numero, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia });
       }

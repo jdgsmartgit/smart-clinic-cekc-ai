@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, ChevronRight, Tag, Plus, Minus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";

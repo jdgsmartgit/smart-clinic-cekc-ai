@@ -1,0 +1,41 @@
+{
+  "name": "Impuesto",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "porcentaje": {
+      "type": "number"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "IVA",
+        "Consumo",
+        "Exento",
+        "Otro"
+      ]
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "aplicar_por_defecto": {
+      "type": "boolean",
+      "default": false
+    },
+    "aplica_a": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Tipos a los que aplica: Servicio, Producto, Membres\u00eda"
+    }
+  },
+  "required": [
+    "nombre",
+    "porcentaje",
+    "tipo"
+  ]
+}
