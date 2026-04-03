@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2 } from "lucide-react";
+import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2, ClipboardList, AlertCircle, Home } from "lucide-react";
+import { Link } from "react-router-dom";
 import VentaPOS from "@/components/ventas/VentaPOS";
+import CotizacionesTab from "@/components/ventas/CotizacionesTab";
 import OrdenesVentaTab from "@/components/ventas/OrdenesVentaTab";
 import FacturasTab from "@/components/ventas/FacturasTab";
+import FacturasPorPagarTab from "@/components/ventas/FacturasPorPagarTab";
 import TransaccionesTab from "@/components/ventas/TransaccionesTab";
 import CierreCajaTab from "@/components/ventas/CierreCajaTab";
 import HistoricoCajaTab from "@/components/ventas/HistoricoCajaTab";
@@ -10,8 +13,10 @@ import DashboardVentas from "@/components/ventas/DashboardVentas";
 
 const TABS = [
   { key: "venta", label: "Venta", icon: ShoppingCart },
+  { key: "cotizaciones", label: "Cotizaciones", icon: ClipboardList },
   { key: "ordenes", label: "Órdenes de Venta", icon: FileText },
   { key: "facturas", label: "Facturas", icon: FileText },
+  { key: "por_pagar", label: "Por Pagar", icon: AlertCircle },
   { key: "archivadas", label: "Archivadas", icon: Archive },
   { key: "transacciones", label: "Transacciones", icon: CreditCard },
   { key: "cierre", label: "Cierre", icon: Lock },
@@ -27,6 +32,9 @@ export default function Ventas() {
       {/* Top Navigation */}
       <div className="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-20">
         <div className="flex items-center overflow-x-auto gap-0.5 px-2 py-1">
+          <Link to="/" className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap text-slate-500 hover:bg-slate-50 shrink-0">
+            <Home className="w-4 h-4" />
+          </Link>
           {TABS.map(t => (
             <button
               key={t.key}
@@ -43,8 +51,10 @@ export default function Ventas() {
       {/* Content */}
       <div className="flex-1 overflow-hidden">
         {tab === "venta" && <VentaPOS />}
+        {tab === "cotizaciones" && <CotizacionesTab />}
         {tab === "ordenes" && <OrdenesVentaTab />}
         {tab === "facturas" && <FacturasTab archivadas={false} />}
+        {tab === "por_pagar" && <FacturasPorPagarTab />}
         {tab === "archivadas" && <FacturasTab archivadas={true} />}
         {tab === "transacciones" && <TransaccionesTab />}
         {tab === "cierre" && <CierreCajaTab />}

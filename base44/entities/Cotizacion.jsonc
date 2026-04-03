@@ -1,0 +1,88 @@
+{
+  "name": "Cotizacion",
+  "type": "object",
+  "properties": {
+    "numero_cotizacion": {
+      "type": "string"
+    },
+    "cliente_id": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Borrador",
+        "Cotizado",
+        "Convertido_OV",
+        "Facturado"
+      ],
+      "default": "Cotizado"
+    },
+    "lineas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "precio": {
+            "type": "number"
+          },
+          "cantidad": {
+            "type": "number"
+          },
+          "descuento_tipo": {
+            "type": "string"
+          },
+          "descuento_valor": {
+            "type": "number"
+          },
+          "cargos_linea": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "impuesto_id": {
+            "type": "string"
+          },
+          "notas": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "total": {
+      "type": "number",
+      "default": 0
+    },
+    "notas": {
+      "type": "string"
+    },
+    "orden_venta_id": {
+      "type": "string"
+    },
+    "cotizacion_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numero_cotizacion",
+    "total"
+  ]
+}

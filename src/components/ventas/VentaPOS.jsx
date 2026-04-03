@@ -21,22 +21,29 @@ export default function VentaPOS() {
   const [comentario, setComentario] = useState("");
   const [descGlobal, setDescGlobal] = useState(0);
   const [cargosGlobal, setCargosGlobal] = useState(0);
+  const [descGlobalPct, setDescGlobalPct] = useState(0);
+  const [cargosGlobalPct, setCargosGlobalPct] = useState(0);
   const [propina, setPropina] = useState(0);
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [facturaCreada, setFacturaCreada] = useState(null);
 
   const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
+  const { data: cotizacionesCount = [] } = useQuery({ queryKey: ["cotizaciones_count"], queryFn: () => base44.entities.Cotizacion.list() });
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
 
   const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
   const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
+  const cotNumero = `COT-${String((cotizacionesCount.length || 0) + 1).padStart(4, "0")}`;
 
   // Totals
   const subtotalSinDesc = items.reduce((s, i) => s + i.precio * i.cantidad, 0);
   const descLineas = items.reduce((s, i) => s + calcDescLinea(i), 0);
   const cargosLineas = items.reduce((s, i) => s + (i.cargos_linea || 0), 0);
-  const subtotal = subtotalSinDesc - descLineas + cargosLineas - (descGlobal || 0) + (cargosGlobal || 0) + (propina || 0);
+  const subtotalBase = subtotalSinDesc - descLineas + cargosLineas;
+  const descGlobalPctAmt = subtotalBase * (descGlobalPct || 0) / 100;
+  const cargosGlobalPctAmt = subtotalBase * (cargosGlobalPct || 0) / 100;
+  const subtotal = subtotalBase - (descGlobal || 0) - descGlobalPctAmt + (cargosGlobal || 0) + cargosGlobalPctAmt + (propina || 0);
   const totalImpuestos = items.reduce((s, i) => {
     if (!i.impuesto_porcentaje) return s;
     const base = i.precio * i.cantidad - calcDescLinea(i) + (i.cargos_linea || 0);
@@ -44,6 +51,29 @@ export default function VentaPOS() {
   }, 0);
   const total = subtotal + totalImpuestos;
   const totales = { subtotalSinDesc, descLineas, cargosLineas, descGlobal, cargosGlobal, subtotal, iva: totalImpuestos, total };
+
+  const guardarCotizacion = useMutation({
+    mutationFn: async () => {
+      await base44.entities.Cotizacion.create({
+        numero: cotNumero,
+        cliente_id: cliente?.id || null,
+        cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso",
+        lineas_json: JSON.stringify(items),
+        subtotal,
+        total,
+        comentarios: comentario,
+        descuento_global: descGlobal,
+        cargos_global: cargosGlobal,
+        propina,
+        estado: "Cotizado",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cotizaciones_count", "cotizaciones"] });
+      toast.success(`Cotización ${cotNumero} creada`);
+      resetCart();
+    },
+  });
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
@@ -91,7 +121,8 @@ export default function VentaPOS() {
   };
 
   const resetCart = () => {
-    setItems([]); setCliente(null); setComentario(""); setDescGlobal(0); setCargosGlobal(0); setPropina(0);
+    setItems([]); setCliente(null); setComentario(""); setDescGlobal(0); setCargosGlobal(0);
+    setDescGlobalPct(0); setCargosGlobalPct(0); setPropina(0);
     setOrdenCreada(null); setFacturaCreada(null); setStep(0);
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "citas"] });
   };
@@ -105,9 +136,11 @@ export default function VentaPOS() {
         comentario={comentario} setComentario={setComentario}
         descGlobal={descGlobal} setDescGlobal={setDescGlobal}
         cargosGlobal={cargosGlobal} setCargosGlobal={setCargosGlobal}
+        descGlobalPct={descGlobalPct} setDescGlobalPct={setDescGlobalPct}
+        cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
         propina={propina} setPropina={setPropina}
         ovNumero={ovNumero}
-        onGuardarBorrador={handleGuardarBorrador}
+        onGuardarCotizacion={() => guardarCotizacion.mutate()}
         onNext={handleProcederPago}
         pacientes={pacientes}
       />
