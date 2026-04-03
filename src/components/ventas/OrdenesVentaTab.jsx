@@ -1,18 +1,68 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download, Eye } from "lucide-react";
+import { Search, Download, FileText, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConsecutivoBtn from "./ConsecutivoBtn";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const STATUS_COLORS = { Borrador: "bg-slate-100 text-slate-600", Completada: "bg-green-100 text-green-700", Cancelada: "bg-red-100 text-red-700" };
 
+function OrdenDetalle({ orden, factura, onClose }) {
+  return (
+    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <div className="flex items-center justify-between pr-6">
+          <div>
+            <DialogTitle className="text-xl font-bold text-teal-700">{orden.numero}</DialogTitle>
+            <p className="text-sm text-slate-500">{orden.cliente_nombre || "Sin cliente"} · {orden.created_date?.slice(0,10)}</p>
+          </div>
+          <Badge className={STATUS_COLORS[orden.estado]}>{orden.estado}</Badge>
+        </div>
+      </DialogHeader>
+      <div className="mt-4 space-y-3 text-sm">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Total</p>
+            <p className="text-xl font-bold text-teal-700">{fmt(orden.total)}</p>
+          </div>
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Subtotal</p>
+            <p className="text-lg font-semibold text-slate-700">{fmt(orden.subtotal)}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-xs text-slate-600">
+          {orden.descuento_lineas > 0 && <div className="flex justify-between px-3 py-2 bg-red-50 rounded-xl"><span>Desc. Líneas</span><span className="text-red-600">-{fmt(orden.descuento_lineas)}</span></div>}
+          {orden.descuento_global > 0 && <div className="flex justify-between px-3 py-2 bg-red-50 rounded-xl"><span>Desc. Global</span><span className="text-red-600">-{fmt(orden.descuento_global)}</span></div>}
+          {orden.cargos_lineas > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Cargos Líneas</span><span>+{fmt(orden.cargos_lineas)}</span></div>}
+          {orden.cargos_global > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Cargos Global</span><span>+{fmt(orden.cargos_global)}</span></div>}
+          {orden.propina > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Propina</span><span>+{fmt(orden.propina)}</span></div>}
+          {orden.iva > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>IVA</span><span>+{fmt(orden.iva)}</span></div>}
+        </div>
+        {factura && (
+          <div className="border-t pt-3">
+            <p className="text-xs text-slate-400 uppercase mb-1">Factura vinculada</p>
+            <div className="flex items-center gap-3 bg-teal-50 rounded-xl px-3 py-2">
+              <span className="font-mono font-bold text-teal-700">{factura.numero}</span>
+              <Badge className={factura.estado_pago === "Pagada Total" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}>{factura.estado_pago}</Badge>
+              <span className="ml-auto font-semibold">{fmt(factura.total)}</span>
+            </div>
+          </div>
+        )}
+        {orden.comentarios && <div className="p-3 bg-slate-50 rounded-xl text-slate-600"><strong>Notas:</strong> {orden.comentarios}</div>}
+      </div>
+    </DialogContent>
+  );
+}
+
 export default function OrdenesVentaTab() {
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [selected, setSelected] = useState(null);
 
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta"], queryFn: () => base44.entities.OrdenVenta.list("-created_date") });
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
@@ -50,27 +100,37 @@ export default function OrdenesVentaTab() {
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>{["Nº Orden","Cliente","Estado","Total","Factura No","Fecha","Acciones"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}</tr>
+            <tr>{["Nº Orden","Cliente","Estado","Total","Factura No","Fecha"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtradas.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
+            {filtradas.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
             {filtradas.map(o => {
               const fac = getFac(o.id);
               return (
                 <tr key={o.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono text-teal-600 font-bold">{o.numero}</td>
+                  <td className="px-4 py-3">
+                    <ConsecutivoBtn label={o.numero} id={o.id} tab="ordenes" icon={FileText} onOpen={() => setSelected(o)} />
+                  </td>
                   <td className="px-4 py-3 text-slate-700">{o.cliente_nombre}</td>
                   <td className="px-4 py-3"><Badge className={STATUS_COLORS[o.estado]}>{o.estado}</Badge></td>
                   <td className="px-4 py-3 font-semibold">{fmt(o.total)}</td>
-                  <td className="px-4 py-3">{fac ? <span className="text-teal-600 font-mono font-bold">{fac.numero}</span> : <span className="text-slate-300">—</span>}</td>
+                  <td className="px-4 py-3">
+                    {fac
+                      ? <ConsecutivoBtn label={fac.numero} id={fac.id} tab="facturas" onOpen={() => setSelected({ _type: "factura", ...fac })} />
+                      : <span className="text-slate-300">—</span>
+                    }
+                  </td>
                   <td className="px-4 py-3 text-slate-500">{o.created_date?.slice(0,10)}</td>
-                  <td className="px-4 py-3"><button className="p-1.5 hover:bg-slate-100 rounded-lg"><Eye className="w-4 h-4 text-slate-400" /></button></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+
+      <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
+        {selected && <OrdenDetalle orden={selected} factura={getFac(selected.id)} onClose={() => setSelected(null)} />}
+      </Dialog>
     </div>
   );
 }

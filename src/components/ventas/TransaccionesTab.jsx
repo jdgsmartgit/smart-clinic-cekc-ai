@@ -1,14 +1,51 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download } from "lucide-react";
+import { Search, Download, CreditCard } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConsecutivoBtn from "./ConsecutivoBtn";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
+function TransaccionDetalle({ trans, onClose }) {
+  return (
+    <DialogContent className="max-w-sm">
+      <DialogHeader>
+        <DialogTitle className="text-teal-700 font-bold">Transacción · {trans.factura_numero}</DialogTitle>
+        <p className="text-sm text-slate-500">{trans.cliente_nombre || "Sin cliente"}</p>
+      </DialogHeader>
+      <div className="mt-2 space-y-3 text-sm">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Método</p>
+            <p className="font-bold text-slate-700">{trans.metodo}</p>
+          </div>
+          <div className="bg-teal-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Monto</p>
+            <p className="font-bold text-teal-700">{fmt(trans.monto)}</p>
+          </div>
+        </div>
+        {trans.referencia && (
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Referencia</p>
+            <p className="font-medium text-slate-700">{trans.referencia}</p>
+          </div>
+        )}
+        <div className="text-xs text-slate-400">
+          Orden: <span className="font-mono text-teal-600">{trans.orden_numero || "—"}</span>
+          <span className="mx-2">·</span>
+          Fecha: {trans.created_date?.slice(0,16)}
+        </div>
+      </div>
+    </DialogContent>
+  );
+}
+
 export default function TransaccionesTab() {
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
 
   const total = trans.reduce((s, t) => s + (t.monto || 0), 0);
@@ -44,7 +81,9 @@ export default function TransaccionesTab() {
             {filtradas.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-slate-400">No hay transacciones</td></tr>}
             {filtradas.map(t => (
               <tr key={t.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 font-mono text-teal-600 font-bold">{t.factura_numero}</td>
+                <td className="px-4 py-3">
+                  <ConsecutivoBtn label={t.factura_numero} id={t.id} tab="transacciones" icon={CreditCard} onOpen={() => setSelected(t)} />
+                </td>
                 <td className="px-4 py-3 text-slate-700">{t.cliente_nombre}</td>
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>
                 <td className="px-4 py-3 font-bold text-teal-700">{fmt(t.monto)}</td>
@@ -55,6 +94,10 @@ export default function TransaccionesTab() {
           </tbody>
         </table>
       </div>
+
+      <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
+        {selected && <TransaccionDetalle trans={selected} onClose={() => setSelected(null)} />}
+      </Dialog>
     </div>
   );
 }

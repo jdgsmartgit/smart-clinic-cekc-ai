@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, X, FileText } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText } from "lucide-react";
+import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -180,9 +181,7 @@ export default function CotizacionesTab() {
               {filtered.map(c => (
                 <tr key={c.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
-                    <button onClick={() => setSelected(c)} className="font-mono font-bold text-teal-700 hover:underline flex items-center gap-1">
-                      <FileText className="w-3.5 h-3.5" />{c.numero_cotizacion}
-                    </button>
+                    <ConsecutivoBtn label={c.numero_cotizacion} id={c.id} tab="cotizaciones" icon={FileText} onOpen={() => setSelected(c)} />
                   </td>
                   <td className="px-4 py-3 text-slate-700">{c.cliente_nombre || "—"}</td>
                   <td className="px-4 py-3 text-slate-500">{c.fecha || c.created_date?.split("T")[0] || "—"}</td>

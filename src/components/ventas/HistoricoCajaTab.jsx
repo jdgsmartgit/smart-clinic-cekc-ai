@@ -1,25 +1,81 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download } from "lucide-react";
+import { Search, Download, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConsecutivoBtn from "./ConsecutivoBtn";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+
+function CierreDetalle({ cierre, consecutivo }) {
+  const estadoColor = cierre.estado === "Cuadre Exacto" ? "text-green-600" : cierre.estado === "Sobrante" ? "text-blue-600" : "text-red-600";
+  return (
+    <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle className="text-teal-700 font-bold">{consecutivo} · Cierre de Caja</DialogTitle>
+        <p className="text-sm text-slate-500">{cierre.fecha} · {cierre.created_date?.slice(11,16)} · {cierre.cerrado_por}</p>
+      </DialogHeader>
+      <div className="mt-3 space-y-3 text-sm">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Total Ventas</p>
+            <p className="text-xl font-bold text-slate-800">{fmt(cierre.total_ventas)}</p>
+          </div>
+          <div className={`rounded-xl p-3 ${cierre.estado === "Cuadre Exacto" ? "bg-green-50" : cierre.estado === "Sobrante" ? "bg-blue-50" : "bg-red-50"}`}>
+            <p className="text-xs text-slate-400 uppercase">Estado</p>
+            <p className={`font-bold ${estadoColor}`}>{cierre.estado}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Ef. Esperado</p>
+            <p className="font-semibold text-slate-700">{fmt(cierre.efectivo_esperado)}</p>
+          </div>
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Ef. Real</p>
+            <p className="font-semibold text-slate-700">{fmt(cierre.efectivo_real)}</p>
+          </div>
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Diferencia</p>
+            <p className={`font-bold ${cierre.diferencia > 0 ? "text-blue-600" : cierre.diferencia < 0 ? "text-red-600" : "text-green-600"}`}>
+              {cierre.diferencia >= 0 ? "+" : ""}{fmt(cierre.diferencia)}
+            </p>
+          </div>
+        </div>
+        {cierre.desglose_metodos && (
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase mb-1">Desglose Métodos</p>
+            <p className="text-slate-600 text-xs whitespace-pre-line">{cierre.desglose_metodos}</p>
+          </div>
+        )}
+        {cierre.notas && <div className="p-3 bg-amber-50 rounded-xl text-slate-600"><strong>Notas:</strong> {cierre.notas}</div>}
+      </div>
+    </DialogContent>
+  );
+}
 
 export default function HistoricoCajaTab() {
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [selected, setSelected] = useState(null);
+
   const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
 
+  // Generar consecutivos CC-XXXX en orden de creación (más antiguo = CC-0001)
+  const sorted = [...cierres].sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+  const consecutivoMap = Object.fromEntries(sorted.map((c, i) => [c.id, `CC-${String(i + 1).padStart(4, "0")}`]));
+
   const filtrados = cierres.filter(c => {
-    const matchSearch = (c.cerrado_por || "").includes(search) || (c.notas || "").toLowerCase().includes(search.toLowerCase());
+    const cc = consecutivoMap[c.id] || "";
+    const matchSearch = cc.toLowerCase().includes(search.toLowerCase()) || (c.cerrado_por || "").includes(search) || (c.notas || "").toLowerCase().includes(search.toLowerCase());
     const matchEstado = filtroEstado === "Todos" || c.estado === filtroEstado;
     return matchSearch && matchEstado;
   });
 
   const exportCSV = () => {
-    const rows = [["Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado","Notas"],...filtrados.map(c=>[c.fecha, c.cerrado_por, c.total_ventas, c.efectivo_esperado, c.efectivo_real, c.diferencia, c.estado, c.notas])];
+    const rows = [["Consecutivo","Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado","Notas"],...filtrados.map(c=>[consecutivoMap[c.id], c.fecha, c.cerrado_por, c.total_ventas, c.efectivo_esperado, c.efectivo_real, c.diferencia, c.estado, c.notas])];
     const csv = rows.map(r=>r.join(",")).join("\n");
     const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download = "historico-caja.csv"; a.click();
   };
@@ -31,7 +87,7 @@ export default function HistoricoCajaTab() {
         <Button variant="outline" size="sm" onClick={exportCSV} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar</Button>
       </div>
       <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por usuario o notas..." className="pl-9 rounded-xl" /></div>
+        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por CC, usuario o notas..." className="pl-9 rounded-xl" /></div>
         <select value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)} className="border border-slate-200 rounded-xl px-3 text-sm text-slate-600">
           {["Todos","Cuadre Exacto","Sobrante","Faltante"].map(e=><option key={e} value={e}>{e}</option>)}
         </select>
@@ -39,12 +95,15 @@ export default function HistoricoCajaTab() {
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>{["Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado","Notas"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>)}</tr>
+            <tr>{["Consecutivo","Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado","Notas"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtrados.length === 0 && <tr><td colSpan={8} className="text-center py-10 text-slate-400">No hay registros</td></tr>}
+            {filtrados.length === 0 && <tr><td colSpan={9} className="text-center py-10 text-slate-400">No hay registros</td></tr>}
             {filtrados.map(c => (
               <tr key={c.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3">
+                  <ConsecutivoBtn label={consecutivoMap[c.id]} id={c.id} tab="historico" icon={Lock} onOpen={() => setSelected(c)} />
+                </td>
                 <td className="px-4 py-3 text-slate-700">{c.fecha} {c.created_date?.slice(11,16)}</td>
                 <td className="px-4 py-3 text-slate-600">{c.cerrado_por}</td>
                 <td className="px-4 py-3 font-semibold">{fmt(c.total_ventas)}</td>
@@ -58,6 +117,10 @@ export default function HistoricoCajaTab() {
           </tbody>
         </table>
       </div>
+
+      <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
+        {selected && <CierreDetalle cierre={selected} consecutivo={consecutivoMap[selected.id]} />}
+      </Dialog>
     </div>
   );
 }

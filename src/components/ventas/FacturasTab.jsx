@@ -1,21 +1,72 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download, Archive, RotateCcw, Eye } from "lucide-react";
+import { Search, Download, Archive, RotateCcw, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import ConsecutivoBtn from "./ConsecutivoBtn";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg-slate-100 text-slate-600", Cancelada: "bg-red-100 text-red-700", Reembolsada: "bg-purple-100 text-purple-700" };
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
 
+function FacturaDetalle({ factura, onClose }) {
+  return (
+    <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <div className="flex items-center justify-between pr-6">
+          <div>
+            <DialogTitle className="text-xl font-bold text-teal-700">{factura.numero}</DialogTitle>
+            <p className="text-sm text-slate-500">{factura.cliente_nombre || "Sin cliente"} · {factura.created_date?.slice(0,10)}</p>
+          </div>
+          <div className="flex gap-2">
+            <Badge className={ESTADO_F[factura.estado_factura] || "bg-slate-100"}>{factura.estado_factura}</Badge>
+            <Badge className={ESTADO_P[factura.estado_pago] || "bg-slate-100"}>{factura.estado_pago}</Badge>
+          </div>
+        </div>
+      </DialogHeader>
+      <div className="mt-4 space-y-3 text-sm">
+        <div className="grid grid-cols-3 gap-3">
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Subtotal</p>
+            <p className="text-lg font-bold text-slate-700">{fmt(factura.subtotal)}</p>
+          </div>
+          <div className="bg-slate-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">IVA</p>
+            <p className="text-lg font-bold text-slate-700">{fmt(factura.iva)}</p>
+          </div>
+          <div className="bg-teal-50 rounded-xl p-3">
+            <p className="text-xs text-slate-400 uppercase">Total</p>
+            <p className="text-lg font-bold text-teal-700">{fmt(factura.total)}</p>
+          </div>
+        </div>
+        {factura.saldo > 0 && (
+          <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
+            <span className="text-orange-700 font-medium">Saldo pendiente</span>
+            <span className="font-bold text-orange-700">{fmt(factura.saldo)}</span>
+          </div>
+        )}
+        {factura.orden_numero && (
+          <div className="border-t pt-3">
+            <p className="text-xs text-slate-400 uppercase mb-1">Orden de Venta</p>
+            <span className="font-mono font-bold text-teal-600">{factura.orden_numero}</span>
+          </div>
+        )}
+      </div>
+    </DialogContent>
+  );
+}
+
 export default function FacturasTab({ archivadas = false }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [selected, setSelected] = useState(null);
+
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
 
   const archiveMutation = useMutation({
@@ -64,7 +115,9 @@ export default function FacturasTab({ archivadas = false }) {
             <tbody className="divide-y divide-slate-50">
               {filtradas.map(f => (
                 <tr key={f.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono text-teal-600 font-bold">{f.numero}</td>
+                  <td className="px-4 py-3">
+                    <ConsecutivoBtn label={f.numero} id={f.id} tab="facturas" icon={FileText} onOpen={() => setSelected(f)} />
+                  </td>
                   <td className="px-4 py-3 text-slate-700">{f.cliente_nombre}</td>
                   <td className="px-4 py-3"><Badge className={ESTADO_F[f.estado_factura] || "bg-slate-100 text-slate-600"}>{f.estado_factura}</Badge></td>
                   <td className="px-4 py-3"><Badge className={ESTADO_P[f.estado_pago] || "bg-slate-100"}>{f.estado_pago}</Badge></td>
@@ -73,7 +126,6 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
                   <td className="px-4 py-3 text-slate-500">{f.created_date?.slice(0,10)}</td>
                   <td className="px-4 py-3 flex gap-1">
-                    <button className="p-1.5 hover:bg-slate-100 rounded-lg"><Eye className="w-4 h-4 text-slate-400" /></button>
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}
                   </td>
@@ -83,6 +135,10 @@ export default function FacturasTab({ archivadas = false }) {
           </table>
         )}
       </div>
+
+      <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
+        {selected && <FacturaDetalle factura={selected} onClose={() => setSelected(null)} />}
+      </Dialog>
     </div>
   );
 }
