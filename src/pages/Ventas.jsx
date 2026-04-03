@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2, ClipboardList, AlertCircle, Home } from "lucide-react";
+import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2, ClipboardList, DollarSign, Home } from "lucide-react";
 import { Link } from "react-router-dom";
 import VentaPOS from "@/components/ventas/VentaPOS";
 import CotizacionesTab from "@/components/ventas/CotizacionesTab";
@@ -16,7 +16,7 @@ const TABS = [
   { key: "cotizaciones", label: "Cotizaciones", icon: ClipboardList },
   { key: "ordenes", label: "Órdenes de Venta", icon: FileText },
   { key: "facturas", label: "Facturas", icon: FileText },
-  { key: "por_pagar", label: "Por Pagar", icon: AlertCircle },
+  { key: "por_pagar", label: "Por Pagar", icon: DollarSign },
   { key: "archivadas", label: "Archivadas", icon: Archive },
   { key: "transacciones", label: "Transacciones", icon: CreditCard },
   { key: "cierre", label: "Cierre", icon: Lock },
@@ -32,9 +32,10 @@ export default function Ventas() {
       {/* Top Navigation */}
       <div className="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-20">
         <div className="flex items-center overflow-x-auto gap-0.5 px-2 py-1">
-          <Link to="/" className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap text-slate-500 hover:bg-slate-50 shrink-0">
-            <Home className="w-4 h-4" />
+          <Link to="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl whitespace-nowrap transition-all text-slate-500 hover:bg-slate-50 shrink-0">
+            <Home className="w-4 h-4" /> Inicio
           </Link>
+          <div className="w-px h-6 bg-slate-200 mx-1 shrink-0" />
           {TABS.map(t => (
             <button
               key={t.key}

@@ -15,6 +15,7 @@ export default function ArticulosGrid({ onAdd }) {
   const [search, setSearch] = useState("");
 
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios_venta"], queryFn: () => base44.entities.Inventario.filter({ categoria: "Producto venta" }) });
   const { data: productos = [] } = useQuery({ queryKey: ["productos"], queryFn: () => base44.entities.Producto.list() });
   const { data: membresias = [] } = useQuery({ queryKey: ["membresias"], queryFn: () => base44.entities.Membresia.list() });
 
@@ -22,7 +23,11 @@ export default function ArticulosGrid({ onAdd }) {
     let all = [];
     if (tab === "Servicios") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
     else if (tab === "Sesiones") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
-    else if (tab === "Productos") all = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
+    else if (tab === "Productos") {
+      const fromProductos = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
+      const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto" }));
+      all = [...fromProductos, ...fromInventario];
+    }
     else if (tab === "Membresías") all = membresias.map(m => ({ id: m.id, codigo: m.id, nombre: m.nombre, precio: m.precio || 0, tipo: "Membresía" }));
     else if (tab === "Tarjetas Regalo") all = [{ id: "tg-1", codigo: "TG-100", nombre: "Tarjeta Regalo $100.000", precio: 100000, tipo: "Tarjeta Regalo" }, { id: "tg-2", codigo: "TG-200", nombre: "Tarjeta Regalo $200.000", precio: 200000, tipo: "Tarjeta Regalo" }, { id: "tg-3", codigo: "TG-500", nombre: "Tarjeta Regalo $500.000", precio: 500000, tipo: "Tarjeta Regalo" }];
     if (search) return all.filter(i => i.nombre.toLowerCase().includes(search.toLowerCase()));

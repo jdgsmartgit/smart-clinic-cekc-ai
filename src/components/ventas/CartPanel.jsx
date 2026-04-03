@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, FileQuestion } from "lucide-react";
+import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EditLineaDialog from "./EditLineaDialog";
+import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -24,34 +25,27 @@ export default function CartPanel({
   descGlobalPct, setDescGlobalPct, cargosGlobalPct, setCargosGlobalPct,
   propina, setPropina, ovNumero, onGuardarCotizacion, onNext, pacientes
 }) {
+  const qc = useQueryClient();
   const [editLinea, setEditLinea] = useState(null);
   const [showCliente, setShowCliente] = useState(false);
-  const [showExtras, setShowExtras] = useState(null); // 'descuento'|'cargos'|'propina'|'descPct'|'cargosPct'
+  const [showExtras, setShowExtras] = useState(null);
   const [searchCliente, setSearchCliente] = useState("");
   const [showConfirmCot, setShowConfirmCot] = useState(false);
   const [showLoadCot, setShowLoadCot] = useState(false);
-  const [pendingCliente, setPendingCliente] = useState(null);
+  const [cotsPendientes, setCotsPendientes] = useState([]);
 
-  // Cotizaciones pendientes del cliente seleccionado
-  const { data: cotizacionesCliente = [] } = useQuery({
-    queryKey: ["cotizaciones_cliente", cliente?.id],
-    queryFn: () => base44.entities.Cotizacion.filter({ cliente_id: cliente?.id }),
-    enabled: !!cliente?.id,
-  });
-  const cotPendientes = cotizacionesCliente.filter(c => c.estado !== "Convertido_OV" && c.estado !== "Facturado");
+  const { data: cotsCount = [] } = useQuery({ queryKey: ["cots_count"], queryFn: () => base44.entities.Cotizacion.list() });
+  const cotNumero = `COT-${String((cotsCount.length || 0) + 1).padStart(5, "0")}`;
 
   // Totals
   const subtotalSinDesc = items.reduce((s, i) => s + i.precio * i.cantidad, 0);
   const descLineas = items.reduce((s, i) => s + calcDescLinea(i), 0);
   const cargosLineas = items.reduce((s, i) => s + (i.cargos_linea || 0), 0);
   const subtotalBase = subtotalSinDesc - descLineas + cargosLineas;
-  const descGlobalPctAmt = subtotalBase * (descGlobalPct || 0) / 100;
-  const cargosGlobalPctAmt = subtotalBase * (cargosGlobalPct || 0) / 100;
-  const subtotal = subtotalBase - (descGlobal || 0) - descGlobalPctAmt + (cargosGlobal || 0) + cargosGlobalPctAmt + (propina || 0);
-
-  // Impuestos por línea
-  const totalImpuestos = 0; // handled in VentaPOS with dynamic taxes
-  const total = subtotal + totalImpuestos;
+  const descGlobalMonto = (descGlobalPct || 0) > 0 ? subtotalBase * (descGlobalPct / 100) : (descGlobal || 0);
+  const cargosGlobalMonto = (cargosGlobalPct || 0) > 0 ? subtotalBase * (cargosGlobalPct / 100) : (cargosGlobal || 0);
+  const subtotal = subtotalBase - descGlobalMonto + cargosGlobalMonto + (propina || 0);
+  const total = subtotal; // impuestos calculados por línea en VentaPOS
 
   const removeItem = (idx) => setItems(p => p.filter((_, i) => i !== idx));
   const changeQty = (idx, delta) => setItems(p => p.map((it, i) => i === idx ? { ...it, cantidad: Math.max(1, (it.cantidad || 1) + delta) } : it));
@@ -62,21 +56,47 @@ export default function CartPanel({
     return `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) || (p.document_number || "").includes(q);
   });
 
-  const handleSelectCliente = (p) => {
-    setPendingCliente(p);
+  const handleSelectCliente = async (p) => {
+    setCliente(p);
     setShowCliente(false);
     setSearchCliente("");
-    setCliente(p);
-    // check for pending cotizaciones after a tick
-    setTimeout(() => setShowLoadCot(true), 300);
+    // Buscar cotizaciones pendientes
+    const cots = await base44.entities.Cotizacion.filter({ cliente_id: p.id });
+    const pendientes = cots.filter(c => c.estado !== "Convertido_OV" && c.estado !== "Facturado");
+    if (pendientes.length > 0) {
+      setCotsPendientes(pendientes);
+      setShowLoadCot(true);
+    }
   };
 
-  const handleLoadCotizacion = (cot) => {
-    try {
-      const lineas = JSON.parse(cot.lineas_json || "[]");
-      setItems(lineas);
-    } catch {}
+  const cargarCotizacion = (cot) => {
+    const lineas = (cot.lineas || []).map((l, i) => ({
+      ...l, _id: `cot_${i}_${Date.now()}`,
+      precio: l.precio || 0, cantidad: l.cantidad || 1,
+      descuento_tipo: l.descuento_tipo || "Sin descuento",
+      descuento_valor: l.descuento_valor || 0, cargos_linea: l.cargos_linea || 0
+    }));
+    setItems(lineas);
     setShowLoadCot(false);
+    toast.success("Cotización cargada al carrito");
+  };
+
+  const crearCotizacion = async () => {
+    const today = new Date().toISOString().split("T")[0];
+    await base44.entities.Cotizacion.create({
+      numero_cotizacion: cotNumero,
+      cliente_id: cliente?.id || null,
+      cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso",
+      fecha: today,
+      estado: "Cotizado",
+      lineas: items.map(it => ({ nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, cargos_linea: it.cargos_linea, notas: it.notas, impuesto_id: it.impuesto_id })),
+      subtotal,
+      total,
+      notas: comentario
+    });
+    qc.invalidateQueries(["cotizaciones"]);
+    setShowConfirmCot(false);
+    toast.success(`Cotización ${cotNumero} creada`);
   };
 
   return (
@@ -154,14 +174,11 @@ export default function CartPanel({
       {/* Totals */}
       <div className="border-t border-slate-100 px-4 py-3 space-y-1 text-sm">
         <div className="flex justify-between text-slate-500"><span>Subtotal sin descuento</span><span>{fmt(subtotalSinDesc)}</span></div>
-        {descLineas > 0 && <div className="flex justify-between text-red-500"><span>Descuento línea</span><span>-{fmt(descLineas)}</span></div>}
+        {descLineas > 0 && <div className="flex justify-between text-red-500"><span>Desc. línea</span><span>-{fmt(descLineas)}</span></div>}
         {cargosLineas > 0 && <div className="flex justify-between text-slate-500"><span>Cargos línea</span><span>+{fmt(cargosLineas)}</span></div>}
-        {(descGlobal || 0) > 0 && <div className="flex justify-between text-red-500"><span>Descuento global</span><span>-{fmt(descGlobal)}</span></div>}
-        {(descGlobalPct || 0) > 0 && <div className="flex justify-between text-red-500"><span>Descuento global {descGlobalPct}%</span><span>-{fmt(descGlobalPctAmt)}</span></div>}
-        {(cargosGlobal || 0) > 0 && <div className="flex justify-between text-slate-500"><span>Cargos global</span><span>+{fmt(cargosGlobal)}</span></div>}
-        {(cargosGlobalPct || 0) > 0 && <div className="flex justify-between text-slate-500"><span>Cargos global {cargosGlobalPct}%</span><span>+{fmt(cargosGlobalPctAmt)}</span></div>}
+        {descGlobalMonto > 0 && <div className="flex justify-between text-red-500"><span>Desc. Global{descGlobalPct > 0 ? ` (${descGlobalPct}%)` : ""}</span><span>-{fmt(descGlobalMonto)}</span></div>}
+        {cargosGlobalMonto > 0 && <div className="flex justify-between text-slate-500"><span>Cargos Global{cargosGlobalPct > 0 ? ` (${cargosGlobalPct}%)` : ""}</span><span>+{fmt(cargosGlobalMonto)}</span></div>}
         {(propina || 0) > 0 && <div className="flex justify-between text-slate-500"><span>Propina</span><span>+{fmt(propina)}</span></div>}
-        <div className="flex justify-between text-slate-600 border-t pt-1"><span>Subtotal</span><span>{fmt(subtotal)}</span></div>
         <div className="flex justify-between font-bold text-slate-800 text-base border-t pt-1"><span>Total</span><span className="text-teal-700">{fmt(total)}</span></div>
       </div>
 
@@ -177,23 +194,22 @@ export default function CartPanel({
             <Button variant="outline" size="icon" className="rounded-xl h-9 w-9 shrink-0"><MoreHorizontal className="w-4 h-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
+            <DropdownMenuItem onClick={() => setShowExtras("descPct")}>Descuento global %</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setShowExtras("cargosPct")}>Cargos globales %</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setShowExtras("descuento")}>Descuento global (monto)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowExtras("descPct")}>Descuento global (%)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setShowExtras("cargos")}>Cargos globales (monto)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowExtras("cargosPct")}>Cargos globales (%)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setShowExtras("propina")}>Propina</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button variant="outline" onClick={() => setShowConfirmCot(true)} disabled={items.length === 0} className="rounded-xl text-sm flex-1 gap-1">
-          <FileQuestion className="w-4 h-4" /> Guardar Cotización
+          <ClipboardList className="w-4 h-4" /> Cotizar
         </Button>
         <Button onClick={onNext} disabled={items.length === 0} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white flex-1 text-sm">Pago →</Button>
       </div>
 
-      {/* Edit linea dialog */}
       <EditLineaDialog linea={editLinea} open={!!editLinea} onClose={() => setEditLinea(null)} onSave={saveLinea} />
 
-      {/* Select cliente dialog */}
+      {/* Select cliente */}
       <Dialog open={showCliente} onOpenChange={setShowCliente}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Seleccionar Cliente</DialogTitle></DialogHeader>
@@ -210,64 +226,64 @@ export default function CartPanel({
         </DialogContent>
       </Dialog>
 
-      {/* Confirm save cotización */}
+      {/* Confirmar cotización */}
       <Dialog open={showConfirmCot} onOpenChange={setShowConfirmCot}>
         <DialogContent className="max-w-xs">
-          <DialogHeader><DialogTitle>Guardar Cotización</DialogTitle></DialogHeader>
-          <p className="text-sm text-slate-600">¿Está seguro de crear cotización?</p>
+          <DialogHeader><DialogTitle>¿Crear cotización?</DialogTitle></DialogHeader>
+          <p className="text-sm text-slate-600">Se creará la cotización <strong>{cotNumero}</strong> con los artículos actuales.</p>
           <div className="flex gap-2 mt-2">
             <Button variant="outline" onClick={() => setShowConfirmCot(false)} className="flex-1 rounded-xl">No</Button>
-            <Button onClick={() => { setShowConfirmCot(false); onGuardarCotizacion && onGuardarCotizacion(); }} className="flex-1 rounded-xl bg-teal-500 text-white">Sí</Button>
+            <Button onClick={crearCotizacion} className="flex-1 rounded-xl bg-teal-500 text-white">Sí</Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Load cotización dialog */}
-      <Dialog open={showLoadCot && cotPendientes.length > 0} onOpenChange={o => !o && setShowLoadCot(false)}>
+      {/* Cargar cotización pendiente */}
+      <Dialog open={showLoadCot} onOpenChange={o => !o && setShowLoadCot(false)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Cotizaciones Pendientes</DialogTitle></DialogHeader>
-          <p className="text-sm text-slate-600">Este cliente tiene cotizaciones pendientes. ¿Desea cargar una?</p>
+          <p className="text-sm text-slate-500 mb-2">Este cliente tiene cotizaciones pendientes. ¿Desea cargar una?</p>
           <div className="space-y-2 max-h-48 overflow-y-auto">
-            {cotPendientes.map(c => (
-              <button key={c.id} onClick={() => handleLoadCotizacion(c)} className="w-full text-left px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-sm">
-                <p className="font-semibold text-teal-700">{c.numero}</p>
-                <p className="text-xs text-slate-500">{c.estado} · {fmt(c.total)}</p>
+            {cotsPendientes.map(c => (
+              <button key={c.id} onClick={() => cargarCotizacion(c)} className="w-full flex items-center justify-between p-3 bg-teal-50 hover:bg-teal-100 rounded-xl text-sm">
+                <span className="font-mono font-bold text-teal-700">{c.numero_cotizacion}</span>
+                <span className="text-slate-500">{fmt(c.total)}</span>
               </button>
             ))}
           </div>
-          <Button variant="outline" onClick={() => setShowLoadCot(false)} className="w-full rounded-xl">Continuar sin cargar</Button>
+          <Button variant="outline" onClick={() => setShowLoadCot(false)} className="w-full rounded-xl mt-2">Continuar sin cargar</Button>
         </DialogContent>
       </Dialog>
 
-      {/* Extras dialog */}
+      {/* Extras (descuento %, cargos %, propina) */}
       <Dialog open={!!showExtras} onOpenChange={o => !o && setShowExtras(null)}>
         <DialogContent className="max-w-xs">
           <DialogHeader>
             <DialogTitle>
-              {showExtras === "descuento" ? "Descuento Global (Monto)" :
-               showExtras === "descPct" ? "Descuento Global (%)" :
-               showExtras === "cargos" ? "Cargos Globales (Monto)" :
-               showExtras === "cargosPct" ? "Cargos Globales (%)" : "Propina"}
+              {showExtras === "descPct" ? "Descuento Global %" :
+               showExtras === "cargosPct" ? "Cargos Globales %" :
+               showExtras === "descuento" ? "Descuento Global (monto)" :
+               showExtras === "cargos" ? "Cargos Globales (monto)" : "Propina"}
             </DialogTitle>
           </DialogHeader>
           <Label className="text-xs text-slate-500">
             {["descPct","cargosPct"].includes(showExtras) ? "Ingrese el porcentaje (%)" : "Ingrese el monto (COP)"}
           </Label>
-          <Input type="number" min={0} max={showExtras?.endsWith("Pct") || showExtras === "descPct" || showExtras === "cargosPct" ? 100 : undefined}
+          <Input type="number" min={0}
             defaultValue={
-              showExtras === "descuento" ? descGlobal :
               showExtras === "descPct" ? descGlobalPct :
-              showExtras === "cargos" ? cargosGlobal :
-              showExtras === "cargosPct" ? cargosGlobalPct : propina
+              showExtras === "cargosPct" ? cargosGlobalPct :
+              showExtras === "descuento" ? descGlobal :
+              showExtras === "cargos" ? cargosGlobal : propina
             } id="extras-input" className="rounded-xl" />
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowExtras(null)} className="flex-1 rounded-xl">Cancelar</Button>
             <Button onClick={() => {
               const val = +document.getElementById("extras-input").value;
-              if (showExtras === "descuento") setDescGlobal(val);
-              else if (showExtras === "descPct") setDescGlobalPct(val);
-              else if (showExtras === "cargos") setCargosGlobal(val);
-              else if (showExtras === "cargosPct") setCargosGlobalPct(val);
+              if (showExtras === "descPct") { setDescGlobalPct(val); setDescGlobal(0); }
+              else if (showExtras === "cargosPct") { setCargosGlobalPct(val); setCargosGlobal(0); }
+              else if (showExtras === "descuento") { setDescGlobal(val); setDescGlobalPct(0); }
+              else if (showExtras === "cargos") { setCargosGlobal(val); setCargosGlobalPct(0); }
               else setPropina(val);
               setShowExtras(null);
             }} className="flex-1 rounded-xl bg-teal-500 text-white">Aplicar</Button>

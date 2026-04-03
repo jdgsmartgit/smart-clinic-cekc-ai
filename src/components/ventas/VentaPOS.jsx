@@ -29,55 +29,30 @@ export default function VentaPOS() {
 
   const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
-  const { data: cotizacionesCount = [] } = useQuery({ queryKey: ["cotizaciones_count"], queryFn: () => base44.entities.Cotizacion.list() });
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
 
   const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
   const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
-  const cotNumero = `COT-${String((cotizacionesCount.length || 0) + 1).padStart(4, "0")}`;
 
-  // Totals
+  // Totals (mirroring CartPanel logic)
   const subtotalSinDesc = items.reduce((s, i) => s + i.precio * i.cantidad, 0);
   const descLineas = items.reduce((s, i) => s + calcDescLinea(i), 0);
   const cargosLineas = items.reduce((s, i) => s + (i.cargos_linea || 0), 0);
   const subtotalBase = subtotalSinDesc - descLineas + cargosLineas;
-  const descGlobalPctAmt = subtotalBase * (descGlobalPct || 0) / 100;
-  const cargosGlobalPctAmt = subtotalBase * (cargosGlobalPct || 0) / 100;
-  const subtotal = subtotalBase - (descGlobal || 0) - descGlobalPctAmt + (cargosGlobal || 0) + cargosGlobalPctAmt + (propina || 0);
+  const descGlobalMonto = (descGlobalPct || 0) > 0 ? subtotalBase * (descGlobalPct / 100) : (descGlobal || 0);
+  const cargosGlobalMonto = (cargosGlobalPct || 0) > 0 ? subtotalBase * (cargosGlobalPct / 100) : (cargosGlobal || 0);
+  const subtotal = subtotalBase - descGlobalMonto + cargosGlobalMonto + (propina || 0);
   const totalImpuestos = items.reduce((s, i) => {
     if (!i.impuesto_porcentaje) return s;
     const base = i.precio * i.cantidad - calcDescLinea(i) + (i.cargos_linea || 0);
     return s + base * (i.impuesto_porcentaje / 100);
   }, 0);
   const total = subtotal + totalImpuestos;
-  const totales = { subtotalSinDesc, descLineas, cargosLineas, descGlobal, cargosGlobal, subtotal, iva: totalImpuestos, total };
-
-  const guardarCotizacion = useMutation({
-    mutationFn: async () => {
-      await base44.entities.Cotizacion.create({
-        numero: cotNumero,
-        cliente_id: cliente?.id || null,
-        cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso",
-        lineas_json: JSON.stringify(items),
-        subtotal,
-        total,
-        comentarios: comentario,
-        descuento_global: descGlobal,
-        cargos_global: cargosGlobal,
-        propina,
-        estado: "Cotizado",
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["cotizaciones_count", "cotizaciones"] });
-      toast.success(`Cotización ${cotNumero} creada`);
-      resetCart();
-    },
-  });
+  const totales = { subtotalSinDesc, descLineas, cargosLineas, descGlobal: descGlobalMonto, cargosGlobal: cargosGlobalMonto, subtotal, iva: totalImpuestos, total };
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
-      const ovData = { numero: ovNumero, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobal, cargos_global: cargosGlobal, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
+      const ovData = { numero: ovNumero, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create(ovData);
       for (const it of items) {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
@@ -97,14 +72,6 @@ export default function VentaPOS() {
       return fac;
     }
   });
-
-  const handleGuardarBorrador = async () => {
-    if (items.length === 0) return toast.error("Agrega artículos primero");
-    await guardarOrden.mutateAsync("Borrador");
-    queryClient.invalidateQueries({ queryKey: ["ordenes_count"] });
-    toast.success("Borrador guardado");
-    resetCart();
-  };
 
   const handleProcederPago = () => {
     if (items.length === 0) return toast.error("Agrega artículos primero");
@@ -140,7 +107,6 @@ export default function VentaPOS() {
         cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
         propina={propina} setPropina={setPropina}
         ovNumero={ovNumero}
-        onGuardarCotizacion={() => guardarCotizacion.mutate()}
         onNext={handleProcederPago}
         pacientes={pacientes}
       />
