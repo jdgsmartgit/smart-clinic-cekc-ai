@@ -1,0 +1,38 @@
+{
+  "name": "Proveedor",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "nit": {
+      "type": "string"
+    },
+    "contacto": {
+      "type": "string"
+    },
+    "telefono": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "direccion": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "observaciones": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

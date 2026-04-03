@@ -17,18 +17,24 @@ export default function CierreCajaTab() {
 
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
   const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
+  const { data: gastosHoyData = [] } = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
   // Calcular totales del día
   const transHoy = trans.filter(t => (t.created_date || "").startsWith(today));
   const totalVentas = transHoy.reduce((s, t) => s + (t.monto || 0), 0);
 
+  // Gastos del día
+  const gastosHoy = gastosHoyData.filter(g => g.fecha === today && g.estado !== "Anulado");
+  const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
+  const gastosEfectivoHoy = gastosHoy.filter(g => g.metodo_pago === "Efectivo").reduce((s, g) => s + (g.valor || 0), 0);
+
   const desglose = transHoy.reduce((acc, t) => {
     acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
     return acc;
   }, {});
-  const efectivoEsperado = desglose["Efectivo"] || 0;
-  const otrosMetodos = totalVentas - efectivoEsperado;
+  const efectivoEsperado = (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
+  const otrosMetodos = totalVentas - (desglose["Efectivo"] || 0);
   const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
@@ -36,7 +42,7 @@ export default function CierreCajaTab() {
     mutationFn: () => base44.entities.CierreCaja.create({
       fecha: today, cerrado_por: user?.email || "", total_ventas: totalVentas,
       efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
-      diferencia: diferencia || 0, desglose_metodos: JSON.stringify(desglose),
+      diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
       notas, estado: estadoCierre
     }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success("Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
@@ -56,9 +62,10 @@ export default function CierreCajaTab() {
         <div className="text-sm text-slate-500 bg-slate-50 rounded-xl px-4 py-2">Resumen del Día · {new Date().toLocaleDateString("es-CO", { dateStyle: "long" })}</div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="bg-teal-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Total Ventas</p><p className="text-xl font-bold text-teal-700">{fmt(totalVentas)}</p></div>
-          <div className="bg-green-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Efectivo Esperado</p><p className="text-xl font-bold text-green-700">{fmt(efectivoEsperado)}</p></div>
+          <div className="bg-red-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Total Gastos</p><p className="text-xl font-bold text-red-600">{fmt(totalGastosHoy)}</p></div>
+          <div className="bg-green-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Efectivo en Caja</p><p className="text-xl font-bold text-green-700">{fmt(efectivoEsperado)}</p></div>
           <div className="bg-blue-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Otros Métodos</p><p className="text-xl font-bold text-blue-700">{fmt(otrosMetodos)}</p></div>
         </div>
 

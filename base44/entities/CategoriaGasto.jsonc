@@ -1,0 +1,23 @@
+{
+  "name": "CategoriaGasto",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string",
+      "default": "#6B7280"
+    },
+    "activa": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

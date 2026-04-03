@@ -1,0 +1,77 @@
+{
+  "name": "Gasto",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string",
+      "description": "N\u00famero consecutivo de gasto"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "observaciones": {
+      "type": "string"
+    },
+    "valor": {
+      "type": "number"
+    },
+    "metodo_pago": {
+      "type": "string",
+      "enum": [
+        "Efectivo",
+        "Transferencia",
+        "Tarjeta",
+        "Cheque",
+        "Otro"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Pagado",
+        "Pendiente",
+        "Anulado"
+      ],
+      "default": "Pendiente"
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "Manual",
+        "Compra",
+        "Recurrente"
+      ],
+      "default": "Manual"
+    },
+    "compra_id": {
+      "type": "string"
+    },
+    "recurrente_id": {
+      "type": "string"
+    },
+    "comprobante_url": {
+      "type": "string"
+    },
+    "sede": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fecha",
+    "categoria",
+    "valor"
+  ]
+}

@@ -19,7 +19,8 @@ import {
   BarChart2,
   FileText,
   Plug,
-  Settings
+  Settings,
+  Receipt
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -40,6 +41,7 @@ const navItems = [
   { name: "Activos Fijos", icon: Cpu, page: "ActivosFijos" },
   { name: "Personal", icon: UserCog, page: "Personal" },
   { name: "Reportes", icon: BarChart2, page: "Reportes" },
+  { name: "Gastos", icon: Receipt, page: "Gastos" },
   { name: "Formularios", icon: FileText, page: "Formularios" },
   { name: "Integraciones", icon: Plug, page: "Integraciones" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },

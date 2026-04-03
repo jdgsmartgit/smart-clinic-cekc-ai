@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { TrendingUp, Users, Calendar, Package, Loader2 } from "lucide-react";
+import { TrendingUp, Users, Calendar, Package, Loader2, Receipt } from "lucide-react";
+import ReporteGastos from "@/components/gastos/ReporteGastos";
 
 const COLORS = ["#7EB8B6","#F8A4B8","#6B9FD4","#F8C470","#A78BFA"];
 
 export default function Reportes() {
+  const [seccion, setSeccion] = useState("general");
   const { data: pacientes = [], isLoading: loadingP } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
   const { data: citas = [], isLoading: loadingC } = useQuery({ queryKey: ["citas"], queryFn: () => base44.entities.Cita?.list() ?? [] });
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
@@ -44,6 +47,12 @@ export default function Reportes() {
 
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
+        <button onClick={() => setSeccion("general")} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "general" ? "bg-teal-50 text-teal-700" : "text-slate-500 hover:bg-slate-50"}`}>General</button>
+        <button onClick={() => setSeccion("gastos")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "gastos" ? "bg-red-50 text-red-700" : "text-slate-500 hover:bg-slate-50"}`}><Receipt className="w-4 h-4" /> Gastos</button>
+      </div>
+      {seccion === "gastos" && <ReporteGastos />}
+      {seccion === "general" && <>
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Reportes</h1>
         <p className="text-slate-500 text-sm mt-1">Métricas y estadísticas del negocio</p>
@@ -122,6 +131,7 @@ export default function Reportes() {
           </div>
         </div>
       </div>
+      </>}
     </div>
   );
 }

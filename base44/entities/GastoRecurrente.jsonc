@@ -1,0 +1,61 @@
+{
+  "name": "GastoRecurrente",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "valor": {
+      "type": "number"
+    },
+    "frecuencia": {
+      "type": "string",
+      "enum": [
+        "Semanal",
+        "Quincenal",
+        "Mensual",
+        "Anual"
+      ]
+    },
+    "metodo_pago": {
+      "type": "string",
+      "enum": [
+        "Efectivo",
+        "Transferencia",
+        "Tarjeta",
+        "Cheque",
+        "Otro"
+      ]
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "dia_ejecucion": {
+      "type": "number",
+      "description": "D\u00eda del mes para ejecutar"
+    },
+    "observaciones": {
+      "type": "string"
+    },
+    "ultima_ejecucion": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "nombre",
+    "categoria",
+    "valor",
+    "frecuencia"
+  ]
+}
