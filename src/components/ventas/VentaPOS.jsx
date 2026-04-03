@@ -30,6 +30,7 @@ export default function VentaPOS() {
   const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
+  const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
 
   const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
   const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
@@ -78,11 +79,30 @@ export default function VentaPOS() {
     setStep(1);
   };
 
+  const crearPlanesTratamiento = async (cliente, itemsVendidos) => {
+    if (!cliente) return;
+    const serviciosVendidos = itemsVendidos.filter(i => i.tipo === "Servicio");
+    const today = new Date().toISOString().split("T")[0];
+    for (const item of serviciosVendidos) {
+      const servicioRef = servicios.find(s => s.id === item.id);
+      await base44.entities.TreatmentPlan.create({
+        patient_id: cliente.id,
+        treatment_name: item.nombre,
+        treatment_type: servicioRef?.tipo_servicio || "Combinado",
+        total_sessions: servicioRef?.numero_sesiones || item.cantidad || 1,
+        start_date: today,
+        status: "Activo",
+        completed_sessions: 0,
+      });
+    }
+  };
+
   const handleCompletarVenta = async (pagos) => {
     const ov = await guardarOrden.mutateAsync("Completada");
     setOrdenCreada(ov);
     const fac = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
+    await crearPlanesTratamiento(cliente, items);
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count"] });
     setStep(2);
   };
