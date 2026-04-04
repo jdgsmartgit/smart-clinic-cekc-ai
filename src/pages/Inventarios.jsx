@@ -17,8 +17,10 @@ const ORIGENES = ["Compra", "Transferencia", "Gasto", "Otro"];
 const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "-";
 
 const empty = {
-  nombre: "", codigo: "", categoria: "", stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
-  precio_compra: "", precio_venta: "", unidad: "", origen: "Compra", inventariable: true,
+  nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
+  stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
+  precio_compra: "", precio_venta: "", unidad: "", paquete: "", leadtime: "",
+  origen: "Compra", inventariable: true,
   peso_neto: "", largo: "", ancho: "", alto: "", proveedor: ""
 };
 
@@ -79,6 +81,11 @@ export default function Inventarios() {
   const fileRef = useRef(null);
   const [showAjuste, setShowAjuste] = useState(false);
 
+  const { data: unidadesMedida = [] } = useQuery({
+    queryKey: ["unidades_medida"],
+    queryFn: () => base44.entities.UnidadMedida.list()
+  });
+
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["inventario"],
     queryFn: () => base44.entities.Inventario.list("-created_date")
@@ -109,13 +116,13 @@ export default function Inventarios() {
 
   const openEdit = (item) => {
     setEditId(item.id);
-    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
+    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
     setShowForm(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const numFields = ["stock_actual", "stock_ordenado", "stock_minimo", "stock_maximo", "precio_compra", "precio_venta", "peso_neto", "largo", "ancho", "alto"];
+    const numFields = ["stock_actual", "stock_ordenado", "stock_minimo", "stock_maximo", "precio_compra", "precio_venta", "peso_neto", "largo", "ancho", "alto", "leadtime"];
     const data = { ...form };
     numFields.forEach(f => { data[f] = data[f] !== "" ? Number(data[f]) : undefined; });
     saveMutation.mutate(data);
@@ -284,34 +291,47 @@ export default function Inventarios() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Código</Label><Input value={form.codigo} onChange={e => setForm(p => ({ ...p, codigo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Marca</Label><Input value={form.marca} onChange={e => setForm(p => ({ ...p, marca: e.target.value }))} className="mt-1 rounded-xl" placeholder="Nombre de la marca" /></div>
+                <div><Label className="text-xs">Proveedor</Label><Input value={form.proveedor} onChange={e => setForm(p => ({ ...p, proveedor: e.target.value }))} className="mt-1 rounded-xl" placeholder="Proveedor principal" /></div>
                 <div><Label className="text-xs">Categoría</Label>
                   <Select value={form.categoria} onValueChange={v => setForm(p => ({ ...p, categoria: v }))}>
                     <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                     <SelectContent>{CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <div><Label className="text-xs">Unidad</Label><Input value={form.unidad} onChange={e => setForm(p => ({ ...p, unidad: e.target.value }))} className="mt-1 rounded-xl" placeholder="ml, unidad, caja..." /></div>
                 <div><Label className="text-xs">Origen</Label>
                   <Select value={form.origen} onValueChange={v => setForm(p => ({ ...p, origen: v }))}>
                     <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
                     <SelectContent>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <div className="flex items-center gap-2 pt-5">
+                <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
+                <div className="flex items-center gap-2 pt-2">
                   <input type="checkbox" id="inventariable" checked={form.inventariable} onChange={e => setForm(p => ({ ...p, inventariable: e.target.checked }))} className="w-4 h-4 accent-teal-500" />
                   <Label htmlFor="inventariable" className="text-xs cursor-pointer">Inventariable</Label>
                 </div>
               </div>
             </div>
 
-            {/* Stock */}
+            {/* Stock y Logística */}
             <div>
-              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Stock</p>
+              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Stock y Logística</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div><Label className="text-xs">Stock actual</Label><Input type="number" value={form.stock_actual} onChange={e => setForm(p => ({ ...p, stock_actual: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Ordenado</Label><Input type="number" value={form.stock_ordenado} onChange={e => setForm(p => ({ ...p, stock_ordenado: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Mínimo</Label><Input type="number" value={form.stock_minimo} onChange={e => setForm(p => ({ ...p, stock_minimo: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Máximo</Label><Input type="number" value={form.stock_maximo} onChange={e => setForm(p => ({ ...p, stock_maximo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div>
+                  <Label className="text-xs">Unidad de Medida</Label>
+                  <Select value={form.unidad} onValueChange={v => setForm(p => ({ ...p, unidad: v }))}>
+                    <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                    <SelectContent>
+                      {unidadesMedida.map(u => <SelectItem key={u.id} value={u.um}>{u.um}{u.descripcion ? ` — ${u.descripcion}` : ""}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div><Label className="text-xs">Paquete</Label><Input value={form.paquete} onChange={e => setForm(p => ({ ...p, paquete: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Caja x 12" /></div>
+                <div className="col-span-2"><Label className="text-xs">Lead Time (días)</Label><Input type="number" min="0" value={form.leadtime} onChange={e => setForm(p => ({ ...p, leadtime: e.target.value }))} className="mt-1 rounded-xl" placeholder="Días de entrega" /></div>
               </div>
             </div>
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2 } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,7 @@ const TABS = [
   { id: "seguridad", label: "Seguridad", icon: Shield },
   { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
   { id: "impuestos", label: "Impuestos", icon: Percent },
+  { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
 ];
 
 export default function Configuracion() {
@@ -160,6 +161,7 @@ export default function Configuracion() {
 
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
+          {activeTab === "unidades_medida" && <UnidadesMedidaSection />}
 
           {["negocio","horarios","notificaciones","seguridad"].includes(activeTab) && (
             <div className="pt-4 border-t border-slate-100">
@@ -308,6 +310,62 @@ function ImpuestosSection() {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
             <Button onClick={save} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UnidadesMedidaSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ um: "", descripcion: "" });
+
+  const { data: unidades = [] } = useQuery({ queryKey: ["unidades_medida"], queryFn: () => base44.entities.UnidadMedida.list() });
+  const createU = useMutation({ mutationFn: d => base44.entities.UnidadMedida.create(d), onSuccess: () => { qc.invalidateQueries(["unidades_medida"]); setEditing(null); toast.success("Unidad creada"); } });
+  const updateU = useMutation({ mutationFn: ({id,d}) => base44.entities.UnidadMedida.update(id,d), onSuccess: () => { qc.invalidateQueries(["unidades_medida"]); setEditing(null); toast.success("Unidad actualizada"); } });
+  const deleteU = useMutation({ mutationFn: id => base44.entities.UnidadMedida.delete(id), onSuccess: () => { qc.invalidateQueries(["unidades_medida"]); toast.success("Unidad eliminada"); } });
+
+  const openNew = () => { setForm({ um: "", descripcion: "" }); setEditing("new"); };
+  const openEdit = (u) => { setForm({ um: u.um, descripcion: u.descripcion || "" }); setEditing(u); };
+  const save = () => editing === "new" ? createU.mutate(form) : updateU.mutate({ id: editing.id, d: form });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">Unidades de Medida</h2>
+        <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
+      </div>
+      <div className="space-y-2">
+        {unidades.map(u => (
+          <div key={u.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <p className="font-semibold text-slate-800 text-sm">{u.um}</p>
+              {u.descripcion && <p className="text-xs text-slate-400 mt-0.5">{u.descripcion}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(u)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteU.mutate(u.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {unidades.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay unidades configuradas</p>}
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva unidad" : "Editar unidad"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-xs">Abreviatura (UM) *</Label><Input value={form.um} onChange={e=>setForm(p=>({...p,um:e.target.value}))} className="mt-1 rounded-xl" placeholder="ml, kg, unid, caja..." /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} className="mt-1 rounded-xl" placeholder="Mililitros, Kilogramos..." /></div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.um} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
           </div>
         </div>
       )}

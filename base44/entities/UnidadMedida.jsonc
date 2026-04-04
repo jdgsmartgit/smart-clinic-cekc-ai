@@ -1,0 +1,17 @@
+{
+  "name": "UnidadMedida",
+  "type": "object",
+  "properties": {
+    "um": {
+      "type": "string",
+      "description": "Abreviatura de la unidad (ej: ml, kg, unid)"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n completa de la unidad"
+    }
+  },
+  "required": [
+    "um"
+  ]
+}

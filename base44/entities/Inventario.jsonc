@@ -8,6 +8,12 @@
     "codigo": {
       "type": "string"
     },
+    "descripcion": {
+      "type": "string"
+    },
+    "marca": {
+      "type": "string"
+    },
     "categoria": {
       "type": "string"
     },
