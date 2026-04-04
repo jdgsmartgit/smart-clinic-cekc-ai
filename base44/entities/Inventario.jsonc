@@ -38,6 +38,13 @@
     "unidad": {
       "type": "string"
     },
+    "paquete": {
+      "type": "string"
+    },
+    "leadtime": {
+      "type": "number",
+      "description": "Tiempo de entrega en d\u00edas"
+    },
     "origen": {
       "type": "string",
       "enum": [
