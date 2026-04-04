@@ -15,6 +15,16 @@
       "type": "string",
       "format": "date"
     },
+    "fecha_devolucion": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha efectiva de la devoluci\u00f3n"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de \u00faltima modificaci\u00f3n"
+    },
     "nota_devolucion": {
       "type": "string"
     },
@@ -24,6 +34,44 @@
     },
     "creado_por": {
       "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "devuelto_por": {
+      "type": "string"
+    },
+    "estado_producto": {
+      "type": "string",
+      "enum": [
+        "Bueno",
+        "Da\u00f1ado",
+        "Vencido",
+        "Incompleto",
+        "Otro"
+      ]
+    },
+    "accion_requerida_id": {
+      "type": "string"
+    },
+    "accion_requerida_nombre": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "costo_devolucion": {
+      "type": "number",
+      "default": 0
+    },
+    "costo_asumido_por": {
+      "type": "string",
+      "enum": [
+        "Empresa",
+        "Proveedor",
+        "Cliente",
+        "Compartido"
+      ]
     }
   },
   "required": [

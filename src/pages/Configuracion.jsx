@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ const TABS = [
   { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
   { id: "impuestos", label: "Impuestos", icon: Percent },
   { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
+  { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
 ];
 
 export default function Configuracion() {
@@ -162,6 +163,7 @@ export default function Configuracion() {
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
           {activeTab === "unidades_medida" && <UnidadesMedidaSection />}
+          {activeTab === "acciones_devolucion" && <AccionesDevolucionSection />}
 
           {["negocio","horarios","notificaciones","seguridad"].includes(activeTab) && (
             <div className="pt-4 border-t border-slate-100">
@@ -366,6 +368,62 @@ function UnidadesMedidaSection() {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
             <Button onClick={save} disabled={!form.um} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccionesDevolucionSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ accion: "", descripcion: "" });
+
+  const { data: acciones = [] } = useQuery({ queryKey: ["acciones_devolucion"], queryFn: () => base44.entities.AccionDevolucion.list() });
+  const createA = useMutation({ mutationFn: d => base44.entities.AccionDevolucion.create(d), onSuccess: () => { qc.invalidateQueries(["acciones_devolucion"]); setEditing(null); toast.success("Acción creada"); } });
+  const updateA = useMutation({ mutationFn: ({id,d}) => base44.entities.AccionDevolucion.update(id,d), onSuccess: () => { qc.invalidateQueries(["acciones_devolucion"]); setEditing(null); toast.success("Acción actualizada"); } });
+  const deleteA = useMutation({ mutationFn: id => base44.entities.AccionDevolucion.delete(id), onSuccess: () => { qc.invalidateQueries(["acciones_devolucion"]); toast.success("Acción eliminada"); } });
+
+  const openNew = () => { setForm({ accion: "", descripcion: "" }); setEditing("new"); };
+  const openEdit = (a) => { setForm({ accion: a.accion, descripcion: a.descripcion || "" }); setEditing(a); };
+  const save = () => editing === "new" ? createA.mutate(form) : updateA.mutate({ id: editing.id, d: form });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">Acciones Requeridas en Devolución</h2>
+        <Button size="sm" onClick={openNew} className="bg-red-500 hover:bg-red-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
+      </div>
+      <div className="space-y-2">
+        {acciones.map(a => (
+          <div key={a.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <p className="font-semibold text-slate-800 text-sm">{a.accion}</p>
+              {a.descripcion && <p className="text-xs text-slate-400 mt-0.5">{a.descripcion}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteA.mutate(a.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {acciones.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay acciones configuradas</p>}
+      </div>
+
+      {editing && (
+        <div className="border border-red-100 rounded-2xl p-5 bg-red-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva acción" : "Editar acción"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="space-y-3">
+            <div><Label className="text-xs">Acción *</Label><Input value={form.accion} onChange={e=>setForm(p=>({...p,accion:e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Reembolso" /></div>
+            <div><Label className="text-xs">Descripción</Label><Textarea value={form.descripcion} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} className="mt-1 rounded-xl resize-none" rows={2} placeholder="Descripción de la acción..." /></div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.accion} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white">Guardar</Button>
           </div>
         </div>
       )}

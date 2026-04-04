@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
-function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, onBack }) {
+function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, onBack }) {
   const qc = useQueryClient();
   const [ocId, setOcId] = useState("");
   const [oc, setOc] = useState(null);
@@ -21,6 +21,12 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, onBack }) 
   const [cantidades, setCantidades] = useState({});
   const [notasLinea, setNotasLinea] = useState({});
   const [notaDoc, setNotaDoc] = useState("");
+  const [fechaDevolucion, setFechaDevolucion] = useState("");
+  const [devueltoPor, setDevueltoPor] = useState("");
+  const [estadoProducto, setEstadoProducto] = useState("");
+  const [accionId, setAccionId] = useState("");
+  const [costoDevolucion, setCostoDevolucion] = useState("");
+  const [costoAsumidoPor, setCostoAsumidoPor] = useState("");
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
 
@@ -50,10 +56,17 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, onBack }) 
     const total = lineasSel.reduce((s, l) => s + +(cantidades[l.id] || 0) * l.costo_unitario, 0);
     const creado_por = user?.full_name || user?.email || "";
     const hoy = new Date().toISOString().split("T")[0];
+    const accionSel = acciones.find(a => a.id === accionId);
 
     const dev = await base44.entities.Devolucion.create({
       numero: nextNumero, orden_compra_id: oc.id, orden_compra_numero: oc.numero,
-      fecha: hoy, nota_devolucion: notaDoc, total_devuelto: total, creado_por,
+      fecha: hoy, fecha_devolucion: fechaDevolucion || hoy,
+      nota_devolucion: notaDoc, total_devuelto: total, creado_por,
+      devuelto_por: devueltoPor, estado_producto: estadoProducto,
+      accion_requerida_id: accionId, accion_requerida_nombre: accionSel?.accion || "",
+      proveedor_nombre: oc.proveedor_nombre || "",
+      costo_devolucion: costoDevolucion !== "" ? +costoDevolucion : 0,
+      costo_asumido_por: costoAsumidoPor,
     });
 
     for (const l of lineasSel) {
@@ -153,6 +166,48 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, onBack }) 
           </div>
         )}
 
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">Fecha Devolución</Label>
+            <Input type="date" value={fechaDevolucion} onChange={e => setFechaDevolucion(e.target.value)} className="mt-1 rounded-xl" />
+          </div>
+          <div>
+            <Label className="text-xs">Devuelto por</Label>
+            <Input value={devueltoPor} onChange={e => setDevueltoPor(e.target.value)} className="mt-1 rounded-xl" placeholder="Nombre de quien devuelve" />
+          </div>
+          <div>
+            <Label className="text-xs">Estado del producto</Label>
+            <Select value={estadoProducto} onValueChange={setEstadoProducto}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+              <SelectContent>
+                {["Bueno","Dañado","Vencido","Incompleto","Otro"].map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Acción Requerida</Label>
+            <Select value={accionId} onValueChange={setAccionId}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+              <SelectContent>
+                {acciones.map(a => <SelectItem key={a.id} value={a.id}>{a.accion}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Costo de Devolución</Label>
+            <Input type="number" min={0} value={costoDevolucion} onChange={e => setCostoDevolucion(e.target.value)} className="mt-1 rounded-xl" placeholder="0" />
+          </div>
+          <div>
+            <Label className="text-xs">Costo asumido por</Label>
+            <Select value={costoAsumidoPor} onValueChange={setCostoAsumidoPor}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+              <SelectContent>
+                {["Empresa","Proveedor","Cliente","Compartido"].map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
         <div>
           <Label className="text-xs">Nota de Devolución (documento)</Label>
           <Textarea value={notaDoc} onChange={e => setNotaDoc(e.target.value)} placeholder="Motivo general de la devolución..." className="rounded-xl resize-none mt-1" rows={2} />
@@ -193,8 +248,17 @@ function DetalleDevolucion({ devId, onBack }) {
       {/* Metadata */}
       <div className="bg-white rounded-2xl border border-slate-100 p-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
         <div><p className="text-xs text-slate-400">Fecha</p><p className="font-medium">{dev.fecha}</p></div>
+        <div><p className="text-xs text-slate-400">Fecha Devolución</p><p className="font-medium">{dev.fecha_devolucion || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Fecha Modificación</p><p className="font-medium">{dev.fecha_modificacion || "—"}</p></div>
         <div><p className="text-xs text-slate-400">OC Relacionada</p><p className="font-medium">{dev.orden_compra_numero}</p></div>
+        <div><p className="text-xs text-slate-400">Proveedor</p><p className="font-medium">{dev.proveedor_nombre || "—"}</p></div>
         <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{dev.creado_por || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Modificado por</p><p className="font-medium">{dev.modificado_por || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Devuelto por</p><p className="font-medium">{dev.devuelto_por || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Estado producto</p><p className="font-medium">{dev.estado_producto || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Acción requerida</p><p className="font-medium">{dev.accion_requerida_nombre || "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Costo devolución</p><p className="font-medium text-orange-600">{dev.costo_devolucion != null ? fmt(dev.costo_devolucion) : "—"}</p></div>
+        <div><p className="text-xs text-slate-400">Costo asumido por</p><p className="font-medium">{dev.costo_asumido_por || "—"}</p></div>
         {dev.nota_devolucion && <div className="col-span-3"><p className="text-xs text-slate-400">Nota</p><p className="text-red-700">{dev.nota_devolucion}</p></div>}
       </div>
 
@@ -222,8 +286,17 @@ function DetalleDevolucion({ devId, onBack }) {
 const ALL_COLUMNS = [
   { key: "numero", label: "Número", required: true },
   { key: "orden_compra_numero", label: "OC Relacionada" },
+  { key: "proveedor_nombre", label: "Proveedor" },
   { key: "fecha", label: "Fecha" },
+  { key: "fecha_devolucion", label: "Fecha Devolución" },
+  { key: "fecha_modificacion", label: "Fecha Modificación" },
   { key: "creado_por", label: "Creado por" },
+  { key: "modificado_por", label: "Modificado por" },
+  { key: "devuelto_por", label: "Devuelto por" },
+  { key: "estado_producto", label: "Estado producto" },
+  { key: "accion_requerida_nombre", label: "Acción requerida" },
+  { key: "costo_devolucion", label: "Costo devolución" },
+  { key: "costo_asumido_por", label: "Costo asumido por" },
   { key: "total_devuelto", label: "Total Devuelto" },
   { key: "nota_devolucion", label: "Nota" },
 ];
@@ -233,7 +306,8 @@ export default function DevolucionesTab({ userRole }) {
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [showColConfig, setShowColConfig] = useState(false);
-  const [columns, setColumns] = useState(ALL_COLUMNS.map(c => ({ ...c, visible: c.key !== "nota_devolucion" })));
+  const { data: acciones = [] } = useQuery({ queryKey: ["acciones_devolucion"], queryFn: () => base44.entities.AccionDevolucion.list() });
+  const [columns, setColumns] = useState(ALL_COLUMNS.map(c => ({ ...c, visible: ["numero","orden_compra_numero","proveedor_nombre","fecha","fecha_devolucion","creado_por","estado_producto","accion_requerida_nombre","total_devuelto"].includes(c.key) })));
 
   const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones"], queryFn: () => base44.entities.Devolucion.list("-created_date") });
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list() });
@@ -253,7 +327,7 @@ export default function DevolucionesTab({ userRole }) {
   });
   const visibleCols = columns.filter(c => c.visible);
 
-  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} onBack={() => setShowCreate(false)} />;
+  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} acciones={acciones} onBack={() => setShowCreate(false)} />;
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
@@ -321,8 +395,17 @@ export default function DevolucionesTab({ userRole }) {
                     </td>
                   );
                   if (col.key === "orden_compra_numero") return <td key={col.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.orden_compra_numero || "—"}</td>;
+                  if (col.key === "proveedor_nombre") return <td key={col.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.proveedor_nombre || "—"}</td>;
                   if (col.key === "fecha") return <td key={col.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha}</td>;
+                  if (col.key === "fecha_devolucion") return <td key={col.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha_devolucion || "—"}</td>;
+                  if (col.key === "fecha_modificacion") return <td key={col.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha_modificacion || "—"}</td>;
                   if (col.key === "creado_por") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.creado_por || "—"}</td>;
+                  if (col.key === "modificado_por") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.modificado_por || "—"}</td>;
+                  if (col.key === "devuelto_por") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.devuelto_por || "—"}</td>;
+                  if (col.key === "estado_producto") return <td key={col.key} className="px-3 py-2.5"><span className="text-xs px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">{d.estado_producto || "—"}</span></td>;
+                  if (col.key === "accion_requerida_nombre") return <td key={col.key} className="px-3 py-2.5 text-slate-600 text-xs whitespace-nowrap">{d.accion_requerida_nombre || "—"}</td>;
+                  if (col.key === "costo_devolucion") return <td key={col.key} className="px-3 py-2.5 text-right text-slate-600 text-xs whitespace-nowrap">{d.costo_devolucion != null ? fmt(d.costo_devolucion) : "—"}</td>;
+                  if (col.key === "costo_asumido_por") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.costo_asumido_por || "—"}</td>;
                   if (col.key === "total_devuelto") return <td key={col.key} className="px-4 py-2.5 text-right font-bold text-red-600 whitespace-nowrap">{fmt(d.total_devuelto)}</td>;
                   if (col.key === "nota_devolucion") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap max-w-[200px] truncate">{d.nota_devolucion || "—"}</td>;
                   return null;
