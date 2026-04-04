@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2, ChevronRight, Package } from "lucide-react";
+import ColumnCustomizer from "./ColumnCustomizer";
 import { base44 as b44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -248,10 +249,21 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   );
 }
 
+const DEFAULT_COLS_TRF = [
+  { key: "numero", label: "Número", visible: true },
+  { key: "ruta", label: "Origen → Destino", visible: true },
+  { key: "fecha", label: "Fecha TRF", visible: true },
+  { key: "fecha_recibo", label: "Fecha Recibo", visible: true },
+  { key: "creado_por", label: "Creado por", visible: true },
+  { key: "recibido_por", label: "Recibido por", visible: true },
+  { key: "estado", label: "Estado", visible: true },
+];
+
 export default function TransferenciasTab({ userRole }) {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [cols, setCols] = useState(DEFAULT_COLS_TRF);
 
   const { data: transferencias = [] } = useQuery({ queryKey: ["transferencias"], queryFn: () => base44.entities.Transferencia.list("-created_date") });
   const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
@@ -270,6 +282,7 @@ export default function TransferenciasTab({ userRole }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar transferencia..." className="pl-9 rounded-xl" />
         </div>
+        <ColumnCustomizer columns={cols} onChange={setCols} />
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva Transferencia
@@ -281,32 +294,33 @@ export default function TransferenciasTab({ userRole }) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
-              <th className="text-left px-4 py-3">Número</th>
-              <th className="text-left px-3 py-3 whitespace-nowrap">Origen → Destino</th>
-              <th className="text-center px-3 py-3">Fecha TRF</th>
-              <th className="text-center px-3 py-3">Fecha Recibo</th>
-              <th className="text-left px-3 py-3">Creado por</th>
-              <th className="text-left px-3 py-3">Recibido por</th>
-              <th className="text-center px-3 py-3">Estado</th>
+              {cols.filter(c => c.visible).map(c => (
+                <th key={c.key} className={`px-3 py-3 ${c.key === "numero" ? "text-left" : "text-center"}`}>{c.label}</th>
+              ))}
               <th className="px-3 py-3 w-8"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 && <tr><td colSpan={8} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={cols.filter(c=>c.visible).length+1} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
             {filtered.map(t => (
               <tr key={t.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(t.id)}>
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <ArrowRightLeft className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span className="font-semibold text-slate-800 whitespace-nowrap">{t.numero}</span>
-                  </div>
-                </td>
-                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{t.sede_origen} → {t.sede_destino}</td>
-                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha || "—"}</td>
-                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha_recibo || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.creado_por || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.recibido_por || "—"}</td>
-                <td className="px-3 py-2.5 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>
+                {cols.filter(c => c.visible).map(c => {
+                  if (c.key === "numero") return (
+                    <td key={c.key} className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <ArrowRightLeft className="w-4 h-4 text-blue-500 shrink-0" />
+                        <span className="font-semibold text-slate-800 whitespace-nowrap">{t.numero}</span>
+                      </div>
+                    </td>
+                  );
+                  if (c.key === "ruta") return <td key={c.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{t.sede_origen} → {t.sede_destino}</td>;
+                  if (c.key === "fecha") return <td key={c.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha || "—"}</td>;
+                  if (c.key === "fecha_recibo") return <td key={c.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha_recibo || "—"}</td>;
+                  if (c.key === "creado_por") return <td key={c.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.creado_por || "—"}</td>;
+                  if (c.key === "recibido_por") return <td key={c.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.recibido_por || "—"}</td>;
+                  if (c.key === "estado") return <td key={c.key} className="px-3 py-2.5 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>;
+                  return null;
+                })}
                 <td className="px-3 py-2.5 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
               </tr>
             ))}

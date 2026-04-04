@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ChevronRight, Trash2, PackageCheck, Search } from "lucide-react";
+import ColumnCustomizer from "./ColumnCustomizer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +21,23 @@ const ESTADO_STYLE = {
 
 const CAN_DELETE = ["BORRADOR", "POR_RECIBIR"];
 
+const DEFAULT_COLS_OC = [
+  { key: "numero", label: "Número", visible: true },
+  { key: "proveedor", label: "Proveedor", visible: true },
+  { key: "fecha", label: "Fecha OC", visible: true },
+  { key: "fecha_recibo", label: "Fecha Recibo", visible: true },
+  { key: "creado_por", label: "Creado por", visible: true },
+  { key: "recibido_por", label: "Recibido por", visible: true },
+  { key: "estado", label: "Estado", visible: true },
+  { key: "total", label: "Total", visible: true },
+];
+
 export default function OrdenesCompraTab({ userRole }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [cols, setCols] = useState(DEFAULT_COLS_OC);
 
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list("-created_date") });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
@@ -69,6 +82,7 @@ export default function OrdenesCompraTab({ userRole }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar OC..." className="pl-9 rounded-xl" />
         </div>
+        <ColumnCustomizer columns={cols} onChange={setCols} />
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva OC
@@ -80,41 +94,41 @@ export default function OrdenesCompraTab({ userRole }) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
-              <th className="text-left px-4 py-3">Número</th>
-              <th className="text-left px-3 py-3">Proveedor</th>
-              <th className="text-center px-3 py-3">Fecha OC</th>
-              <th className="text-center px-3 py-3">Fecha Recibo</th>
-              <th className="text-left px-3 py-3">Creado por</th>
-              <th className="text-left px-3 py-3">Recibido por</th>
-              <th className="text-center px-3 py-3">% Llenado</th>
-              <th className="text-center px-3 py-3">Estado</th>
-              <th className="text-right px-4 py-3">Total</th>
+              {cols.filter(c => c.visible).map(c => (
+                <th key={c.key} className={`px-3 py-3 ${c.key === "total" ? "text-right" : c.key === "numero" ? "text-left" : "text-center"}`}>{c.label}</th>
+              ))}
               <th className="px-3 py-3 w-16"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 && <tr><td colSpan={10} className="text-center text-slate-400 py-12">No hay órdenes de compra</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={cols.filter(c=>c.visible).length+1} className="text-center text-slate-400 py-12">No hay órdenes de compra</td></tr>}
             {filtered.map(oc => (
               <tr key={oc.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(oc.id)}>
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <PackageCheck className="w-5 h-5 text-teal-500 shrink-0" />
-                    <span className="font-semibold text-slate-800 whitespace-nowrap">{oc.numero}</span>
-                  </div>
-                </td>
-                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{oc.proveedor_nombre || "—"}</td>
-                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha || "—"}</td>
-                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha_recibo || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.creado_por || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.recibido_por || "—"}</td>
-                <td className="px-3 py-2.5 text-center"><span className="text-xs text-slate-400">—</span></td>
-                <td className="px-3 py-2.5 text-center">
-                  <Badge className={`text-xs ${ESTADO_STYLE[oc.estado]}`}>{oc.estado}</Badge>
-                  {oc.estado_devolucion && oc.estado_devolucion !== "NINGUNA" && (
-                    <Badge className="text-xs ml-1 bg-orange-100 text-orange-700">Dev. {oc.estado_devolucion}</Badge>
-                  )}
-                </td>
-                <td className="px-4 py-2.5 text-right font-bold text-slate-800 whitespace-nowrap">{fmt(oc.subtotal)}</td>
+                {cols.filter(c => c.visible).map(c => {
+                  if (c.key === "numero") return (
+                    <td key={c.key} className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <PackageCheck className="w-5 h-5 text-teal-500 shrink-0" />
+                        <span className="font-semibold text-slate-800 whitespace-nowrap">{oc.numero}</span>
+                      </div>
+                    </td>
+                  );
+                  if (c.key === "proveedor") return <td key={c.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{oc.proveedor_nombre || "—"}</td>;
+                  if (c.key === "fecha") return <td key={c.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha || "—"}</td>;
+                  if (c.key === "fecha_recibo") return <td key={c.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha_recibo || "—"}</td>;
+                  if (c.key === "creado_por") return <td key={c.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.creado_por || "—"}</td>;
+                  if (c.key === "recibido_por") return <td key={c.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.recibido_por || "—"}</td>;
+                  if (c.key === "estado") return (
+                    <td key={c.key} className="px-3 py-2.5 text-center">
+                      <Badge className={`text-xs ${ESTADO_STYLE[oc.estado]}`}>{oc.estado}</Badge>
+                      {oc.estado_devolucion && oc.estado_devolucion !== "NINGUNA" && (
+                        <Badge className="text-xs ml-1 bg-orange-100 text-orange-700">Dev. {oc.estado_devolucion}</Badge>
+                      )}
+                    </td>
+                  );
+                  if (c.key === "total") return <td key={c.key} className="px-3 py-2.5 text-right font-bold text-slate-800 whitespace-nowrap">{fmt(oc.subtotal)}</td>;
+                  return null;
+                })}
                 <td className="px-3 py-2.5 text-center" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-1 justify-center">
                     {userRole === "admin" && CAN_DELETE.includes(oc.estado) && (
