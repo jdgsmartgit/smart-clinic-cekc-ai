@@ -26,6 +26,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   const [form, setForm] = useState({ fecha: new Date().toISOString().split("T")[0], sede_origen: "", sede_destino: "", notas: "" });
   const [receiving, setReceiving] = useState(false);
   const [recQtys, setRecQtys] = useState({});
+  const [recErrors, setRecErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
   const [showNuevoProd, setShowNuevoProd] = useState(false);
@@ -147,8 +148,8 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button variant="outline" onClick={handleCancelar} className="rounded-xl text-red-600 border-red-200">Cancelar</Button>}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir</Button>}
           {receiving && <>
-            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); }} className="rounded-xl">Cancelar</Button>
-            <Button onClick={handleRecibir} disabled={saving} className="rounded-xl bg-green-500 text-white">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirmar Recepción"}</Button>
+            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); }} className="rounded-xl">Cancelar</Button>
+            <Button onClick={handleRecibir} disabled={saving || Object.values(recErrors).some(Boolean)} className="rounded-xl bg-green-500 text-white">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirmar Recepción"}</Button>
           </>}
         </div>
       </div>
@@ -211,10 +212,24 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
                 {!isNew && <td className="px-3 py-3 text-center text-orange-600">{l.cantidad_pendiente ?? l.cantidad_enviada}</td>}
                 {receiving && (
                   <td className="px-3 py-3 text-center">
-                    <Input type="number" min={0} max={l.cantidad_pendiente ?? l.cantidad_enviada} value={recQtys[l.id] ?? ""} onChange={e => {
-                      const pendiente = l.cantidad_pendiente ?? (l.cantidad_enviada - (l.cantidad_recibida || 0));
-                      setRecQtys(p => ({ ...p, [l.id]: Math.min(+e.target.value, pendiente) }));
-                    }} placeholder="0" className="rounded-lg w-20 text-center mx-auto h-8 text-xs" />
+                    <Input
+                      type="number" min={0}
+                      value={recQtys[l.id] ?? ""}
+                      onChange={e => {
+                        const pendiente = l.cantidad_pendiente ?? (l.cantidad_enviada - (l.cantidad_recibida || 0));
+                        const val = +e.target.value;
+                        if (val > pendiente) {
+                          setRecErrors(p => ({ ...p, [l.id]: `Máx. ${pendiente}` }));
+                          setRecQtys(p => ({ ...p, [l.id]: "" }));
+                        } else {
+                          setRecErrors(p => ({ ...p, [l.id]: null }));
+                          setRecQtys(p => ({ ...p, [l.id]: val }));
+                        }
+                      }}
+                      placeholder="0"
+                      className={`rounded-lg w-20 text-center mx-auto h-8 text-xs ${recErrors[l.id] ? "border-red-400" : ""}`}
+                    />
+                    {recErrors[l.id] && <p className="text-red-500 text-xs mt-0.5 whitespace-nowrap">{recErrors[l.id]}</p>}
                   </td>
                 )}
                 {canEdit && <td className="px-3 py-3 text-center"><button onClick={() => eliminarLinea(idx)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button></td>}
