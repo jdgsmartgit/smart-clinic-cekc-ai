@@ -312,7 +312,40 @@ export default function Inventarios() {
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
                 {/* Foto */}
-                <div className="col-span-2 flex items-center gap-4">
+                <div className="col-span-2 flex items-start gap-4">
+                  {/* Info panel - left of photo */}
+                  {editId && (
+                    <div className="flex-1 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                      <div className="grid grid-cols-3 gap-x-4 gap-y-3">
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">Producto</p>
+                          <p className="text-base font-bold text-teal-700 leading-tight mt-0.5 truncate">{form.nombre || "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">Código</p>
+                          <p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.codigo || "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">UM</p>
+                          <p className="text-base font-bold text-indigo-600 leading-tight mt-0.5">{form.unidad || "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">Peso (kg)</p>
+                          <p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.peso_neto !== "" && form.peso_neto != null ? form.peso_neto : "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">P. Compra</p>
+                          <p className="text-base font-bold text-amber-700 leading-tight mt-0.5">{form.precio_compra !== "" && form.precio_compra != null ? fmt(form.precio_compra) : "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-400 font-medium">P. Venta</p>
+                          <p className="text-base font-bold text-green-700 leading-tight mt-0.5">{form.precio_venta !== "" && form.precio_venta != null ? fmt(form.precio_venta) : "—"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {/* Photo */}
+                  <div className="flex items-center gap-3 shrink-0">
                   <div className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
                     {form.foto_url
                       ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
@@ -329,6 +362,7 @@ export default function Inventarios() {
                         <X className="w-3.5 h-3.5" /> Quitar foto
                       </Button>
                     )}
+                  </div>
                   </div>
                 </div>
                 <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
