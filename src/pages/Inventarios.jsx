@@ -304,35 +304,56 @@ export default function Inventarios() {
 
       {/* Form Dialog */}
       <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editId ? "Editar Producto" : "Nuevo Producto"}</DialogTitle></DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+          {/* Header rediseñado */}
+          <div className="flex gap-0">
+            {/* Columna izquierda: título + resumen + campos nombre/descripción */}
+            <div className="flex-1 p-6 pr-4">
+              <h2 className="text-lg font-bold text-slate-800 mb-1">{editId ? "Editar Producto" : "Nuevo Producto"}</h2>
+              {/* Info rápida solo en edición */}
+              {editId && (form.codigo || form.unidad || form.precio_compra || form.precio_venta) && (
+                <div className="mb-3">
+                  <p className="text-xs font-semibold text-teal-600 uppercase tracking-wide mb-1">Identificación {form.codigo && <span className="text-slate-500 font-normal ml-1">{form.codigo}</span>}</p>
+                  <p className="text-base font-semibold text-green-600">{form.nombre}</p>
+                  <div className="flex gap-4 mt-1 text-xs text-slate-400">
+                    {form.unidad && <span>UM<br /><span className="text-slate-600 font-medium">{form.unidad}</span></span>}
+                    {form.paquete && <span>unid<br /><span className="text-slate-600 font-medium">{form.paquete}</span></span>}
+                    {form.precio_compra && <span>Compra<br /><span className="text-slate-600 font-medium">{fmt(form.precio_compra)}</span></span>}
+                    {form.precio_venta && <span>Venta<br /><span className="text-amber-500 font-medium">{fmt(form.precio_venta)}</span></span>}
+                  </div>
+                </div>
+              )}
+              <div className="space-y-3">
+                <div><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
+              </div>
+            </div>
+            {/* Columna derecha: foto */}
+            <div className="w-44 shrink-0 relative">
+              <div className="w-full h-full min-h-[180px] bg-slate-100 overflow-hidden rounded-tr-lg">
+                {form.foto_url
+                  ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
+                  : <div className="w-full h-full flex items-center justify-center"><Camera className="w-10 h-10 text-slate-300" /></div>}
+              </div>
+              <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+              <div className="absolute bottom-2 left-1 right-1 flex gap-1 justify-center flex-wrap">
+                <Button type="button" variant="outline" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="rounded-lg text-xs h-7 gap-1 bg-white/90 border-slate-200 text-slate-700 hover:bg-white px-2">
+                  {uploadingPhoto ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+                  {uploadingPhoto ? "Subiendo..." : "Cargar Foto"}
+                </Button>
+                {form.foto_url && (
+                  <Button type="button" variant="ghost" onClick={() => setForm(p => ({ ...p, foto_url: "" }))} className="rounded-lg text-xs h-7 gap-1 bg-white/90 text-slate-500 hover:text-red-500 hover:bg-white px-2">
+                    <X className="w-3 h-3" /> Quitar foto
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-4 px-6 pb-6">
             {/* Identificación */}
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
-                {/* Foto */}
-                <div className="col-span-2 flex items-center gap-4">
-                  <div className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
-                    {form.foto_url
-                      ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
-                      : <Camera className="w-7 h-7 text-slate-300" />}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
-                    <Button type="button" variant="outline" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="rounded-xl text-xs h-8 gap-2 border-teal-200 text-teal-600 hover:bg-teal-50">
-                      {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                      {uploadingPhoto ? "Subiendo..." : "Cargar Foto"}
-                    </Button>
-                    {form.foto_url && (
-                      <Button type="button" variant="ghost" onClick={() => setForm(p => ({ ...p, foto_url: "" }))} className="rounded-xl text-xs h-8 gap-1 text-slate-400 hover:text-red-500">
-                        <X className="w-3.5 h-3.5" /> Quitar foto
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
                 <div>
                   <Label className="text-xs">Código</Label>
                   <div className="flex gap-1 mt-1">
