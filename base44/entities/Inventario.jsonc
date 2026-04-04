@@ -5,28 +5,66 @@
     "nombre": {
       "type": "string"
     },
+    "codigo": {
+      "type": "string"
+    },
     "categoria": {
       "type": "string"
     },
     "stock_actual": {
-      "type": "number"
+      "type": "number",
+      "default": 0
+    },
+    "stock_ordenado": {
+      "type": "number",
+      "default": 0
     },
     "stock_minimo": {
-      "type": "number"
+      "type": "number",
+      "default": 0
+    },
+    "stock_maximo": {
+      "type": "number",
+      "default": 0
+    },
+    "precio_compra": {
+      "type": "number",
+      "default": 0
+    },
+    "precio_venta": {
+      "type": "number",
+      "default": 0
     },
     "unidad": {
       "type": "string"
     },
-    "precio_compra": {
+    "origen": {
+      "type": "string",
+      "enum": [
+        "Compra",
+        "Transferencia",
+        "Gasto",
+        "Otro"
+      ],
+      "default": "Compra"
+    },
+    "inventariable": {
+      "type": "boolean",
+      "default": true
+    },
+    "peso_neto": {
       "type": "number"
     },
-    "precio_venta": {
+    "largo": {
+      "type": "number"
+    },
+    "ancho": {
+      "type": "number"
+    },
+    "alto": {
       "type": "number"
     },
     "proveedor": {
-      "type": "string"
-    },
-    "codigo": {
       "type": "string"
     }
   },

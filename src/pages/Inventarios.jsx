@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Package, Plus, Pencil, Trash2, AlertTriangle, Search, Loader2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, FileSpreadsheet, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,15 +10,72 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
-const CATEGORIAS = ["Insumo","Producto cosméticos","Producto venta","Equipamiento menor","Otro"];
-const empty = { nombre: "", categoria: "", stock_actual: "", stock_minimo: "", unidad: "", precio_compra: "", precio_venta: "", proveedor: "", codigo: "" };
+const CATEGORIAS = ["Insumo", "Producto cosméticos", "Producto venta", "Equipamiento menor", "Otro"];
+const ORIGENES = ["Compra", "Transferencia", "Gasto", "Otro"];
+
+const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "-";
+
+const empty = {
+  nombre: "", codigo: "", categoria: "", stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
+  precio_compra: "", precio_venta: "", unidad: "", origen: "Compra", inventariable: true,
+  peso_neto: "", largo: "", ancho: "", alto: "", proveedor: ""
+};
+
+function getStockStatus(item) {
+  const stock = Number(item.stock_actual || 0);
+  const min = Number(item.stock_minimo || 0);
+  const max = Number(item.stock_maximo || 0);
+  if (stock <= 0) return "out";
+  if (min > 0 && stock <= min) return "low";
+  if (max > 0 && stock >= max) return "high";
+  return "ok";
+}
+
+const STATUS_BADGE = {
+  out: { label: "Stock Out", className: "bg-red-100 text-red-700 cursor-pointer hover:bg-red-200" },
+  low: { label: "Stock Bajo", className: "bg-amber-100 text-amber-700 cursor-pointer hover:bg-amber-200" },
+  high: { label: "Stock Alto", className: "bg-blue-100 text-blue-700 cursor-pointer hover:bg-blue-200" },
+  ok: null,
+};
+
+function exportCSV(items) {
+  const headers = ["Nombre", "Código", "Stock", "Ordenado", "Mínimo", "Máximo", "P.Compra", "P.Venta", "Categoría", "Unidad", "Origen", "Inventariable"];
+  const rows = items.map(i => [i.nombre, i.codigo || "", i.stock_actual || 0, i.stock_ordenado || 0, i.stock_minimo || 0, i.stock_maximo || 0, i.precio_compra || 0, i.precio_venta || 0, i.categoria || "", i.unidad || "", i.origen || "", i.inventariable ? "Sí" : "No"]);
+  const csv = [headers, ...rows].map(r => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = "inventario.csv"; a.click();
+}
+
+function importCSV(text, items, createFn) {
+  const lines = text.trim().split("\n");
+  const [header, ...rows] = lines;
+  let count = 0;
+  for (const row of rows) {
+    const cols = row.split(",");
+    if (!cols[0]) continue;
+    createFn({
+      nombre: cols[0], codigo: cols[1] || "", stock_actual: Number(cols[2]) || 0,
+      stock_ordenado: Number(cols[3]) || 0, stock_minimo: Number(cols[4]) || 0,
+      stock_maximo: Number(cols[5]) || 0, precio_compra: Number(cols[6]) || 0,
+      precio_venta: Number(cols[7]) || 0, categoria: cols[8] || "", unidad: cols[9] || "",
+      origen: cols[10] || "Compra", inventariable: cols[11] !== "No"
+    });
+    count++;
+  }
+  return count;
+}
 
 export default function Inventarios() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [filterCategoria, setFilterCategoria] = useState("all");
+  const [filterOrigen, setFilterOrigen] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
   const [form, setForm] = useState(empty);
+  const fileRef = useRef(null);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["inventario"],
@@ -35,101 +92,250 @@ export default function Inventarios() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["inventario"] }); toast.success("Eliminado"); }
   });
 
-  const filtered = items.filter(i => i.nombre?.toLowerCase().includes(search.toLowerCase()) || i.categoria?.toLowerCase().includes(search.toLowerCase()));
-  const alertas = items.filter(i => i.stock_actual !== undefined && i.stock_minimo !== undefined && Number(i.stock_actual) <= Number(i.stock_minimo));
+  const filtered = items.filter(i => {
+    const matchSearch = (i.nombre || "").toLowerCase().includes(search.toLowerCase()) || (i.codigo || "").toLowerCase().includes(search.toLowerCase());
+    const matchCat = filterCategoria === "all" || i.categoria === filterCategoria;
+    const matchOrigen = filterOrigen === "all" || i.origen === filterOrigen;
+    const matchStatus = filterStatus === "all" || getStockStatus(i) === filterStatus;
+    return matchSearch && matchCat && matchOrigen && matchStatus;
+  });
 
-  const openEdit = (item) => { setEditId(item.id); setForm({ nombre: item.nombre||"", categoria: item.categoria||"", stock_actual: item.stock_actual||"", stock_minimo: item.stock_minimo||"", unidad: item.unidad||"", precio_compra: item.precio_compra||"", precio_venta: item.precio_venta||"", proveedor: item.proveedor||"", codigo: item.codigo||"" }); setShowForm(true); };
+  const stockOutCount = items.filter(i => getStockStatus(i) === "out").length;
+  const stockBajoCount = items.filter(i => getStockStatus(i) === "low").length;
+  const valorStock = items.reduce((s, i) => s + (Number(i.stock_actual || 0) * Number(i.precio_compra || 0)), 0);
+  const valorOrdenado = items.reduce((s, i) => s + (Number(i.stock_ordenado || 0) * Number(i.precio_compra || 0)), 0);
+
+  const openEdit = (item) => {
+    setEditId(item.id);
+    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
+    setShowForm(true);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    saveMutation.mutate({ ...form, stock_actual: Number(form.stock_actual), stock_minimo: Number(form.stock_minimo), precio_compra: Number(form.precio_compra)||undefined, precio_venta: Number(form.precio_venta)||undefined });
+    const numFields = ["stock_actual", "stock_ordenado", "stock_minimo", "stock_maximo", "precio_compra", "precio_venta", "peso_neto", "largo", "ancho", "alto"];
+    const data = { ...form };
+    numFields.forEach(f => { data[f] = data[f] !== "" ? Number(data[f]) : undefined; });
+    saveMutation.mutate(data);
   };
 
+  const handleImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const count = importCSV(ev.target.result, items, (d) => base44.entities.Inventario.create(d).then(() => queryClient.invalidateQueries({ queryKey: ["inventario"] })));
+      toast.success(`${count} productos importados`);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const statsCards = [
+    { label: "Total productos", value: items.length, color: "text-slate-700" },
+    { label: "Stock Out", value: stockOutCount, color: "text-red-600", status: "out" },
+    { label: "Stock Bajo", value: stockBajoCount, color: "text-amber-600", status: "low" },
+    { label: "Categorías", value: [...new Set(items.map(i => i.categoria).filter(Boolean))].length, color: "text-teal-600" },
+    { label: "Valor en Stock", value: fmt(valorStock), color: "text-green-700", small: true },
+    { label: "Valor Ordenado", value: fmt(valorOrdenado), color: "text-blue-700", small: true },
+  ];
+
   return (
-    <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div><h1 className="text-2xl font-bold text-slate-800">Inventarios</h1><p className="text-slate-500 text-sm mt-1">Control de insumos y productos</p></div>
-        <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"><Plus className="w-4 h-4 mr-2" /> Agregar</Button>
+    <div className="p-4 lg:p-6 max-w-full mx-auto space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div><h1 className="text-xl font-bold text-slate-800">Inventarios</h1><p className="text-slate-500 text-xs mt-0.5">Control de insumos y productos</p></div>
+        <div className="flex gap-2">
+          <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
+          <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
+          <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
+          <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-teal-500 text-white rounded-xl gap-2 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Agregar</Button>
+        </div>
       </div>
 
-      {alertas.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
-          <div>
-            <p className="font-medium text-amber-800">Stock bajo en {alertas.length} producto(s)</p>
-            <p className="text-sm text-amber-600 mt-1">{alertas.map(a => a.nombre).join(", ")}</p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total productos", value: items.length, color: "text-slate-700" },
-          { label: "Stock bajo", value: alertas.length, color: "text-amber-600" },
-          { label: "Categorías", value: [...new Set(items.map(i=>i.categoria))].length, color: "text-teal-600" },
-        ].map(s => (
-          <div key={s.label} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-            <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-            <p className="text-sm text-slate-500 mt-1">{s.label}</p>
+      {/* Stats cards */}
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+        {statsCards.map(s => (
+          <div key={s.label} onClick={() => s.status && setFilterStatus(filterStatus === s.status ? "all" : s.status)}
+            className={`bg-white rounded-xl p-3 border border-slate-100 shadow-sm ${s.status ? "cursor-pointer hover:border-slate-300" : ""} ${filterStatus === s.status ? "ring-2 ring-teal-400" : ""}`}>
+            <p className={`font-bold ${s.small ? "text-sm" : "text-xl"} ${s.color} leading-tight`}>{s.value}</p>
+            <p className="text-xs text-slate-500 mt-0.5 leading-tight">{s.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-4 border-b border-slate-100">
-          <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar producto..." className="pl-9 rounded-xl" /></div>
+      {/* Filters */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="relative flex-1 min-w-[160px]">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nombre o código..." className="pl-9 rounded-xl h-8 text-sm" />
+          </div>
+          <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+            <SelectTrigger className="rounded-xl h-8 text-xs w-40"><SelectValue placeholder="Categoría" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las categorías</SelectItem>
+              {CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={filterOrigen} onValueChange={setFilterOrigen}>
+            <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Origen" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los orígenes</SelectItem>
+              {ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Estado stock" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="out">Stock Out</SelectItem>
+              <SelectItem value="low">Stock Bajo</SelectItem>
+              <SelectItem value="high">Stock Alto</SelectItem>
+              <SelectItem value="ok">Normal</SelectItem>
+            </SelectContent>
+          </Select>
+          {(filterCategoria !== "all" || filterOrigen !== "all" || filterStatus !== "all" || search) && (
+            <Button variant="ghost" onClick={() => { setSearch(""); setFilterCategoria("all"); setFilterOrigen("all"); setFilterStatus("all"); }} className="h-8 text-xs text-slate-500 rounded-xl">Limpiar filtros</Button>
+          )}
         </div>
-        {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-teal-500" /></div> : filtered.length === 0 ? (
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-x-auto">
+        {isLoading ? (
+          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-teal-500" /></div>
+        ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-slate-400"><Package className="w-12 h-12 mx-auto mb-3 text-slate-200" /><p>No hay productos</p></div>
         ) : (
-          <table className="w-full">
-            <thead><tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
-              <th className="text-left py-3 px-4">Producto</th><th className="text-left py-3 px-4">Categoría</th>
-              <th className="text-right py-3 px-4">Stock</th><th className="text-right py-3 px-4">Mínimo</th>
-              <th className="text-right py-3 px-4">P. Venta</th><th className="py-3 px-4"></th>
-            </tr></thead>
-            <tbody>{filtered.map(item => {
-              const bajo = Number(item.stock_actual) <= Number(item.stock_minimo);
-              return (
-                <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50">
-                  <td className="py-3 px-4"><p className="font-medium text-slate-800">{item.nombre}</p>{item.codigo && <p className="text-xs text-slate-400">{item.codigo}</p>}</td>
-                  <td className="py-3 px-4"><Badge className="text-xs bg-slate-100 text-slate-600">{item.categoria}</Badge></td>
-                  <td className="py-3 px-4 text-right"><span className={`font-semibold ${bajo ? "text-red-600" : "text-slate-800"}`}>{item.stock_actual}</span> <span className="text-slate-400 text-xs">{item.unidad}</span></td>
-                  <td className="py-3 px-4 text-right text-slate-500 text-sm">{item.stock_minimo}</td>
-                  <td className="py-3 px-4 text-right text-slate-700">{item.precio_venta ? `$${Number(item.precio_venta).toLocaleString("es-CO")}` : "-"}</td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex gap-1 justify-end">
-                      <button onClick={() => openEdit(item)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-4 h-4" /></button>
-                      <button onClick={() => deleteMutation.mutate(item.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}</tbody>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
+                <th className="text-left py-3 px-3">Producto</th>
+                <th className="text-left py-3 px-2">Código</th>
+                <th className="text-right py-3 px-2">Stock</th>
+                <th className="text-right py-3 px-2">Ordenado</th>
+                <th className="text-right py-3 px-2">Mínimo</th>
+                <th className="text-right py-3 px-2">Máximo</th>
+                <th className="text-right py-3 px-2">P.Compra</th>
+                <th className="text-right py-3 px-2">P.Venta</th>
+                <th className="text-left py-3 px-2">Categoría</th>
+                <th className="text-left py-3 px-2">Unidad</th>
+                <th className="text-left py-3 px-2">Origen</th>
+                <th className="text-center py-3 px-2">Inventariable</th>
+                <th className="text-center py-3 px-2">Estado</th>
+                <th className="py-3 px-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(item => {
+                const status = getStockStatus(item);
+                const badge = STATUS_BADGE[status];
+                return (
+                  <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">{item.nombre}</td>
+                    <td className="py-2.5 px-2 text-slate-400 text-xs">{item.codigo || "—"}</td>
+                    <td className="py-2.5 px-2 text-right font-semibold">
+                      <span className={status === "out" ? "text-red-600" : status === "low" ? "text-amber-600" : "text-slate-800"}>{item.stock_actual ?? 0}</span>
+                    </td>
+                    <td className="py-2.5 px-2 text-right text-blue-600">{item.stock_ordenado ?? 0}</td>
+                    <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_minimo ?? 0}</td>
+                    <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_maximo ?? 0}</td>
+                    <td className="py-2.5 px-2 text-right text-slate-600">{fmt(item.precio_compra)}</td>
+                    <td className="py-2.5 px-2 text-right text-slate-700">{fmt(item.precio_venta)}</td>
+                    <td className="py-2.5 px-2"><Badge className="text-xs bg-slate-100 text-slate-600">{item.categoria || "—"}</Badge></td>
+                    <td className="py-2.5 px-2 text-slate-500 text-xs">{item.unidad || "—"}</td>
+                    <td className="py-2.5 px-2 text-slate-500 text-xs">{item.origen || "—"}</td>
+                    <td className="py-2.5 px-2 text-center">
+                      <Badge className={`text-xs ${item.inventariable !== false ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{item.inventariable !== false ? "Sí" : "No"}</Badge>
+                    </td>
+                    <td className="py-2.5 px-2 text-center">
+                      {badge ? (
+                        <Badge onClick={() => setFilterStatus(filterStatus === status ? "all" : status)} className={`text-xs ${badge.className}`}>{badge.label}</Badge>
+                      ) : <span className="text-xs text-slate-300">Normal</span>}
+                    </td>
+                    <td className="py-2.5 px-2">
+                      <div className="flex gap-1 justify-end">
+                        <button onClick={() => openEdit(item)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => deleteMutation.mutate(item.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
           </table>
         )}
       </div>
 
-      <Dialog open={showForm} onOpenChange={o => { if(!o){ setShowForm(false); setEditId(null); setForm(empty); } else setShowForm(true); }}>
-        <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{editId ? "Editar Producto" : "Nuevo Producto"}</DialogTitle></DialogHeader>
+      {/* Form Dialog */}
+      <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{editId ? "Editar Producto" : "Nuevo Producto"}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><Label>Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p=>({...p, nombre: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Categoría</Label>
-                <Select value={form.categoria} onValueChange={v => setForm(p=>({...p, categoria: v}))}>
-                  <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                  <SelectContent>{CATEGORIAS.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
-                </Select>
+            {/* Identificación */}
+            <div>
+              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Código</Label><Input value={form.codigo} onChange={e => setForm(p => ({ ...p, codigo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Categoría</Label>
+                  <Select value={form.categoria} onValueChange={v => setForm(p => ({ ...p, categoria: v }))}>
+                    <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                    <SelectContent>{CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div><Label className="text-xs">Unidad</Label><Input value={form.unidad} onChange={e => setForm(p => ({ ...p, unidad: e.target.value }))} className="mt-1 rounded-xl" placeholder="ml, unidad, caja..." /></div>
+                <div><Label className="text-xs">Origen</Label>
+                  <Select value={form.origen} onValueChange={v => setForm(p => ({ ...p, origen: v }))}>
+                    <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2 pt-5">
+                  <input type="checkbox" id="inventariable" checked={form.inventariable} onChange={e => setForm(p => ({ ...p, inventariable: e.target.checked }))} className="w-4 h-4 accent-teal-500" />
+                  <Label htmlFor="inventariable" className="text-xs cursor-pointer">Inventariable</Label>
+                </div>
               </div>
-              <div><Label>Unidad</Label><Input value={form.unidad} onChange={e => setForm(p=>({...p, unidad: e.target.value}))} className="mt-1 rounded-xl" placeholder="ml, unidad, caja..." /></div>
-              <div><Label>Stock actual</Label><Input type="number" value={form.stock_actual} onChange={e => setForm(p=>({...p, stock_actual: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Stock mínimo</Label><Input type="number" value={form.stock_minimo} onChange={e => setForm(p=>({...p, stock_minimo: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Precio compra</Label><Input type="number" value={form.precio_compra} onChange={e => setForm(p=>({...p, precio_compra: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Precio venta</Label><Input type="number" value={form.precio_venta} onChange={e => setForm(p=>({...p, precio_venta: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Proveedor</Label><Input value={form.proveedor} onChange={e => setForm(p=>({...p, proveedor: e.target.value}))} className="mt-1 rounded-xl" /></div>
-              <div><Label>Código</Label><Input value={form.codigo} onChange={e => setForm(p=>({...p, codigo: e.target.value}))} className="mt-1 rounded-xl" /></div>
             </div>
-            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setShowForm(false)} className="rounded-xl">Cancelar</Button><Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">Guardar</Button></div>
+
+            {/* Stock */}
+            <div>
+              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Stock</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div><Label className="text-xs">Stock actual</Label><Input type="number" value={form.stock_actual} onChange={e => setForm(p => ({ ...p, stock_actual: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Ordenado</Label><Input type="number" value={form.stock_ordenado} onChange={e => setForm(p => ({ ...p, stock_ordenado: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Mínimo</Label><Input type="number" value={form.stock_minimo} onChange={e => setForm(p => ({ ...p, stock_minimo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Máximo</Label><Input type="number" value={form.stock_maximo} onChange={e => setForm(p => ({ ...p, stock_maximo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+              </div>
+            </div>
+
+            {/* Precios */}
+            <div>
+              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Precios</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label className="text-xs">Precio compra</Label><Input type="number" value={form.precio_compra} onChange={e => setForm(p => ({ ...p, precio_compra: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Precio venta</Label><Input type="number" value={form.precio_venta} onChange={e => setForm(p => ({ ...p, precio_venta: e.target.value }))} className="mt-1 rounded-xl" /></div>
+              </div>
+            </div>
+
+            {/* Dimensiones */}
+            <div>
+              <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Dimensiones físicas</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div><Label className="text-xs">Peso neto (kg)</Label><Input type="number" step="0.01" value={form.peso_neto} onChange={e => setForm(p => ({ ...p, peso_neto: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Largo (cm)</Label><Input type="number" step="0.01" value={form.largo} onChange={e => setForm(p => ({ ...p, largo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Ancho (cm)</Label><Input type="number" step="0.01" value={form.ancho} onChange={e => setForm(p => ({ ...p, ancho: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Alto (cm)</Label><Input type="number" step="0.01" value={form.alto} onChange={e => setForm(p => ({ ...p, alto: e.target.value }))} className="mt-1 rounded-xl" /></div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={() => setShowForm(false)} className="rounded-xl">Cancelar</Button>
+              <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Guardar"}
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
