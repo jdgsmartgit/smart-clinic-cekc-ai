@@ -258,7 +258,7 @@ export default function Inventarios() {
                 const status = getStockStatus(item);
                 const badge = STATUS_BADGE[status];
                 return (
-                  <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50">
+                  <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => openEdit(item)}>
                     <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">{item.nombre}</td>
                     <td className="py-2.5 px-2 text-slate-400 text-xs">{item.codigo || "—"}</td>
                     <td className="py-2.5 px-2 text-right font-semibold">
