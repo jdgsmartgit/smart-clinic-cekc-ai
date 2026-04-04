@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2 } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { styl
 
 const empty = {
   nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
+  foto_url: "",
   stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
   precio_compra: "", precio_venta: "", unidad: "", paquete: "", leadtime: "",
   origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false,
@@ -73,6 +74,8 @@ function importCSV(text, items, createFn) {
 export default function Inventarios() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef(null);
   const [filterCategoria, setFilterCategoria] = useState("all");
   const [filterOrigen, setFilterOrigen] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -115,9 +118,19 @@ export default function Inventarios() {
   const valorStock = items.reduce((s, i) => s + (Number(i.stock_actual || 0) * Number(i.precio_compra || 0)), 0);
   const valorOrdenado = items.reduce((s, i) => s + (Number(i.stock_ordenado || 0) * Number(i.precio_compra || 0)), 0);
 
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    setForm(p => ({ ...p, foto_url: file_url }));
+    setUploadingPhoto(false);
+    e.target.value = "";
+  };
+
   const openEdit = (item) => {
     setEditId(item.id);
-    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, venta_publica: item.venta_publica === true, comision_venta: item.comision_venta === true, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
+    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", foto_url: item.foto_url || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, venta_publica: item.venta_publica === true, comision_venta: item.comision_venta === true, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
     setShowForm(true);
   };
 
@@ -298,6 +311,26 @@ export default function Inventarios() {
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
+                {/* Foto */}
+                <div className="col-span-2 flex items-center gap-4">
+                  <div className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
+                    {form.foto_url
+                      ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
+                      : <Camera className="w-7 h-7 text-slate-300" />}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                    <Button type="button" variant="outline" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="rounded-xl text-xs h-8 gap-2 border-teal-200 text-teal-600 hover:bg-teal-50">
+                      {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      {uploadingPhoto ? "Subiendo..." : "Cargar Foto"}
+                    </Button>
+                    {form.foto_url && (
+                      <Button type="button" variant="ghost" onClick={() => setForm(p => ({ ...p, foto_url: "" }))} className="rounded-xl text-xs h-8 gap-1 text-slate-400 hover:text-red-500">
+                        <X className="w-3.5 h-3.5" /> Quitar foto
+                      </Button>
+                    )}
+                  </div>
+                </div>
                 <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
                 <div>

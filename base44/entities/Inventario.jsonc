@@ -17,6 +17,10 @@
     "categoria": {
       "type": "string"
     },
+    "foto_url": {
+      "type": "string",
+      "description": "URL de la foto del producto"
+    },
     "stock_actual": {
       "type": "number",
       "default": 0
