@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import { Button } from "@/components/ui/button";
@@ -299,7 +299,20 @@ export default function Inventarios() {
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label className="text-xs">Código</Label><Input value={form.codigo} onChange={e => setForm(p => ({ ...p, codigo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
+                <div>
+                  <Label className="text-xs">Código</Label>
+                  <div className="flex gap-1 mt-1">
+                    <Input value={form.codigo} onChange={e => setForm(p => ({ ...p, codigo: e.target.value }))} className="rounded-xl" />
+                    <Button type="button" variant="outline" onClick={() => {
+                      const prefix = (form.categoria || "PRD").substring(0, 3).toUpperCase();
+                      const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+                      setForm(p => ({ ...p, codigo: `${prefix}-${rand}` }));
+                    }} className="rounded-xl px-2.5 shrink-0 border-teal-200 text-teal-600 hover:bg-teal-50" title="Generar código automático">
+                      <Wand2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
                 <div><Label className="text-xs">Marca</Label><Input value={form.marca} onChange={e => setForm(p => ({ ...p, marca: e.target.value }))} className="mt-1 rounded-xl" placeholder="Nombre de la marca" /></div>
                 <div><Label className="text-xs">Proveedor</Label><Input value={form.proveedor} onChange={e => setForm(p => ({ ...p, proveedor: e.target.value }))} className="mt-1 rounded-xl" placeholder="Proveedor principal" /></div>
                 <div><Label className="text-xs">Categoría</Label>
@@ -314,7 +327,7 @@ export default function Inventarios() {
                     <SelectContent>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
+
                 <div className="col-span-2 flex flex-wrap gap-6 pt-2">
                   <div className="flex items-center gap-2">
                     <Switch id="inventariable" checked={form.inventariable} onCheckedChange={v => setForm(p => ({ ...p, inventariable: v }))} />
