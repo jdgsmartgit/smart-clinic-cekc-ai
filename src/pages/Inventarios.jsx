@@ -313,14 +313,14 @@ export default function Inventarios() {
                     </Button>
                   </div>
                 </div>
-                <div><Label className="text-xs">Marca</Label><Input value={form.marca} onChange={e => setForm(p => ({ ...p, marca: e.target.value }))} className="mt-1 rounded-xl" placeholder="Nombre de la marca" /></div>
-                <div><Label className="text-xs">Proveedor</Label><Input value={form.proveedor} onChange={e => setForm(p => ({ ...p, proveedor: e.target.value }))} className="mt-1 rounded-xl" placeholder="Proveedor principal" /></div>
                 <div><Label className="text-xs">Categoría</Label>
                   <Select value={form.categoria} onValueChange={v => setForm(p => ({ ...p, categoria: v }))}>
                     <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                     <SelectContent>{CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                <div><Label className="text-xs">Marca</Label><Input value={form.marca} onChange={e => setForm(p => ({ ...p, marca: e.target.value }))} className="mt-1 rounded-xl" placeholder="Nombre de la marca" /></div>
+                <div><Label className="text-xs">Proveedor</Label><Input value={form.proveedor} onChange={e => setForm(p => ({ ...p, proveedor: e.target.value }))} className="mt-1 rounded-xl" placeholder="Proveedor principal" /></div>
                 <div><Label className="text-xs">Origen</Label>
                   <Select value={form.origen} onValueChange={v => setForm(p => ({ ...p, origen: v }))}>
                     <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
