@@ -1,0 +1,38 @@
+{
+  "name": "LineaDevolucion",
+  "type": "object",
+  "properties": {
+    "devolucion_id": {
+      "type": "string"
+    },
+    "linea_oc_id": {
+      "type": "string"
+    },
+    "producto_id": {
+      "type": "string"
+    },
+    "producto_nombre": {
+      "type": "string"
+    },
+    "cantidad_devuelta": {
+      "type": "number",
+      "default": 0
+    },
+    "costo_unitario": {
+      "type": "number",
+      "default": 0
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "nota_linea": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "devolucion_id",
+    "producto_id",
+    "cantidad_devuelta"
+  ]
+}

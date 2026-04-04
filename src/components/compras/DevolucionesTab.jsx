@@ -1,0 +1,218 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Plus, ArrowLeft, Search, Undo2, Save, Loader2, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+
+function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, onBack }) {
+  const qc = useQueryClient();
+  const [ocId, setOcId] = useState("");
+  const [oc, setOc] = useState(null);
+  const [lineasOC, setLineasOC] = useState([]);
+  const [seleccionadas, setSeleccionadas] = useState({});
+  const [cantidades, setCantidades] = useState({});
+  const [notasLinea, setNotasLinea] = useState({});
+  const [notaDoc, setNotaDoc] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!ocId) { setOc(null); setLineasOC([]); return; }
+    const found = ordenes.find(o => o.id === ocId);
+    setOc(found || null);
+    if (found) base44.entities.LineaOrdenCompra.filter({ orden_compra_id: ocId }).then(setLineasOC);
+  }, [ocId]);
+
+  const toggleLinea = (id) => setSeleccionadas(p => ({ ...p, [id]: !p[id] }));
+
+  const handleGuardar = async () => {
+    const lineasSel = lineasOC.filter(l => seleccionadas[l.id] && +(cantidades[l.id] || 0) > 0);
+    if (!oc) return toast.error("Selecciona una orden de compra");
+    if (lineasSel.length === 0) return toast.error("Selecciona al menos un producto con cantidad > 0");
+    setSaving(true);
+
+    const total = lineasSel.reduce((s, l) => s + +(cantidades[l.id] || 0) * l.costo_unitario, 0);
+    const dev = await base44.entities.Devolucion.create({
+      numero: nextNumero, orden_compra_id: oc.id, orden_compra_numero: oc.numero,
+      fecha: new Date().toISOString().split("T")[0], nota_devolucion: notaDoc, total_devuelto: total,
+    });
+
+    for (const l of lineasSel) {
+      const qty = +(cantidades[l.id] || 0);
+      await base44.entities.LineaDevolucion.create({
+        devolucion_id: dev.id, linea_oc_id: l.id, producto_id: l.producto_id,
+        producto_nombre: l.producto_nombre, cantidad_devuelta: qty,
+        costo_unitario: l.costo_unitario, subtotal: qty * l.costo_unitario,
+        nota_linea: notasLinea[l.id] || "",
+      });
+      // Descontar del inventario
+      const prod = inventario.find(p => p.id === l.producto_id);
+      if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - qty) });
+    }
+
+    // Marcar OC como DEVOLUCION
+    await base44.entities.OrdenCompra.update(oc.id, { estado: "DEVOLUCION" });
+    qc.invalidateQueries({ queryKey: ["devoluciones", "ordenes_compra", "inventario"] });
+    toast.success("Devolución registrada");
+    setSaving(false);
+    onBack();
+  };
+
+  const ocOptions = ordenes.filter(o => ["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(o.estado));
+
+  return (
+    <div className="p-6 max-w-3xl mx-auto space-y-5">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="w-5 h-5" /></Button>
+        <h2 className="font-bold text-slate-800 text-lg">Nueva Devolución · {nextNumero}</h2>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 space-y-4">
+        <div>
+          <Label className="text-xs">Orden de Compra *</Label>
+          <Select value={ocId} onValueChange={setOcId}>
+            <SelectTrigger className="rounded-xl">
+              <SelectValue placeholder="Seleccionar OC recibida..." />
+            </SelectTrigger>
+            <SelectContent>
+              {ocOptions.map(o => <SelectItem key={o.id} value={o.id}>{o.numero} · {o.proveedor_nombre || "Sin proveedor"} · {fmt(o.subtotal)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {lineasOC.length > 0 && (
+          <div className="space-y-2">
+            <Label className="text-xs">Selecciona los productos a devolver</Label>
+            {lineasOC.map(l => (
+              <div key={l.id} className={`border rounded-xl p-3 transition-colors ${seleccionadas[l.id] ? "border-red-300 bg-red-50" : "border-slate-100"}`}>
+                <div className="flex items-center gap-3 mb-2">
+                  <input type="checkbox" checked={!!seleccionadas[l.id]} onChange={() => toggleLinea(l.id)} className="w-4 h-4 accent-red-500 cursor-pointer" />
+                  <p className="font-medium text-slate-800">{l.producto_nombre}</p>
+                  <p className="text-xs text-slate-400 ml-auto">Recibido: {l.cantidad_recibida || 0} · Costo: {fmt(l.costo_unitario)}</p>
+                </div>
+                {seleccionadas[l.id] && (
+                  <div className="grid grid-cols-2 gap-2 mt-2 pl-7">
+                    <div>
+                      <Label className="text-xs">Cantidad a devolver</Label>
+                      <Input type="number" min={1} max={l.cantidad_recibida || l.cantidad_pedida} value={cantidades[l.id] || ""} onChange={e => setCantidades(p => ({ ...p, [l.id]: e.target.value }))} className="rounded-lg h-8 text-xs" />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Nota línea</Label>
+                      <Input value={notasLinea[l.id] || ""} onChange={e => setNotasLinea(p => ({ ...p, [l.id]: e.target.value }))} placeholder="Motivo..." className="rounded-lg h-8 text-xs" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div>
+          <Label className="text-xs">Nota de Devolución (documento)</Label>
+          <Textarea value={notaDoc} onChange={e => setNotaDoc(e.target.value)} placeholder="Motivo general de la devolución..." className="rounded-xl resize-none" rows={2} />
+        </div>
+
+        <div className="flex gap-2 pt-2">
+          <Button variant="outline" onClick={onBack} className="flex-1 rounded-xl">Cancelar</Button>
+          <Button onClick={handleGuardar} disabled={saving} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />} Registrar Devolución
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetalleDevolucion({ devId, onBack }) {
+  const [dev, setDev] = useState(null);
+  const [lineas, setLineas] = useState([]);
+
+  useEffect(() => {
+    base44.entities.Devolucion.filter({ id: devId }).then(r => { if (r[0]) setDev(r[0]); });
+    base44.entities.LineaDevolucion.filter({ devolucion_id: devId }).then(setLineas);
+  }, [devId]);
+
+  if (!dev) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>;
+
+  return (
+    <div className="p-6 max-w-3xl mx-auto space-y-5">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="w-5 h-5" /></Button>
+        <div>
+          <h2 className="font-bold text-slate-800 text-lg">{dev.numero}</h2>
+          <p className="text-xs text-slate-500">OC: {dev.orden_compra_numero} · {dev.fecha}</p>
+        </div>
+      </div>
+      {dev.nota_devolucion && <div className="bg-red-50 rounded-xl p-3 text-sm text-red-700"><strong>Nota:</strong> {dev.nota_devolucion}</div>}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <table className="w-full text-sm">
+          <thead><tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase"><th className="text-left px-4 py-3">Producto</th><th className="text-center px-3 py-3">Cantidad</th><th className="text-right px-3 py-3">Costo Unit.</th><th className="text-right px-4 py-3">Subtotal</th><th className="text-left px-3 py-3">Nota</th></tr></thead>
+          <tbody className="divide-y divide-slate-50">
+            {lineas.map(l => (
+              <tr key={l.id}><td className="px-4 py-3 font-medium">{l.producto_nombre}</td><td className="px-3 py-3 text-center">{l.cantidad_devuelta}</td><td className="px-3 py-3 text-right">{fmt(l.costo_unitario)}</td><td className="px-4 py-3 text-right font-semibold">{fmt(l.subtotal)}</td><td className="px-3 py-3 text-xs text-slate-400">{l.nota_linea || "—"}</td></tr>
+            ))}
+          </tbody>
+          <tfoot><tr className="bg-slate-50 border-t"><td colSpan={3} className="px-4 py-3 text-right font-bold">TOTAL DEVUELTO</td><td className="px-4 py-3 text-right font-bold text-red-600">{fmt(dev.total_devuelto)}</td><td /></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export default function DevolucionesTab({ userRole }) {
+  const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+
+  const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones"], queryFn: () => base44.entities.Devolucion.list("-created_date") });
+  const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list() });
+  const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
+
+  const nextNumero = `DEV-${String((devoluciones.length || 0) + 1).padStart(5, "0")}`;
+  const filtered = devoluciones.filter(d => (d.numero || "").toLowerCase().includes(search.toLowerCase()) || (d.orden_compra_numero || "").toLowerCase().includes(search.toLowerCase()));
+
+  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} devCount={devoluciones.length} onBack={() => setShowCreate(false)} />;
+  if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
+
+  return (
+    <div className="p-6 max-w-5xl mx-auto space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar devolución..." className="pl-9 rounded-xl" />
+        </div>
+        {(userRole === "admin" || userRole === "user") && (
+          <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
+            <Plus className="w-4 h-4" /> Nueva Devolución
+          </Button>
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-50">
+        {filtered.length === 0 && <p className="text-center text-slate-400 py-12">No hay devoluciones registradas</p>}
+        {filtered.map(d => (
+          <div key={d.id} className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(d.id)}>
+            <div className="flex items-center gap-4">
+              <Undo2 className="w-8 h-8 text-red-500 bg-red-50 rounded-xl p-1.5 shrink-0" />
+              <div>
+                <p className="font-semibold text-slate-800">{d.numero}</p>
+                <p className="text-xs text-slate-500">OC: {d.orden_compra_numero} · {d.fecha}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="font-bold text-red-600 text-sm">{fmt(d.total_devuelto)}</span>
+              <ChevronRight className="w-4 h-4 text-slate-300" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

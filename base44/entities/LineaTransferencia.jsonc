@@ -1,0 +1,35 @@
+{
+  "name": "LineaTransferencia",
+  "type": "object",
+  "properties": {
+    "transferencia_id": {
+      "type": "string"
+    },
+    "producto_id": {
+      "type": "string"
+    },
+    "producto_nombre": {
+      "type": "string"
+    },
+    "producto_codigo": {
+      "type": "string"
+    },
+    "cantidad_enviada": {
+      "type": "number",
+      "default": 1
+    },
+    "cantidad_recibida": {
+      "type": "number",
+      "default": 0
+    },
+    "cantidad_pendiente": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "transferencia_id",
+    "producto_id",
+    "cantidad_enviada"
+  ]
+}

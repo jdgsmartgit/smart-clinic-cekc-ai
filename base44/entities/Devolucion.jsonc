@@ -1,0 +1,31 @@
+{
+  "name": "Devolucion",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string"
+    },
+    "orden_compra_id": {
+      "type": "string"
+    },
+    "orden_compra_numero": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "nota_devolucion": {
+      "type": "string"
+    },
+    "total_devuelto": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "numero",
+    "orden_compra_id",
+    "fecha"
+  ]
+}

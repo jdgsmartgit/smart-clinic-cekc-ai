@@ -17,6 +17,7 @@ import Integraciones from './pages/Integraciones';
 import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
+import Compras from './pages/Compras';
 import Landing from './pages/Landing';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -67,6 +68,7 @@ const AuthenticatedApp = () => {
       <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
       <Route path="/Ventas" element={<Ventas />} />
       <Route path="/Gastos" element={<Gastos />} />
+      <Route path="/Compras" element={<Compras />} />
       <Route path="/Landing" element={<Landing />} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">

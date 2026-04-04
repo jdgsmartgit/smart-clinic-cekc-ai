@@ -1,0 +1,43 @@
+{
+  "name": "LineaOrdenCompra",
+  "type": "object",
+  "properties": {
+    "orden_compra_id": {
+      "type": "string"
+    },
+    "producto_id": {
+      "type": "string"
+    },
+    "producto_nombre": {
+      "type": "string"
+    },
+    "producto_codigo": {
+      "type": "string"
+    },
+    "cantidad_pedida": {
+      "type": "number",
+      "default": 1
+    },
+    "cantidad_recibida": {
+      "type": "number",
+      "default": 0
+    },
+    "cantidad_pendiente": {
+      "type": "number",
+      "default": 0
+    },
+    "costo_unitario": {
+      "type": "number",
+      "default": 0
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "orden_compra_id",
+    "producto_id",
+    "cantidad_pedida"
+  ]
+}

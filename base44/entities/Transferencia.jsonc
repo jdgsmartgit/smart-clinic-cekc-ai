@@ -1,0 +1,39 @@
+{
+  "name": "Transferencia",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string"
+    },
+    "sede_origen": {
+      "type": "string"
+    },
+    "sede_destino": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "BORRADOR",
+        "POR_RECIBIR",
+        "RECIBIDA_PARCIAL",
+        "RECIBIDA_TOTAL",
+        "CANCELADA"
+      ],
+      "default": "BORRADOR"
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numero",
+    "sede_origen",
+    "sede_destino",
+    "fecha"
+  ]
+}

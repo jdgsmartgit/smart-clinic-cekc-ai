@@ -1,0 +1,41 @@
+{
+  "name": "OrdenCompra",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string"
+    },
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "BORRADOR",
+        "POR_RECIBIR",
+        "RECIBIDA_PARCIAL",
+        "RECIBIDA_TOTAL",
+        "DEVOLUCION"
+      ],
+      "default": "BORRADOR"
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numero",
+    "fecha"
+  ]
+}
