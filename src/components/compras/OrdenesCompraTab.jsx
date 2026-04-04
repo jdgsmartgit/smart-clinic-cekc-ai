@@ -63,7 +63,7 @@ export default function OrdenesCompraTab({ userRole }) {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 space-y-3">
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -76,9 +76,9 @@ export default function OrdenesCompraTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
               <th className="text-left px-4 py-3">Número</th>
               <th className="text-left px-3 py-3">Proveedor</th>
@@ -94,46 +94,39 @@ export default function OrdenesCompraTab({ userRole }) {
           </thead>
           <tbody className="divide-y divide-slate-50">
             {filtered.length === 0 && <tr><td colSpan={10} className="text-center text-slate-400 py-12">No hay órdenes de compra</td></tr>}
-            {filtered.map(oc => {
-              // We don't have line totals here, show pct from oc fields if available
-              return (
-                <tr key={oc.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(oc.id)}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <PackageCheck className="w-5 h-5 text-teal-500 shrink-0" />
-                      <span className="font-semibold text-slate-800">{oc.numero}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-slate-600">{oc.proveedor_nombre || "—"}</td>
-                  <td className="px-3 py-3 text-center text-slate-500 text-xs">{oc.fecha || "—"}</td>
-                  <td className="px-3 py-3 text-center text-slate-500 text-xs">{oc.fecha_recibo || "—"}</td>
-                  <td className="px-3 py-3 text-slate-500 text-xs">{oc.creado_por || "—"}</td>
-                  <td className="px-3 py-3 text-slate-500 text-xs">{oc.recibido_por || "—"}</td>
-                  <td className="px-3 py-3 text-center">
-                    {["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "POR_RECIBIR"].includes(oc.estado) ? (
-                      <span className="text-xs text-slate-500">—</span>
-                    ) : <span className="text-xs text-slate-400">—</span>}
-                  </td>
-                  <td className="px-3 py-3 text-center">
-                    <Badge className={`text-xs ${ESTADO_STYLE[oc.estado]}`}>{oc.estado}</Badge>
-                    {oc.estado_devolucion && oc.estado_devolucion !== "NINGUNA" && (
-                      <Badge className="text-xs ml-1 bg-orange-100 text-orange-700">Dev. {oc.estado_devolucion}</Badge>
+            {filtered.map(oc => (
+              <tr key={oc.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(oc.id)}>
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <PackageCheck className="w-5 h-5 text-teal-500 shrink-0" />
+                    <span className="font-semibold text-slate-800 whitespace-nowrap">{oc.numero}</span>
+                  </div>
+                </td>
+                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{oc.proveedor_nombre || "—"}</td>
+                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha || "—"}</td>
+                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{oc.fecha_recibo || "—"}</td>
+                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.creado_por || "—"}</td>
+                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{oc.recibido_por || "—"}</td>
+                <td className="px-3 py-2.5 text-center"><span className="text-xs text-slate-400">—</span></td>
+                <td className="px-3 py-2.5 text-center">
+                  <Badge className={`text-xs ${ESTADO_STYLE[oc.estado]}`}>{oc.estado}</Badge>
+                  {oc.estado_devolucion && oc.estado_devolucion !== "NINGUNA" && (
+                    <Badge className="text-xs ml-1 bg-orange-100 text-orange-700">Dev. {oc.estado_devolucion}</Badge>
+                  )}
+                </td>
+                <td className="px-4 py-2.5 text-right font-bold text-slate-800 whitespace-nowrap">{fmt(oc.subtotal)}</td>
+                <td className="px-3 py-2.5 text-center" onClick={e => e.stopPropagation()}>
+                  <div className="flex gap-1 justify-center">
+                    {userRole === "admin" && CAN_DELETE.includes(oc.estado) && (
+                      <button onClick={() => deleteMutation.mutate(oc)} className="p-1.5 hover:bg-red-50 rounded-lg">
+                        <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                      </button>
                     )}
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold text-slate-800">{fmt(oc.subtotal)}</td>
-                  <td className="px-3 py-3 text-center" onClick={e => e.stopPropagation()}>
-                    <div className="flex gap-1 justify-center">
-                      {userRole === "admin" && CAN_DELETE.includes(oc.estado) && (
-                        <button onClick={() => deleteMutation.mutate(oc)} className="p-1.5 hover:bg-red-50 rounded-lg">
-                          <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                        </button>
-                      )}
-                      <ChevronRight className="w-4 h-4 text-slate-300 mt-1.5" />
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                    <ChevronRight className="w-4 h-4 text-slate-300 mt-1.5" />
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

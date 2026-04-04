@@ -235,7 +235,7 @@ export default function DevolucionesTab({ userRole }) {
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 space-y-3">
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -248,9 +248,9 @@ export default function DevolucionesTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
               <th className="text-left px-4 py-3">Número</th>
               <th className="text-left px-3 py-3">OC Relacionada</th>
@@ -264,17 +264,17 @@ export default function DevolucionesTab({ userRole }) {
             {filtered.length === 0 && <tr><td colSpan={6} className="text-center text-slate-400 py-12">No hay devoluciones registradas</td></tr>}
             {filtered.map(d => (
               <tr key={d.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(d.id)}>
-                <td className="px-4 py-3">
+                <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <Undo2 className="w-4 h-4 text-red-500 shrink-0" />
-                    <span className="font-semibold text-slate-800">{d.numero}</span>
+                    <span className="font-semibold text-slate-800 whitespace-nowrap">{d.numero}</span>
                   </div>
                 </td>
-                <td className="px-3 py-3 text-slate-600">{d.orden_compra_numero || "—"}</td>
-                <td className="px-3 py-3 text-center text-slate-500 text-xs">{d.fecha}</td>
-                <td className="px-3 py-3 text-slate-500 text-xs">{d.creado_por || "—"}</td>
-                <td className="px-4 py-3 text-right font-bold text-red-600">{fmt(d.total_devuelto)}</td>
-                <td className="px-3 py-3 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
+                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.orden_compra_numero || "—"}</td>
+                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha}</td>
+                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.creado_por || "—"}</td>
+                <td className="px-4 py-2.5 text-right font-bold text-red-600 whitespace-nowrap">{fmt(d.total_devuelto)}</td>
+                <td className="px-3 py-2.5 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
               </tr>
             ))}
           </tbody>

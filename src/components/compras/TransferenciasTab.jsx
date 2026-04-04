@@ -264,7 +264,7 @@ export default function TransferenciasTab({ userRole }) {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 space-y-3">
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -277,12 +277,12 @@ export default function TransferenciasTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
               <th className="text-left px-4 py-3">Número</th>
-              <th className="text-left px-3 py-3">Origen → Destino</th>
+              <th className="text-left px-3 py-3 whitespace-nowrap">Origen → Destino</th>
               <th className="text-center px-3 py-3">Fecha TRF</th>
               <th className="text-center px-3 py-3">Fecha Recibo</th>
               <th className="text-left px-3 py-3">Creado por</th>
@@ -295,19 +295,19 @@ export default function TransferenciasTab({ userRole }) {
             {filtered.length === 0 && <tr><td colSpan={8} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
             {filtered.map(t => (
               <tr key={t.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(t.id)}>
-                <td className="px-4 py-3">
+                <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <ArrowRightLeft className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span className="font-semibold text-slate-800">{t.numero}</span>
+                    <span className="font-semibold text-slate-800 whitespace-nowrap">{t.numero}</span>
                   </div>
                 </td>
-                <td className="px-3 py-3 text-slate-600">{t.sede_origen} → {t.sede_destino}</td>
-                <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha || "—"}</td>
-                <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha_recibo || "—"}</td>
-                <td className="px-3 py-3 text-slate-500 text-xs">{t.creado_por || "—"}</td>
-                <td className="px-3 py-3 text-slate-500 text-xs">{t.recibido_por || "—"}</td>
-                <td className="px-3 py-3 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>
-                <td className="px-3 py-3 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
+                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{t.sede_origen} → {t.sede_destino}</td>
+                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha || "—"}</td>
+                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{t.fecha_recibo || "—"}</td>
+                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.creado_por || "—"}</td>
+                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{t.recibido_por || "—"}</td>
+                <td className="px-3 py-2.5 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>
+                <td className="px-3 py-2.5 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
               </tr>
             ))}
           </tbody>
