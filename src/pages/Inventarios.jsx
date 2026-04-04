@@ -312,35 +312,7 @@ export default function Inventarios() {
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
                 {/* Foto */}
-                <div className="col-span-2 flex items-start gap-4">
-                  {/* Info rápida */}
-                  <div className="flex flex-col gap-1.5 min-w-[130px]">
-                    <div>
-                      <p className="text-xs text-slate-400">Producto</p>
-                      <p className="text-base font-bold text-slate-800 leading-tight">{form.nombre || <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-400">Código</p>
-                      <p className="text-base font-bold text-teal-600">{form.codigo || <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-400">Unidad</p>
-                      <p className="text-base font-bold text-indigo-600">{form.unidad || <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-400">Peso (kg)</p>
-                      <p className="text-base font-bold text-slate-600">{form.peso_neto || <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-400">P. Compra</p>
-                      <p className="text-base font-bold text-amber-600">{form.precio_compra ? fmt(Number(form.precio_compra)) : <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-400">P. Venta</p>
-                      <p className="text-base font-bold text-green-600">{form.precio_venta ? fmt(Number(form.precio_venta)) : <span className="text-slate-300 font-normal text-sm">—</span>}</p>
-                    </div>
-                  </div>
-                  {/* Foto */}
+                <div className="col-span-2 flex items-center gap-4">
                   <div className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
                     {form.foto_url
                       ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
