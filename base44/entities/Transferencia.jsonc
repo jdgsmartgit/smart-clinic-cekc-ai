@@ -15,6 +15,16 @@
       "type": "string",
       "format": "date"
     },
+    "fecha_recibo": {
+      "type": "string",
+      "format": "date"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
     "estado": {
       "type": "string",
       "enum": [

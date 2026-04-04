@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Search, Undo2, Save, Loader2, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
-function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, onBack }) {
+function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, onBack }) {
   const qc = useQueryClient();
   const [ocId, setOcId] = useState("");
   const [oc, setOc] = useState(null);
@@ -22,6 +22,9 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
   const [notasLinea, setNotasLinea] = useState({});
   const [notaDoc, setNotaDoc] = useState("");
   const [saving, setSaving] = useState(false);
+  const [user, setUser] = useState(null);
+
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
 
   useEffect(() => {
     if (!ocId) { setOc(null); setLineasOC([]); return; }
@@ -36,12 +39,21 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
     const lineasSel = lineasOC.filter(l => seleccionadas[l.id] && +(cantidades[l.id] || 0) > 0);
     if (!oc) return toast.error("Selecciona una orden de compra");
     if (lineasSel.length === 0) return toast.error("Selecciona al menos un producto con cantidad > 0");
-    setSaving(true);
 
+    // Validate: can't return more than received
+    for (const l of lineasSel) {
+      const qty = +(cantidades[l.id] || 0);
+      if (qty > (l.cantidad_recibida || 0)) return toast.error(`${l.producto_nombre}: no puede devolver más de ${l.cantidad_recibida || 0} (recibido)`);
+    }
+
+    setSaving(true);
     const total = lineasSel.reduce((s, l) => s + +(cantidades[l.id] || 0) * l.costo_unitario, 0);
+    const creado_por = user?.full_name || user?.email || "";
+    const hoy = new Date().toISOString().split("T")[0];
+
     const dev = await base44.entities.Devolucion.create({
       numero: nextNumero, orden_compra_id: oc.id, orden_compra_numero: oc.numero,
-      fecha: new Date().toISOString().split("T")[0], nota_devolucion: notaDoc, total_devuelto: total,
+      fecha: hoy, nota_devolucion: notaDoc, total_devuelto: total, creado_por,
     });
 
     for (const l of lineasSel) {
@@ -57,15 +69,43 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
       if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - qty) });
     }
 
-    // Marcar OC como DEVOLUCION
-    await base44.entities.OrdenCompra.update(oc.id, { estado: "DEVOLUCION" });
+    // Determine new OC state based on pending quantities
+    const totalDevueltoPorLinea = {};
+    lineasSel.forEach(l => { totalDevueltoPorLinea[l.id] = +(cantidades[l.id] || 0); });
+
+    // Check if all received quantities are fully returned
+    const allFullyReturned = lineasOC.every(l => {
+      const devQty = totalDevueltoPorLinea[l.id] || 0;
+      const recibida = l.cantidad_recibida || 0;
+      return devQty >= recibida;
+    });
+
+    // Check pending quantities across all lines
+    const hayPendientes = lineasOC.some(l => (l.cantidad_pendiente || 0) > 0);
+
+    let nuevoEstado = oc.estado;
+    let nuevoEstadoDev = "PARCIAL";
+
+    if (allFullyReturned && !hayPendientes) {
+      // All received and all returned → full return
+      nuevoEstado = "DEVOLUCION";
+      nuevoEstadoDev = "TOTAL";
+    } else {
+      // Partial return — keep current receive state or POR_RECIBIR if pending
+      nuevoEstadoDev = "PARCIAL";
+      if (hayPendientes) nuevoEstado = oc.estado; // keep POR_RECIBIR / RECIBIDA_PARCIAL
+    }
+
+    await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, estado_devolucion: nuevoEstadoDev, modificado_por: creado_por });
+
     qc.invalidateQueries({ queryKey: ["devoluciones", "ordenes_compra", "inventario"] });
     toast.success("Devolución registrada");
     setSaving(false);
     onBack();
   };
 
-  const ocOptions = ordenes.filter(o => ["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(o.estado));
+  // Allow devolution from OC that has received quantities (any state except BORRADOR and DEVOLUCION total)
+  const ocOptions = ordenes.filter(o => !["BORRADOR", "DEVOLUCION"].includes(o.estado) || o.estado_devolucion !== "TOTAL");
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-5">
@@ -78,9 +118,7 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
         <div>
           <Label className="text-xs">Orden de Compra *</Label>
           <Select value={ocId} onValueChange={setOcId}>
-            <SelectTrigger className="rounded-xl">
-              <SelectValue placeholder="Seleccionar OC recibida..." />
-            </SelectTrigger>
+            <SelectTrigger className="rounded-xl mt-1"><SelectValue placeholder="Seleccionar OC..." /></SelectTrigger>
             <SelectContent>
               {ocOptions.map(o => <SelectItem key={o.id} value={o.id}>{o.numero} · {o.proveedor_nombre || "Sin proveedor"} · {fmt(o.subtotal)}</SelectItem>)}
             </SelectContent>
@@ -93,15 +131,16 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
             {lineasOC.map(l => (
               <div key={l.id} className={`border rounded-xl p-3 transition-colors ${seleccionadas[l.id] ? "border-red-300 bg-red-50" : "border-slate-100"}`}>
                 <div className="flex items-center gap-3 mb-2">
-                  <input type="checkbox" checked={!!seleccionadas[l.id]} onChange={() => toggleLinea(l.id)} className="w-4 h-4 accent-red-500 cursor-pointer" />
+                  <input type="checkbox" checked={!!seleccionadas[l.id]} onChange={() => toggleLinea(l.id)} className="w-4 h-4 accent-red-500 cursor-pointer" disabled={(l.cantidad_recibida || 0) === 0} />
                   <p className="font-medium text-slate-800">{l.producto_nombre}</p>
-                  <p className="text-xs text-slate-400 ml-auto">Recibido: {l.cantidad_recibida || 0} · Costo: {fmt(l.costo_unitario)}</p>
+                  <p className="text-xs text-slate-400 ml-auto">Recibido: {l.cantidad_recibida || 0} · Pendiente: {l.cantidad_pendiente || 0}</p>
                 </div>
+                {(l.cantidad_recibida || 0) === 0 && <p className="text-xs text-slate-400 pl-7">Sin cantidad recibida, no se puede devolver</p>}
                 {seleccionadas[l.id] && (
                   <div className="grid grid-cols-2 gap-2 mt-2 pl-7">
                     <div>
-                      <Label className="text-xs">Cantidad a devolver</Label>
-                      <Input type="number" min={1} max={l.cantidad_recibida || l.cantidad_pedida} value={cantidades[l.id] || ""} onChange={e => setCantidades(p => ({ ...p, [l.id]: e.target.value }))} className="rounded-lg h-8 text-xs" />
+                      <Label className="text-xs">Cantidad a devolver (máx. {l.cantidad_recibida || 0})</Label>
+                      <Input type="number" min={1} max={l.cantidad_recibida || 0} value={cantidades[l.id] || ""} onChange={e => setCantidades(p => ({ ...p, [l.id]: Math.min(+e.target.value, l.cantidad_recibida || 0) }))} className="rounded-lg h-8 text-xs" />
                     </div>
                     <div>
                       <Label className="text-xs">Nota línea</Label>
@@ -116,7 +155,7 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, devCount, 
 
         <div>
           <Label className="text-xs">Nota de Devolución (documento)</Label>
-          <Textarea value={notaDoc} onChange={e => setNotaDoc(e.target.value)} placeholder="Motivo general de la devolución..." className="rounded-xl resize-none" rows={2} />
+          <Textarea value={notaDoc} onChange={e => setNotaDoc(e.target.value)} placeholder="Motivo general de la devolución..." className="rounded-xl resize-none mt-1" rows={2} />
         </div>
 
         <div className="flex gap-2 pt-2">
@@ -150,10 +189,24 @@ function DetalleDevolucion({ devId, onBack }) {
           <p className="text-xs text-slate-500">OC: {dev.orden_compra_numero} · {dev.fecha}</p>
         </div>
       </div>
-      {dev.nota_devolucion && <div className="bg-red-50 rounded-xl p-3 text-sm text-red-700"><strong>Nota:</strong> {dev.nota_devolucion}</div>}
+
+      {/* Metadata */}
+      <div className="bg-white rounded-2xl border border-slate-100 p-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+        <div><p className="text-xs text-slate-400">Fecha</p><p className="font-medium">{dev.fecha}</p></div>
+        <div><p className="text-xs text-slate-400">OC Relacionada</p><p className="font-medium">{dev.orden_compra_numero}</p></div>
+        <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{dev.creado_por || "—"}</p></div>
+        {dev.nota_devolucion && <div className="col-span-3"><p className="text-xs text-slate-400">Nota</p><p className="text-red-700">{dev.nota_devolucion}</p></div>}
+      </div>
+
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <table className="w-full text-sm">
-          <thead><tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase"><th className="text-left px-4 py-3">Producto</th><th className="text-center px-3 py-3">Cantidad</th><th className="text-right px-3 py-3">Costo Unit.</th><th className="text-right px-4 py-3">Subtotal</th><th className="text-left px-3 py-3">Nota</th></tr></thead>
+          <thead><tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
+            <th className="text-left px-4 py-3">Producto</th>
+            <th className="text-center px-3 py-3">Cantidad</th>
+            <th className="text-right px-3 py-3">Costo Unit.</th>
+            <th className="text-right px-4 py-3">Subtotal</th>
+            <th className="text-left px-3 py-3">Nota</th>
+          </tr></thead>
           <tbody className="divide-y divide-slate-50">
             {lineas.map(l => (
               <tr key={l.id}><td className="px-4 py-3 font-medium">{l.producto_nombre}</td><td className="px-3 py-3 text-center">{l.cantidad_devuelta}</td><td className="px-3 py-3 text-right">{fmt(l.costo_unitario)}</td><td className="px-4 py-3 text-right font-semibold">{fmt(l.subtotal)}</td><td className="px-3 py-3 text-xs text-slate-400">{l.nota_linea || "—"}</td></tr>
@@ -178,7 +231,7 @@ export default function DevolucionesTab({ userRole }) {
   const nextNumero = `DEV-${String((devoluciones.length || 0) + 1).padStart(5, "0")}`;
   const filtered = devoluciones.filter(d => (d.numero || "").toLowerCase().includes(search.toLowerCase()) || (d.orden_compra_numero || "").toLowerCase().includes(search.toLowerCase()));
 
-  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} devCount={devoluciones.length} onBack={() => setShowCreate(false)} />;
+  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} onBack={() => setShowCreate(false)} />;
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
@@ -195,23 +248,37 @@ export default function DevolucionesTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-50">
-        {filtered.length === 0 && <p className="text-center text-slate-400 py-12">No hay devoluciones registradas</p>}
-        {filtered.map(d => (
-          <div key={d.id} className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(d.id)}>
-            <div className="flex items-center gap-4">
-              <Undo2 className="w-8 h-8 text-red-500 bg-red-50 rounded-xl p-1.5 shrink-0" />
-              <div>
-                <p className="font-semibold text-slate-800">{d.numero}</p>
-                <p className="text-xs text-slate-500">OC: {d.orden_compra_numero} · {d.fecha}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="font-bold text-red-600 text-sm">{fmt(d.total_devuelto)}</span>
-              <ChevronRight className="w-4 h-4 text-slate-300" />
-            </div>
-          </div>
-        ))}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
+              <th className="text-left px-4 py-3">Número</th>
+              <th className="text-left px-3 py-3">OC Relacionada</th>
+              <th className="text-center px-3 py-3">Fecha</th>
+              <th className="text-left px-3 py-3">Creado por</th>
+              <th className="text-right px-4 py-3">Total Devuelto</th>
+              <th className="px-3 py-3 w-8"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {filtered.length === 0 && <tr><td colSpan={6} className="text-center text-slate-400 py-12">No hay devoluciones registradas</td></tr>}
+            {filtered.map(d => (
+              <tr key={d.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(d.id)}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Undo2 className="w-4 h-4 text-red-500 shrink-0" />
+                    <span className="font-semibold text-slate-800">{d.numero}</span>
+                  </div>
+                </td>
+                <td className="px-3 py-3 text-slate-600">{d.orden_compra_numero || "—"}</td>
+                <td className="px-3 py-3 text-center text-slate-500 text-xs">{d.fecha}</td>
+                <td className="px-3 py-3 text-slate-500 text-xs">{d.creado_por || "—"}</td>
+                <td className="px-4 py-3 text-right font-bold text-red-600">{fmt(d.total_devuelto)}</td>
+                <td className="px-3 py-3 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

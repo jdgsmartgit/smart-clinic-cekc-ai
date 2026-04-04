@@ -15,6 +15,16 @@
       "type": "string",
       "format": "date"
     },
+    "fecha_recibo": {
+      "type": "string",
+      "format": "date"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
     "estado": {
       "type": "string",
       "enum": [
@@ -25,6 +35,15 @@
         "DEVOLUCION"
       ],
       "default": "BORRADOR"
+    },
+    "estado_devolucion": {
+      "type": "string",
+      "enum": [
+        "NINGUNA",
+        "PARCIAL",
+        "TOTAL"
+      ],
+      "default": "NINGUNA"
     },
     "subtotal": {
       "type": "number",

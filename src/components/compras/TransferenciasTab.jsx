@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2 } from "lucide-react";
+import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2, ChevronRight, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import NuevoProductoModal from "./NuevoProductoModal";
 
 const ESTADO_STYLE = {
   BORRADOR: "bg-slate-100 text-slate-600",
@@ -20,7 +19,7 @@ const ESTADO_STYLE = {
   CANCELADA: "bg-red-100 text-red-700",
 };
 
-function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, onBack }) {
+function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioProp, nextNumero, onBack }) {
   const qc = useQueryClient();
   const [trf, setTrf] = useState(null);
   const [lineas, setLineas] = useState([]);
@@ -29,6 +28,12 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
   const [recQtys, setRecQtys] = useState({});
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
+  const [showNuevoProd, setShowNuevoProd] = useState(false);
+  const [inventario, setInventario] = useState(inventarioProp || []);
+  const [user, setUser] = useState(null);
+
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
+  useEffect(() => { setInventario(inventarioProp || []); }, [inventarioProp]);
 
   useEffect(() => {
     if (trfId) {
@@ -36,6 +41,12 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
       base44.entities.LineaTransferencia.filter({ transferencia_id: trfId }).then(setLineas);
     }
   }, [trfId]);
+
+  const refreshInventario = () => base44.entities.Inventario.list().then(setInventario);
+
+  const totalEnviado = lineas.reduce((s, l) => s + (l.cantidad_enviada || 0), 0);
+  const totalRecibido = lineas.reduce((s, l) => s + (l.cantidad_recibida || 0), 0);
+  const pctLlenado = totalEnviado > 0 ? Math.round((totalRecibido / totalEnviado) * 100) : 0;
 
   const agregarLinea = () => {
     if (!selectedProductoId) return;
@@ -53,7 +64,8 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
     if (!form.sede_origen || !form.sede_destino) return toast.error("Sede origen y destino requeridas");
     if (lineas.length === 0) return toast.error("Agrega al menos un producto");
     setSaving(true);
-    const nueva = await base44.entities.Transferencia.create({ ...form, numero: nextNumero, estado: "BORRADOR" });
+    const creado_por = user?.full_name || user?.email || "";
+    const nueva = await base44.entities.Transferencia.create({ ...form, numero: nextNumero, estado: "BORRADOR", creado_por });
     for (const l of lineas) await base44.entities.LineaTransferencia.create({ transferencia_id: nueva.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_enviada: l.cantidad_enviada, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_enviada });
     qc.invalidateQueries({ queryKey: ["transferencias"] });
     toast.success("Transferencia creada");
@@ -62,19 +74,25 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
   };
 
   const handleConfirmar = async () => {
-    // Descontar stock en sede origen
+    const mod = user?.full_name || user?.email || "";
     for (const l of lineas) {
       const prod = inventario.find(p => p.id === l.producto_id);
       if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada) });
     }
-    await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR" });
+    await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR", modificado_por: mod });
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success("Transferencia confirmada. Stock descontado de sede origen.");
-    setTrf(p => ({ ...p, estado: "POR_RECIBIR" }));
+    setTrf(p => ({ ...p, estado: "POR_RECIBIR", modificado_por: mod }));
   };
 
   const handleRecibir = async () => {
+    for (const l of lineas) {
+      const pendiente = l.cantidad_pendiente ?? (l.cantidad_enviada - (l.cantidad_recibida || 0));
+      const aRecibir = +(recQtys[l.id] ?? 0);
+      if (aRecibir > pendiente) return toast.error(`${l.producto_nombre}: no puede recibir más de ${pendiente}`);
+    }
     setSaving(true);
+    const mod = user?.full_name || user?.email || "";
     const updated = [];
     for (const l of lineas) {
       const recibida = +(recQtys[l.id] ?? 0);
@@ -87,12 +105,13 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
       }
       updated.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
     }
-    const total = updated.filter(l => l.cantidad_recibida >= l.cantidad_enviada).length;
-    const nuevoEstado = total === updated.length ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
-    await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado });
+    const allDone = updated.every(l => l.cantidad_recibida >= l.cantidad_enviada);
+    const nuevoEstado = allDone ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
+    const hoy = new Date().toISOString().split("T")[0];
+    await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod });
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success(`Recepción registrada. Estado: ${nuevoEstado}`);
-    setTrf(p => ({ ...p, estado: nuevoEstado }));
+    setTrf(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod }));
     setLineas(updated); setReceiving(false); setRecQtys({});
     setSaving(false);
   };
@@ -108,10 +127,13 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
 
   const estado = isNew ? "BORRADOR" : trf?.estado;
   const canEdit = estado === "BORRADOR" && (userRole === "admin" || userRole === "user");
+  const canReceive = !isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(estado) && (userRole === "admin" || userRole === "user");
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="p-6 max-w-5xl mx-auto space-y-5">
+      <NuevoProductoModal open={showNuevoProd} onClose={() => setShowNuevoProd(false)} onCreated={(p) => { refreshInventario(); setSelectedProductoId(p.id); }} />
+
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="w-5 h-5" /></Button>
           <div>
@@ -119,11 +141,11 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
             {!isNew && <Badge className={`text-xs mt-0.5 ${ESTADO_STYLE[estado]}`}>{estado}</Badge>}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {isNew && <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-teal-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Crear</Button>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar</Button>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button variant="outline" onClick={handleCancelar} className="rounded-xl text-red-600 border-red-200">Cancelar</Button>}
-          {!isNew && estado === "POR_RECIBIR" && (userRole === "admin" || userRole === "user") && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir</Button>}
+          {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir</Button>}
           {receiving && <>
             <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); }} className="rounded-xl">Cancelar</Button>
             <Button onClick={handleRecibir} disabled={saving} className="rounded-xl bg-green-500 text-white">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirmar Recepción"}</Button>
@@ -131,19 +153,25 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
         </div>
       </div>
 
-      {isNew && (
+      {isNew ? (
         <div className="bg-white rounded-2xl border border-slate-100 p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div><Label className="text-xs">Fecha *</Label><Input type="date" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} className="rounded-xl" /></div>
-          <div><Label className="text-xs">Sede Origen *</Label><Input value={form.sede_origen} onChange={e => setForm(f => ({ ...f, sede_origen: e.target.value }))} placeholder="Ej: Sede Norte" className="rounded-xl" /></div>
-          <div><Label className="text-xs">Sede Destino *</Label><Input value={form.sede_destino} onChange={e => setForm(f => ({ ...f, sede_destino: e.target.value }))} placeholder="Ej: Sede Sur" className="rounded-xl" /></div>
-          <div className="md:col-span-3"><Label className="text-xs">Notas</Label><Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none" rows={2} /></div>
+          <div><Label className="text-xs">Fecha *</Label><Input type="date" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} className="rounded-xl mt-1" /></div>
+          <div><Label className="text-xs">Sede Origen *</Label><Input value={form.sede_origen} onChange={e => setForm(f => ({ ...f, sede_origen: e.target.value }))} placeholder="Ej: Sede Norte" className="rounded-xl mt-1" /></div>
+          <div><Label className="text-xs">Sede Destino *</Label><Input value={form.sede_destino} onChange={e => setForm(f => ({ ...f, sede_destino: e.target.value }))} placeholder="Ej: Sede Sur" className="rounded-xl mt-1" /></div>
+          <div className="md:col-span-3"><Label className="text-xs">Notas</Label><Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none mt-1" rows={2} /></div>
         </div>
-      )}
-
-      {!isNew && (
+      ) : (
         <div className="bg-white rounded-2xl border border-slate-100 p-5 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-          <div><p className="text-xs text-slate-400">Fecha</p><p className="font-medium">{trf?.fecha}</p></div>
-          <div><p className="text-xs text-slate-400">Origen → Destino</p><p className="font-medium">{trf?.sede_origen} → {trf?.sede_destino}</p></div>
+          <div><p className="text-xs text-slate-400">Fecha TRF</p><p className="font-medium">{trf?.fecha}</p></div>
+          <div><p className="text-xs text-slate-400">Fecha Recibo</p><p className="font-medium">{trf?.fecha_recibo || "—"}</p></div>
+          <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{trf?.creado_por || "—"}</p></div>
+          <div><p className="text-xs text-slate-400">Modificado por</p><p className="font-medium">{trf?.modificado_por || "—"}</p></div>
+          <div className="col-span-2"><p className="text-xs text-slate-400">Origen → Destino</p><p className="font-medium">{trf?.sede_origen} → {trf?.sede_destino}</p></div>
+          <div className="col-span-2">
+            <p className="text-xs text-slate-400 mb-1">% Llenado ({pctLlenado}%)</p>
+            <div className="w-full bg-slate-100 rounded-full h-2"><div className="bg-blue-500 h-2 rounded-full transition-all" style={{ width: `${pctLlenado}%` }} /></div>
+            <p className="text-xs text-slate-400 mt-1">{totalRecibido} de {totalEnviado} unidades recibidas</p>
+          </div>
           {trf?.notas && <div className="col-span-4"><p className="text-xs text-slate-400">Notas</p><p>{trf.notas}</p></div>}
         </div>
       )}
@@ -155,10 +183,11 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
             <SelectContent>{inventario.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}</SelectContent>
           </Select>
           <Button onClick={agregarLinea} variant="outline" className="rounded-xl gap-1"><Plus className="w-4 h-4" /> Agregar</Button>
+          <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
@@ -167,7 +196,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
               {!isNew && <th className="text-center px-3 py-3">Recibida</th>}
               {!isNew && <th className="text-center px-3 py-3">Pendiente</th>}
               {receiving && <th className="text-center px-3 py-3">A Recibir</th>}
-              {canEdit && <th className="px-3 py-3"></th>}
+              {canEdit && <th className="px-3 py-3 w-10"></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
@@ -176,13 +205,18 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario, nextNumero, 
               <tr key={l.id || l._tempId} className="hover:bg-slate-50">
                 <td className="px-4 py-3 font-medium">{l.producto_nombre}</td>
                 <td className="px-3 py-3 text-center">
-                  {canEdit
-                    ? <Input type="number" min={1} value={l.cantidad_enviada} onChange={e => updateLinea(idx, e.target.value)} className="rounded-lg w-20 text-center mx-auto h-8 text-xs" />
-                    : l.cantidad_enviada}
+                  {canEdit ? <Input type="number" min={1} value={l.cantidad_enviada} onChange={e => updateLinea(idx, e.target.value)} className="rounded-lg w-20 text-center mx-auto h-8 text-xs" /> : l.cantidad_enviada}
                 </td>
                 {!isNew && <td className="px-3 py-3 text-center text-green-700">{l.cantidad_recibida || 0}</td>}
                 {!isNew && <td className="px-3 py-3 text-center text-orange-600">{l.cantidad_pendiente ?? l.cantidad_enviada}</td>}
-                {receiving && <td className="px-3 py-3 text-center"><Input type="number" min={0} max={l.cantidad_pendiente} value={recQtys[l.id] ?? ""} onChange={e => setRecQtys(p => ({ ...p, [l.id]: e.target.value }))} placeholder="0" className="rounded-lg w-20 text-center mx-auto h-8 text-xs" /></td>}
+                {receiving && (
+                  <td className="px-3 py-3 text-center">
+                    <Input type="number" min={0} max={l.cantidad_pendiente ?? l.cantidad_enviada} value={recQtys[l.id] ?? ""} onChange={e => {
+                      const pendiente = l.cantidad_pendiente ?? (l.cantidad_enviada - (l.cantidad_recibida || 0));
+                      setRecQtys(p => ({ ...p, [l.id]: Math.min(+e.target.value, pendiente) }));
+                    }} placeholder="0" className="rounded-lg w-20 text-center mx-auto h-8 text-xs" />
+                  </td>
+                )}
                 {canEdit && <td className="px-3 py-3 text-center"><button onClick={() => eliminarLinea(idx)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button></td>}
               </tr>
             ))}
@@ -222,20 +256,39 @@ export default function TransferenciasTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-50">
-        {filtered.length === 0 && <p className="text-center text-slate-400 py-12">No hay transferencias registradas</p>}
-        {filtered.map(t => (
-          <div key={t.id} className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(t.id)}>
-            <div className="flex items-center gap-4">
-              <ArrowRightLeft className="w-8 h-8 text-blue-500 bg-blue-50 rounded-xl p-1.5 shrink-0" />
-              <div>
-                <p className="font-semibold text-slate-800">{t.numero}</p>
-                <p className="text-xs text-slate-500">{t.sede_origen} → {t.sede_destino} · {t.fecha}</p>
-              </div>
-            </div>
-            <Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge>
-          </div>
-        ))}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
+              <th className="text-left px-4 py-3">Número</th>
+              <th className="text-left px-3 py-3">Origen → Destino</th>
+              <th className="text-center px-3 py-3">Fecha TRF</th>
+              <th className="text-center px-3 py-3">Fecha Recibo</th>
+              <th className="text-left px-3 py-3">Creado por</th>
+              <th className="text-center px-3 py-3">Estado</th>
+              <th className="px-3 py-3 w-8"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {filtered.length === 0 && <tr><td colSpan={7} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
+            {filtered.map(t => (
+              <tr key={t.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(t.id)}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="w-4 h-4 text-blue-500 shrink-0" />
+                    <span className="font-semibold text-slate-800">{t.numero}</span>
+                  </div>
+                </td>
+                <td className="px-3 py-3 text-slate-600">{t.sede_origen} → {t.sede_destino}</td>
+                <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha || "—"}</td>
+                <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha_recibo || "—"}</td>
+                <td className="px-3 py-3 text-slate-500 text-xs">{t.creado_por || "—"}</td>
+                <td className="px-3 py-3 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>
+                <td className="px-3 py-3 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

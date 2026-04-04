@@ -21,6 +21,9 @@
     "total_devuelto": {
       "type": "number",
       "default": 0
+    },
+    "creado_por": {
+      "type": "string"
     }
   },
   "required": [
