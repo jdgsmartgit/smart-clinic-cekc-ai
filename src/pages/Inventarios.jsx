@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, FileSpreadsheet, ChevronDown } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal } from "lucide-react";
+import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +77,7 @@ export default function Inventarios() {
   const [editId, setEditId] = useState(null);
   const [form, setForm] = useState(empty);
   const fileRef = useRef(null);
+  const [showAjuste, setShowAjuste] = useState(false);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["inventario"],
@@ -149,6 +151,7 @@ export default function Inventarios() {
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
           <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
           <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
+          <Button variant="outline" onClick={() => setShowAjuste(true)} className="rounded-xl gap-2 text-xs h-8 border-amber-300 text-amber-700 hover:bg-amber-50"><SlidersHorizontal className="w-3.5 h-3.5" /> Ajuste</Button>
           <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-teal-500 text-white rounded-xl gap-2 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Agregar</Button>
         </div>
       </div>
@@ -267,6 +270,8 @@ export default function Inventarios() {
           </table>
         )}
       </div>
+
+      <AjusteInventarioModal open={showAjuste} onClose={() => setShowAjuste(false)} items={items} />
 
       {/* Form Dialog */}
       <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } }}>

@@ -1,0 +1,166 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { toast } from "sonner";
+import { Loader2, Plus, Minus } from "lucide-react";
+
+const MOTIVOS = [
+  "Conteo físico",
+  "Merma / vencimiento",
+  "Daño o pérdida",
+  "Corrección de error",
+  "Donación",
+  "Uso interno",
+  "Otro",
+];
+
+export default function AjusteInventarioModal({ open, onClose, items }) {
+  const qc = useQueryClient();
+  const [productoId, setProductoId] = useState("");
+  const [tipo, setTipo] = useState("entrada"); // entrada | salida | ajuste
+  const [cantidad, setCantidad] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [notas, setNotas] = useState("");
+
+  const producto = items.find(i => i.id === productoId);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const cant = Number(cantidad);
+      if (!cant || cant <= 0) throw new Error("Cantidad inválida");
+      let nuevoStock;
+      if (tipo === "entrada") nuevoStock = (producto.stock_actual || 0) + cant;
+      else if (tipo === "salida") nuevoStock = Math.max(0, (producto.stock_actual || 0) - cant);
+      else nuevoStock = cant; // ajuste directo al valor exacto
+
+      return base44.entities.Inventario.update(productoId, { stock_actual: nuevoStock });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inventario"] });
+      toast.success("Ajuste de inventario aplicado");
+      handleClose();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const handleClose = () => {
+    setProductoId(""); setTipo("entrada"); setCantidad(""); setMotivo(""); setNotas("");
+    onClose();
+  };
+
+  const stockActual = producto?.stock_actual ?? 0;
+  const cantNum = Number(cantidad) || 0;
+  const preview =
+    tipo === "entrada" ? stockActual + cantNum
+    : tipo === "salida" ? Math.max(0, stockActual - cantNum)
+    : cantNum;
+
+  return (
+    <Dialog open={open} onOpenChange={o => { if (!o) handleClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Ajuste de Inventario</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 mt-2">
+          {/* Producto */}
+          <div>
+            <Label className="text-xs">Producto *</Label>
+            <Select value={productoId} onValueChange={setProductoId}>
+              <SelectTrigger className="mt-1 rounded-xl">
+                <SelectValue placeholder="Seleccionar producto..." />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map(i => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.nombre} {i.codigo ? `(${i.codigo})` : ""} — Stock: {i.stock_actual ?? 0}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tipo de ajuste */}
+          <div>
+            <Label className="text-xs">Tipo de ajuste *</Label>
+            <div className="flex gap-2 mt-1">
+              {[
+                { key: "entrada", label: "Entrada", icon: Plus, color: "bg-green-50 border-green-300 text-green-700" },
+                { key: "salida", label: "Salida", icon: Minus, color: "bg-red-50 border-red-300 text-red-700" },
+                { key: "ajuste", label: "Ajuste directo", icon: null, color: "bg-blue-50 border-blue-300 text-blue-700" },
+              ].map(t => (
+                <button key={t.key} type="button"
+                  onClick={() => setTipo(t.key)}
+                  className={`flex-1 py-2 px-2 rounded-xl border-2 text-xs font-medium transition-all flex items-center justify-center gap-1
+                    ${tipo === t.key ? t.color + " ring-2 ring-offset-1 ring-current" : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>
+                  {t.icon && <t.icon className="w-3.5 h-3.5" />}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Cantidad */}
+          <div>
+            <Label className="text-xs">
+              {tipo === "ajuste" ? "Stock final deseado *" : "Cantidad *"}
+            </Label>
+            <Input
+              type="number"
+              min="0"
+              value={cantidad}
+              onChange={e => setCantidad(e.target.value)}
+              className="mt-1 rounded-xl"
+              placeholder={tipo === "ajuste" ? "Ingresa el stock final" : "Ingresa la cantidad"}
+            />
+          </div>
+
+          {/* Preview */}
+          {productoId && cantidad !== "" && (
+            <div className="bg-slate-50 rounded-xl p-3 flex items-center justify-between text-sm">
+              <span className="text-slate-500">Stock actual: <b className="text-slate-700">{stockActual}</b></span>
+              <span className="text-slate-400">→</span>
+              <span className="text-slate-500">Resultado: <b className={preview < stockActual ? "text-red-600" : preview > stockActual ? "text-green-600" : "text-slate-700"}>{preview}</b></span>
+            </div>
+          )}
+
+          {/* Motivo */}
+          <div>
+            <Label className="text-xs">Motivo *</Label>
+            <Select value={motivo} onValueChange={setMotivo}>
+              <SelectTrigger className="mt-1 rounded-xl">
+                <SelectValue placeholder="Seleccionar motivo..." />
+              </SelectTrigger>
+              <SelectContent>
+                {MOTIVOS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Notas */}
+          <div>
+            <Label className="text-xs">Notas (opcional)</Label>
+            <Textarea value={notas} onChange={e => setNotas(e.target.value)} className="mt-1 rounded-xl text-sm" rows={2} placeholder="Observaciones adicionales..." />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
+            <Button
+              onClick={() => mutation.mutate()}
+              disabled={mutation.isPending || !productoId || !cantidad || !motivo}
+              className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl"
+            >
+              {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Aplicar ajuste"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
