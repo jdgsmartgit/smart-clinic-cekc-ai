@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Plus, ArrowLeft, Search, Undo2, Save, Loader2, ChevronRight } from "lucide-react";
+import { Plus, ArrowLeft, Search, Undo2, Save, Loader2, ChevronRight, Settings2, ChevronLeft, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -219,10 +219,21 @@ function DetalleDevolucion({ devId, onBack }) {
   );
 }
 
+const ALL_COLUMNS = [
+  { key: "numero", label: "Número", required: true },
+  { key: "orden_compra_numero", label: "OC Relacionada" },
+  { key: "fecha", label: "Fecha" },
+  { key: "creado_por", label: "Creado por" },
+  { key: "total_devuelto", label: "Total Devuelto" },
+  { key: "nota_devolucion", label: "Nota" },
+];
+
 export default function DevolucionesTab({ userRole }) {
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [showColConfig, setShowColConfig] = useState(false);
+  const [columns, setColumns] = useState(ALL_COLUMNS.map(c => ({ ...c, visible: c.key !== "nota_devolucion" })));
 
   const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones"], queryFn: () => base44.entities.Devolucion.list("-created_date") });
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list() });
@@ -231,16 +242,30 @@ export default function DevolucionesTab({ userRole }) {
   const nextNumero = `DEV-${String((devoluciones.length || 0) + 1).padStart(5, "0")}`;
   const filtered = devoluciones.filter(d => (d.numero || "").toLowerCase().includes(search.toLowerCase()) || (d.orden_compra_numero || "").toLowerCase().includes(search.toLowerCase()));
 
+  const toggleCol = (key) => setColumns(cols => cols.map(c => c.key === key ? { ...c, visible: !c.visible } : c));
+  const moveCol = (key, dir) => setColumns(cols => {
+    const idx = cols.findIndex(c => c.key === key);
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= cols.length) return cols;
+    const next = [...cols];
+    [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
+    return next;
+  });
+  const visibleCols = columns.filter(c => c.visible);
+
   if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} onBack={() => setShowCreate(false)} />;
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
     <div className="p-4 space-y-3">
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1">
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[180px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar devolución..." className="pl-9 rounded-xl" />
         </div>
+        <Button variant="outline" onClick={() => setShowColConfig(v => !v)} className="rounded-xl gap-2 text-xs h-9 border-slate-200">
+          <Settings2 className="w-3.5 h-3.5" /> Columnas
+        </Button>
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva Devolución
@@ -248,32 +273,60 @@ export default function DevolucionesTab({ userRole }) {
         )}
       </div>
 
+      {showColConfig && (
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-md p-4 space-y-1">
+          <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Personalizar columnas</p>
+          {columns.map((col, idx) => (
+            <div key={col.key} className="flex items-center gap-2 py-1">
+              <input
+                type="checkbox"
+                checked={col.visible}
+                disabled={col.required}
+                onChange={() => toggleCol(col.key)}
+                className="w-4 h-4 accent-teal-500 cursor-pointer disabled:opacity-40"
+              />
+              <span className={`flex-1 text-sm ${col.visible ? "text-slate-800" : "text-slate-400"}`}>{col.label}</span>
+              <button onClick={() => moveCol(col.key, -1)} disabled={idx === 0} className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"><ChevronUp className="w-3.5 h-3.5" /></button>
+              <button onClick={() => moveCol(col.key, 1)} disabled={idx === columns.length - 1} className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"><ChevronDown className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
-              <th className="text-left px-4 py-3">Número</th>
-              <th className="text-left px-3 py-3">OC Relacionada</th>
-              <th className="text-center px-3 py-3">Fecha</th>
-              <th className="text-left px-3 py-3">Creado por</th>
-              <th className="text-right px-4 py-3">Total Devuelto</th>
+              {visibleCols.map(col => (
+                <th key={col.key} className={`px-3 py-3 whitespace-nowrap ${
+                  col.key === "numero" ? "text-left px-4" :
+                  col.key === "total_devuelto" ? "text-right px-4" :
+                  col.key === "fecha" ? "text-center" : "text-left"
+                }`}>{col.label}</th>
+              ))}
               <th className="px-3 py-3 w-8"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 && <tr><td colSpan={6} className="text-center text-slate-400 py-12">No hay devoluciones registradas</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={visibleCols.length + 1} className="text-center text-slate-400 py-12">No hay devoluciones registradas</td></tr>}
             {filtered.map(d => (
               <tr key={d.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(d.id)}>
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Undo2 className="w-4 h-4 text-red-500 shrink-0" />
-                    <span className="font-semibold text-slate-800 whitespace-nowrap">{d.numero}</span>
-                  </div>
-                </td>
-                <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.orden_compra_numero || "—"}</td>
-                <td className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha}</td>
-                <td className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.creado_por || "—"}</td>
-                <td className="px-4 py-2.5 text-right font-bold text-red-600 whitespace-nowrap">{fmt(d.total_devuelto)}</td>
+                {visibleCols.map(col => {
+                  if (col.key === "numero") return (
+                    <td key={col.key} className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <Undo2 className="w-4 h-4 text-red-500 shrink-0" />
+                        <span className="font-semibold text-slate-800 whitespace-nowrap">{d.numero}</span>
+                      </div>
+                    </td>
+                  );
+                  if (col.key === "orden_compra_numero") return <td key={col.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.orden_compra_numero || "—"}</td>;
+                  if (col.key === "fecha") return <td key={col.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha}</td>;
+                  if (col.key === "creado_por") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap">{d.creado_por || "—"}</td>;
+                  if (col.key === "total_devuelto") return <td key={col.key} className="px-4 py-2.5 text-right font-bold text-red-600 whitespace-nowrap">{fmt(d.total_devuelto)}</td>;
+                  if (col.key === "nota_devolucion") return <td key={col.key} className="px-3 py-2.5 text-slate-500 text-xs whitespace-nowrap max-w-[200px] truncate">{d.nota_devolucion || "—"}</td>;
+                  return null;
+                })}
                 <td className="px-3 py-2.5 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
               </tr>
             ))}
