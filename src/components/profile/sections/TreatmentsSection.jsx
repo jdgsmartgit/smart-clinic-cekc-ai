@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import {
@@ -796,6 +796,11 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 export default function TreatmentsSection({ patientId, patient, measurements = [], treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+
+  const { data: servicios = [] } = useQuery({
+    queryKey: ["servicios"],
+    queryFn: () => base44.entities.Servicio.list()
+  });
   const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
   const [deleteTreatmentId, setDeleteTreatmentId] = useState(null);
   const [formData, setFormData] = useState({
@@ -871,6 +876,22 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Crear Plan de Tratamiento</DialogTitle></DialogHeader>
               <form onSubmit={(e) => {e.preventDefault();if (!formData.treatment_name || !formData.treatment_type) {toast.error("Completa los campos obligatorios");return;}saveMutation.mutate(formData);}} className="space-y-4 mt-4">
+                {servicios.length > 0 && (
+                  <div className="p-3 bg-slate-50 rounded-xl">
+                    <Label className="text-xs text-slate-500">Cargar desde servicio (opcional)</Label>
+                    <select
+                      className="mt-1 w-full h-9 rounded-xl border border-input bg-white px-3 text-sm"
+                      onChange={e => {
+                        const s = servicios.find(sv => sv.id === e.target.value);
+                        if (s) setFormData(p => ({ ...p, treatment_name: s.nombre, treatment_type: s.tipo_servicio || p.treatment_type, is_invasive: !!s.is_invasive }));
+                      }}
+                      defaultValue=""
+                    >
+                      <option value="">Seleccionar servicio...</option>
+                      {servicios.map(s => <option key={s.id} value={s.id}>{s.nombre}{s.is_invasive ? " ⚡" : ""}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Nombre *</Label>

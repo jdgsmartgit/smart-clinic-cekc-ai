@@ -32,6 +32,11 @@
     "numero_sesiones": {
       "type": "number",
       "description": "N\u00famero de sesiones"
+    },
+    "is_invasive": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si el servicio es invasivo"
     }
   },
   "required": [

@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -349,11 +350,11 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", is_invasive: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "" });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", is_invasive: s.is_invasive || false });
     setShowForm(true);
   };
 
@@ -365,7 +366,8 @@ export default function Services() {
       tipo_servicio: form.tipo_servicio,
       precio: form.precio ? parseFloat(form.precio) : undefined,
       duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
-      numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined
+      numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
+      is_invasive: form.is_invasive || false
     });
   };
 
@@ -424,8 +426,16 @@ export default function Services() {
                 <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
               </div>
             </div>
+            <div className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-xl">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-orange-500" />
+                <Label className="cursor-pointer text-orange-800 font-medium">Invasivo</Label>
+                <span className="text-xs text-orange-600">El servicio implica procedimientos invasivos</span>
+              </div>
+              <Switch checked={!!form.is_invasive} onCheckedChange={v => setForm(p => ({ ...p, is_invasive: v }))} />
+            </div>
             <div className="flex justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
+               <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
               <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                 {editingId ? "Actualizar" : "Crear Servicio"}
@@ -450,6 +460,7 @@ export default function Services() {
               <tr className="border-b border-slate-100 bg-slate-50 text-xs text-slate-500 uppercase">
                 <th className="text-left py-3 px-4">Nombre</th>
                 <th className="text-left py-3 px-4">Tipo</th>
+                <th className="text-center py-3 px-4">Invasivo</th>
                 <th className="text-right py-3 px-4">Precio</th>
                 <th className="text-right py-3 px-4">Sesiones</th>
                 <th className="py-3 px-4"></th>
@@ -460,6 +471,7 @@ export default function Services() {
                 <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || ""}`}>{s.tipo_servicio}</Badge></td>
+                  <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
