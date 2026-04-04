@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, Plus, Trash2, CheckCircle, PackageOpen, Save, Loader2, Package } from "lucide-react";
+import { base44 as b44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,7 +96,8 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     for (const l of lineas) {
       await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal });
     }
-    qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count"] });
+    await b44.functions.invoke("recalcularOrdenado", {});
+    qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
     toast.success("OC creada");
     setSaving(false);
     onBack();
@@ -103,15 +105,9 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
   const handleConfirmar = async () => {
     const mod = user?.full_name || user?.email || "";
-    // Sumar cantidades pendientes a stock_ordenado
-    for (const l of lineas) {
-      const prod = inventario.find(p => p.id === l.producto_id);
-      if (prod) {
-        await base44.entities.Inventario.update(prod.id, { stock_ordenado: (prod.stock_ordenado || 0) + l.cantidad_pedida });
-      }
-    }
     await base44.entities.OrdenCompra.update(oc.id, { estado: "POR_RECIBIR", subtotal, modificado_por: mod });
-    qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
+    await b44.functions.invoke("recalcularOrdenado", {});
+    qc.invalidateQueries({ queryKey: ["ordenes_compra", "inventario"] });
     toast.success("OC confirmada");
     setOc(p => ({ ...p, estado: "POR_RECIBIR", modificado_por: mod }));
   };
@@ -146,17 +142,8 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     const nuevoEstado = allReceived ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
     const hoy = new Date().toISOString().split("T")[0];
     const recibido_por = user?.full_name || user?.email || "";
-    // Restar del stock_ordenado lo que se recibió
-    for (const l of lineas) {
-      const recibida = +(recQtys[l.id] ?? 0);
-      if (recibida > 0) {
-        const prod = inventario.find(p => p.id === l.producto_id);
-        if (prod) {
-          await base44.entities.Inventario.update(prod.id, { stock_ordenado: Math.max(0, (prod.stock_ordenado || 0) - recibida) });
-        }
-      }
-    }
     await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
+    await b44.functions.invoke("recalcularOrdenado", {});
     setOc(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
     setLineas(updatedLineas);
     setReceiving(false);

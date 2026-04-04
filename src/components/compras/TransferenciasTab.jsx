@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2, ChevronRight, Package } from "lucide-react";
+import { base44 as b44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +69,8 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     const creado_por = user?.full_name || user?.email || "";
     const nueva = await base44.entities.Transferencia.create({ ...form, numero: nextNumero, estado: "BORRADOR", creado_por });
     for (const l of lineas) await base44.entities.LineaTransferencia.create({ transferencia_id: nueva.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_enviada: l.cantidad_enviada, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_enviada });
-    qc.invalidateQueries({ queryKey: ["transferencias"] });
+    await b44.functions.invoke("recalcularOrdenado", {});
+    qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success("Transferencia creada");
     setSaving(false);
     onBack();
@@ -79,13 +81,11 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     for (const l of lineas) {
       const prod = inventario.find(p => p.id === l.producto_id);
       if (prod) {
-        await base44.entities.Inventario.update(prod.id, {
-          stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada),
-          stock_ordenado: (prod.stock_ordenado || 0) + l.cantidad_enviada
-        });
+        await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada) });
       }
     }
     await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR", modificado_por: mod });
+    await b44.functions.invoke("recalcularOrdenado", {});
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success("Transferencia confirmada. Stock descontado de sede origen.");
     setTrf(p => ({ ...p, estado: "POR_RECIBIR", modificado_por: mod }));
@@ -115,15 +115,8 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     const nuevoEstado = allDone ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
     const hoy = new Date().toISOString().split("T")[0];
     const recibido_por = user?.full_name || user?.email || "";
-    // Restar del stock_ordenado lo que se recibió
-    for (const l of lineas) {
-      const recibida = +(recQtys[l.id] ?? 0);
-      if (recibida > 0) {
-        const prod = inventario.find(p => p.id === l.producto_id);
-        if (prod) await base44.entities.Inventario.update(prod.id, { stock_ordenado: Math.max(0, (prod.stock_ordenado || 0) - recibida) });
-      }
-    }
     await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
+    await b44.functions.invoke("recalcularOrdenado", {});
     setTrf(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
     setLineas(updated); setReceiving(false); setRecQtys({});
     setSaving(false);
