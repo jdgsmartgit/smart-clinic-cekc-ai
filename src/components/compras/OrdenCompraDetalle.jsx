@@ -103,6 +103,13 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
   const handleConfirmar = async () => {
     const mod = user?.full_name || user?.email || "";
+    // Sumar cantidades pendientes a stock_ordenado
+    for (const l of lineas) {
+      const prod = inventario.find(p => p.id === l.producto_id);
+      if (prod) {
+        await base44.entities.Inventario.update(prod.id, { stock_ordenado: (prod.stock_ordenado || 0) + l.cantidad_pedida });
+      }
+    }
     await base44.entities.OrdenCompra.update(oc.id, { estado: "POR_RECIBIR", subtotal, modificado_por: mod });
     qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
     toast.success("OC confirmada");
@@ -138,14 +145,19 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     const allReceived = updatedLineas.every(l => l.cantidad_recibida >= l.cantidad_pedida);
     const nuevoEstado = allReceived ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
     const hoy = new Date().toISOString().split("T")[0];
-    await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod });
-
-    const numGasto = `GAS-${String((gastosCount.length || 0) + 1).padStart(5, "0")}`;
-    await base44.entities.Gasto.create({ numero: numGasto, fecha: hoy, categoria: "Compras", proveedor_id: oc.proveedor_id, proveedor_nombre: oc.proveedor_nombre, descripcion: `Recepción ${oc.numero}`, valor: subtotal, metodo_pago: "Transferencia", estado: "Pagado", origen: "Compra", compra_id: oc.id });
-
-    qc.invalidateQueries({ queryKey: ["ordenes_compra", "gastos", "gastos_count", "inventario"] });
-    toast.success(`Recibido. Estado: ${nuevoEstado}`);
-    setOc(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod }));
+    const recibido_por = user?.full_name || user?.email || "";
+    // Restar del stock_ordenado lo que se recibió
+    for (const l of lineas) {
+      const recibida = +(recQtys[l.id] ?? 0);
+      if (recibida > 0) {
+        const prod = inventario.find(p => p.id === l.producto_id);
+        if (prod) {
+          await base44.entities.Inventario.update(prod.id, { stock_ordenado: Math.max(0, (prod.stock_ordenado || 0) - recibida) });
+        }
+      }
+    }
+    await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
+    setOc(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
     setLineas(updatedLineas);
     setReceiving(false);
     setRecQtys({});
@@ -205,6 +217,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           <div><p className="text-xs text-slate-400">Fecha Recibo</p><p className="font-medium">{oc?.fecha_recibo || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{oc?.creado_por || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Modificado por</p><p className="font-medium">{oc?.modificado_por || "—"}</p></div>
+          <div><p className="text-xs text-slate-400">Recibido por</p><p className="font-medium">{oc?.recibido_por || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Proveedor</p><p className="font-medium">{oc?.proveedor_nombre || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Total</p><p className="font-bold text-teal-700">{fmt(oc?.subtotal)}</p></div>
           <div className="col-span-2">

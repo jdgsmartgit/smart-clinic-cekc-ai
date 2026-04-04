@@ -78,7 +78,12 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     const mod = user?.full_name || user?.email || "";
     for (const l of lineas) {
       const prod = inventario.find(p => p.id === l.producto_id);
-      if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada) });
+      if (prod) {
+        await base44.entities.Inventario.update(prod.id, {
+          stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada),
+          stock_ordenado: (prod.stock_ordenado || 0) + l.cantidad_enviada
+        });
+      }
     }
     await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR", modificado_por: mod });
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
@@ -109,10 +114,17 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     const allDone = updated.every(l => l.cantidad_recibida >= l.cantidad_enviada);
     const nuevoEstado = allDone ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
     const hoy = new Date().toISOString().split("T")[0];
-    await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod });
-    qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
-    toast.success(`Recepción registrada. Estado: ${nuevoEstado}`);
-    setTrf(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod }));
+    const recibido_por = user?.full_name || user?.email || "";
+    // Restar del stock_ordenado lo que se recibió
+    for (const l of lineas) {
+      const recibida = +(recQtys[l.id] ?? 0);
+      if (recibida > 0) {
+        const prod = inventario.find(p => p.id === l.producto_id);
+        if (prod) await base44.entities.Inventario.update(prod.id, { stock_ordenado: Math.max(0, (prod.stock_ordenado || 0) - recibida) });
+      }
+    }
+    await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
+    setTrf(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
     setLineas(updated); setReceiving(false); setRecQtys({});
     setSaving(false);
   };
@@ -167,6 +179,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
           <div><p className="text-xs text-slate-400">Fecha Recibo</p><p className="font-medium">{trf?.fecha_recibo || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{trf?.creado_por || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Modificado por</p><p className="font-medium">{trf?.modificado_por || "—"}</p></div>
+          <div><p className="text-xs text-slate-400">Recibido por</p><p className="font-medium">{trf?.recibido_por || "—"}</p></div>
           <div className="col-span-2"><p className="text-xs text-slate-400">Origen → Destino</p><p className="font-medium">{trf?.sede_origen} → {trf?.sede_destino}</p></div>
           <div className="col-span-2">
             <p className="text-xs text-slate-400 mb-1">% Llenado ({pctLlenado}%)</p>
@@ -280,12 +293,13 @@ export default function TransferenciasTab({ userRole }) {
               <th className="text-center px-3 py-3">Fecha TRF</th>
               <th className="text-center px-3 py-3">Fecha Recibo</th>
               <th className="text-left px-3 py-3">Creado por</th>
+              <th className="text-left px-3 py-3">Recibido por</th>
               <th className="text-center px-3 py-3">Estado</th>
               <th className="px-3 py-3 w-8"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 && <tr><td colSpan={7} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={8} className="text-center text-slate-400 py-12">No hay transferencias registradas</td></tr>}
             {filtered.map(t => (
               <tr key={t.id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setSelectedId(t.id)}>
                 <td className="px-4 py-3">
@@ -298,6 +312,7 @@ export default function TransferenciasTab({ userRole }) {
                 <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha || "—"}</td>
                 <td className="px-3 py-3 text-center text-slate-500 text-xs">{t.fecha_recibo || "—"}</td>
                 <td className="px-3 py-3 text-slate-500 text-xs">{t.creado_por || "—"}</td>
+                <td className="px-3 py-3 text-slate-500 text-xs">{t.recibido_por || "—"}</td>
                 <td className="px-3 py-3 text-center"><Badge className={`text-xs ${ESTADO_STYLE[t.estado]}`}>{t.estado}</Badge></td>
                 <td className="px-3 py-3 text-center"><ChevronRight className="w-4 h-4 text-slate-300" /></td>
               </tr>

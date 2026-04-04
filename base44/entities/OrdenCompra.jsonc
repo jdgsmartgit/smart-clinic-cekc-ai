@@ -25,6 +25,9 @@
     "modificado_por": {
       "type": "string"
     },
+    "recibido_por": {
+      "type": "string"
+    },
     "estado": {
       "type": "string",
       "enum": [

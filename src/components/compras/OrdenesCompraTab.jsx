@@ -85,6 +85,7 @@ export default function OrdenesCompraTab({ userRole }) {
               <th className="text-center px-3 py-3">Fecha OC</th>
               <th className="text-center px-3 py-3">Fecha Recibo</th>
               <th className="text-left px-3 py-3">Creado por</th>
+              <th className="text-left px-3 py-3">Recibido por</th>
               <th className="text-center px-3 py-3">% Llenado</th>
               <th className="text-center px-3 py-3">Estado</th>
               <th className="text-right px-4 py-3">Total</th>
@@ -92,7 +93,7 @@ export default function OrdenesCompraTab({ userRole }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 && <tr><td colSpan={9} className="text-center text-slate-400 py-12">No hay órdenes de compra</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={10} className="text-center text-slate-400 py-12">No hay órdenes de compra</td></tr>}
             {filtered.map(oc => {
               // We don't have line totals here, show pct from oc fields if available
               return (
@@ -107,6 +108,7 @@ export default function OrdenesCompraTab({ userRole }) {
                   <td className="px-3 py-3 text-center text-slate-500 text-xs">{oc.fecha || "—"}</td>
                   <td className="px-3 py-3 text-center text-slate-500 text-xs">{oc.fecha_recibo || "—"}</td>
                   <td className="px-3 py-3 text-slate-500 text-xs">{oc.creado_por || "—"}</td>
+                  <td className="px-3 py-3 text-slate-500 text-xs">{oc.recibido_por || "—"}</td>
                   <td className="px-3 py-3 text-center">
                     {["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "POR_RECIBIR"].includes(oc.estado) ? (
                       <span className="text-xs text-slate-500">—</span>
