@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ const empty = {
   nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
   stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
   precio_compra: "", precio_venta: "", unidad: "", paquete: "", leadtime: "",
-  origen: "Compra", inventariable: true,
+  origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false,
   peso_neto: "", largo: "", ancho: "", alto: "", proveedor: ""
 };
 
@@ -116,7 +117,7 @@ export default function Inventarios() {
 
   const openEdit = (item) => {
     setEditId(item.id);
-    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
+    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, venta_publica: item.venta_publica === true, comision_venta: item.comision_venta === true, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
     setShowForm(true);
   };
 
@@ -233,6 +234,8 @@ export default function Inventarios() {
                 <th className="text-left py-3 px-2">Unidad</th>
                 <th className="text-left py-3 px-2">Origen</th>
                 <th className="text-center py-3 px-2">Inventariable</th>
+                <th className="text-center py-3 px-2">Venta Pública</th>
+                <th className="text-center py-3 px-2">Comisión</th>
                 <th className="text-center py-3 px-2">Estado</th>
                 <th className="py-3 px-2"></th>
               </tr>
@@ -258,6 +261,12 @@ export default function Inventarios() {
                     <td className="py-2.5 px-2 text-slate-500 text-xs">{item.origen || "—"}</td>
                     <td className="py-2.5 px-2 text-center">
                       <Badge className={`text-xs ${item.inventariable !== false ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{item.inventariable !== false ? "Sí" : "No"}</Badge>
+                    </td>
+                    <td className="py-2.5 px-2 text-center">
+                      <Badge className={`text-xs ${item.venta_publica ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-500"}`}>{item.venta_publica ? "Sí" : "No"}</Badge>
+                    </td>
+                    <td className="py-2.5 px-2 text-center">
+                      <Badge className={`text-xs ${item.comision_venta ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-500"}`}>{item.comision_venta ? "Sí" : "No"}</Badge>
                     </td>
                     <td className="py-2.5 px-2 text-center">
                       {badge ? (
@@ -306,9 +315,19 @@ export default function Inventarios() {
                   </Select>
                 </div>
                 <div className="col-span-2"><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del producto..." /></div>
-                <div className="flex items-center gap-2 pt-2">
-                  <input type="checkbox" id="inventariable" checked={form.inventariable} onChange={e => setForm(p => ({ ...p, inventariable: e.target.checked }))} className="w-4 h-4 accent-teal-500" />
-                  <Label htmlFor="inventariable" className="text-xs cursor-pointer">Inventariable</Label>
+                <div className="col-span-2 flex flex-wrap gap-6 pt-2">
+                  <div className="flex items-center gap-2">
+                    <Switch id="inventariable" checked={form.inventariable} onCheckedChange={v => setForm(p => ({ ...p, inventariable: v }))} />
+                    <Label htmlFor="inventariable" className="text-xs cursor-pointer">Inventariable</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch id="venta_publica" checked={form.venta_publica} onCheckedChange={v => setForm(p => ({ ...p, venta_publica: v, precio_venta: v ? p.precio_venta : "" }))} />
+                    <Label htmlFor="venta_publica" className="text-xs cursor-pointer">Venta Público</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch id="comision_venta" checked={form.comision_venta} onCheckedChange={v => setForm(p => ({ ...p, comision_venta: v }))} />
+                    <Label htmlFor="comision_venta" className="text-xs cursor-pointer">Comisión por venta</Label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -340,7 +359,7 @@ export default function Inventarios() {
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Precios</p>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label className="text-xs">Precio compra</Label><Input type="number" value={form.precio_compra} onChange={e => setForm(p => ({ ...p, precio_compra: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label className="text-xs">Precio venta</Label><Input type="number" value={form.precio_venta} onChange={e => setForm(p => ({ ...p, precio_venta: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className={`text-xs ${!form.venta_publica ? "text-slate-300" : ""}`}>Precio venta {!form.venta_publica && <span className="text-slate-300">(activar Venta Público)</span>}</Label><Input type="number" disabled={!form.venta_publica} value={form.precio_venta} onChange={e => setForm(p => ({ ...p, precio_venta: e.target.value }))} className="mt-1 rounded-xl disabled:opacity-40" /></div>
               </div>
             </div>
 

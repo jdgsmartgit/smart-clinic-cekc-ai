@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,7 @@ const CATEGORIAS = ["Insumo", "Producto cosméticos", "Producto venta", "Equipam
 export default function NuevoProductoModal({ open, onClose, onCreated }) {
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true });
+  const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false });
 
   const f = (k) => (v) => setForm(p => ({ ...p, [k]: v }));
 
@@ -34,7 +35,7 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
     setSaving(false);
     onCreated?.(prod);
     onClose();
-    setForm({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true });
+    setForm({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false });
   };
 
   return (
@@ -52,9 +53,23 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
           </div>
           <div><Label className="text-xs">Unidad</Label><Input value={form.unidad} onChange={e => setForm(p => ({ ...p, unidad: e.target.value }))} placeholder="ml, unidad..." className="mt-1 rounded-xl" /></div>
           <div><Label className="text-xs">Precio Compra</Label><Input type="number" value={form.precio_compra} onChange={e => setForm(p => ({ ...p, precio_compra: e.target.value }))} className="mt-1 rounded-xl" /></div>
-          <div><Label className="text-xs">Precio Venta</Label><Input type="number" value={form.precio_venta} onChange={e => setForm(p => ({ ...p, precio_venta: e.target.value }))} className="mt-1 rounded-xl" /></div>
+          <div><Label className={`text-xs ${!form.venta_publica ? "text-slate-300" : ""}`}>Precio Venta</Label><Input type="number" disabled={!form.venta_publica} value={form.precio_venta} onChange={e => setForm(p => ({ ...p, precio_venta: e.target.value }))} className="mt-1 rounded-xl disabled:opacity-40" /></div>
           <div><Label className="text-xs">Stock Mínimo</Label><Input type="number" value={form.stock_minimo} onChange={e => setForm(p => ({ ...p, stock_minimo: e.target.value }))} className="mt-1 rounded-xl" /></div>
           <div><Label className="text-xs">Stock Máximo</Label><Input type="number" value={form.stock_maximo} onChange={e => setForm(p => ({ ...p, stock_maximo: e.target.value }))} className="mt-1 rounded-xl" /></div>
+        </div>
+        <div className="flex flex-wrap gap-6 mt-3 mb-1">
+          <div className="flex items-center gap-2">
+            <Switch id="nm-inventariable" checked={form.inventariable} onCheckedChange={v => setForm(p => ({ ...p, inventariable: v }))} />
+            <Label htmlFor="nm-inventariable" className="text-xs cursor-pointer">Inventariable</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id="nm-venta-publica" checked={form.venta_publica} onCheckedChange={v => setForm(p => ({ ...p, venta_publica: v, precio_venta: v ? p.precio_venta : "" }))} />
+            <Label htmlFor="nm-venta-publica" className="text-xs cursor-pointer">Venta Público</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id="nm-comision" checked={form.comision_venta} onCheckedChange={v => setForm(p => ({ ...p, comision_venta: v }))} />
+            <Label htmlFor="nm-comision" className="text-xs cursor-pointer">Comisión por venta</Label>
+          </div>
         </div>
         <div className="flex justify-end gap-2 mt-3">
           <Button variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>

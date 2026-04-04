@@ -65,6 +65,14 @@
       "type": "boolean",
       "default": true
     },
+    "venta_publica": {
+      "type": "boolean",
+      "default": false
+    },
+    "comision_venta": {
+      "type": "boolean",
+      "default": false
+    },
     "peso_neto": {
       "type": "number"
     },
