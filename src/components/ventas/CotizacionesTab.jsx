@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, FileText } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2 } from "lucide-react";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +31,29 @@ function exportXlsx(rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.csv"; a.click();
 }
 
-function CotizacionDetalle({ cotizacion, onClose, onConvertirOV }) {
-  const lineas = cotizacion.lineas || [];
+function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting }) {
+  const canEdit = cotizacion.estado === "Cotizado";
+  const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
+  const [lineas, setLineas] = useState(cotizacion.lineas || []);
+
+  const calcTotal = () => lineas.reduce((s, l) => {
+    const desc = calcDescLinea(l);
+    return s + (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
+  }, 0);
+
+  const updateLinea = (idx, field, val) => setLineas(prev => prev.map((l, i) => i !== idx ? l : { ...l, [field]: field === "nombre" || field === "tipo" ? val : parseFloat(val) || 0 }));
+  const removeLinea = (idx) => setLineas(prev => prev.filter((_, i) => i !== idx));
+  const addLinea = () => setLineas(prev => [...prev, { nombre: "", tipo: "Servicio", cantidad: 1, precio: 0, descuento_tipo: "", descuento_valor: 0, cargos_linea: 0 }]);
+
+  const handleSave = () => {
+    const total = calcTotal();
+    onSave({ ...campos, lineas, total });
+  };
+
+  const handleConvertir = () => {
+    const total = calcTotal();
+    onConvertirOV({ ...cotizacion, ...campos, lineas, total });
+  };
 
   return (
     <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -40,20 +61,32 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV }) {
         <div className="flex items-center justify-between pr-6">
           <div>
             <DialogTitle className="text-xl font-bold text-teal-700">{cotizacion.numero_cotizacion}</DialogTitle>
-            <p className="text-sm text-slate-500">{cotizacion.cliente_nombre || "Sin cliente"} · {cotizacion.fecha}</p>
+            {canEdit ? (
+              <div className="flex gap-2 mt-1">
+                <input value={campos.cliente_nombre} onChange={e => setCampos(p => ({ ...p, cliente_nombre: e.target.value }))} placeholder="Cliente" className="text-sm border border-slate-200 rounded-lg px-2 py-1 w-40" />
+                <input type="date" value={campos.fecha} onChange={e => setCampos(p => ({ ...p, fecha: e.target.value }))} className="text-sm border border-slate-200 rounded-lg px-2 py-1" />
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">{cotizacion.cliente_nombre || "Sin cliente"} · {cotizacion.fecha}</p>
+            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Badge className={ESTADO_COLORS[cotizacion.estado]}>{cotizacion.estado}</Badge>
+            {canEdit && (
+              <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl gap-1 text-teal-700 border-teal-300">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
+              </Button>
+            )}
             {cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
-              <Button onClick={() => onConvertirOV(cotizacion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
-                <ArrowRight className="w-4 h-4" /> Crear OV
+              <Button onClick={handleConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
+                {converting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />} Convertir en OV
               </Button>
             )}
           </div>
         </div>
       </DialogHeader>
 
-      <div className="mt-4">
+      <div className="mt-4 space-y-4">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
             <tr>
@@ -62,32 +95,52 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV }) {
               <th className="text-right px-3 py-2">Cant.</th>
               <th className="text-right px-3 py-2">Precio Unit.</th>
               <th className="text-right px-3 py-2">Total</th>
+              {canEdit && <th className="px-2 py-2 w-8"></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
             {lineas.map((l, i) => {
               const desc = calcDescLinea(l);
-              const lineTotal = l.precio * l.cantidad - desc + (l.cargos_linea || 0);
+              const lineTotal = (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
               return (
                 <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-medium text-slate-800">{l.nombre}</td>
+                  <td className="px-3 py-2">
+                    {canEdit ? <input value={l.nombre} onChange={e => updateLinea(i, "nombre", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-full text-sm" /> : <span className="font-medium text-slate-800">{l.nombre}</span>}
+                  </td>
                   <td className="px-3 py-2 text-slate-500">{l.tipo}</td>
-                  <td className="px-3 py-2 text-right">{l.cantidad}</td>
-                  <td className="px-3 py-2 text-right">{fmt(l.precio)}</td>
+                  <td className="px-3 py-2 text-right">
+                    {canEdit ? <input type="number" min="1" value={l.cantidad} onChange={e => updateLinea(i, "cantidad", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-16 text-right text-sm" /> : l.cantidad}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {canEdit ? <input type="number" min="0" value={l.precio} onChange={e => updateLinea(i, "precio", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-24 text-right text-sm" /> : fmt(l.precio)}
+                  </td>
                   <td className="px-3 py-2 text-right font-bold text-slate-800">{fmt(lineTotal)}</td>
+                  {canEdit && <td className="px-2 py-2"><button onClick={() => removeLinea(i)} className="p-1 hover:bg-red-50 rounded"><X className="w-3.5 h-3.5 text-red-400" /></button></td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <div className="flex justify-end mt-4 border-t pt-3">
+
+        {canEdit && (
+          <button onClick={addLinea} className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-800 px-3">
+            <Plus className="w-4 h-4" /> Agregar línea
+          </button>
+        )}
+
+        <div className="flex justify-end border-t pt-3">
           <div className="text-right">
             <p className="text-sm text-slate-500">Total</p>
-            <p className="text-2xl font-bold text-teal-700">{fmt(cotizacion.total)}</p>
+            <p className="text-2xl font-bold text-teal-700">{fmt(calcTotal())}</p>
           </div>
         </div>
-        {cotizacion.notas && <div className="mt-3 p-3 bg-slate-50 rounded-xl text-sm text-slate-600"><strong>Notas:</strong> {cotizacion.notas}</div>}
-        {cotizacion.orden_venta_id && <div className="mt-2 text-xs text-teal-600 font-mono">OV vinculada: {cotizacion.orden_venta_id}</div>}
+
+        {canEdit ? (
+          <textarea value={campos.notas} onChange={e => setCampos(p => ({ ...p, notas: e.target.value }))} placeholder="Notas..." rows={2} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm resize-none" />
+        ) : (
+          cotizacion.notas && <div className="p-3 bg-slate-50 rounded-xl text-sm text-slate-600"><strong>Notas:</strong> {cotizacion.notas}</div>
+        )}
+        {cotizacion.orden_venta_id && <div className="text-xs text-teal-600 font-mono">OV vinculada: {cotizacion.orden_venta_id}</div>}
       </div>
     </DialogContent>
   );
@@ -117,35 +170,53 @@ export default function CotizacionesTab() {
     onSuccess: () => { qc.invalidateQueries(["cotizaciones"]); toast.success("Cotización eliminada"); }
   });
 
+  const saveCot = useMutation({
+    mutationFn: async ({ id, data }) => base44.entities.Cotizacion.update(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries(["cotizaciones"]);
+      toast.success("Cotización actualizada");
+      setSelected(null);
+    }
+  });
+
   const convertirOV = useMutation({
     mutationFn: async (cot) => {
-      setConverting(true);
-      const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
-      const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
       const lineas = cot.lineas || [];
       const subtotalSinDesc = lineas.reduce((s, l) => s + (l.precio || 0) * (l.cantidad || 1), 0);
       const descLineas = lineas.reduce((s, l) => s + calcDescLinea(l), 0);
       const subtotal = subtotalSinDesc - descLineas;
+      const total = cot.total ?? subtotal;
+      const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
+      const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
+      const hoy = new Date().toISOString().split("T")[0];
+      // 1. Crear Orden de Venta
       const ov = await base44.entities.OrdenVenta.create({
         numero: ovNumero, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
         subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: 0,
-        descuento_global: 0, cargos_global: 0, propina: 0, subtotal, iva: 0, total: cot.total,
+        descuento_global: 0, cargos_global: 0, propina: 0, subtotal, iva: 0, total,
         comentarios: cot.notas, estado: "Completada", cotizacion_id: cot.id
       });
       for (const l of lineas) {
-        await base44.entities.LineaOrden.create({ orden_id: ov.id, nombre: l.nombre, tipo: l.tipo, precio: l.precio, cantidad: l.cantidad, descuento_tipo: l.descuento_tipo, descuento_valor: l.descuento_valor, cargos_linea: l.cargos_linea, notas: l.notas, subtotal: l.precio * l.cantidad });
+        await base44.entities.LineaOrden.create({ orden_id: ov.id, nombre: l.nombre, tipo: l.tipo, precio: l.precio, cantidad: l.cantidad, descuento_tipo: l.descuento_tipo, descuento_valor: l.descuento_valor, cargos_linea: l.cargos_linea, notas: l.notas, subtotal: (l.precio || 0) * (l.cantidad || 1) });
       }
-      await base44.entities.Cotizacion.update(cot.id, { estado: "Convertido_OV", orden_venta_id: ov.id });
-      return ov;
+      // 2. Crear Factura
+      const factura = await base44.entities.Factura.create({
+        numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
+        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total, estado: "Pagada",
+        notas: cot.notas || ""
+      });
+      // 3. Actualizar cotización
+      await base44.entities.Cotizacion.update(cot.id, { estado: "Facturado", orden_venta_id: ov.id, factura_id: factura.id });
+      return { ov, factura };
     },
     onSuccess: () => {
-      setConverting(false);
       setSelected(null);
       qc.invalidateQueries(["cotizaciones"]);
       qc.invalidateQueries(["ordenes_count_cot"]);
-      toast.success("Orden de Venta creada exitosamente");
+      qc.invalidateQueries(["facturas_count_cot"]);
+      toast.success("Orden de Venta y Factura creadas exitosamente");
     },
-    onError: () => setConverting(false)
+    onError: (err) => toast.error("Error: " + err.message)
   });
 
   const filtered = cotizaciones.filter(c =>
@@ -208,7 +279,10 @@ export default function CotizacionesTab() {
           <CotizacionDetalle
             cotizacion={selected}
             onClose={() => setSelected(null)}
-            onConvertirOV={(cot) => { if (confirm("¿Convertir cotización a Orden de Venta?")) convertirOV.mutate(cot); }}
+            saving={saveCot.isPending}
+            converting={convertirOV.isPending}
+            onSave={(data) => saveCot.mutate({ id: selected.id, data })}
+            onConvertirOV={(cot) => { if (confirm("¿Convertir cotización en Orden de Venta y Factura inmediatamente?")) convertirOV.mutate(cot); }}
           />
         )}
       </Dialog>
