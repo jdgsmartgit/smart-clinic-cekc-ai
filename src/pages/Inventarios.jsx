@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { styl
 
 const empty = {
   nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
-  foto_url: "",
+  foto_url: "", fotos: [],
   stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
   precio_compra: "", precio_venta: "", unidad: "", paquete: "", leadtime: "",
   origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false,
@@ -80,6 +80,8 @@ export default function Inventarios() {
   const [filterOrigen, setFilterOrigen] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [showForm, setShowForm] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const [editId, setEditId] = useState(null);
   const [form, setForm] = useState(empty);
   const fileRef = useRef(null);
@@ -118,19 +120,48 @@ export default function Inventarios() {
   const valorStock = items.reduce((s, i) => s + (Number(i.stock_actual || 0) * Number(i.precio_compra || 0)), 0);
   const valorOrdenado = items.reduce((s, i) => s + (Number(i.stock_ordenado || 0) * Number(i.precio_compra || 0)), 0);
 
+  const allFotos = (form) => {
+    const arr = [];
+    if (form.foto_url) arr.push(form.foto_url);
+    (form.fotos || []).forEach(f => { if (f && !arr.includes(f)) arr.push(f); });
+    return arr;
+  };
+
   const handlePhotoUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const current = allFotos(form);
+    if (current.length >= 3) { toast.error("Máximo 3 fotos permitidas"); e.target.value = ""; return; }
     setUploadingPhoto(true);
     const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    setForm(p => ({ ...p, foto_url: file_url }));
+    if (!form.foto_url) {
+      setForm(p => ({ ...p, foto_url: file_url }));
+    } else {
+      setForm(p => ({ ...p, fotos: [...(p.fotos || []), file_url] }));
+    }
     setUploadingPhoto(false);
     e.target.value = "";
   };
 
+  const removePhoto = (url) => {
+    setForm(p => {
+      if (p.foto_url === url) {
+        const remaining = (p.fotos || []).filter(f => f !== url);
+        return { ...p, foto_url: remaining[0] || "", fotos: remaining.slice(1) };
+      }
+      return { ...p, fotos: (p.fotos || []).filter(f => f !== url) };
+    });
+  };
+
+  const openLightbox = (url) => {
+    const imgs = allFotos(form);
+    setLightboxIndex(imgs.indexOf(url));
+    setLightboxUrl(url);
+  };
+
   const openEdit = (item) => {
     setEditId(item.id);
-    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", foto_url: item.foto_url || "", stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, venta_publica: item.venta_publica === true, comision_venta: item.comision_venta === true, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
+    setForm({ nombre: item.nombre || "", codigo: item.codigo || "", descripcion: item.descripcion || "", marca: item.marca || "", categoria: item.categoria || "", foto_url: item.foto_url || "", fotos: item.fotos || [], stock_actual: item.stock_actual ?? "", stock_ordenado: item.stock_ordenado ?? "", stock_minimo: item.stock_minimo ?? "", stock_maximo: item.stock_maximo ?? "", precio_compra: item.precio_compra ?? "", precio_venta: item.precio_venta ?? "", unidad: item.unidad || "", paquete: item.paquete || "", leadtime: item.leadtime ?? "", origen: item.origen || "Compra", inventariable: item.inventariable !== false, venta_publica: item.venta_publica === true, comision_venta: item.comision_venta === true, peso_neto: item.peso_neto ?? "", largo: item.largo ?? "", ancho: item.ancho ?? "", alto: item.alto ?? "", proveedor: item.proveedor || "" });
     setShowForm(true);
   };
 
@@ -302,6 +333,30 @@ export default function Inventarios() {
 
       <AjusteInventarioModal open={showAjuste} onClose={() => setShowAjuste(false)} items={items} />
 
+      {/* Lightbox */}
+      {lightboxUrl && (
+        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center" onClick={() => setLightboxUrl(null)}>
+          <div className="relative max-w-3xl max-h-[90vh] flex items-center gap-4" onClick={e => e.stopPropagation()}>
+            {allFotos(form).length > 1 && (
+              <button onClick={() => { const imgs = allFotos(form); const prev = (lightboxIndex - 1 + imgs.length) % imgs.length; setLightboxIndex(prev); setLightboxUrl(imgs[prev]); }}
+                className="w-10 h-10 bg-white/20 hover:bg-white/40 rounded-full flex items-center justify-center text-white">
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            <img src={lightboxUrl} alt="foto ampliada" className="max-h-[85vh] max-w-full rounded-xl shadow-2xl object-contain" />
+            {allFotos(form).length > 1 && (
+              <button onClick={() => { const imgs = allFotos(form); const next = (lightboxIndex + 1) % imgs.length; setLightboxIndex(next); setLightboxUrl(imgs[next]); }}
+                className="w-10 h-10 bg-white/20 hover:bg-white/40 rounded-full flex items-center justify-center text-white">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+            <button onClick={() => setLightboxUrl(null)} className="absolute top-2 right-2 w-8 h-8 bg-white/20 hover:bg-white/40 rounded-full flex items-center justify-center text-white">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Form Dialog */}
       <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -344,25 +399,29 @@ export default function Inventarios() {
                       </div>
                     </div>
                   )}
-                  {/* Photo */}
-                  <div className="flex items-center gap-3 shrink-0">
-                  <div className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
-                    {form.foto_url
-                      ? <img src={form.foto_url} alt="foto" className="w-full h-full object-cover" />
-                      : <Camera className="w-7 h-7 text-slate-300" />}
-                  </div>
-                  <div className="flex flex-col gap-2">
+                  {/* Photos Gallery */}
+                  <div className="flex flex-col gap-2 shrink-0">
+                    <div className="flex gap-2">
+                      {allFotos(form).map((url, i) => (
+                        <div key={i} className="relative group w-20 h-20">
+                          <img src={url} alt={`foto ${i+1}`} onClick={() => openLightbox(url)}
+                            className="w-20 h-20 rounded-xl object-cover border border-slate-200 cursor-pointer hover:opacity-90 transition-opacity" />
+                          <button type="button" onClick={() => removePhoto(url)}
+                            className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full hidden group-hover:flex items-center justify-center shadow">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {allFotos(form).length < 3 && (
+                        <div onClick={() => photoInputRef.current?.click()}
+                          className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center bg-slate-50 cursor-pointer hover:bg-teal-50 hover:border-teal-300 transition-colors">
+                          {uploadingPhoto ? <Loader2 className="w-5 h-5 animate-spin text-teal-500" /> : <Camera className="w-6 h-6 text-slate-300" />}
+                          <span className="text-xs text-slate-400 mt-1">{allFotos(form).length}/3</span>
+                        </div>
+                      )}
+                    </div>
                     <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
-                    <Button type="button" variant="outline" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="rounded-xl text-xs h-8 gap-2 border-teal-200 text-teal-600 hover:bg-teal-50">
-                      {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                      {uploadingPhoto ? "Subiendo..." : "Cargar Foto"}
-                    </Button>
-                    {form.foto_url && (
-                      <Button type="button" variant="ghost" onClick={() => setForm(p => ({ ...p, foto_url: "" }))} className="rounded-xl text-xs h-8 gap-1 text-slate-400 hover:text-red-500">
-                        <X className="w-3.5 h-3.5" /> Quitar foto
-                      </Button>
-                    )}
-                  </div>
+                    {allFotos(form).length >= 3 && <p className="text-xs text-slate-400 text-center">Máx. 3 fotos</p>}
                   </div>
                 </div>
                 <div className="col-span-2"><Label className="text-xs">Nombre *</Label><Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>

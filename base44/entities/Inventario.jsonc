@@ -19,7 +19,14 @@
     },
     "foto_url": {
       "type": "string",
-      "description": "URL de la foto del producto"
+      "description": "URL de la foto principal del producto"
+    },
+    "fotos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "URLs de fotos adicionales (m\u00e1x 3)"
     },
     "stock_actual": {
       "type": "number",
