@@ -31,10 +31,13 @@ function exportXlsx(rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.csv"; a.click();
 }
 
-function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting }) {
+function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [] }) {
   const canEdit = cotizacion.estado === "Cotizado";
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
+  const [pickerTipo, setPickerTipo] = useState("Servicio");
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [showPicker, setShowPicker] = useState(false);
 
   const calcTotal = () => lineas.reduce((s, l) => {
     const desc = calcDescLinea(l);
@@ -43,7 +46,15 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
   const updateLinea = (idx, field, val) => setLineas(prev => prev.map((l, i) => i !== idx ? l : { ...l, [field]: field === "nombre" || field === "tipo" ? val : parseFloat(val) || 0 }));
   const removeLinea = (idx) => setLineas(prev => prev.filter((_, i) => i !== idx));
-  const addLinea = () => setLineas(prev => [...prev, { nombre: "", tipo: "Servicio", cantidad: 1, precio: 0, descuento_tipo: "", descuento_valor: 0, cargos_linea: 0 }]);
+  const addFromPicker = (item) => {
+    setLineas(prev => [...prev, { nombre: item.nombre, tipo: pickerTipo, cantidad: 1, precio: pickerTipo === "Servicio" ? (item.precio || 0) : (item.precio_venta || 0), descuento_tipo: "", descuento_valor: 0, cargos_linea: 0 }]);
+    setShowPicker(false);
+    setPickerSearch("");
+  };
+
+  const pickerItems = pickerTipo === "Servicio"
+    ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
+    : productos.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
 
   const handleSave = () => {
     const total = calcTotal();
@@ -123,9 +134,40 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         </table>
 
         {canEdit && (
-          <button onClick={addLinea} className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-800 px-3">
-            <Plus className="w-4 h-4" /> Agregar línea
-          </button>
+          <div className="px-3 space-y-2">
+            {!showPicker ? (
+              <button onClick={() => setShowPicker(true)} className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-800">
+                <Plus className="w-4 h-4" /> Agregar línea
+              </button>
+            ) : (
+              <div className="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50">
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
+                    {["Servicio", "Producto"].map(t => (
+                      <button key={t} onClick={() => { setPickerTipo(t); setPickerSearch(""); }}
+                        className={`px-3 py-1.5 font-medium transition-colors ${pickerTipo === t ? "bg-teal-500 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <input value={pickerSearch} onChange={e => setPickerSearch(e.target.value)} placeholder={`Buscar ${pickerTipo.toLowerCase()}...`} className="flex-1 border border-slate-200 rounded-lg px-2 py-1 text-sm" autoFocus />
+                  <button onClick={() => { setShowPicker(false); setPickerSearch(""); }} className="p-1 hover:bg-slate-200 rounded">
+                    <X className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-1">
+                  {pickerItems.length === 0 && <p className="text-xs text-slate-400 py-2 text-center">No hay resultados</p>}
+                  {pickerItems.map(item => (
+                    <button key={item.id} onClick={() => addFromPicker(item)}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-white rounded-lg flex items-center justify-between group">
+                      <span className="font-medium text-slate-700">{item.nombre}</span>
+                      <span className="text-xs text-teal-600">{fmt(pickerTipo === "Servicio" ? item.precio : item.precio_venta)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="flex justify-end border-t pt-3">
@@ -156,6 +198,8 @@ export default function CotizacionesTab() {
     queryKey: ["cotizaciones"],
     queryFn: () => base44.entities.Cotizacion.list("-created_date")
   });
+  const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
   const { data: ordenesCount = [] } = useQuery({
     queryKey: ["ordenes_count_cot"],
     queryFn: () => base44.entities.OrdenVenta.list()
@@ -281,6 +325,8 @@ export default function CotizacionesTab() {
             onClose={() => setSelected(null)}
             saving={saveCot.isPending}
             converting={convertirOV.isPending}
+            servicios={serviciosList}
+            productos={productosList}
             onSave={(data) => saveCot.mutate({ id: selected.id, data })}
             onConvertirOV={(cot) => { if (confirm("¿Convertir cotización en Orden de Venta y Factura inmediatamente?")) convertirOV.mutate(cot); }}
           />
