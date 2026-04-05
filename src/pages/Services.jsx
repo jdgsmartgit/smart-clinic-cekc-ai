@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -384,9 +385,31 @@ export default function Services() {
           <h1 className="text-2xl font-bold text-slate-800">Servicios</h1>
           <p className="text-slate-500 text-sm mt-1">Gestiona los servicios y su configuración de sesiones</p>
         </div>
-        <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-          <Plus className="w-4 h-4 mr-2" /> Nuevo Servicio
-        </Button>
+        <div className="flex items-center gap-2">
+          <ImportExportButtons
+            entityName="servicios"
+            columns={[
+              { key: "nombre", label: "Nombre" },
+              { key: "tipo_servicio", label: "Tipo" },
+              { key: "precio", label: "Precio" },
+              { key: "duracion_minutos", label: "Duración (min)" },
+              { key: "numero_sesiones", label: "N° Sesiones" },
+              { key: "descripcion", label: "Descripción" },
+            ]}
+            data={servicios}
+            onImport={async (rows) => {
+              for (const row of rows) {
+                if (row.nombre && row.tipo_servicio) {
+                  await base44.entities.Servicio.create({ ...row, precio: row.precio ? parseFloat(row.precio) : undefined });
+                }
+              }
+              queryClient.invalidateQueries({ queryKey: ["servicios"] });
+            }}
+          />
+          <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
+            <Plus className="w-4 h-4 mr-2" /> Nuevo Servicio
+          </Button>
+        </div>
       </div>
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>

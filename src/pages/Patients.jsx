@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
 import { motion } from "framer-motion";
 import { UserPlus, Users, Filter } from "lucide-react";
+import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -63,12 +64,37 @@ export default function Patients() {
             {patients.length} pacientes registrados
           </p>
         </div>
-        <Link to={createPageUrl("NewPatient")}>
-          <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white shadow-lg shadow-teal-200 rounded-xl h-11 px-5">
-            <UserPlus className="w-5 h-5 mr-2" />
-            Nuevo Paciente
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <ImportExportButtons
+            entityName="pacientes"
+            columns={[
+              { key: "first_name", label: "Nombres" },
+              { key: "last_name", label: "Apellidos" },
+              { key: "document_type", label: "Tipo Documento" },
+              { key: "document_number", label: "N° Documento" },
+              { key: "birth_date", label: "Fecha Nacimiento" },
+              { key: "sex", label: "Sexo" },
+              { key: "phone", label: "Teléfono" },
+              { key: "email", label: "Email" },
+              { key: "address", label: "Dirección" },
+              { key: "status", label: "Estado" },
+            ]}
+            data={patients}
+            onImport={async (rows) => {
+              for (const row of rows) {
+                if (row.first_name && row.last_name) {
+                  await base44.entities.Patient.create(row);
+                }
+              }
+            }}
+          />
+          <Link to={createPageUrl("NewPatient")}>
+            <Button className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white shadow-lg shadow-teal-200 rounded-xl h-11 px-5">
+              <UserPlus className="w-5 h-5 mr-2" />
+              Nuevo Paciente
+            </Button>
+          </Link>
+        </div>
       </motion.div>
 
       {/* Filters */}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Cpu, Plus, Pencil, Trash2, Search, Loader2, Wrench } from "lucide-react";
+import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,7 +51,33 @@ export default function ActivosFijos() {
     <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800">Activos Fijos</h1><p className="text-slate-500 text-sm mt-1">Equipos e inventario de activos</p></div>
-        <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"><Plus className="w-4 h-4 mr-2" /> Agregar Activo</Button>
+        <div className="flex items-center gap-2">
+          <ImportExportButtons
+            entityName="activos_fijos"
+            columns={[
+              { key: "nombre", label: "Nombre" },
+              { key: "categoria", label: "Categoría" },
+              { key: "marca", label: "Marca" },
+              { key: "modelo", label: "Modelo" },
+              { key: "serial", label: "Serial" },
+              { key: "fecha_adquisicion", label: "Fecha Adquisición" },
+              { key: "valor_adquisicion", label: "Valor Adquisición" },
+              { key: "vida_util_años", label: "Vida Útil (años)" },
+              { key: "estado", label: "Estado" },
+              { key: "ubicacion", label: "Ubicación" },
+            ]}
+            data={activos}
+            onImport={async (rows) => {
+              for (const row of rows) {
+                if (row.nombre) {
+                  await base44.entities.ActivoFijo.create({ ...row, valor_adquisicion: row.valor_adquisicion ? Number(row.valor_adquisicion) : undefined });
+                }
+              }
+              queryClient.invalidateQueries({ queryKey: ["activos"] });
+            }}
+          />
+          <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"><Plus className="w-4 h-4 mr-2" /> Agregar Activo</Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
