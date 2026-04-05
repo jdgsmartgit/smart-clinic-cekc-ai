@@ -24,7 +24,9 @@ export default function ArticulosGrid({ onAdd, onBack }) {
     if (tab === "Servicios") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
     else if (tab === "Sesiones") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
     else if (tab === "Productos") {
-      const fromProductos = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
+      const fromProductos = productos
+        .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
+        .map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
       const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto" }));
       all = [...fromProductos, ...fromInventario];
     }
