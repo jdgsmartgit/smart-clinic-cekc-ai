@@ -62,7 +62,9 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
   const pickerItems = pickerTipo === "Servicio"
     ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
-    : productos.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
+    : productos
+        .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
+        .filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
 
   const handleSave = () => {
     const total = calcTotal();
