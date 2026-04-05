@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, AlertTriangle } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2 } from "lucide-react";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,8 +191,8 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 export default function CotizacionesTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null);
-  const [confirmConvert, setConfirmConvert] = useState(null); // cot a convertir
+  const [selected, setSelected] = useState(null); // detalle abierto
+  const [converting, setConverting] = useState(false);
 
   const { data: cotizaciones = [], isLoading } = useQuery({
     queryKey: ["cotizaciones"],
@@ -246,8 +246,7 @@ export default function CotizacionesTab() {
       // 2. Crear Factura
       const factura = await base44.entities.Factura.create({
         numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
-        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total,
-        estado_factura: "Facturada", estado_pago: "Pagada Total",
+        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total, estado: "Pagada",
         notas: cot.notas || ""
       });
       // 3. Actualizar cotización
@@ -256,13 +255,12 @@ export default function CotizacionesTab() {
     },
     onSuccess: () => {
       setSelected(null);
-      setConfirmConvert(null);
       qc.invalidateQueries(["cotizaciones"]);
       qc.invalidateQueries(["ordenes_count_cot"]);
       qc.invalidateQueries(["facturas_count_cot"]);
       toast.success("Orden de Venta y Factura creadas exitosamente");
     },
-    onError: (err) => { toast.error("Error: " + err.message); setConfirmConvert(null); }
+    onError: (err) => toast.error("Error: " + err.message)
   });
 
   const filtered = cotizaciones.filter(c =>
@@ -330,45 +328,9 @@ export default function CotizacionesTab() {
             servicios={serviciosList}
             productos={productosList}
             onSave={(data) => saveCot.mutate({ id: selected.id, data })}
-            onConvertirOV={(cot) => setConfirmConvert(cot)}
+            onConvertirOV={(cot) => { if (confirm("¿Convertir cotización en Orden de Venta y Factura inmediatamente?")) convertirOV.mutate(cot); }}
           />
         )}
-      </Dialog>
-
-      {/* Modal de confirmación conversión */}
-      <Dialog open={!!confirmConvert} onOpenChange={o => !o && !convertirOV.isPending && setConfirmConvert(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-800">
-              <AlertTriangle className="w-5 h-5 text-amber-500" />
-              Confirmar conversión
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-3">
-            <p className="text-slate-700 text-sm">
-              ¿Convertir la cotización <strong>{confirmConvert?.numero_cotizacion}</strong> en Orden de Venta y Factura inmediatamente?
-            </p>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-700 space-y-1">
-              <p>• Se creará una <strong>Orden de Venta</strong> en estado Completada.</p>
-              <p>• Se creará una <strong>Factura</strong> en estado Facturada.</p>
-              <p>• La cotización quedará marcada como <strong>Facturado</strong>.</p>
-              <p>• Esta acción no se puede deshacer.</p>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" className="rounded-xl" onClick={() => setConfirmConvert(null)} disabled={convertirOV.isPending}>
-              Cancelar
-            </Button>
-            <Button
-              className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"
-              onClick={() => convertirOV.mutate(confirmConvert)}
-              disabled={convertirOV.isPending}
-            >
-              {convertirOV.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-              {convertirOV.isPending ? "Procesando..." : "Sí, convertir"}
-            </Button>
-          </div>
-        </DialogContent>
       </Dialog>
     </div>
   );
