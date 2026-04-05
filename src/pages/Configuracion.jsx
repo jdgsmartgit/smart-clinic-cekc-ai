@@ -438,7 +438,7 @@ function CategoriasGastoSection() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ nombre: "", descripcion: "" });
 
-  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto_cfg"], queryFn: () => base44.entities.CategoriaGasto.list() });
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto_cfg"], queryFn: () => base44.entities.CategoriaGasto.list("nombre") });
   const createC = useMutation({ mutationFn: d => base44.entities.CategoriaGasto.create(d), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); setEditing(null); toast.success("Categoría creada"); } });
   const updateC = useMutation({ mutationFn: ({id,d}) => base44.entities.CategoriaGasto.update(id,d), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); setEditing(null); toast.success("Categoría actualizada"); } });
   const deleteC = useMutation({ mutationFn: id => base44.entities.CategoriaGasto.delete(id), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); toast.success("Categoría eliminada"); } });
