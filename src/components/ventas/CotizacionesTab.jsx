@@ -38,7 +38,7 @@ function exportXlsx(rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.csv"; a.click();
 }
 
-function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], productosVenta = [] }) {
+function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [] }) {
   const canEdit = cotizacion.estado === "Cotizado";
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
@@ -60,15 +60,9 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     setPickerSearch("");
   };
 
-  const allProductospicker = [
-    ...productosVenta
-      .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
-      .map(p => ({ id: p.id, nombre: p.nombre, precio_venta: p.precio })),
-    ...productos
-  ];
   const pickerItems = pickerTipo === "Servicio"
     ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
-    : allProductospicker.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
+    : productos.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
 
   const handleSave = () => {
     const total = calcTotal();
@@ -230,7 +224,6 @@ export default function CotizacionesTab() {
   });
   const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
   const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
-  const { data: productosVenta = [] } = useQuery({ queryKey: ["productos_venta_cot"], queryFn: () => base44.entities.Producto.list() });
   const { data: ordenesCount = [] } = useQuery({
     queryKey: ["ordenes_count_cot"],
     queryFn: () => base44.entities.OrdenVenta.list()
@@ -359,7 +352,6 @@ export default function CotizacionesTab() {
             converting={convertirOV.isPending}
             servicios={serviciosList}
             productos={productosList}
-            productosVenta={productosVenta}
             onSave={(data) => saveCot.mutate({ id: selected.id, data })}
             onConvertirOV={(cot) => convertirOV.mutate(cot)}
           />

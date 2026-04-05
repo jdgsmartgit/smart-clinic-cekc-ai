@@ -15,8 +15,7 @@
       "type": "number"
     },
     "categoria": {
-      "type": "string",
-      "description": "Categor\u00eda del producto, ej: Producto Venta, Insumo, etc."
+      "type": "string"
     },
     "stock": {
       "type": "number"
@@ -27,11 +26,6 @@
     "activo": {
       "type": "boolean",
       "default": true
-    },
-    "venta_publica": {
-      "type": "boolean",
-      "default": false,
-      "description": "Si est\u00e1 habilitado para venta al p\u00fablico"
     }
   },
   "required": [
