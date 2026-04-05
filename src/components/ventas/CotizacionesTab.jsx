@@ -18,6 +18,13 @@ const ESTADO_COLORS = {
   Facturado: "bg-green-100 text-green-700",
 };
 
+const ESTADO_LABELS = {
+  Borrador: "Borrador",
+  Cotizado: "Cotizado",
+  Convertido_OV: "Convertido en OV",
+  Facturado: "Facturado",
+};
+
 function calcDescLinea(item) {
   if (item.descuento_tipo === "Porcentaje") return (item.precio * item.cantidad) * (item.descuento_valor || 0) / 100;
   if (item.descuento_tipo === "Monto fijo") return item.descuento_valor || 0;
@@ -38,6 +45,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   const [pickerTipo, setPickerTipo] = useState("Servicio");
   const [pickerSearch, setPickerSearch] = useState("");
   const [showPicker, setShowPicker] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const calcTotal = () => lineas.reduce((s, l) => {
     const desc = calcDescLinea(l);
@@ -61,9 +69,11 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     onSave({ ...campos, lineas, total });
   };
 
-  const handleConvertir = () => {
+  const handleConvertir = () => setShowConfirm(true);
+  const confirmarConvertir = () => {
     const total = calcTotal();
     onConvertirOV({ ...cotizacion, ...campos, lineas, total });
+    setShowConfirm(false);
   };
 
   return (
@@ -82,7 +92,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={ESTADO_COLORS[cotizacion.estado]}>{cotizacion.estado}</Badge>
+            <Badge className={ESTADO_COLORS[cotizacion.estado]}>{ESTADO_LABELS[cotizacion.estado] || cotizacion.estado}</Badge>
             {canEdit && (
               <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl gap-1 text-teal-700 border-teal-300">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
@@ -96,6 +106,20 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
           </div>
         </div>
       </DialogHeader>
+
+
+      {showConfirm && (
+        <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3">
+          <p className="text-sm font-medium text-teal-800">¿Convertir cotización en Orden de Venta y crear Factura inmediatamente?</p>
+          <p className="text-xs text-teal-600">Se creará una Orden de Venta en estado <strong>Completada</strong> y una Factura en estado <strong>Facturado</strong>. La cotización quedará como <strong>Convertido en OV</strong>.</p>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" size="sm" onClick={() => setShowConfirm(false)} className="rounded-lg">Cancelar</Button>
+            <Button size="sm" onClick={confirmarConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
+              {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Sí, convertir
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 space-y-4">
         <table className="w-full text-sm">
@@ -246,11 +270,12 @@ export default function CotizacionesTab() {
       // 2. Crear Factura
       const factura = await base44.entities.Factura.create({
         numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
-        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total, estado: "Pagada",
+        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total,
+        estado_factura: "Facturada", estado_pago: "Pagada Total",
         notas: cot.notas || ""
       });
       // 3. Actualizar cotización
-      await base44.entities.Cotizacion.update(cot.id, { estado: "Facturado", orden_venta_id: ov.id, factura_id: factura.id });
+      await base44.entities.Cotizacion.update(cot.id, { estado: "Convertido_OV", orden_venta_id: ov.id, factura_id: factura.id });
       return { ov, factura };
     },
     onSuccess: () => {
@@ -328,7 +353,7 @@ export default function CotizacionesTab() {
             servicios={serviciosList}
             productos={productosList}
             onSave={(data) => saveCot.mutate({ id: selected.id, data })}
-            onConvertirOV={(cot) => { if (confirm("¿Convertir cotización en Orden de Venta y Factura inmediatamente?")) convertirOV.mutate(cot); }}
+            onConvertirOV={(cot) => convertirOV.mutate(cot)}
           />
         )}
       </Dialog>
