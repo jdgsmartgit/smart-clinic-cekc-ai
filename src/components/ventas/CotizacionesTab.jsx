@@ -60,12 +60,9 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     setPickerSearch("");
   };
 
-  const allProductospicker = [
-    ...productosVenta
-      .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
-      .map(p => ({ id: p.id, nombre: p.nombre, precio_venta: p.precio })),
-    ...productos
-  ];
+  const allProductospicker = productosVenta
+    .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
+    .map(p => ({ id: p.id, nombre: p.nombre, precio_venta: p.precio }));
   const pickerItems = pickerTipo === "Servicio"
     ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
     : allProductospicker.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
