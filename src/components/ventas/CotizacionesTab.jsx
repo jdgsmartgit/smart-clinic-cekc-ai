@@ -225,7 +225,7 @@ export default function CotizacionesTab() {
     queryFn: () => base44.entities.Cotizacion.list("-created_date")
   });
   const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
-  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
+  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.filter({ categoria: "Producto Venta", venta_publica: true }) });
   const { data: ordenesCount = [] } = useQuery({
     queryKey: ["ordenes_count_cot"],
     queryFn: () => base44.entities.OrdenVenta.list()
