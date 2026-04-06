@@ -51,6 +51,7 @@ const navItems = [
 
 export default function Layout({ children, currentPageName }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
 
@@ -128,21 +129,23 @@ export default function Layout({ children, currentPageName }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full w-72 bg-white/90 backdrop-blur-xl border-r border-slate-100 z-50 transform transition-transform duration-300 ease-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 h-full bg-white/90 backdrop-blur-xl border-r border-slate-100 z-50 transform transition-all duration-300 ease-out lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        } ${collapsed ? "w-20" : "w-72"}`}
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="h-20 px-6 flex items-center justify-between border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-200 to-teal-200 flex items-center justify-center shadow-lg shadow-rose-100">
+          <div className={`h-20 flex items-center border-b border-slate-100 ${collapsed ? "px-0 justify-center" : "px-6 justify-between"}`}>
+            <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-200 to-teal-200 flex items-center justify-center shadow-lg shadow-rose-100 shrink-0">
                 <Heart className="w-5 h-5 text-white" />
               </div>
-              <div>
-                <h1 className="font-bold text-slate-800 leading-tight">KC Estética</h1>
-                <p className="text-xs text-slate-500">Historia Clínica</p>
-              </div>
+              {!collapsed && (
+                <div>
+                  <h1 className="font-bold text-slate-800 leading-tight">KC Estética</h1>
+                  <p className="text-xs text-slate-500">Historia Clínica</p>
+                </div>
+              )}
             </div>
             <button
               onClick={() => setSidebarOpen(false)}
@@ -152,8 +155,19 @@ export default function Layout({ children, currentPageName }) {
             </button>
           </div>
 
+          {/* Collapse toggle — desktop only */}
+          <div className="hidden lg:flex justify-end px-3 pt-3">
+            <button
+              onClick={() => setCollapsed(c => !c)}
+              className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700"
+              title={collapsed ? "Expandir menú" : "Colapsar menú"}
+            >
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronRight className="w-4 h-4 rotate-180" />}
+            </button>
+          </div>
+
           {/* Navigation */}
-          <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
+          <nav className={`flex-1 py-4 space-y-1 overflow-y-auto ${collapsed ? "px-2" : "px-4"}`}>
             {navItems.map((item) => {
               const isActive = currentPageName === item.page;
               return (
@@ -161,22 +175,29 @@ export default function Layout({ children, currentPageName }) {
                   key={item.page}
                   to={createPageUrl(item.page)}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
+                  title={collapsed ? item.name : undefined}
+                  className={`flex items-center gap-3 rounded-xl transition-all duration-200 group ${
+                    collapsed ? "justify-center px-2 py-3" : "px-4 py-3"
+                  } ${
                     isActive
                       ? "bg-gradient-to-r from-rose-50 to-teal-50 text-slate-800 shadow-sm"
                       : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   <item.icon
-                    className={`w-5 h-5 transition-colors ${
+                    className={`w-5 h-5 shrink-0 transition-colors ${
                       isActive ? "text-teal-600" : "text-slate-400 group-hover:text-slate-600"
                     }`}
                   />
-                  <span className={`font-medium text-sm ${isActive ? "text-slate-800" : ""}`}>
-                    {item.name}
-                  </span>
-                  {isActive && (
-                    <ChevronRight className="w-4 h-4 ml-auto text-teal-500" />
+                  {!collapsed && (
+                    <>
+                      <span className={`font-medium text-sm ${isActive ? "text-slate-800" : ""}`}>
+                        {item.name}
+                      </span>
+                      {isActive && (
+                        <ChevronRight className="w-4 h-4 ml-auto text-teal-500" />
+                      )}
+                    </>
                   )}
                 </Link>
               );
@@ -185,35 +206,41 @@ export default function Layout({ children, currentPageName }) {
 
           {/* User Section */}
           {user && (
-            <div className="p-4 border-t border-slate-100">
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
-                <Avatar className="h-10 w-10">
-                  <AvatarFallback className="bg-gradient-to-br from-rose-100 to-teal-100 text-slate-700 font-medium">
-                    {user.full_name?.charAt(0) || user.email?.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-800 truncate">
-                    {user.full_name || "Usuario"}
-                  </p>
-                  <p className="text-xs text-slate-500 truncate">{user.email}</p>
+            <div className={`border-t border-slate-100 ${collapsed ? "p-2" : "p-4"}`}>
+              {collapsed ? (
+                <div className="flex flex-col items-center gap-2">
+                  <Avatar className="h-9 w-9">
+                    <AvatarFallback className="bg-gradient-to-br from-rose-100 to-teal-100 text-slate-700 font-medium text-sm">
+                      {user.full_name?.charAt(0) || user.email?.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <Button variant="ghost" size="icon" onClick={handleLogout} className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50">
+                    <LogOut className="w-4 h-4" />
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleLogout}
-                  className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50"
-                >
-                  <LogOut className="w-4 h-4" />
-                </Button>
-              </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback className="bg-gradient-to-br from-rose-100 to-teal-100 text-slate-700 font-medium">
+                      {user.full_name?.charAt(0) || user.email?.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-800 truncate">{user.full_name || "Usuario"}</p>
+                    <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={handleLogout} className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50">
+                    <LogOut className="w-4 h-4" />
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="lg:ml-72 min-h-screen pt-16 lg:pt-0">
+      <main className={`min-h-screen pt-16 lg:pt-0 transition-all duration-300 ${collapsed ? "lg:ml-20" : "lg:ml-72"}`}>
         <div className={currentPageName === "PatientProfile" ? "" : "p-4 md:p-6 lg:p-8"}>
           {children}
         </div>
