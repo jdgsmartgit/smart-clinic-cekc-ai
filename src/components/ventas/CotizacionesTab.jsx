@@ -62,9 +62,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
   const pickerItems = pickerTipo === "Servicio"
     ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
-    : productos
-        .filter(p => p.categoria === "Producto Venta" && p.venta_publica === true)
-        .filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
+    : productos.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
 
   const handleSave = () => {
     const total = calcTotal();
@@ -225,7 +223,7 @@ export default function CotizacionesTab() {
     queryFn: () => base44.entities.Cotizacion.list("-created_date")
   });
   const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
-  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.filter({ categoria: "Producto Venta", venta_publica: true }) });
+  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
   const { data: ordenesCount = [] } = useQuery({
     queryKey: ["ordenes_count_cot"],
     queryFn: () => base44.entities.OrdenVenta.list()
