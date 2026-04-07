@@ -136,12 +136,27 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     return parseFloat(fat.toFixed(1));
   };
 
-  const calculateBodyComposition = (bodyFat, sex) => {
-    if (bodyFat === null || bodyFat === undefined) return { water: null, muscle: null };
+  const calcAgeFromBirthDate = (birthDate) => {
+    if (!birthDate) return null;
+    const today = new Date();
+    const dob = new Date(birthDate);
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+    return age;
+  };
+
+  const calculateWatsonWater = (weight, height, sex, age) => {
+    if (!weight || !height) return null;
     const isFemale = sex === "Femenino";
-    const water = parseFloat((100 - bodyFat * (isFemale ? 0.73 : 0.75)).toFixed(1));
-    const muscle = parseFloat((100 - bodyFat - water).toFixed(1));
-    return { water, muscle };
+    let tbw;
+    if (isFemale) {
+      tbw = -2.097 + 0.1069 * height + 0.2466 * weight;
+    } else {
+      if (age === null) return null;
+      tbw = 2.447 - 0.09156 * age + 0.1074 * height + 0.3362 * weight;
+    }
+    return parseFloat(((tbw / weight) * 100).toFixed(1));
   };
 
   const getNavyComposition = (fd, patientSex) => {
@@ -150,7 +165,9 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
       parseFloat(fd.neck), parseFloat(fd.height), patientSex
     );
     if (fat === null) return null;
-    const { water, muscle } = calculateBodyComposition(fat, patientSex);
+    const age = calcAgeFromBirthDate(patient?.birth_date);
+    const water = calculateWatsonWater(parseFloat(fd.weight), parseFloat(fd.height), patientSex, age);
+    const muscle = water !== null ? parseFloat((100 - fat - water).toFixed(1)) : null;
     return { fat, water, muscle };
   };
 

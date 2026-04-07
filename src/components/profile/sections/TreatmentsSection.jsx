@@ -62,12 +62,27 @@ function calcNavyBodyFat(abdomenMid, hip, neck, height, sex) {
   return parseFloat(fat.toFixed(1));
 }
 
-function calcBodyComposition(bodyFat, sex) {
-  if (bodyFat == null) return { water: null, muscle: null };
+function calcAgeFromBirthDate(birthDate) {
+  if (!birthDate) return null;
+  const today = new Date();
+  const dob = new Date(birthDate);
+  let age = today.getFullYear() - dob.getFullYear();
+  const m = today.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+  return age;
+}
+
+function calcWatsonWater(weight, height, sex, age) {
+  if (!weight || !height) return null;
   const isFemale = sex === "Femenino";
-  const water = parseFloat((100 - bodyFat * (isFemale ? 0.73 : 0.75)).toFixed(1));
-  const muscle = parseFloat((100 - bodyFat - water).toFixed(1));
-  return { water, muscle };
+  let tbw;
+  if (isFemale) {
+    tbw = -2.097 + 0.1069 * height + 0.2466 * weight;
+  } else {
+    if (age === null) return null;
+    tbw = 2.447 - 0.09156 * age + 0.1074 * height + 0.3362 * weight;
+  }
+  return parseFloat(((tbw / weight) * 100).toFixed(1));
 }
 
 function getIMCCategory(imc) {
@@ -249,7 +264,9 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
         if (fat != null) {
           cleanMeasure.body_fat_percentage = fat;
           cleanMeasure.clasificacion_grasa = getFatCategory(fat, sex);
-          const { water, muscle } = calcBodyComposition(fat, sex);
+          const patientAge = calcAgeFromBirthDate(patient?.birth_date);
+          const water = calcWatsonWater(cleanMeasure.weight, cleanMeasure.height, sex, patientAge);
+          const muscle = water !== null ? parseFloat((100 - fat - water).toFixed(1)) : null;
           if (water != null) {cleanMeasure.water_percentage = water;cleanMeasure.clasificacion_agua = getWaterCategory(water, sex);}
           if (muscle != null) {cleanMeasure.muscle_mass_percentage = muscle;cleanMeasure.clasificacion_musculo = getMuscleCategory(muscle, sex);}
         }
