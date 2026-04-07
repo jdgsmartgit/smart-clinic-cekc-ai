@@ -45,18 +45,17 @@ const photoTypeColors = {
 // ─── Body Composition Calculations ──────────────────────────────────────────
 function calcNavyBodyFat(abdomenMid, hip, neck, height, sex) {
   if (!abdomenMid || !neck || !height) return null;
-  const height_in = height / 2.54;
   const isFemale = sex === "Femenino";
   let fat;
   if (isFemale) {
     if (!hip) return null;
     const value = abdomenMid + hip - neck;
     if (value <= 0) return null;
-    fat = 163.205 * Math.log10(value) - 97.684 * Math.log10(height_in) - 78.387;
+    fat = 495 / (1.29579 - 0.35004 * Math.log10(value) + 0.22100 * Math.log10(height)) - 450;
   } else {
     const value = abdomenMid - neck;
     if (value <= 0) return null;
-    fat = 86.010 * Math.log10(value) - 70.041 * Math.log10(height_in) + 36.76;
+    fat = 495 / (1.0324 - 0.19077 * Math.log10(value) + 0.15456 * Math.log10(height)) - 450;
   }
   if (fat < 5) fat = 5;
   if (fat > 55) fat = 55;
