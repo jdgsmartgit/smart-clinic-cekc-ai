@@ -123,11 +123,16 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
     let fat;
     if (isFemale) {
       if (!hip) return null;
-      fat = 163.205 * Math.log10(abdomenMid + hip - neck) - 97.684 * Math.log10(height) - 78.387;
+      const value = abdomenMid + hip - neck;
+      if (value <= 0) return null;
+      fat = 495 / (1.29579 - 0.35004 * Math.log10(value) + 0.22100 * Math.log10(height)) - 450;
     } else {
-      fat = 86.010 * Math.log10(abdomenMid - neck) - 70.041 * Math.log10(height) + 36.76;
+      const value = abdomenMid - neck;
+      if (value <= 0) return null;
+      fat = 495 / (1.0324 - 0.19077 * Math.log10(value) + 0.15456 * Math.log10(height)) - 450;
     }
-    if (fat <= 0 || fat >= 100) return null;
+    if (fat < 5) fat = 5;
+    if (fat > 55) fat = 55;
     return parseFloat(fat.toFixed(1));
   };
 
