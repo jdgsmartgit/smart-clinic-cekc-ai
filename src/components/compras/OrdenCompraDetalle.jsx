@@ -103,6 +103,24 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     onBack();
   };
 
+  const handleSaveAndConfirm = async () => {
+    if (!form.fecha) return toast.error("Fecha requerida");
+    if (lineas.length === 0) return toast.error("Agrega al menos un producto");
+    setSaving(true);
+    const prov = proveedores.find(p => p.id === form.proveedor_id);
+    const creado_por = user?.full_name || user?.email || "";
+    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "POR_RECIBIR", estado_devolucion: "NINGUNA", creado_por };
+    const nuevaOC = await base44.entities.OrdenCompra.create(ocData);
+    for (const l of lineas) {
+      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal });
+    }
+    await b44.functions.invoke("recalcularOrdenado", {});
+    qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
+    toast.success("OC confirmada");
+    setSaving(false);
+    onBack();
+  };
+
   const handleConfirmar = async () => {
     const mod = user?.full_name || user?.email || "";
     await base44.entities.OrdenCompra.update(oc.id, { estado: "POR_RECIBIR", subtotal, modificado_por: mod });
@@ -176,7 +194,10 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isNew && <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl border-slate-300 text-slate-700 gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar Borrador</Button>}
+          {isNew && <>
+            <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl border-slate-300 text-slate-700 gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar Borrador</Button>
+            <Button onClick={handleSaveAndConfirm} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar OC</Button>
+          </>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar OC</Button>}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir Productos</Button>}
           {receiving && <>
