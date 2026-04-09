@@ -472,7 +472,7 @@ export default function Inventarios() {
                     type="button"
                     variant="outline"
                     onClick={() => window.open(`/TransaccionesProducto?id=${editId}&nombre=${encodeURIComponent(form.nombre)}`, "_blank")}
-                    className="rounded-xl gap-1.5 text-xs h-7 border-slate-200 text-slate-600 hover:bg-slate-50"
+                    className="hidden sm:flex rounded-xl gap-1.5 text-xs h-7 border-slate-200 text-slate-600 hover:bg-slate-50"
                   >
                     Transacciones <ExternalLink className="w-3 h-3" />
                   </Button>
