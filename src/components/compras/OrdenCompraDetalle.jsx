@@ -176,7 +176,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isNew && <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-teal-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Crear OC</Button>}
+          {isNew && <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl border-slate-300 text-slate-700 gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar Borrador</Button>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar OC</Button>}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir Productos</Button>}
           {receiving && <>
