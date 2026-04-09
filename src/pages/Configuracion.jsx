@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +19,9 @@ const TABS = [
 { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
 { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
 { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
-{ id: "categorias_producto", label: "Categoría de Productos", icon: Package }];
+{ id: "categorias_producto", label: "Categoría de Productos", icon: Package },
+{ id: "formularios", label: "Formularios", icon: FileText },
+{ id: "integraciones", label: "Integraciones", icon: Plug }];
 
 
 export default function Configuracion() {
@@ -168,6 +170,8 @@ export default function Configuracion() {
           {activeTab === "acciones_devolucion" && <AccionesDevolucionSection />}
           {activeTab === "categorias_gasto" && <CategoriasGastoSection />}
           {activeTab === "categorias_producto" && <CategoriasProductoSection />}
+          {activeTab === "formularios" && <FormulariosSection />}
+          {activeTab === "integraciones" && <IntegracionesSection />}
 
           {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
@@ -545,4 +549,30 @@ function CategoriasGastoSection() {
       }
     </div>);
 
+}
+
+function FormulariosSection() {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold text-slate-800">Formularios</h2>
+      <p className="text-slate-500 text-sm">Gestiona los formularios personalizados de tu aplicación.</p>
+      <div className="text-center py-12 text-slate-400">
+        <FileText className="w-12 h-12 mx-auto mb-3 text-slate-200" />
+        <p>Contenido de formularios</p>
+      </div>
+    </div>
+  );
+}
+
+function IntegracionesSection() {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold text-slate-800">Integraciones</h2>
+      <p className="text-slate-500 text-sm">Conecta servicios externos a tu plataforma.</p>
+      <div className="text-center py-12 text-slate-400">
+        <Plug className="w-12 h-12 mx-auto mb-3 text-slate-200" />
+        <p>Contenido de integraciones</p>
+      </div>
+    </div>
+  );
 }

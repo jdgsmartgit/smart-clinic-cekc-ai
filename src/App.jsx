@@ -12,8 +12,6 @@ import Inventarios from './pages/Inventarios';
 import ActivosFijos from './pages/ActivosFijos';
 import Personal from './pages/Personal';
 import Reportes from './pages/Reportes';
-import Formularios from './pages/Formularios';
-import Integraciones from './pages/Integraciones';
 import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
@@ -64,8 +62,6 @@ const AuthenticatedApp = () => {
       <Route path="/ActivosFijos" element={<LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper>} />
       <Route path="/Personal" element={<LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper>} />
       <Route path="/Reportes" element={<LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper>} />
-      <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
-      <Route path="/Integraciones" element={<LayoutWrapper currentPageName="Integraciones"><Integraciones /></LayoutWrapper>} />
       <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
       <Route path="/Ventas" element={<LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper>} />
       <Route path="/Gastos" element={<LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper>} />

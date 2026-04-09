@@ -40,11 +40,9 @@ const navItems = [
   { name: "Servicios", icon: Layers, page: "Services" },
   { name: "Inventarios", icon: Package, page: "Inventarios" },
   { name: "Personal", icon: UserCog, page: "Personal" },
-  { name: "Reportes", icon: BarChart2, page: "Reportes" },
   { name: "Compras", icon: ShoppingBag, page: "Compras" },
   { name: "Gastos", icon: Receipt, page: "Gastos" },
-  { name: "Formularios", icon: FileText, page: "Formularios" },
-  { name: "Integraciones", icon: Plug, page: "Integraciones" },
+  { name: "Reportes", icon: BarChart2, page: "Reportes" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },
 ];
 
