@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2, ClipboardList, DollarSign, Home } from "lucide-react";
+import { ShoppingCart, FileText, Archive, CreditCard, Lock, Clock, BarChart2, ClipboardList, RefreshCcw, Home } from "lucide-react";
 import { Link } from "react-router-dom";
 import VentaPOS from "@/components/ventas/VentaPOS";
 import CotizacionesTab from "@/components/ventas/CotizacionesTab";
 import OrdenesVentaTab from "@/components/ventas/OrdenesVentaTab";
 import FacturasTab from "@/components/ventas/FacturasTab";
-import FacturasPorPagarTab from "@/components/ventas/FacturasPorPagarTab";
+import DevolucionesVentaTab from "@/components/ventas/DevolucionesTab";
 import TransaccionesTab from "@/components/ventas/TransaccionesTab";
 import CierreCajaTab from "@/components/ventas/CierreCajaTab";
 import HistoricoCajaTab from "@/components/ventas/HistoricoCajaTab";
@@ -16,7 +16,7 @@ const TABS = [
   { key: "cotizaciones", label: "Cotizaciones", icon: ClipboardList },
   { key: "ordenes", label: "Órdenes de Venta", icon: FileText },
   { key: "facturas", label: "Facturas", icon: FileText },
-  { key: "por_pagar", label: "Por Pagar", icon: DollarSign },
+  { key: "devoluciones", label: "Devoluciones", icon: RefreshCcw },
   { key: "archivadas", label: "Archivadas", icon: Archive },
   { key: "transacciones", label: "Transacciones", icon: CreditCard },
   { key: "cierre", label: "Cierre", icon: Lock },
@@ -55,7 +55,7 @@ export default function Ventas() {
         {tab === "cotizaciones" && <CotizacionesTab />}
         {tab === "ordenes" && <OrdenesVentaTab />}
         {tab === "facturas" && <FacturasTab archivadas={false} />}
-        {tab === "por_pagar" && <FacturasPorPagarTab />}
+        {tab === "devoluciones" && <DevolucionesVentaTab />}
         {tab === "archivadas" && <FacturasTab archivadas={true} />}
         {tab === "transacciones" && <TransaccionesTab />}
         {tab === "cierre" && <CierreCajaTab />}

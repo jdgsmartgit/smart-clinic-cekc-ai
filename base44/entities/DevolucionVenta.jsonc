@@ -1,0 +1,75 @@
+{
+  "name": "DevolucionVenta",
+  "type": "object",
+  "properties": {
+    "numero": {
+      "type": "string",
+      "description": "N\u00famero consecutivo de devoluci\u00f3n"
+    },
+    "factura_id": {
+      "type": "string",
+      "description": "ID de la factura origen"
+    },
+    "factura_numero": {
+      "type": "string",
+      "description": "N\u00famero de la factura"
+    },
+    "orden_id": {
+      "type": "string",
+      "description": "ID de la orden de venta origen"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Borrador",
+        "Confirmado",
+        "Devuelto",
+        "Cancelada"
+      ],
+      "default": "Borrador"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Producto",
+        "Servicio",
+        "Mixto"
+      ],
+      "description": "Tipo de art\u00edculos a devolver"
+    },
+    "monto_reembolso": {
+      "type": "number",
+      "default": 0,
+      "description": "Monto total a reembolsar"
+    },
+    "metodo_reembolso_id": {
+      "type": "string"
+    },
+    "metodo_reembolso_nombre": {
+      "type": "string"
+    },
+    "gasto_id": {
+      "type": "string",
+      "description": "ID del gasto generado autom\u00e1ticamente"
+    },
+    "motivo": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numero",
+    "factura_id",
+    "fecha",
+    "estado"
+  ]
+}

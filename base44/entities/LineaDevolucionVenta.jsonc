@@ -1,0 +1,49 @@
+{
+  "name": "LineaDevolucionVenta",
+  "type": "object",
+  "properties": {
+    "devolucion_venta_id": {
+      "type": "string"
+    },
+    "linea_orden_id": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Producto",
+        "Servicio",
+        "Membres\u00eda",
+        "Tarjeta Regalo",
+        "Sesi\u00f3n Individual"
+      ]
+    },
+    "codigo": {
+      "type": "string"
+    },
+    "precio_unitario": {
+      "type": "number",
+      "default": 0
+    },
+    "cantidad": {
+      "type": "number",
+      "default": 1
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "inventario_id": {
+      "type": "string",
+      "description": "ID del item en inventario (si es producto)"
+    }
+  },
+  "required": [
+    "devolucion_venta_id",
+    "nombre",
+    "cantidad"
+  ]
+}
