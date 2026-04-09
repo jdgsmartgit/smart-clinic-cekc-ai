@@ -65,6 +65,14 @@
     },
     "modificado_por": {
       "type": "string"
+    },
+    "autorizado_por": {
+      "type": "string",
+      "description": "Persona que autoriza el ajuste"
+    },
+    "fecha_ajuste": {
+      "type": "string",
+      "description": "Fecha del ajuste de inventario"
     }
   },
   "required": [

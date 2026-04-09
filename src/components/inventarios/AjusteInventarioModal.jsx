@@ -27,6 +27,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
   const [cantidad, setCantidad] = useState("");
   const [motivo, setMotivo] = useState("");
   const [notas, setNotas] = useState("");
+  const [autorizadoPor, setAutorizadoPor] = useState("");
 
   const producto = items.find(i => i.id === productoId);
 
@@ -41,12 +42,25 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
       else if (tipo === "salida") nuevoStock = Math.max(0, (prodFresh.stock_actual || 0) - cant);
       else nuevoStock = cant;
 
+      // Generate consecutive: AJP for positive/entry, AJN for negative/exit
+      const isPositive = tipo === "entrada" || (tipo === "ajuste" && nuevoStock >= (prodFresh.stock_actual || 0));
+      const prefix = isPositive ? "AJP" : "AJN";
+      const timestamp = Date.now().toString().slice(-6);
+      const consecutivo = `${prefix}-${timestamp}`;
+
+      // Get current user
+      let creadoPor = "";
+      try { const me = await base44.auth.me(); creadoPor = me?.email || me?.full_name || ""; } catch {}
+
+      const fechaAjuste = new Date().toISOString();
+
       await base44.entities.Inventario.update(productoId, { stock_actual: nuevoStock });
       await base44.entities.TransaccionInventario.create({
-        fecha: new Date().toISOString(),
+        fecha: fechaAjuste,
+        fecha_ajuste: fechaAjuste,
         tipo_movimiento: "Ajuste de Inventario",
         tipo: tipo === "salida" ? "Salida" : "Ingreso",
-        documento: `Ajuste (${motivo})`,
+        documento: consecutivo,
         documento_id: "",
         inventario_id: productoId,
         producto_codigo: prodFresh.codigo || "",
@@ -55,7 +69,8 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
         nuevo_stock: nuevoStock,
         precio_unitario: prodFresh.precio_compra || 0,
         precio_total: cant * (prodFresh.precio_compra || 0),
-        creado_por: "",
+        creado_por: creadoPor,
+        autorizado_por: autorizadoPor,
       });
     },
     onSuccess: () => {
@@ -68,7 +83,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
   });
 
   const handleClose = () => {
-    setProductoId(""); setTipo("entrada"); setCantidad(""); setMotivo(""); setNotas("");
+    setProductoId(""); setTipo("entrada"); setCantidad(""); setMotivo(""); setNotas(""); setAutorizadoPor("");
     onClose();
   };
 
@@ -161,6 +176,17 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
             </Select>
           </div>
 
+          {/* Autorizado por */}
+          <div>
+            <Label className="text-xs">Autorizado por *</Label>
+            <Input
+              value={autorizadoPor}
+              onChange={e => setAutorizadoPor(e.target.value)}
+              className="mt-1 rounded-xl"
+              placeholder="Nombre de quien autoriza el ajuste"
+            />
+          </div>
+
           {/* Notas */}
           <div>
             <Label className="text-xs">Notas (opcional)</Label>
@@ -171,7 +197,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
             <Button
               onClick={() => mutation.mutate()}
-              disabled={mutation.isPending || !productoId || !cantidad || !motivo}
+              disabled={mutation.isPending || !productoId || !cantidad || !motivo || !autorizadoPor}
               className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl"
             >
               {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Aplicar ajuste"}
