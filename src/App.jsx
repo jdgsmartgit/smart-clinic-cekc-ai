@@ -66,9 +66,9 @@ const AuthenticatedApp = () => {
       <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
       <Route path="/Integraciones" element={<LayoutWrapper currentPageName="Integraciones"><Integraciones /></LayoutWrapper>} />
       <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
-      <Route path="/Ventas" element={<Ventas />} />
-      <Route path="/Gastos" element={<Gastos />} />
-      <Route path="/Compras" element={<Compras />} />
+      <Route path="/Ventas" element={<LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper>} />
+      <Route path="/Gastos" element={<LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper>} />
+      <Route path="/Compras" element={<LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper>} />
       <Route path="/Landing" element={<Landing />} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">
