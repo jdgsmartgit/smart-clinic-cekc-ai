@@ -80,9 +80,26 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   const handleConfirmar = async () => {
     const mod = user?.full_name || user?.email || "";
     for (const l of lineas) {
-      const prod = inventario.find(p => p.id === l.producto_id);
+      const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
+      const prod = freshList[0];
       if (prod) {
-        await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada) });
+        const nuevoStock = Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada);
+        await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
+        await base44.entities.TransaccionInventario.create({
+          fecha: new Date().toISOString(),
+          tipo_movimiento: "Transferencia Envío",
+          tipo: "Salida",
+          documento: trf?.numero || "",
+          documento_id: trf?.id || "",
+          inventario_id: prod.id,
+          producto_codigo: prod.codigo || "",
+          producto_nombre: prod.nombre || "",
+          cantidad: l.cantidad_enviada,
+          nuevo_stock: nuevoStock,
+          precio_unitario: prod.precio_compra || 0,
+          precio_total: l.cantidad_enviada * (prod.precio_compra || 0),
+          creado_por: mod,
+        });
       }
     }
     await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR", modificado_por: mod });
@@ -107,12 +124,26 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
       const pendiente = l.cantidad_enviada - totalRecibida;
       await base44.entities.LineaTransferencia.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
       if (recibida > 0) {
-        // Leer stock fresco desde BD para evitar datos desactualizados
         const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
         const prod = freshList[0];
         if (prod) {
-          const nuevoStock = (prod.stock_actual || 0) + recibida; // SIEMPRE sumar
+          const nuevoStock = (prod.stock_actual || 0) + recibida;
           await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
+          await base44.entities.TransaccionInventario.create({
+            fecha: new Date().toISOString(),
+            tipo_movimiento: "Transferencia Recibo",
+            tipo: "Ingreso",
+            documento: trf?.numero || "",
+            documento_id: trf?.id || "",
+            inventario_id: prod.id,
+            producto_codigo: prod.codigo || "",
+            producto_nombre: prod.nombre || "",
+            cantidad: recibida,
+            nuevo_stock: nuevoStock,
+            precio_unitario: prod.precio_compra || 0,
+            precio_total: recibida * (prod.precio_compra || 0),
+            creado_por: mod,
+          });
         }
       }
       updated.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });

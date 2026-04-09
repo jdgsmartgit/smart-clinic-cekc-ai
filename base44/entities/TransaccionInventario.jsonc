@@ -1,0 +1,76 @@
+{
+  "name": "TransaccionInventario",
+  "type": "object",
+  "properties": {
+    "fecha": {
+      "type": "string",
+      "description": "ISO timestamp de la transacci\u00f3n"
+    },
+    "tipo_movimiento": {
+      "type": "string",
+      "enum": [
+        "Orden de Compra",
+        "Orden de Venta",
+        "Transferencia Recibo",
+        "Transferencia Env\u00edo",
+        "Devoluci\u00f3n de OV",
+        "Devoluci\u00f3n de OC",
+        "Ajuste de Inventario"
+      ]
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Ingreso",
+        "Salida"
+      ]
+    },
+    "documento": {
+      "type": "string",
+      "description": "Consecutivo del documento origen"
+    },
+    "documento_id": {
+      "type": "string",
+      "description": "ID del documento origen"
+    },
+    "inventario_id": {
+      "type": "string",
+      "description": "ID del producto en inventario"
+    },
+    "producto_codigo": {
+      "type": "string"
+    },
+    "producto_nombre": {
+      "type": "string"
+    },
+    "cantidad": {
+      "type": "number",
+      "default": 0
+    },
+    "nuevo_stock": {
+      "type": "number",
+      "default": 0,
+      "description": "Stock resultante tras la transacci\u00f3n"
+    },
+    "precio_unitario": {
+      "type": "number",
+      "default": 0
+    },
+    "precio_total": {
+      "type": "number",
+      "default": 0
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tipo_movimiento",
+    "tipo",
+    "inventario_id",
+    "cantidad"
+  ]
+}

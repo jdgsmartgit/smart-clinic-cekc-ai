@@ -114,10 +114,24 @@ export default function VentaPOS() {
       if (prod) {
         const nuevoStock = Math.max(0, (prod.stock_actual || 0) - it.cantidad);
         await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
+        await base44.entities.TransaccionInventario.create({
+          fecha: new Date().toISOString(),
+          tipo_movimiento: "Orden de Venta",
+          tipo: "Salida",
+          documento: fac?.numero || ov?.numero || "",
+          documento_id: fac?.id || ov?.id || "",
+          inventario_id: prod.id,
+          producto_codigo: prod.codigo || it.codigo || "",
+          producto_nombre: prod.nombre || it.nombre || "",
+          cantidad: it.cantidad,
+          nuevo_stock: nuevoStock,
+          precio_unitario: it.precio || 0,
+          precio_total: it.precio * it.cantidad || 0,
+          creado_por: "",
+        });
       }
     }
-
-    queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "inventarios_venta", "inventario"] });
+    queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "inventarios_venta", "inventario", "transacciones_inventario"] });
     setStep(2);
   };
 

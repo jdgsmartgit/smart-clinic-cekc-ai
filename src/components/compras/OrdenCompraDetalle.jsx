@@ -146,14 +146,28 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
       const pendiente = l.cantidad_pedida - totalRecibida;
       await base44.entities.LineaOrdenCompra.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
       if (recibida > 0) {
-        // Leer stock fresco desde BD para evitar datos desactualizados
         const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
         const prod = freshList[0];
         if (prod) {
           const stockActual = prod.stock_actual || 0;
-          const nuevoStock = stockActual + recibida; // SIEMPRE sumar, nunca sobrescribir
+          const nuevoStock = stockActual + recibida;
           const costoProm = nuevoStock > 0 ? (stockActual * (prod.precio_compra || 0) + recibida * l.costo_unitario) / nuevoStock : l.costo_unitario;
           await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock, precio_compra: Math.round(costoProm) });
+          await base44.entities.TransaccionInventario.create({
+            fecha: new Date().toISOString(),
+            tipo_movimiento: "Orden de Compra",
+            tipo: "Ingreso",
+            documento: oc?.numero || "",
+            documento_id: oc?.id || "",
+            inventario_id: prod.id,
+            producto_codigo: prod.codigo || "",
+            producto_nombre: prod.nombre || "",
+            cantidad: recibida,
+            nuevo_stock: nuevoStock,
+            precio_unitario: l.costo_unitario || 0,
+            precio_total: recibida * (l.costo_unitario || 0),
+            creado_por: mod,
+          });
         }
       }
       updatedLineas.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });

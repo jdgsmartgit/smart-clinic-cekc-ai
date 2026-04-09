@@ -34,15 +34,33 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
     mutationFn: async () => {
       const cant = Number(cantidad);
       if (!cant || cant <= 0) throw new Error("Cantidad inválida");
+      const freshList = await base44.entities.Inventario.filter({ id: productoId });
+      const prodFresh = freshList[0] || producto;
       let nuevoStock;
-      if (tipo === "entrada") nuevoStock = (producto.stock_actual || 0) + cant;
-      else if (tipo === "salida") nuevoStock = Math.max(0, (producto.stock_actual || 0) - cant);
-      else nuevoStock = cant; // ajuste directo al valor exacto
+      if (tipo === "entrada") nuevoStock = (prodFresh.stock_actual || 0) + cant;
+      else if (tipo === "salida") nuevoStock = Math.max(0, (prodFresh.stock_actual || 0) - cant);
+      else nuevoStock = cant;
 
-      return base44.entities.Inventario.update(productoId, { stock_actual: nuevoStock });
+      await base44.entities.Inventario.update(productoId, { stock_actual: nuevoStock });
+      await base44.entities.TransaccionInventario.create({
+        fecha: new Date().toISOString(),
+        tipo_movimiento: "Ajuste de Inventario",
+        tipo: tipo === "salida" ? "Salida" : "Ingreso",
+        documento: `Ajuste (${motivo})`,
+        documento_id: "",
+        inventario_id: productoId,
+        producto_codigo: prodFresh.codigo || "",
+        producto_nombre: prodFresh.nombre || "",
+        cantidad: cant,
+        nuevo_stock: nuevoStock,
+        precio_unitario: prodFresh.precio_compra || 0,
+        precio_total: cant * (prodFresh.precio_compra || 0),
+        creado_por: "",
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inventario"] });
+      qc.invalidateQueries({ queryKey: ["transacciones_inventario"] });
       toast.success("Ajuste de inventario aplicado");
       handleClose();
     },

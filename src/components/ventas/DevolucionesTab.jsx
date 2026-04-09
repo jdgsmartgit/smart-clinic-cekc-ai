@@ -365,15 +365,28 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const recibirMutation = useMutation({
     mutationFn: async () => {
-      // Para productos: sumar a stock_actual (leer stock fresco desde BD)
       const lineasProducto = lineas.filter(l => l.tipo === "Producto" || (!l.tipo && l.inventario_id));
       for (const linea of lineasProducto) {
         if (linea.inventario_id) {
           const freshList = await base44.entities.Inventario.filter({ id: linea.inventario_id });
           const inv = freshList[0];
           if (inv) {
-            await base44.entities.Inventario.update(linea.inventario_id, {
-              stock_actual: (inv.stock_actual || 0) + linea.cantidad, // SIEMPRE sumar
+            const nuevoStock = (inv.stock_actual || 0) + linea.cantidad;
+            await base44.entities.Inventario.update(linea.inventario_id, { stock_actual: nuevoStock });
+            await base44.entities.TransaccionInventario.create({
+              fecha: new Date().toISOString(),
+              tipo_movimiento: "Devolución de OV",
+              tipo: "Ingreso",
+              documento: dev?.numero || "",
+              documento_id: devolucionId,
+              inventario_id: inv.id,
+              producto_codigo: inv.codigo || "",
+              producto_nombre: inv.nombre || "",
+              cantidad: linea.cantidad,
+              nuevo_stock: nuevoStock,
+              precio_unitario: linea.precio_unitario || 0,
+              precio_total: linea.subtotal || 0,
+              creado_por: "",
             });
           }
         }
@@ -384,6 +397,7 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
       queryClient.invalidateQueries({ queryKey: ["inventarios"] });
+      queryClient.invalidateQueries({ queryKey: ["transacciones_inventario"] });
       toast.success("Artículos recibidos en inventario");
     },
     onError: () => toast.error("Error al procesar recepción"),
