@@ -131,7 +131,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   };
 
   const handleRecibir = async () => {
-    // Validate quantities
+    // Validate quantities (no negatives)
     for (const l of lineas) {
       const pendiente = l.cantidad_pendiente ?? (l.cantidad_pedida - (l.cantidad_recibida || 0));
       const aRecibir = +(recQtys[l.id] ?? 0);
@@ -146,10 +146,12 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
       const pendiente = l.cantidad_pedida - totalRecibida;
       await base44.entities.LineaOrdenCompra.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
       if (recibida > 0) {
-        const prod = inventario.find(p => p.id === l.producto_id);
+        // Leer stock fresco desde BD para evitar datos desactualizados
+        const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
+        const prod = freshList[0];
         if (prod) {
           const stockActual = prod.stock_actual || 0;
-          const nuevoStock = stockActual + recibida;
+          const nuevoStock = stockActual + recibida; // SIEMPRE sumar, nunca sobrescribir
           const costoProm = nuevoStock > 0 ? (stockActual * (prod.precio_compra || 0) + recibida * l.costo_unitario) / nuevoStock : l.costo_unitario;
           await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock, precio_compra: Math.round(costoProm) });
         }

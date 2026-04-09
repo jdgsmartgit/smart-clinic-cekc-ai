@@ -107,8 +107,13 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
       const pendiente = l.cantidad_enviada - totalRecibida;
       await base44.entities.LineaTransferencia.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
       if (recibida > 0) {
-        const prod = inventario.find(p => p.id === l.producto_id);
-        if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: (prod.stock_actual || 0) + recibida });
+        // Leer stock fresco desde BD para evitar datos desactualizados
+        const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
+        const prod = freshList[0];
+        if (prod) {
+          const nuevoStock = (prod.stock_actual || 0) + recibida; // SIEMPRE sumar
+          await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
+        }
       }
       updated.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
     }

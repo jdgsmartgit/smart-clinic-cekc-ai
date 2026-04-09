@@ -365,15 +365,15 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const recibirMutation = useMutation({
     mutationFn: async () => {
-      // Para productos: restar de stock_ordenado y sumar a stock_actual
+      // Para productos: sumar a stock_actual (leer stock fresco desde BD)
       const lineasProducto = lineas.filter(l => l.tipo === "Producto" || (!l.tipo && l.inventario_id));
       for (const linea of lineasProducto) {
         if (linea.inventario_id) {
-          const inv = inventarios.find(i => i.id === linea.inventario_id);
+          const freshList = await base44.entities.Inventario.filter({ id: linea.inventario_id });
+          const inv = freshList[0];
           if (inv) {
             await base44.entities.Inventario.update(linea.inventario_id, {
-              stock_ordenado: Math.max(0, (inv.stock_ordenado || 0) - linea.cantidad),
-              stock_actual: (inv.stock_actual || 0) + linea.cantidad,
+              stock_actual: (inv.stock_actual || 0) + linea.cantidad, // SIEMPRE sumar
             });
           }
         }

@@ -104,7 +104,20 @@ export default function VentaPOS() {
     const fac = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
     await crearPlanesTratamiento(cliente, items);
-    queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count"] });
+
+    // Descontar stock de productos de inventario (ids con prefijo inv_)
+    const productosInventario = items.filter(i => i.tipo === "Producto" && String(i.id).startsWith("inv_"));
+    for (const it of productosInventario) {
+      const invId = String(it.id).replace("inv_", "");
+      const freshList = await base44.entities.Inventario.filter({ id: invId });
+      const prod = freshList[0];
+      if (prod) {
+        const nuevoStock = Math.max(0, (prod.stock_actual || 0) - it.cantidad);
+        await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
+      }
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "inventarios_venta", "inventario"] });
     setStep(2);
   };
 
