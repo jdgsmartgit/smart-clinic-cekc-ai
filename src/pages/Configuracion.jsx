@@ -339,7 +339,7 @@ function UnidadesMedidaSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-start gap-4">
         <h2 className="text-lg font-semibold text-slate-800">Unidades de Medida</h2>
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
@@ -395,7 +395,7 @@ function AccionesDevolucionSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-start gap-4">
         <h2 className="text-lg font-semibold text-slate-800">Acciones Requeridas en Devolución</h2>
         <Button size="sm" onClick={openNew} className="bg-red-500 hover:bg-red-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
@@ -451,7 +451,7 @@ function CategoriasProductoSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-start gap-4">
         <h2 className="text-lg font-semibold text-slate-800">Categoría de Productos</h2>
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
@@ -507,7 +507,7 @@ function CategoriasGastoSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-start gap-4">
         <h2 className="text-lg font-semibold text-slate-800">Categorías de Gasto</h2>
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
