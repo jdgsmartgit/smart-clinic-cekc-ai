@@ -214,6 +214,12 @@ export default function Inventarios() {
             >
               <Search className="w-4 h-4 mr-2" />Transacciones
             </TabsTrigger>
+            <TabsTrigger
+              value="stocktake"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-700 data-[state=active]:bg-transparent px-5 py-3 text-sm font-medium text-slate-500 hover:text-slate-700"
+            >
+              <Package className="w-4 h-4 mr-2" />Conteo de Inventario
+            </TabsTrigger>
           </TabsList>
 
           {/* Actions - only shown on inventarios tab via CSS trick using a wrapper */}
@@ -356,6 +362,9 @@ export default function Inventarios() {
 
         <TabsContent value="transacciones" className="flex-1 overflow-auto m-0">
           <TransaccionesInventarioTab />
+        </TabsContent>
+
+        <TabsContent value="stocktake" className="flex-1 overflow-auto m-0 p-4">
         </TabsContent>
       </Tabs>
 
