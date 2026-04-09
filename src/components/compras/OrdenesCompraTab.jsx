@@ -76,7 +76,7 @@ export default function OrdenesCompraTab({ userRole }) {
   }
 
   return (
-    <div className="p-4 space-y-3">
+    <div className="p-4 flex flex-col h-full" style={{ minHeight: 'calc(100vh - 120px)' }}>
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -90,8 +90,8 @@ export default function OrdenesCompraTab({ userRole }) {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto flex-1 flex flex-col">
+        <table className="w-full text-sm h-full">
           <thead className="sticky top-0 z-10">
             <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
               {cols.filter(c => c.visible).map(c => (
