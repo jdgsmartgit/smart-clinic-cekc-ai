@@ -56,7 +56,7 @@ export default function Configuracion() {
         <div className="w-48 shrink-0">
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-2 space-y-1">
             {TABS.map((tab) =>
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className="bg-neutral-50 text-teal-700 px-3 py-2.5 text-sm font-medium text-left rounded-xl w-full flex items-center gap-3 transition-colors">
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className="bg-green-50 text-teal-700 px-3 py-2.5 text-sm font-medium text-left rounded-xl w-full flex items-center gap-3 transition-colors">
                 <tab.icon className="w-4 h-4" />{tab.label}
               </button>
             )}
