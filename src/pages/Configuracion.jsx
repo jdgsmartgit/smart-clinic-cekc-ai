@@ -202,7 +202,7 @@ function Toggle({ checked, onChange }) {
 
 function MetodosPagoSection() {
   const qc = useQueryClient();
-  const [editing, setEditing] = useState(null); // null | 'new' | {id,...}
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_METODO);
 
   const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
@@ -525,27 +525,6 @@ function CategoriasGastoSection() {
           </div>
         ))}
         {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas</p>}
-      </div>
-
-      {editing && (
-        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva categoría" : "Editar categoría"}</h3>
-            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
-          </div>
-          <div className="space-y-3">
-            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e=>setForm(p=>({...p,nombre:e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios públicos..." /></div>
-            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
-            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}        {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas</p>}
       </div>
 
       {editing && (
