@@ -39,7 +39,6 @@ const navItems = [
   { name: "Pacientes", icon: Users, page: "Patients" },
   { name: "Servicios", icon: Layers, page: "Services" },
   { name: "Inventarios", icon: Package, page: "Inventarios" },
-  { name: "Activos Fijos", icon: Cpu, page: "ActivosFijos" },
   { name: "Personal", icon: UserCog, page: "Personal" },
   { name: "Reportes", icon: BarChart2, page: "Reportes" },
   { name: "Compras", icon: ShoppingBag, page: "Compras" },
