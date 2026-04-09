@@ -226,7 +226,21 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           <div><p className="text-xs text-slate-400">Creado por</p><p className="font-medium">{oc?.creado_por || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Modificado por</p><p className="font-medium">{oc?.modificado_por || "—"}</p></div>
           <div><p className="text-xs text-slate-400">Recibido por</p><p className="font-medium">{oc?.recibido_por || "—"}</p></div>
-          <div><p className="text-xs text-slate-400">Proveedor</p><p className="font-medium">{oc?.proveedor_nombre || "—"}</p></div>
+          <div>
+            <p className="text-xs text-slate-400 mb-1">Proveedor</p>
+            {canEdit ? (
+              <Select value={oc?.proveedor_id || ""} onValueChange={async v => {
+                const p = proveedores.find(x => x.id === v);
+                await base44.entities.OrdenCompra.update(oc.id, { proveedor_id: v, proveedor_nombre: p?.nombre || "" });
+                setOc(prev => ({ ...prev, proveedor_id: v, proveedor_nombre: p?.nombre || "" }));
+              }}>
+                <SelectTrigger className="rounded-xl h-8 text-sm"><SelectValue placeholder="Seleccionar proveedor" /></SelectTrigger>
+                <SelectContent>{proveedores.filter(p => p.activo !== false).map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}</SelectContent>
+              </Select>
+            ) : (
+              <p className="font-medium">{oc?.proveedor_nombre || "—"}</p>
+            )}
+          </div>
           <div><p className="text-xs text-slate-400">Total</p><p className="font-bold text-teal-700">{fmt(oc?.subtotal)}</p></div>
           <div className="col-span-2">
             <p className="text-xs text-slate-400 mb-1">% Llenado ({pctLlenado}%)</p>
