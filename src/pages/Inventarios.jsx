@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
-// CATEGORIAS now loaded dynamically from CategoriaProducto entity
+const CATEGORIAS = ["Insumo", "Producto cosméticos", "Producto venta", "Equipamiento menor", "Otro"];
 const ORIGENES = ["Compra", "Transferencia", "Gasto", "Otro"];
 
 const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "-";
@@ -99,11 +99,6 @@ export default function Inventarios() {
   const { data: unidadesMedida = [] } = useQuery({
     queryKey: ["unidades_medida"],
     queryFn: () => base44.entities.UnidadMedida.list()
-  });
-
-  const { data: categoriasProducto = [] } = useQuery({
-    queryKey: ["categorias_producto"],
-    queryFn: () => base44.entities.CategoriaProducto.list("nombre")
   });
 
   const { data: items = [], isLoading } = useQuery({
@@ -268,7 +263,7 @@ export default function Inventarios() {
                 <SelectTrigger className="rounded-xl h-8 text-xs w-40"><SelectValue placeholder="Categoría" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas las categorías</SelectItem>
-                  {categoriasProducto.map(c => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}
+                  {CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value={filterOrigen} onValueChange={setFilterOrigen}>
@@ -545,7 +540,7 @@ export default function Inventarios() {
                 <div><Label className="text-xs">Categoría</Label>
                   <Select value={form.categoria} onValueChange={v => setForm(p => ({ ...p, categoria: v }))}>
                     <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                    <SelectContent>{categoriasProducto.map(c => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}</SelectContent>
+                    <SelectContent>{CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div><Label className="text-xs">Marca</Label><Input value={form.marca} onChange={e => setForm(p => ({ ...p, marca: e.target.value }))} className="mt-1 rounded-xl" placeholder="Nombre de la marca" /></div>
