@@ -1,8 +1,6 @@
 import { useState, useRef } from "react";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List, Cpu } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
-import TransaccionesInventarioTab from "@/components/inventarios/TransaccionesInventarioTab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
+import TransaccionesInventarioTab from "@/components/inventarios/TransaccionesInventarioTab";
+import ActivosFijosTab from "@/components/inventarios/ActivosFijosTab";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -232,6 +233,12 @@ export default function Inventarios() {
             >
               <Package className="w-4 h-4 mr-2" />Conteo de Inventario
             </TabsTrigger>
+            <TabsTrigger
+              value="activos"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-700 data-[state=active]:bg-transparent px-5 py-3 text-sm font-medium text-slate-500 hover:text-slate-700"
+            >
+              <Cpu className="w-4 h-4 mr-2" />Activos Fijos
+            </TabsTrigger>
           </TabsList>
 
           {/* Actions - only shown on inventarios tab via CSS trick using a wrapper */}
@@ -377,6 +384,10 @@ export default function Inventarios() {
         </TabsContent>
 
         <TabsContent value="stocktake" className="flex-1 overflow-auto m-0 p-4">
+        </TabsContent>
+
+        <TabsContent value="activos" className="flex-1 overflow-auto m-0">
+          <ActivosFijosTab />
         </TabsContent>
       </Tabs>
 
