@@ -55,7 +55,7 @@ export default function Configuracion() {
       <div className="flex gap-6">
         {/* Sidebar tabs */}
         <div className="w-48 shrink-0">
-          <div className="bg-white mx-3 p-2 rounded-2xl border border-slate-100 shadow-sm space-y-1">
+          <div className="bg-white px-2 py-2 rounded-2xl border border-slate-100 shadow-sm space-y-1">
             {TABS.map((tab) =>
             <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${activeTab === tab.id ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"}`}>
                 <tab.icon className="w-4 h-4" />{tab.label}
