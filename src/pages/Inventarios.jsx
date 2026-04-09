@@ -2,12 +2,14 @@ import { useState, useRef } from "react";
 import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
+import TransaccionesInventarioTab from "@/components/inventarios/TransaccionesInventarioTab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -195,143 +197,167 @@ export default function Inventarios() {
   ];
 
   return (
-    <div className="p-4 lg:p-6 max-w-full mx-auto space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div><h1 className="text-xl font-bold text-slate-800">Inventarios</h1><p className="text-slate-500 text-xs mt-0.5">Control de insumos y productos</p></div>
-        <div className="flex gap-2">
-          <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
-          <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
-          <Button variant="outline" onClick={() => setShowAjuste(true)} className="rounded-xl gap-2 text-xs h-8 border-amber-300 text-amber-700 hover:bg-amber-50"><SlidersHorizontal className="w-3.5 h-3.5" /> Ajuste</Button>
-          <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-teal-500 text-white rounded-xl gap-2 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Agregar</Button>
-        </div>
-      </div>
+    <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+      <Tabs defaultValue="inventarios" className="flex flex-col h-full">
+        {/* Tab Bar */}
+        <div className="bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0">
+          <TabsList className="h-auto bg-transparent p-0 gap-0">
+            <TabsTrigger
+              value="inventarios"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-700 data-[state=active]:bg-transparent px-5 py-3 text-sm font-medium text-slate-500 hover:text-slate-700"
+            >
+              <Package className="w-4 h-4 mr-2" />Inventarios
+            </TabsTrigger>
+            <TabsTrigger
+              value="transacciones"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-700 data-[state=active]:bg-transparent px-5 py-3 text-sm font-medium text-slate-500 hover:text-slate-700"
+            >
+              <Search className="w-4 h-4 mr-2" />Transacciones
+            </TabsTrigger>
+          </TabsList>
 
-      {/* Stats cards */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        {statsCards.map(s => (
-          <div key={s.label} onClick={() => s.status && setFilterStatus(filterStatus === s.status ? "all" : s.status)}
-            className={`bg-white rounded-xl p-3 border border-slate-100 shadow-sm ${s.status ? "cursor-pointer hover:border-slate-300" : ""} ${filterStatus === s.status ? "ring-2 ring-teal-400" : ""}`}>
-            <p className={`font-bold ${s.small ? "text-sm" : "text-xl"} ${s.color} leading-tight`}>{s.value}</p>
-            <p className="text-xs text-slate-500 mt-0.5 leading-tight">{s.label}</p>
+          {/* Actions - only shown on inventarios tab via CSS trick using a wrapper */}
+          <div className="flex gap-2 py-2">
+            <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
+            <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
+            <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
+            <Button variant="outline" onClick={() => setShowAjuste(true)} className="rounded-xl gap-2 text-xs h-8 border-amber-300 text-amber-700 hover:bg-amber-50"><SlidersHorizontal className="w-3.5 h-3.5" /> Ajuste</Button>
+            <Button onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} className="bg-teal-500 text-white rounded-xl gap-2 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Agregar</Button>
           </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="relative flex-1 min-w-[160px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nombre o código..." className="pl-9 rounded-xl h-8 text-sm" />
-          </div>
-          <Select value={filterCategoria} onValueChange={setFilterCategoria}>
-            <SelectTrigger className="rounded-xl h-8 text-xs w-40"><SelectValue placeholder="Categoría" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las categorías</SelectItem>
-              {CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filterOrigen} onValueChange={setFilterOrigen}>
-            <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Origen" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los orígenes</SelectItem>
-              {ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Estado stock" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="out">Stock Out</SelectItem>
-              <SelectItem value="low">Stock Bajo</SelectItem>
-              <SelectItem value="high">Stock Alto</SelectItem>
-              <SelectItem value="ok">Normal</SelectItem>
-            </SelectContent>
-          </Select>
-          {(filterCategoria !== "all" || filterOrigen !== "all" || filterStatus !== "all" || search) && (
-            <Button variant="ghost" onClick={() => { setSearch(""); setFilterCategoria("all"); setFilterOrigen("all"); setFilterStatus("all"); }} className="h-8 text-xs text-slate-500 rounded-xl">Limpiar filtros</Button>
-          )}
         </div>
-      </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-x-auto">
-        {isLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-teal-500" /></div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-slate-400"><Package className="w-12 h-12 mx-auto mb-3 text-slate-200" /><p>No hay productos</p></div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
-                <th className="text-left py-3 px-3">Producto</th>
-                <th className="text-left py-3 px-2">Código</th>
-                <th className="text-right py-3 px-2">Stock</th>
-                <th className="text-right py-3 px-2">Ordenado</th>
-                <th className="text-right py-3 px-2">Mínimo</th>
-                <th className="text-right py-3 px-2">Máximo</th>
-                <th className="text-right py-3 px-2">P.Compra</th>
-                <th className="text-right py-3 px-2">P.Venta</th>
-                <th className="text-left py-3 px-2">Categoría</th>
-                <th className="text-left py-3 px-2">Unidad</th>
-                <th className="text-left py-3 px-2">Origen</th>
-                <th className="text-center py-3 px-2">Inventariable</th>
-                <th className="text-center py-3 px-2">Venta Pública</th>
-                <th className="text-center py-3 px-2">Comisión</th>
-                <th className="text-center py-3 px-2">Estado</th>
-                <th className="py-3 px-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(item => {
-                const status = getStockStatus(item);
-                const badge = STATUS_BADGE[status];
-                return (
-                  <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => openEdit(item)}>
-                    <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">{item.nombre}</td>
-                    <td className="py-2.5 px-2 text-slate-400 text-xs">{item.codigo || "—"}</td>
-                    <td className="py-2.5 px-2 text-right font-semibold">
-                      <span className={status === "out" ? "text-red-600" : status === "low" ? "text-amber-600" : "text-slate-800"}>{item.stock_actual ?? 0}</span>
-                    </td>
-                    <td className="py-2.5 px-2 text-right text-blue-600">{item.stock_ordenado ?? 0}</td>
-                    <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_minimo ?? 0}</td>
-                    <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_maximo ?? 0}</td>
-                    <td className="py-2.5 px-2 text-right text-slate-600">{fmt(item.precio_compra)}</td>
-                    <td className="py-2.5 px-2 text-right text-slate-700">{fmt(item.precio_venta)}</td>
-                    <td className="py-2.5 px-2"><Badge className="text-xs bg-slate-100 text-slate-600">{item.categoria || "—"}</Badge></td>
-                    <td className="py-2.5 px-2 text-slate-500 text-xs">{item.unidad || "—"}</td>
-                    <td className="py-2.5 px-2 text-slate-500 text-xs">{item.origen || "—"}</td>
-                    <td className="py-2.5 px-2 text-center">
-                      <Badge className={`text-xs ${item.inventariable !== false ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{item.inventariable !== false ? "Sí" : "No"}</Badge>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
-                      <Badge className={`text-xs ${item.venta_publica ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-500"}`}>{item.venta_publica ? "Sí" : "No"}</Badge>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
-                      <Badge className={`text-xs ${item.comision_venta ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-500"}`}>{item.comision_venta ? "Sí" : "No"}</Badge>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
-                      {badge ? (
-                        <Badge onClick={() => setFilterStatus(filterStatus === status ? "all" : status)} className={`text-xs ${badge.className}`}>{badge.label}</Badge>
-                      ) : <span className="text-xs text-slate-300">Normal</span>}
-                    </td>
-                    <td className="py-2.5 px-2">
-                      <div className="flex gap-1 justify-end">
-                        <button onClick={() => openEdit(item)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => deleteMutation.mutate(item.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
-                      </div>
-                    </td>
+        {/* Tab Content */}
+        <TabsContent value="inventarios" className="flex-1 overflow-auto m-0 p-4 space-y-4">
+          {/* Stats cards */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {statsCards.map(s => (
+              <div key={s.label} onClick={() => s.status && setFilterStatus(filterStatus === s.status ? "all" : s.status)}
+                className={`bg-white rounded-xl p-3 border border-slate-100 shadow-sm ${s.status ? "cursor-pointer hover:border-slate-300" : ""} ${filterStatus === s.status ? "ring-2 ring-teal-400" : ""}`}>
+                <p className={`font-bold ${s.small ? "text-sm" : "text-xl"} ${s.color} leading-tight`}>{s.value}</p>
+                <p className="text-xs text-slate-500 mt-0.5 leading-tight">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Filters */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="relative flex-1 min-w-[160px]">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nombre o código..." className="pl-9 rounded-xl h-8 text-sm" />
+              </div>
+              <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+                <SelectTrigger className="rounded-xl h-8 text-xs w-40"><SelectValue placeholder="Categoría" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las categorías</SelectItem>
+                  {CATEGORIAS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={filterOrigen} onValueChange={setFilterOrigen}>
+                <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Origen" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los orígenes</SelectItem>
+                  {ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Estado stock" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="out">Stock Out</SelectItem>
+                  <SelectItem value="low">Stock Bajo</SelectItem>
+                  <SelectItem value="high">Stock Alto</SelectItem>
+                  <SelectItem value="ok">Normal</SelectItem>
+                </SelectContent>
+              </Select>
+              {(filterCategoria !== "all" || filterOrigen !== "all" || filterStatus !== "all" || search) && (
+                <Button variant="ghost" onClick={() => { setSearch(""); setFilterCategoria("all"); setFilterOrigen("all"); setFilterStatus("all"); }} className="h-8 text-xs text-slate-500 rounded-xl">Limpiar filtros</Button>
+              )}
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-x-auto">
+            {isLoading ? (
+              <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-teal-500" /></div>
+            ) : filtered.length === 0 ? (
+              <div className="text-center py-16 text-slate-400"><Package className="w-12 h-12 mx-auto mb-3 text-slate-200" /><p>No hay productos</p></div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
+                    <th className="text-left py-3 px-3">Producto</th>
+                    <th className="text-left py-3 px-2">Código</th>
+                    <th className="text-right py-3 px-2">Stock</th>
+                    <th className="text-right py-3 px-2">Ordenado</th>
+                    <th className="text-right py-3 px-2">Mínimo</th>
+                    <th className="text-right py-3 px-2">Máximo</th>
+                    <th className="text-right py-3 px-2">P.Compra</th>
+                    <th className="text-right py-3 px-2">P.Venta</th>
+                    <th className="text-left py-3 px-2">Categoría</th>
+                    <th className="text-left py-3 px-2">Unidad</th>
+                    <th className="text-left py-3 px-2">Origen</th>
+                    <th className="text-center py-3 px-2">Inventariable</th>
+                    <th className="text-center py-3 px-2">Venta Pública</th>
+                    <th className="text-center py-3 px-2">Comisión</th>
+                    <th className="text-center py-3 px-2">Estado</th>
+                    <th className="py-3 px-2"></th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+                </thead>
+                <tbody>
+                  {filtered.map(item => {
+                    const status = getStockStatus(item);
+                    const badge = STATUS_BADGE[status];
+                    return (
+                      <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => openEdit(item)}>
+                        <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">{item.nombre}</td>
+                        <td className="py-2.5 px-2 text-slate-400 text-xs">{item.codigo || "—"}</td>
+                        <td className="py-2.5 px-2 text-right font-semibold">
+                          <span className={status === "out" ? "text-red-600" : status === "low" ? "text-amber-600" : "text-slate-800"}>{item.stock_actual ?? 0}</span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right text-blue-600">{item.stock_ordenado ?? 0}</td>
+                        <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_minimo ?? 0}</td>
+                        <td className="py-2.5 px-2 text-right text-slate-500">{item.stock_maximo ?? 0}</td>
+                        <td className="py-2.5 px-2 text-right text-slate-600">{fmt(item.precio_compra)}</td>
+                        <td className="py-2.5 px-2 text-right text-slate-700">{fmt(item.precio_venta)}</td>
+                        <td className="py-2.5 px-2"><Badge className="text-xs bg-slate-100 text-slate-600">{item.categoria || "—"}</Badge></td>
+                        <td className="py-2.5 px-2 text-slate-500 text-xs">{item.unidad || "—"}</td>
+                        <td className="py-2.5 px-2 text-slate-500 text-xs">{item.origen || "—"}</td>
+                        <td className="py-2.5 px-2 text-center">
+                          <Badge className={`text-xs ${item.inventariable !== false ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{item.inventariable !== false ? "Sí" : "No"}</Badge>
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          <Badge className={`text-xs ${item.venta_publica ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-500"}`}>{item.venta_publica ? "Sí" : "No"}</Badge>
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          <Badge className={`text-xs ${item.comision_venta ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-500"}`}>{item.comision_venta ? "Sí" : "No"}</Badge>
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          {badge ? (
+                            <Badge onClick={() => setFilterStatus(filterStatus === status ? "all" : status)} className={`text-xs ${badge.className}`}>{badge.label}</Badge>
+                          ) : <span className="text-xs text-slate-300">Normal</span>}
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <div className="flex gap-1 justify-end">
+                            <button onClick={e => { e.stopPropagation(); openEdit(item); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-3.5 h-3.5" /></button>
+                            <button onClick={e => { e.stopPropagation(); deleteMutation.mutate(item.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
 
-      <AjusteInventarioModal open={showAjuste} onClose={() => setShowAjuste(false)} items={items} />
+          <AjusteInventarioModal open={showAjuste} onClose={() => setShowAjuste(false)} items={items} />
+        </TabsContent>
+
+        <TabsContent value="transacciones" className="flex-1 overflow-auto m-0">
+          <TransaccionesInventarioTab />
+        </TabsContent>
+      </Tabs>
 
       {/* Lightbox */}
       {lightboxUrl && (
@@ -366,40 +392,19 @@ export default function Inventarios() {
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Identificación</p>
               <div className="grid grid-cols-2 gap-3">
-                {/* Foto */}
                 <div className="col-span-2 flex items-start gap-4">
-                  {/* Info panel - left of photo */}
                   {editId && (
                     <div className="flex-1 bg-slate-50 rounded-xl p-3 border border-slate-100">
                       <div className="grid grid-cols-3 gap-x-4 gap-y-3">
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">Producto</p>
-                          <p className="text-base font-bold text-teal-700 leading-tight mt-0.5 truncate">{form.nombre || "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">Código</p>
-                          <p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.codigo || "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">UM</p>
-                          <p className="text-base font-bold text-indigo-600 leading-tight mt-0.5">{form.unidad || "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">Peso (kg)</p>
-                          <p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.peso_neto !== "" && form.peso_neto != null ? form.peso_neto : "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">P. Compra</p>
-                          <p className="text-base font-bold text-amber-700 leading-tight mt-0.5">{form.precio_compra !== "" && form.precio_compra != null ? fmt(form.precio_compra) : "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">P. Venta</p>
-                          <p className="text-base font-bold text-green-700 leading-tight mt-0.5">{form.precio_venta !== "" && form.precio_venta != null ? fmt(form.precio_venta) : "—"}</p>
-                        </div>
+                        <div><p className="text-xs text-slate-400 font-medium">Producto</p><p className="text-base font-bold text-teal-700 leading-tight mt-0.5 truncate">{form.nombre || "—"}</p></div>
+                        <div><p className="text-xs text-slate-400 font-medium">Código</p><p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.codigo || "—"}</p></div>
+                        <div><p className="text-xs text-slate-400 font-medium">UM</p><p className="text-base font-bold text-indigo-600 leading-tight mt-0.5">{form.unidad || "—"}</p></div>
+                        <div><p className="text-xs text-slate-400 font-medium">Peso (kg)</p><p className="text-base font-bold text-slate-700 leading-tight mt-0.5">{form.peso_neto !== "" && form.peso_neto != null ? form.peso_neto : "—"}</p></div>
+                        <div><p className="text-xs text-slate-400 font-medium">P. Compra</p><p className="text-base font-bold text-amber-700 leading-tight mt-0.5">{form.precio_compra !== "" && form.precio_compra != null ? fmt(form.precio_compra) : "—"}</p></div>
+                        <div><p className="text-xs text-slate-400 font-medium">P. Venta</p><p className="text-base font-bold text-green-700 leading-tight mt-0.5">{form.precio_venta !== "" && form.precio_venta != null ? fmt(form.precio_venta) : "—"}</p></div>
                       </div>
                     </div>
                   )}
-                  {/* Photos Gallery */}
                   <div className="flex flex-col gap-2 shrink-0">
                     <div className="flex gap-2">
                       {allFotos(form).map((url, i) => (
@@ -453,7 +458,6 @@ export default function Inventarios() {
                     <SelectContent>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-
                 <div className="col-span-2 flex flex-wrap gap-6 pt-2">
                   <div className="flex items-center gap-2">
                     <Switch id="inventariable" checked={form.inventariable} onCheckedChange={v => setForm(p => ({ ...p, inventariable: v }))} />
