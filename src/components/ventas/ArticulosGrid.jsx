@@ -25,7 +25,7 @@ export default function ArticulosGrid({ onAdd, onBack }) {
     else if (tab === "Sesiones") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
     else if (tab === "Productos") {
       const fromProductos = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
-      const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto" }));
+      const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto", stock: p.stock_actual ?? null }));
       all = [...fromProductos, ...fromInventario];
     }
     else if (tab === "Membresías") all = membresias.map(m => ({ id: m.id, codigo: m.id, nombre: m.nombre, precio: m.precio || 0, tipo: "Membresía" }));
@@ -35,6 +35,7 @@ export default function ArticulosGrid({ onAdd, onBack }) {
   };
 
   const addItem = (item) => {
+    if (item.stock !== undefined && item.stock !== null && item.stock <= 0) return;
     onAdd({ ...item, _id: `${item.id}_${Date.now()}`, cantidad: 1, descuento_tipo: "Sin descuento", descuento_valor: 0, cargos_linea: 0 });
   };
 
@@ -69,12 +70,23 @@ export default function ArticulosGrid({ onAdd, onBack }) {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {items.map(item => (
-              <div key={item.id} className="border border-slate-100 rounded-2xl p-4 hover:border-teal-200 hover:shadow-sm transition-all cursor-pointer group" onClick={() => addItem(item)}>
+              <div key={item.id}
+                className={`border rounded-2xl p-4 transition-all group ${
+                  item.stock !== undefined && item.stock !== null && item.stock <= 0
+                    ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
+                    : "border-slate-100 hover:border-teal-200 hover:shadow-sm cursor-pointer"
+                }`}
+                onClick={() => addItem(item)}>
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-100 to-teal-200 flex items-center justify-center mb-3">
                   <Zap className="w-5 h-5 text-teal-600" />
                 </div>
                 <p className="text-sm font-semibold text-slate-800 leading-tight mb-1">{item.nombre}</p>
-                <p className="text-xs text-slate-400 mb-2">{item.tipo}</p>
+                <p className="text-xs text-slate-400 mb-1">{item.tipo}</p>
+                {item.stock !== undefined && item.stock !== null && (
+                  <p className={`text-xs font-medium mb-2 ${item.stock <= 0 ? "text-red-500" : item.stock <= 5 ? "text-orange-500" : "text-green-600"}`}>
+                    {item.stock <= 0 ? "Sin stock" : `Stock: ${item.stock}`}
+                  </p>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-teal-700">{fmt(item.precio)}</span>
                   <div className="w-6 h-6 rounded-lg bg-teal-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
