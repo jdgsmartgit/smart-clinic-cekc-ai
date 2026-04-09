@@ -162,6 +162,8 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     const recibido_por = user?.full_name || user?.email || "";
     await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
     await b44.functions.invoke("recalcularOrdenado", {});
+    qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
+    qc.invalidateQueries({ queryKey: ["inventario"] });
     setOc(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
     setLineas(updatedLineas);
     setReceiving(false);
