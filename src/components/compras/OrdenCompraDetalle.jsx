@@ -217,7 +217,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
               <SelectContent>{proveedores.filter(p => p.activo !== false).map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="md:col-span-3"><Label className="text-xs">Notas</Label><Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none mt-1" rows={2} /></div>
+
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-100 p-5 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
@@ -313,6 +313,14 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           </tfoot>
         </table>
       </div>
+
+      {/* Notas */}
+      {isNew && (
+        <div className="bg-white rounded-2xl border border-slate-100 p-5">
+          <Label className="text-xs">Notas</Label>
+          <Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none mt-1" rows={3} />
+        </div>
+      )}
     </div>
   );
 }
