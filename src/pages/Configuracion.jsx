@@ -19,6 +19,7 @@ const TABS = [
   { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
   { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
   { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
+  { id: "categorias_producto", label: "Categorías de Productos", icon: Tag },
 ];
 
 export default function Configuracion() {
@@ -166,6 +167,7 @@ export default function Configuracion() {
           {activeTab === "unidades_medida" && <UnidadesMedidaSection />}
           {activeTab === "acciones_devolucion" && <AccionesDevolucionSection />}
           {activeTab === "categorias_gasto" && <CategoriasGastoSection />}
+          {activeTab === "categorias_producto" && <CategoriasProductoSection />}
 
           {["negocio","horarios","notificaciones","seguridad"].includes(activeTab) && (
             <div className="pt-4 border-t border-slate-100">
@@ -200,7 +202,7 @@ function Toggle({ checked, onChange }) {
 
 function MetodosPagoSection() {
   const qc = useQueryClient();
-  const [editing, setEditing] = useState(null); // null | 'new' | {id,...}
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_METODO);
 
   const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
@@ -477,6 +479,63 @@ function CategoriasGastoSection() {
           </div>
           <div className="space-y-3">
             <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e=>setForm(p=>({...p,nombre:e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios públicos..." /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CategoriasProductoSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "" });
+
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_producto"], queryFn: () => base44.entities.CategoriaProducto.list("nombre") });
+  const createC = useMutation({ mutationFn: d => base44.entities.CategoriaProducto.create(d), onSuccess: () => { qc.invalidateQueries(["categorias_producto"]); setEditing(null); toast.success("Categoría creada"); } });
+  const updateC = useMutation({ mutationFn: ({id,d}) => base44.entities.CategoriaProducto.update(id,d), onSuccess: () => { qc.invalidateQueries(["categorias_producto"]); setEditing(null); toast.success("Categoría actualizada"); } });
+  const deleteC = useMutation({ mutationFn: id => base44.entities.CategoriaProducto.delete(id), onSuccess: () => { qc.invalidateQueries(["categorias_producto"]); toast.success("Categoría eliminada"); } });
+
+  const openNew = () => { setForm({ nombre: "", descripcion: "" }); setEditing("new"); };
+  const openEdit = (c) => { setForm({ nombre: c.nombre, descripcion: c.descripcion || "" }); setEditing(c); };
+  const save = () => editing === "new" ? createC.mutate(form) : updateC.mutate({ id: editing.id, d: form });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">Categorías de Productos</h2>
+        <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
+      </div>
+      <p className="text-xs text-slate-400">Estas categorías estarán disponibles al crear o editar productos en el módulo de Inventarios.</p>
+      <div className="space-y-2">
+        {categorias.map(c => (
+          <div key={c.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <p className="font-semibold text-slate-800 text-sm">{c.nombre}</p>
+              {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteC.mutate(c.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías de productos configuradas</p>}
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva categoría" : "Editar categoría"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="space-y-3">
+            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e=>setForm(p=>({...p,nombre:e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Insumo, Cosmético..." /></div>
             <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
           </div>
           <div className="flex gap-2">

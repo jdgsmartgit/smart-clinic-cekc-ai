@@ -1,0 +1,17 @@
+{
+  "name": "CategoriaProducto",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre de la categor\u00eda"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n opcional"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}
