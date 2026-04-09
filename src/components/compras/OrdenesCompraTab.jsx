@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ChevronRight, Trash2, PackageCheck, Search } from "lucide-react";
+import ExportButton from "./ExportButton";
 import ColumnCustomizer from "./ColumnCustomizer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,6 +84,11 @@ export default function OrdenesCompraTab({ userRole }) {
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar OC..." className="pl-9 rounded-xl" />
         </div>
         <ColumnCustomizer columns={cols} onChange={setCols} />
+        <ExportButton
+          data={filtered}
+          filename="ordenes_compra"
+          headers={cols.filter(c => c.visible).map(c => ({ key: c.key === "total" ? "subtotal" : c.key, label: c.label }))}
+        />
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva OC

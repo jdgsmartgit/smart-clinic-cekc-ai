@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2, ChevronRight, Package } from "lucide-react";
+import ExportButton from "./ExportButton";
 import ColumnCustomizer from "./ColumnCustomizer";
 import { base44 as b44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -319,6 +320,11 @@ export default function TransferenciasTab({ userRole }) {
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar transferencia..." className="pl-9 rounded-xl" />
         </div>
         <ColumnCustomizer columns={cols} onChange={setCols} />
+        <ExportButton
+          data={filtered.map(t => ({ ...t, ruta: `${t.sede_origen} → ${t.sede_destino}` }))}
+          filename="transferencias"
+          headers={cols.filter(c => c.visible).map(c => ({ key: c.key, label: c.label }))}
+        />
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva Transferencia

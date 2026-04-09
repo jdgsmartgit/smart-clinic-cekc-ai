@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Pencil, Trash2, Building2, Search } from "lucide-react";
+import ExportButton from "../compras/ExportButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,20 @@ export default function ProveedoresTab() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar proveedor..." className="pl-9 rounded-xl" />
         </div>
+        <ExportButton
+          data={filtered}
+          filename="proveedores"
+          headers={[
+            { key: "nombre", label: "Nombre" },
+            { key: "nit", label: "NIT" },
+            { key: "categoria", label: "Categoría" },
+            { key: "telefono", label: "Teléfono" },
+            { key: "email", label: "Email" },
+            { key: "contacto", label: "Contacto" },
+            { key: "direccion", label: "Dirección" },
+            { key: "observaciones", label: "Observaciones" },
+          ]}
+        />
         <Button onClick={openNew} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
           <Plus className="w-4 h-4" /> Nuevo Proveedor
         </Button>

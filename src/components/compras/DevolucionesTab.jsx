@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Search, Undo2, Save, Loader2, ChevronRight, Settings2, ChevronLeft, ChevronUp, ChevronDown } from "lucide-react";
+import ExportButton from "./ExportButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -340,6 +341,11 @@ export default function DevolucionesTab({ userRole }) {
         <Button variant="outline" onClick={() => setShowColConfig(v => !v)} className="rounded-xl gap-2 text-xs h-9 border-slate-200">
           <Settings2 className="w-3.5 h-3.5" /> Columnas
         </Button>
+        <ExportButton
+          data={filtered}
+          filename="devoluciones"
+          headers={visibleCols.map(c => ({ key: c.key, label: c.label }))}
+        />
         {(userRole === "admin" || userRole === "user") && (
           <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
             <Plus className="w-4 h-4" /> Nueva Devolución
