@@ -245,20 +245,6 @@ export default function Agenda() {
         <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"><Plus className="w-4 h-4 mr-2" /> Nueva Cita</Button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: "Hoy", value: todayCitas.length, color: "text-teal-600", bg: "bg-teal-50" },
-          { label: "Confirmadas", value: citas.filter(c => c.estado === "Confirmada").length, color: "text-green-600", bg: "bg-green-50" },
-          { label: "Pendientes", value: citas.filter(c => c.estado === "Pendiente").length, color: "text-yellow-600", bg: "bg-yellow-50" },
-          { label: "Este mes", value: citas.filter(c => c.fecha?.startsWith(new Date().toISOString().slice(0,7))).length, color: "text-blue-600", bg: "bg-blue-50" },
-        ].map(s => (
-          <div key={s.label} className={`${s.bg} rounded-2xl p-4`}>
-            <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-            <p className="text-sm text-slate-600 mt-1">{s.label}</p>
-          </div>
-        ))}
-      </div>
 
       {/* Calendar Panel */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
