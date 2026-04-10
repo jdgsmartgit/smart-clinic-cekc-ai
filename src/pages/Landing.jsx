@@ -229,7 +229,7 @@ export default function Landing() {
             <Globe className="w-8 h-8 text-white" />
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">¿Quieres verlo en acción?</h2>
-          <p className="text-slate-400 mb-8">Explora la demo pública y descubre todas las funcionalidades de Clinick Happy ERP</p>
+          <p className="text-slate-400 mb-8">Explora la demo pública y descubre todas las funcionalidades de Smart Clinic ERP</p>
           <Button size="lg" className="rounded-2xl bg-white text-slate-900 hover:bg-slate-100 px-10 gap-2 text-base font-bold" onClick={() => base44.auth.redirectToLogin()}>
             Ver Demo <ArrowRight className="w-4 h-4" />
           </Button>
@@ -298,7 +298,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="border-t border-slate-800 mt-8 pt-6 text-center text-xs text-slate-600">
-            © {new Date().getFullYear()} Clinick Happy ERP. Todos los derechos reservados.
+            © {new Date().getFullYear()} Smart Clinic ERP. Todos los derechos reservados.
           </div>
         </div>
       </footer>
