@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -635,11 +635,31 @@ function SimpleEntitySection({ title, queryKey, entity, namePlaceholder = "Nombr
   );
 }
 
+function CollapsibleSection({ title, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border border-slate-100 rounded-2xl overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`w-full flex items-center justify-between px-5 py-4 text-left transition-colors ${open ? "bg-teal-50" : "hover:bg-slate-50"}`}
+      >
+        <span className={`font-semibold text-sm ${open ? "text-teal-700" : "text-slate-700"}`}>{title}</span>
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180 text-teal-600" : "text-slate-400"}`} />
+      </button>
+      {open && (
+        <div className="px-5 pb-5 pt-3 border-t border-slate-100">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ConfigColaboradorSection() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <h2 className="text-lg font-semibold text-slate-800">Configuración Colaborador</h2>
-      <div className="border border-slate-100 rounded-2xl p-5">
+      <CollapsibleSection title="Tipo Colaborador">
         <SimpleEntitySection
           title="Tipo Colaborador"
           queryKey="tipos_colaborador"
@@ -647,8 +667,8 @@ function ConfigColaboradorSection() {
           namePlaceholder="Ej: Interno, Externo..."
           descPlaceholder="Descripción del tipo"
         />
-      </div>
-      <div className="border border-slate-100 rounded-2xl p-5">
+      </CollapsibleSection>
+      <CollapsibleSection title="Cargo">
         <SimpleEntitySection
           title="Cargo"
           queryKey="cargos"
@@ -656,8 +676,8 @@ function ConfigColaboradorSection() {
           namePlaceholder="Ej: Esteticista, Recepcionista..."
           descPlaceholder="Descripción del cargo"
         />
-      </div>
-      <div className="border border-slate-100 rounded-2xl p-5">
+      </CollapsibleSection>
+      <CollapsibleSection title="Tipo de Contrato">
         <SimpleEntitySection
           title="Tipo de Contrato"
           queryKey="tipos_contrato"
@@ -665,8 +685,8 @@ function ConfigColaboradorSection() {
           namePlaceholder="Ej: Término fijo, Indefinido..."
           descPlaceholder="Descripción del tipo de contrato"
         />
-      </div>
-      <div className="border border-slate-100 rounded-2xl p-5">
+      </CollapsibleSection>
+      <CollapsibleSection title="Tipo de Pago">
         <SimpleEntitySection
           title="Tipo de Pago"
           queryKey="tipos_pago"
@@ -674,8 +694,8 @@ function ConfigColaboradorSection() {
           namePlaceholder="Ej: Nómina, Honorarios..."
           descPlaceholder="Descripción del tipo de pago"
         />
-      </div>
-      <div className="border border-slate-100 rounded-2xl p-5">
+      </CollapsibleSection>
+      <CollapsibleSection title="Frecuencia de Pago">
         <SimpleEntitySection
           title="Frecuencia de Pago"
           queryKey="frecuencias_pago"
@@ -683,7 +703,7 @@ function ConfigColaboradorSection() {
           namePlaceholder="Ej: Semanal, Quincenal, Mensual..."
           descPlaceholder="Descripción de la frecuencia"
         />
-      </div>
+      </CollapsibleSection>
     </div>
   );
 }
