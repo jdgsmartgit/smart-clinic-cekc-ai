@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2 } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown } from "lucide-react";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,11 +31,20 @@ function calcDescLinea(item) {
   return 0;
 }
 
-function exportXlsx(rows) {
+function exportCSV(rows) {
   const headers = ["Número","Cliente","Fecha","Estado","Total","Notas"];
   const csv = [headers, ...rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total, c.notas || ""])].map(r => r.join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.csv"; a.click();
+}
+
+function exportXLS(rows) {
+  const headers = ["Número", "Cliente", "Fecha", "Estado", "Total", "Notas"];
+  const dataRows = rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total || 0, c.notas || ""]);
+  const tableRows = [headers, ...dataRows].map(r => `<tr>${r.map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
+  const html = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px;font-size:12px}</style></head><body><table>${tableRows}</table></body></html>`;
+  const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.xls"; a.click();
 }
 
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [] }) {
@@ -215,8 +224,10 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 export default function CotizacionesTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null); // detalle abierto
+  const [selected, setSelected] = useState(null);
   const [converting, setConverting] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const exportRef = useRef(null);
 
   const { data: cotizaciones = [], isLoading } = useQuery({
     queryKey: ["cotizaciones"],
@@ -298,9 +309,21 @@ export default function CotizacionesTab() {
         <h2 className="text-lg font-semibold text-slate-800">Cotizaciones</h2>
         <div className="flex gap-2 items-center">
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl w-52" />
-          <Button variant="outline" onClick={() => exportXlsx(filtered)} className="rounded-xl gap-2">
-            <Download className="w-4 h-4" /> Exportar
-          </Button>
+          <div className="relative" ref={exportRef}>
+            <Button variant="outline" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2">
+              <Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" />
+            </Button>
+            {showExportMenu && (
+              <div className="absolute right-0 top-10 z-50 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[160px]">
+                <button onClick={() => { exportCSV(filtered); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-slate-400" /> CSV (.csv)
+                </button>
+                <button onClick={() => { exportXLS(filtered); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-green-600" /> Excel (.xls)
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
