@@ -98,7 +98,7 @@ export default function Landing() {
           </div>
           <h1 className="text-5xl md:text-6xl font-extrabold text-slate-900 leading-tight mb-5">
             ERP clínico SaaS para<br />
-            <span className="bg-gradient-to-r from-rose-400 to-teal-500 bg-clip-text text-transparent">clínicas estéticas, spa, wellness, Fitness y más</span>
+            <span className="bg-gradient-to-r from-rose-400 to-teal-500 bg-clip-text text-transparent">clínicas estéticas, spa, wellness, fitness y más</span>
           </h1>
           <p className="text-xl text-slate-500 mb-10 max-w-2xl mx-auto">
             Crea tu clínica digital en minutos. Historia clínica, ventas, agenda e inventario en una sola plataforma.
