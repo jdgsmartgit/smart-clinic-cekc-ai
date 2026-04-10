@@ -97,7 +97,7 @@ export default function Landing() {
             <Zap className="w-3.5 h-3.5" /> Software clínico todo en uno
           </div>
           <h1 className="text-5xl md:text-6xl font-extrabold text-slate-900 leading-tight mb-5">
-            ERP clínico SaaS para<br />
+            ERP clínico para<br />
             <span className="bg-gradient-to-r from-rose-400 to-teal-500 bg-clip-text text-transparent">clínicas estéticas, spa, wellness, fitness y más</span>
           </h1>
           <p className="text-xl text-slate-500 mb-10 max-w-2xl mx-auto">
