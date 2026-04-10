@@ -17,6 +17,7 @@ import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
 import Compras from './pages/Compras';
 import Landing from './pages/Landing';
+import Dashboard from './pages/Dashboard';
 import TransaccionesProducto from './pages/TransaccionesProducto';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
