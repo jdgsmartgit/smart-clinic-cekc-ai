@@ -38,6 +38,104 @@
     },
     "horario": {
       "type": "string"
+    },
+    "tipo_colaborador_id": {
+      "type": "string",
+      "description": "ID de TipoColaborador"
+    },
+    "tipo_colaborador_nombre": {
+      "type": "string"
+    },
+    "cargo_id": {
+      "type": "string",
+      "description": "ID de Cargo"
+    },
+    "cargo_nombre": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de Sede"
+    },
+    "sede_nombre": {
+      "type": "string"
+    },
+    "jefe_inmediato_id": {
+      "type": "string",
+      "description": "ID de Empleado jefe"
+    },
+    "jefe_inmediato_nombre": {
+      "type": "string"
+    },
+    "tipo_contrato": {
+      "type": "string"
+    },
+    "fecha_inicio_contrato": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_fin_contrato": {
+      "type": "string",
+      "format": "date"
+    },
+    "salario_base": {
+      "type": "number",
+      "default": 0
+    },
+    "forma_pago": {
+      "type": "string",
+      "enum": [
+        "Nomina",
+        "Honorarios",
+        "Comision",
+        "Mixto"
+      ]
+    },
+    "frecuencia_pago": {
+      "type": "string",
+      "enum": [
+        "Semanal",
+        "Quincenal",
+        "Mensual"
+      ]
+    },
+    "maneja_comision": {
+      "type": "boolean",
+      "default": false
+    },
+    "porcentaje_comision_base": {
+      "type": "number",
+      "default": 0
+    },
+    "meta_ventas_mensual": {
+      "type": "number",
+      "default": 0
+    },
+    "bono_fijo": {
+      "type": "number",
+      "default": 0
+    },
+    "cuenta_bancaria": {
+      "type": "string"
+    },
+    "banco": {
+      "type": "string"
+    },
+    "tipo_cuenta": {
+      "type": "string",
+      "enum": [
+        "Ahorros",
+        "Corriente"
+      ]
+    },
+    "foto_url": {
+      "type": "string"
+    },
+    "firma_digital_url": {
+      "type": "string"
+    },
+    "observaciones": {
+      "type": "string"
     }
   },
   "required": [

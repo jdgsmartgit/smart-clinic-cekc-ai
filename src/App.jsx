@@ -10,7 +10,7 @@ import Services from './pages/Services';
 import Agenda from './pages/Agenda';
 import Inventarios from './pages/Inventarios';
 import ActivosFijos from './pages/ActivosFijos';
-import Personal from './pages/Personal';
+import Personal from './pages/Personal.jsx';
 import Reportes from './pages/Reportes';
 import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
