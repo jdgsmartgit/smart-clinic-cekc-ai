@@ -289,7 +289,7 @@ export default function Landing() {
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-300 to-teal-400 flex items-center justify-center">
                 <Heart className="w-5 h-5 text-white" />
               </div>
-              <span className="font-bold text-white text-lg">Clinick Happy <span className="text-teal-400">ERP</span></span>
+              <span className="font-bold text-white text-lg">Smart Clinic<span className="text-teal-400">ERP</span></span>
             </div>
             <div className="flex flex-wrap items-center gap-6 text-sm text-slate-400">
               {["Privacidad", "Términos", "Contacto", "Soporte"].map(l => (
