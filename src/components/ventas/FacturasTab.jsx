@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download, Archive, RotateCcw, FileText } from "lucide-react";
+import { Search, Download, Archive, RotateCcw, FileText, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -85,17 +85,36 @@ export default function FacturasTab({ archivadas = false }) {
     return matchSearch && matchEstado;
   });
 
+  const [showExportMenu, setShowExportMenu] = useState(false);
+
   const exportCSV = () => {
     const rows = [["Factura","Cliente","Estado","Pago","Total","Saldo","OV","Fecha"],...filtradas.map(f=>[f.numero, f.cliente_nombre, f.estado_factura, f.estado_pago, f.total, f.saldo, f.orden_numero, f.created_date?.slice(0,10)])];
     const csv = rows.map(r => r.join(",")).join("\n");
     const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv); a.download = "facturas.csv"; a.click();
   };
 
+  const exportXLS = () => {
+    const headers = ["Factura","Cliente","Estado","Pago","Total","Saldo","OV","Fecha"];
+    const dataRows = filtradas.map(f=>[f.numero, f.cliente_nombre, f.estado_factura, f.estado_pago, f.total, f.saldo, f.orden_numero, f.created_date?.slice(0,10)]);
+    const tableRows = [headers, ...dataRows].map(r => `<tr>${r.map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
+    const html = `<html><head><meta charset="utf-8"></head><body><table>${tableRows}</table></body></html>`;
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "facturas.xls"; a.click();
+  };
+
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="text-lg font-bold text-slate-800">{archivadas ? "📦 Facturas Archivadas" : "🧾 Facturas"}</h2>
-        <Button variant="outline" size="sm" onClick={exportCSV} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar</Button>
+        <div className="relative">
+          <Button variant="outline" size="sm" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" /></Button>
+          {showExportMenu && (
+            <div className="absolute right-0 top-9 z-50 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[160px]">
+              <button onClick={() => { exportCSV(); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"><FileText className="w-4 h-4 text-slate-400" /> CSV (.csv)</button>
+              <button onClick={() => { exportXLS(); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"><FileText className="w-4 h-4 text-green-600" /> Excel (.xls)</button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="pl-9 rounded-xl" /></div>
