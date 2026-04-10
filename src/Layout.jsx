@@ -139,7 +139,7 @@ export default function Layout({ children, currentPageName }) {
               </div>
               {!collapsed && (
                 <div>
-                  <h1 className="font-bold text-slate-800 leading-tight">KC Estética</h1>
+                  <h1 className="font-bold text-slate-800 leading-tight">Smart Clinic ERP</h1>
                   <p className="text-xs text-slate-500">Historia Clínica</p>
                 </div>
               )}
