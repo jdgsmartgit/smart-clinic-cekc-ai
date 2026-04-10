@@ -517,21 +517,6 @@ function CategoriasGastoSection() {
         <h2 className="text-lg font-semibold text-slate-800">Categorías de Gasto</h2>
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
-      <div className="space-y-2">
-        {categorias.map((c) =>
-        <div key={c.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-            <div>
-              <p className="font-semibold text-slate-800 text-sm">{c.nombre}</p>
-              {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
-            </div>
-            <div className="flex items-center gap-2">
-              <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
-              <button onClick={() => deleteC.mutate(c.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
-            </div>
-          </div>
-        )}
-        {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas</p>}
-      </div>
 
       {editing &&
       <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
@@ -549,6 +534,22 @@ function CategoriasGastoSection() {
           </div>
         </div>
       }
+
+      <div className="space-y-2">
+        {categorias.map((c) =>
+        <div key={c.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <p className="font-semibold text-slate-800 text-sm">{c.nombre}</p>
+              {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteC.mutate(c.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        )}
+        {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas</p>}
+      </div>
     </div>);
 
 }
