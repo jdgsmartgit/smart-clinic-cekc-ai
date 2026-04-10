@@ -666,6 +666,24 @@ function ConfigColaboradorSection() {
           descPlaceholder="Descripción del tipo de contrato"
         />
       </div>
+      <div className="border border-slate-100 rounded-2xl p-5">
+        <SimpleEntitySection
+          title="Tipo de Pago"
+          queryKey="tipos_pago"
+          entity={base44.entities.TipoPago}
+          namePlaceholder="Ej: Nómina, Honorarios..."
+          descPlaceholder="Descripción del tipo de pago"
+        />
+      </div>
+      <div className="border border-slate-100 rounded-2xl p-5">
+        <SimpleEntitySection
+          title="Frecuencia de Pago"
+          queryKey="frecuencias_pago"
+          entity={base44.entities.FrecuenciaPago}
+          namePlaceholder="Ej: Semanal, Quincenal, Mensual..."
+          descPlaceholder="Descripción de la frecuencia"
+        />
+      </div>
     </div>
   );
 }

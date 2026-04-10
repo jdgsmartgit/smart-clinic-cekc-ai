@@ -49,6 +49,8 @@ export default function Personal() {
   const { data: cargos = [] } = useQuery({ queryKey: ["cargos"], queryFn: () => base44.entities.Cargo.list("nombre") });
   const { data: sedes = [] } = useQuery({ queryKey: ["sedes"], queryFn: () => base44.entities.Sede.list("nombre") });
   const { data: tiposContrato = [] } = useQuery({ queryKey: ["tipos_contrato"], queryFn: () => base44.entities.TipoContrato.list("nombre") });
+  const { data: tiposPago = [] } = useQuery({ queryKey: ["tipos_pago"], queryFn: () => base44.entities.TipoPago.list("nombre") });
+  const { data: frecuenciasPago = [] } = useQuery({ queryKey: ["frecuencias_pago"], queryFn: () => base44.entities.FrecuenciaPago.list("nombre") });
 
   const saveMutation = useMutation({
     mutationFn: (d) => editId ? base44.entities.Empleado.update(editId, d) : base44.entities.Empleado.create(d),
@@ -292,13 +294,13 @@ export default function Personal() {
                   <div><Label className="text-xs">Forma de Pago</Label>
                     <Select value={form.forma_pago} onValueChange={v => setForm(p=>({...p, forma_pago: v}))}>
                       <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                      <SelectContent>{["Nomina","Honorarios","Comision","Mixto"].map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                      <SelectContent>{tiposPago.map(t=><SelectItem key={t.id} value={t.nombre}>{t.nombre}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div><Label className="text-xs">Frecuencia de Pago</Label>
                     <Select value={form.frecuencia_pago} onValueChange={v => setForm(p=>({...p, frecuencia_pago: v}))}>
                       <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                      <SelectContent>{["Semanal","Quincenal","Mensual"].map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                      <SelectContent>{frecuenciasPago.map(f=><SelectItem key={f.id} value={f.nombre}>{f.nombre}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
