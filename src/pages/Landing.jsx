@@ -24,7 +24,7 @@ const PLANES = [
 ];
 
 const TESTIMONIOS = [
-  { nombre: "Dra. María López", clinica: "Centro Estético Vida", texto: "Clinick Happy transformó la forma en que gestionamos nuestra clínica. Ahora todo está en un solo lugar.", estrellas: 5 },
+  { nombre: "Dra. María López", clinica: "Centro Estético Vida", texto: "Smart Clinic transformó la forma en que gestionamos nuestra clínica. Ahora todo está en un solo lugar.", estrellas: 5 },
   { nombre: "Dr. Carlos Ruiz", clinica: "Clínica Renovar", texto: "El módulo de historia clínica es increíblemente completo. Nuestros pacientes notan la diferencia.", estrellas: 5 },
   { nombre: "Andrea Gómez", clinica: "Spa & Bienestar", texto: "La facturación y el POS nos ahorraron horas de trabajo manual. Totalmente recomendado.", estrellas: 5 },
 ];
@@ -79,7 +79,7 @@ export default function Landing() {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-300 to-teal-400 flex items-center justify-center shadow">
               <Heart className="w-5 h-5 text-white" />
             </div>
-            <span className="font-bold text-slate-800 text-lg">Clinick Happy <span className="text-teal-600 font-semibold">ERP</span></span>
+            <span className="font-bold text-slate-800 text-lg">Smart Clinic <span className="text-teal-600 font-semibold">MERP</span></span>
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => scrollTo("planes")} className="text-sm text-slate-600 hover:text-slate-900 hidden md:block">Planes</button>
