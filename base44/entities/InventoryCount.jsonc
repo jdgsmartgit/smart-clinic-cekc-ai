@@ -1,0 +1,47 @@
+{
+  "name": "InventoryCount",
+  "type": "object",
+  "properties": {
+    "consecutivo": {
+      "type": "string",
+      "description": "Consecutivo del documento (INVF-0001)"
+    },
+    "sede": {
+      "type": "string",
+      "description": "Sede del conteo"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "borrador",
+        "en_conteo",
+        "en_reconteo",
+        "pendiente_ajuste",
+        "finalizado"
+      ],
+      "default": "borrador",
+      "description": "Estado del conteo"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de inicio"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de finalizaci\u00f3n"
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Usuario que aprueba"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notas del conteo"
+    }
+  },
+  "required": [
+    "consecutivo"
+  ]
+}

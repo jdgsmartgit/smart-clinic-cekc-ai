@@ -1,0 +1,78 @@
+{
+  "name": "InventoryCountLine",
+  "type": "object",
+  "properties": {
+    "count_id": {
+      "type": "string",
+      "description": "ID del conteo (InventoryCount)"
+    },
+    "product_id": {
+      "type": "string",
+      "description": "ID del producto (Inventario)"
+    },
+    "product_codigo": {
+      "type": "string",
+      "description": "C\u00f3digo del producto"
+    },
+    "product_nombre": {
+      "type": "string",
+      "description": "Nombre del producto"
+    },
+    "system_quantity": {
+      "type": "number",
+      "default": 0,
+      "description": "Stock del sistema al momento del conteo"
+    },
+    "physical_quantity": {
+      "type": "number",
+      "description": "Cantidad contada f\u00edsicamente"
+    },
+    "recount_quantity": {
+      "type": "number",
+      "description": "Cantidad del reconteo"
+    },
+    "difference_quantity": {
+      "type": "number",
+      "default": 0,
+      "description": "physical_quantity - system_quantity"
+    },
+    "final_quantity": {
+      "type": "number",
+      "description": "recount_quantity si existe, sino physical_quantity"
+    },
+    "final_difference": {
+      "type": "number",
+      "default": 0,
+      "description": "final_quantity - system_quantity"
+    },
+    "discrepancy_flag": {
+      "type": "boolean",
+      "default": false,
+      "description": "TRUE si difference_quantity \u2260 0"
+    },
+    "adjustment_required": {
+      "type": "boolean",
+      "default": false,
+      "description": "TRUE si final_difference \u2260 0"
+    },
+    "apply_adjustment": {
+      "type": "boolean",
+      "default": false,
+      "description": "Usuario marc\u00f3 para aplicar ajuste"
+    },
+    "adjustment_applied": {
+      "type": "boolean",
+      "default": false,
+      "description": "El ajuste fue aplicado"
+    },
+    "adjustment_doc_id": {
+      "type": "string",
+      "description": "ID de la transacci\u00f3n de ajuste generada"
+    }
+  },
+  "required": [
+    "count_id",
+    "product_id",
+    "system_quantity"
+  ]
+}

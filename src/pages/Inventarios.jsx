@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
 import TransaccionesInventarioTab from "@/components/inventarios/TransaccionesInventarioTab";
 import ActivosFijosTab from "@/components/inventarios/ActivosFijosTab";
+import ConteoFisicoTab from "@/components/inventarios/ConteoFisicoTab";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -383,7 +384,8 @@ export default function Inventarios() {
           <TransaccionesInventarioTab />
         </TabsContent>
 
-        <TabsContent value="stocktake" className="flex-1 overflow-auto m-0 p-4">
+        <TabsContent value="stocktake" className="flex-1 overflow-auto m-0">
+          <ConteoFisicoTab />
         </TabsContent>
 
         <TabsContent value="activos" className="flex-1 overflow-auto m-0">
