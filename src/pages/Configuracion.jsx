@@ -705,6 +705,15 @@ function ConfigColaboradorSection() {
           descPlaceholder="Descripción de la frecuencia"
         />
       </CollapsibleSection>
+      <CollapsibleSection title="Permisos">
+        <SimpleEntitySection
+          title="Permiso"
+          queryKey="permisos"
+          entity={base44.entities.Permiso}
+          namePlaceholder="Ej: Ver reportes, Editar pacientes..."
+          descPlaceholder="Descripción del permiso"
+        />
+      </CollapsibleSection>
     </div>
   );
 }

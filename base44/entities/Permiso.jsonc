@@ -1,0 +1,15 @@
+{
+  "name": "Permiso",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}
