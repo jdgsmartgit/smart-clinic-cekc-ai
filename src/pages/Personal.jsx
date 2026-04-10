@@ -48,6 +48,7 @@ export default function Personal() {
   const { data: tiposColaborador = [] } = useQuery({ queryKey: ["tipos_colaborador"], queryFn: () => base44.entities.TipoColaborador.list("nombre") });
   const { data: cargos = [] } = useQuery({ queryKey: ["cargos"], queryFn: () => base44.entities.Cargo.list("nombre") });
   const { data: sedes = [] } = useQuery({ queryKey: ["sedes"], queryFn: () => base44.entities.Sede.list("nombre") });
+  const { data: tiposContrato = [] } = useQuery({ queryKey: ["tipos_contrato"], queryFn: () => base44.entities.TipoContrato.list("nombre") });
 
   const saveMutation = useMutation({
     mutationFn: (d) => editId ? base44.entities.Empleado.update(editId, d) : base44.entities.Empleado.create(d),
@@ -279,7 +280,12 @@ export default function Personal() {
 
               <TabsContent value="contrato" className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="col-span-2"><Label className="text-xs">Tipo de Contrato</Label><Input value={form.tipo_contrato} onChange={e => setForm(p=>({...p, tipo_contrato: e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Término fijo, Indefinido, Obra..." /></div>
+                  <div className="col-span-2"><Label className="text-xs">Tipo de Contrato</Label>
+                    <Select value={form.tipo_contrato} onValueChange={v => setForm(p=>({...p, tipo_contrato: v}))}>
+                      <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                      <SelectContent>{tiposContrato.map(t=><SelectItem key={t.id} value={t.nombre}>{t.nombre}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
                   <div><Label className="text-xs">Fecha inicio contrato</Label><Input type="date" value={form.fecha_inicio_contrato} onChange={e => setForm(p=>({...p, fecha_inicio_contrato: e.target.value}))} className="mt-1 rounded-xl" /></div>
                   <div><Label className="text-xs">Fecha fin contrato</Label><Input type="date" value={form.fecha_fin_contrato} onChange={e => setForm(p=>({...p, fecha_fin_contrato: e.target.value}))} className="mt-1 rounded-xl" /></div>
                   <div className="col-span-2"><Label className="text-xs">Salario Base</Label><Input type="number" min="0" value={form.salario_base} onChange={e => setForm(p=>({...p, salario_base: e.target.value}))} className="mt-1 rounded-xl" placeholder="0" /></div>

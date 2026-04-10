@@ -657,6 +657,15 @@ function ConfigColaboradorSection() {
           descPlaceholder="Descripción del cargo"
         />
       </div>
+      <div className="border border-slate-100 rounded-2xl p-5">
+        <SimpleEntitySection
+          title="Tipo de Contrato"
+          queryKey="tipos_contrato"
+          entity={base44.entities.TipoContrato}
+          namePlaceholder="Ej: Término fijo, Indefinido..."
+          descPlaceholder="Descripción del tipo de contrato"
+        />
+      </div>
     </div>
   );
 }
