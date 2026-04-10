@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,8 @@ const TABS = [
 { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
 { id: "categorias_producto", label: "Categoría de Productos", icon: Package },
 { id: "formularios", label: "Formularios", icon: FileText },
-{ id: "integraciones", label: "Integraciones", icon: Plug }];
+{ id: "integraciones", label: "Integraciones", icon: Plug },
+{ id: "config_colaborador", label: "Config. Colaborador", icon: Users }];
 
 
 export default function Configuracion() {
@@ -172,6 +173,7 @@ export default function Configuracion() {
           {activeTab === "categorias_producto" && <CategoriasProductoSection />}
           {activeTab === "formularios" && <FormulariosSection />}
           {activeTab === "integraciones" && <IntegracionesSection />}
+          {activeTab === "config_colaborador" && <ConfigColaboradorSection />}
 
           {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
@@ -572,6 +574,88 @@ function IntegracionesSection() {
       <div className="text-center py-12 text-slate-400">
         <Plug className="w-12 h-12 mx-auto mb-3 text-slate-200" />
         <p>Contenido de integraciones</p>
+      </div>
+    </div>
+  );
+}
+
+function SimpleEntitySection({ title, queryKey, entity, namePlaceholder = "Nombre", descPlaceholder = "Descripción opcional" }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "" });
+
+  const { data: items = [] } = useQuery({ queryKey: [queryKey], queryFn: () => entity.list("nombre") });
+  const createM = useMutation({ mutationFn: (d) => entity.create(d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Creado correctamente"); } });
+  const updateM = useMutation({ mutationFn: ({ id, d }) => entity.update(id, d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Actualizado correctamente"); } });
+  const deleteM = useMutation({ mutationFn: (id) => entity.delete(id), onSuccess: () => { qc.invalidateQueries([queryKey]); toast.success("Eliminado correctamente"); } });
+
+  const openNew = () => { setForm({ nombre: "", descripcion: "" }); setEditing("new"); };
+  const openEdit = (item) => { setForm({ nombre: item.nombre, descripcion: item.descripcion || "" }); setEditing(item); };
+  const save = () => editing === "new" ? createM.mutate(form) : updateM.mutate({ id: editing.id, d: form });
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-slate-700">{title}</h3>
+        <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nuevo</Button>
+      </div>
+      <div className="space-y-2">
+        {items.map((item) =>
+          <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <p className="font-medium text-slate-800 text-sm">{item.nombre}</p>
+              {item.descripcion && <p className="text-xs text-slate-400 mt-0.5">{item.descripcion}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(item)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteM.mutate(item.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        )}
+        {items.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No hay registros configurados</p>}
+      </div>
+
+      {editing &&
+        <div className="border border-teal-100 rounded-2xl p-4 bg-teal-50/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="font-semibold text-slate-700 text-sm">{editing === "new" ? `Nuevo` : `Editar`} {title}</h4>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder={namePlaceholder} /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder={descPlaceholder} /></div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      }
+    </div>
+  );
+}
+
+function ConfigColaboradorSection() {
+  return (
+    <div className="space-y-6">
+      <h2 className="text-lg font-semibold text-slate-800">Configuración Colaborador</h2>
+      <div className="border border-slate-100 rounded-2xl p-5">
+        <SimpleEntitySection
+          title="Tipo Colaborador"
+          queryKey="tipos_colaborador"
+          entity={base44.entities.TipoColaborador}
+          namePlaceholder="Ej: Interno, Externo..."
+          descPlaceholder="Descripción del tipo"
+        />
+      </div>
+      <div className="border border-slate-100 rounded-2xl p-5">
+        <SimpleEntitySection
+          title="Cargo"
+          queryKey="cargos"
+          entity={base44.entities.Cargo}
+          namePlaceholder="Ej: Esteticista, Recepcionista..."
+          descPlaceholder="Descripción del cargo"
+        />
       </div>
     </div>
   );
