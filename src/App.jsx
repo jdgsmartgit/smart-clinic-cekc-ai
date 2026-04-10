@@ -73,7 +73,7 @@ const AuthenticatedApp = () => {
           <Services />
         </LayoutWrapper>
       } />
-      <Route path="/" element={<LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper>} />
+      <Route path="/" element={<Landing />} />
       {Object.entries(Pages).map(([path, Page]) => (
         <Route
           key={path}
