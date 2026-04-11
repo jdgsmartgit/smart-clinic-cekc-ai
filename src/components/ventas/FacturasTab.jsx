@@ -143,8 +143,13 @@ function FacturaDetalle({ factura, onClose }) {
                 <div className="space-y-0.5">
                   <span className="font-medium text-slate-700">{t.metodo}</span>
                   {t.referencia && <span className="text-slate-400 ml-2 text-xs">· {t.referencia}</span>}
-                  <div className="text-xs text-slate-400">
-                    {t.fecha}{t.hora ? ` · ${t.hora}` : ""}
+                  <div className="text-xs text-slate-400 flex flex-col gap-0.5">
+                    {(t.fecha || t.hora) && (
+                      <span>🗓️ Fecha pago: {t.fecha}{t.hora ? ` · ${t.hora}` : ""}</span>
+                    )}
+                    {t.created_date && (
+                      <span>⏰ Registrado: {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}</span>
+                    )}
                   </div>
                 </div>
                 <span className="font-bold text-green-600">{fmt(t.monto)}</span>
