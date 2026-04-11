@@ -14,6 +14,7 @@ function AbonoRow({ factura }) {
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
+  const [fechaHora, setFechaHora] = useState(() => new Date().toISOString().slice(0, 16));
 
   const { data: transacciones = [] } = useQuery({
     queryKey: ["transacciones_factura", factura.id],
@@ -37,9 +38,11 @@ function AbonoRow({ factura }) {
     mutationFn: async () => {
       const hoy = new Date().toISOString().split("T")[0];
       const montoNum = parseFloat(monto);
+      const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
+      const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
       await base44.entities.TransaccionPago.create({
         orden_id: factura.orden_id, factura_id: factura.id,
-        metodo: metodo, monto: montoNum, referencia, fecha: hoy
+        metodo: metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
@@ -88,7 +91,7 @@ function AbonoRow({ factura }) {
         <div className="border-t border-slate-100 bg-slate-50">
           {transacciones.map((t, i) => (
             <div key={i} className="flex justify-between px-4 py-1.5 text-xs border-b border-slate-100 last:border-0">
-              <span className="text-slate-500">{t.metodo_pago}{t.referencia ? ` · ${t.referencia}` : ""} · {t.fecha}</span>
+              <span className="text-slate-500">{t.metodo}{t.referencia ? ` · ${t.referencia}` : ""} · {t.fecha}{t.hora ? ` ${t.hora}` : ""}</span>
               <span className="font-semibold text-green-600">{fmt(t.monto)}</span>
             </div>
           ))}
@@ -104,6 +107,7 @@ function AbonoRow({ factura }) {
               {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
             <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto máx. ${fmt(saldoPendiente)}`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-40" />
+            <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm" />
             <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
             <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
               {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar

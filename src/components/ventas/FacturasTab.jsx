@@ -20,6 +20,7 @@ function FacturaDetalle({ factura, onClose }) {
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
+  const [fechaHora, setFechaHora] = useState(() => new Date().toISOString().slice(0, 16));
 
   const { data: transacciones = [] } = useQuery({
     queryKey: ["transacciones_factura", factura.id],
@@ -41,9 +42,11 @@ function FacturaDetalle({ factura, onClose }) {
     mutationFn: async () => {
       const hoy = new Date().toISOString().split("T")[0];
       const montoNum = parseFloat(monto);
+      const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
+      const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
       await base44.entities.TransaccionPago.create({
         orden_id: factura.orden_id, factura_id: factura.id,
-        metodo: metodo, monto: montoNum, referencia, fecha: hoy
+        metodo: metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
@@ -102,10 +105,12 @@ function FacturaDetalle({ factura, onClose }) {
             <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Pagos registrados</div>
             {transacciones.map((t, i) => (
               <div key={i} className="flex items-center justify-between px-3 py-2 border-t text-sm">
-                <div>
-                  <span className="font-medium text-slate-700">{t.metodo_pago}</span>
+                <div className="space-y-0.5">
+                  <span className="font-medium text-slate-700">{t.metodo}</span>
                   {t.referencia && <span className="text-slate-400 ml-2 text-xs">· {t.referencia}</span>}
-                  <span className="text-slate-400 ml-2 text-xs">{t.fecha}</span>
+                  <div className="text-xs text-slate-400">
+                    {t.fecha}{t.hora ? ` · ${t.hora}` : ""}
+                  </div>
                 </div>
                 <span className="font-bold text-green-600">{fmt(t.monto)}</span>
               </div>
@@ -133,6 +138,7 @@ function FacturaDetalle({ factura, onClose }) {
                 {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
               </select>
               <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-44" />
+              <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm" />
               <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
               <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
                 {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar

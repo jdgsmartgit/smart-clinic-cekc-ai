@@ -8,6 +8,9 @@
     "factura_numero": {
       "type": "string"
     },
+    "orden_id": {
+      "type": "string"
+    },
     "orden_numero": {
       "type": "string"
     },
@@ -22,6 +25,14 @@
     },
     "referencia": {
       "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "hora": {
+      "type": "string",
+      "description": "Hora del pago (HH:MM)"
     }
   },
   "required": [
