@@ -325,34 +325,17 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       // 1. Actualizar estado de devolución a Confirmado
       await base44.entities.DevolucionVenta.update(devolucionId, { estado: "Confirmado" });
 
-      // 2. Para productos: aumentar cantidad ordenada en inventario
-      const lineasProducto = lineas.filter(l => l.tipo === "Producto" || (!l.tipo && l.inventario_id));
-      for (const linea of lineasProducto) {
-        if (linea.inventario_id) {
-          const inv = inventarios.find(i => i.id === linea.inventario_id);
-          if (inv) {
-            await base44.entities.Inventario.update(linea.inventario_id, {
-              stock_ordenado: (inv.stock_ordenado || 0) + linea.cantidad
-            });
-          }
+      // 2. Actualizar estado_pago de la factura vinculada
+      if (dev.factura_id) {
+        const facturas = await base44.entities.Factura.filter({ id: dev.factura_id });
+        const factura = facturas[0];
+        if (factura) {
+          const estadoPago = dev.monto_reembolso >= (factura.total || 0)
+            ? "Reembolsada total"
+            : "Reembolsada parcial";
+          await base44.entities.Factura.update(dev.factura_id, { estado_pago: estadoPago });
         }
       }
-
-      // 3. Crear gasto automático con categoría "Devolución"
-      const catDev = categoriasGasto.find(c => c.nombre?.toLowerCase().includes("devolución") || c.nombre?.toLowerCase().includes("devolucion"));
-      const today = format(new Date(), "yyyy-MM-dd");
-      const gasto = await base44.entities.Gasto.create({
-        fecha: today,
-        categoria: catDev?.nombre || "Devolución",
-        descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre}`,
-        valor: dev.monto_reembolso,
-        metodo_pago: dev.metodo_reembolso_nombre,
-        estado: "Pagado",
-        origen: "Manual",
-      });
-
-      // 4. Guardar referencia del gasto en la devolución
-      await base44.entities.DevolucionVenta.update(devolucionId, { gasto_id: gasto.id });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
