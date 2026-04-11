@@ -22,6 +22,12 @@ function FacturaDetalle({ factura, onClose }) {
   const [referencia, setReferencia] = useState("");
   const [fechaHora, setFechaHora] = useState(() => new Date().toISOString().slice(0, 16));
 
+  const { data: lineasOrden = [] } = useQuery({
+    queryKey: ["lineas_factura", factura.orden_id],
+    queryFn: () => base44.entities.LineaOrden.filter({ orden_id: factura.orden_id }),
+    enabled: !!factura.orden_id
+  });
+
   const { data: transacciones = [] } = useQuery({
     queryKey: ["transacciones_factura", factura.id],
     queryFn: () => base44.entities.TransaccionPago.filter({ factura_id: factura.id })
@@ -84,6 +90,35 @@ function FacturaDetalle({ factura, onClose }) {
         </div>
       </DialogHeader>
       <div className="mt-4 space-y-3 text-sm">
+        {/* Artículos facturados */}
+        {lineasOrden.length > 0 && (
+          <div className="border rounded-xl overflow-hidden">
+            <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Artículos facturados</div>
+            <table className="w-full">
+              <thead>
+                <tr className="border-t text-xs text-slate-400">
+                  <th className="text-left px-3 py-1.5">Artículo</th>
+                  <th className="text-left px-3 py-1.5">Tipo</th>
+                  <th className="text-right px-3 py-1.5">Cant.</th>
+                  <th className="text-right px-3 py-1.5">Precio</th>
+                  <th className="text-right px-3 py-1.5">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lineasOrden.map((l, i) => (
+                  <tr key={i} className="border-t">
+                    <td className="px-3 py-2 font-medium text-slate-700">{l.nombre}</td>
+                    <td className="px-3 py-2 text-slate-400 text-xs">{l.tipo}</td>
+                    <td className="px-3 py-2 text-right">{l.cantidad}</td>
+                    <td className="px-3 py-2 text-right">{fmt(l.precio)}</td>
+                    <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt((l.precio || 0) * (l.cantidad || 1))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-slate-50 rounded-xl p-3">
             <p className="text-xs text-slate-400 uppercase">Subtotal</p>
