@@ -39,7 +39,7 @@ function AbonoRow({ factura }) {
       const montoNum = parseFloat(monto);
       await base44.entities.TransaccionPago.create({
         orden_id: factura.orden_id, factura_id: factura.id,
-        metodo_pago: metodo, monto: montoNum, referencia, fecha: hoy
+        metodo: metodo, monto: montoNum, referencia, fecha: hoy
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
