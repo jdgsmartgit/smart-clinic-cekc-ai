@@ -11,6 +11,8 @@ import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
+const DEFAULT_METODOS = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
+
 const ESTADO_COLORS = {
   Borrador: "bg-slate-100 text-slate-600",
   Cotizado: "bg-blue-100 text-blue-700",
@@ -47,14 +49,17 @@ function exportXLS(rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.xls"; a.click();
 }
 
-function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [] }) {
-  const canEdit = cotizacion.estado === "Cotizado";
+function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
+  const canEdit = cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador";
+  const esBorrador = cotizacion.estado === "Borrador";
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
   const [pickerTipo, setPickerTipo] = useState("Servicio");
   const [pickerSearch, setPickerSearch] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showResumen, setShowResumen] = useState(false);
+  const [pagos, setPagos] = useState([]);
 
   const calcTotal = () => lineas.reduce((s, l) => {
     const desc = calcDescLinea(l);
@@ -78,12 +83,24 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     onSave({ ...campos, lineas, total });
   };
 
-  const handleConvertir = () => setShowConfirm(true);
-  const confirmarConvertir = () => {
-    const total = calcTotal();
-    onConvertirOV({ ...cotizacion, ...campos, lineas, total });
-    setShowConfirm(false);
+  const handleConvertir = () => {
+    if (esBorrador) {
+      const total = calcTotal();
+      setPagos([{ metodo: metodosPago[0] || "Efectivo", monto: total, referencia: "" }]);
+      setShowResumen(true);
+    } else {
+      setShowConfirm(true);
+    }
   };
+
+  const confirmarConvertir = (pagosData) => {
+    const total = calcTotal();
+    onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagosData || null);
+    setShowConfirm(false);
+    setShowResumen(false);
+  };
+
+  const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
 
   return (
     <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -116,14 +133,91 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         </div>
       </DialogHeader>
 
+      {/* Resumen de venta con métodos de pago — solo para Borrador */}
+      {showResumen && (
+        <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-white shadow-sm p-5 space-y-4">
+          <h3 className="font-bold text-slate-800 text-base border-b pb-2">Resumen de Venta</h3>
 
+          {/* Líneas */}
+          <div className="space-y-1.5">
+            {lineas.map((l, i) => {
+              const desc = calcDescLinea(l);
+              const lt = (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
+              return (
+                <div key={i} className="flex justify-between text-sm">
+                  <span className="text-slate-600">{l.nombre} ×{l.cantidad}</span>
+                  <span className="font-medium text-slate-800">{fmt(lt)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex justify-between font-bold text-base text-slate-800 border-t pt-2">
+            <span>Total</span>
+            <span className="text-teal-700">{fmt(calcTotal())}</span>
+          </div>
+
+          {/* Métodos de Pago */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-slate-700">Métodos de Pago</p>
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${totalPagado >= calcTotal() ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
+                Pagado: {fmt(totalPagado)} / {fmt(calcTotal())}
+              </span>
+            </div>
+            {pagos.map((pago, i) => (
+              <div key={i} className="flex gap-2 items-center">
+                <select
+                  value={pago.metodo}
+                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, metodo: e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-44 bg-white"
+                >
+                  {metodosPago.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <input
+                  type="number"
+                  value={pago.monto || ""}
+                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, monto: +e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-28"
+                  placeholder="Monto"
+                />
+                <input
+                  value={pago.referencia || ""}
+                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, referencia: e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm flex-1"
+                  placeholder="Referencia (opcional)"
+                />
+                {pagos.length > 1 && (
+                  <button onClick={() => setPagos(prev => prev.filter((_, idx) => idx !== i))} className="p-1 hover:bg-red-50 rounded">
+                    <X className="w-3.5 h-3.5 text-red-400" />
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              onClick={() => setPagos(prev => [...prev, { metodo: metodosPago[0] || "Efectivo", monto: Math.max(0, calcTotal() - totalPagado), referencia: "" }])}
+              className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800"
+            >
+              <Plus className="w-3.5 h-3.5" /> Agregar Método de Pago
+            </button>
+          </div>
+
+          <div className="flex gap-2 justify-end pt-1">
+            <Button variant="outline" size="sm" onClick={() => setShowResumen(false)} className="rounded-lg">Cancelar</Button>
+            <Button size="sm" onClick={() => confirmarConvertir(pagos)} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
+              {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Completar Venta
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmación simple para Cotizado */}
       {showConfirm && (
         <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3">
           <p className="text-sm font-medium text-teal-800">¿Convertir cotización en Orden de Venta y crear Factura inmediatamente?</p>
           <p className="text-xs text-teal-600">Se creará una Orden de Venta en estado <strong>Completada</strong> y una Factura en estado <strong>Facturado</strong>. La cotización quedará como <strong>Convertido en OV</strong>.</p>
           <div className="flex gap-2 justify-end">
             <Button variant="outline" size="sm" onClick={() => setShowConfirm(false)} className="rounded-lg">Cancelar</Button>
-            <Button size="sm" onClick={confirmarConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
+            <Button size="sm" onClick={() => confirmarConvertir(null)} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
               {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Sí, convertir
             </Button>
           </div>
@@ -225,7 +319,6 @@ export default function CotizacionesTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
-  const [converting, setConverting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportRef = useRef(null);
 
@@ -235,10 +328,9 @@ export default function CotizacionesTab() {
   });
   const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
   const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
-  const { data: ordenesCount = [] } = useQuery({
-    queryKey: ["ordenes_count_cot"],
-    queryFn: () => base44.entities.OrdenVenta.list()
-  });
+  const { data: metodosDB = [] } = useQuery({ queryKey: ["metodos_pago_cot"], queryFn: () => base44.entities.MetodoPago.list() });
+  const metodosPago = metodosDB.length > 0 ? metodosDB.map(m => m.nombre) : DEFAULT_METODOS;
+  const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count_cot"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturasCount = [] } = useQuery({
     queryKey: ["facturas_count_cot"],
     queryFn: () => base44.entities.Factura.list()
@@ -259,7 +351,7 @@ export default function CotizacionesTab() {
   });
 
   const convertirOV = useMutation({
-    mutationFn: async (cot) => {
+    mutationFn: async ({ cot, pagosData }) => {
       const lineas = cot.lineas || [];
       const subtotalSinDesc = lineas.reduce((s, l) => s + (l.precio || 0) * (l.cantidad || 1), 0);
       const descLineas = lineas.reduce((s, l) => s + calcDescLinea(l), 0);
@@ -268,6 +360,9 @@ export default function CotizacionesTab() {
       const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
       const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
       const hoy = new Date().toISOString().split("T")[0];
+      const estadoPago = pagosData
+        ? (pagosData.reduce((s, p) => s + (p.monto || 0), 0) >= total ? "Pagada Total" : "Pagada Parcial")
+        : "Pagada Total";
       // 1. Crear Orden de Venta
       const ov = await base44.entities.OrdenVenta.create({
         numero: ovNumero, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
@@ -282,10 +377,22 @@ export default function CotizacionesTab() {
       const factura = await base44.entities.Factura.create({
         numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
         fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total,
-        estado_factura: "Facturada", estado_pago: "Pagada Total",
+        estado_factura: "Facturada", estado_pago: estadoPago,
         notas: cot.notas || ""
       });
-      // 3. Actualizar cotización
+      // 3. Registrar transacciones de pago (si vienen de borrador)
+      if (pagosData) {
+        for (const pago of pagosData) {
+          if (pago.monto > 0) {
+            await base44.entities.TransaccionPago.create({
+              orden_id: ov.id, factura_id: factura.id,
+              metodo_pago: pago.metodo, monto: pago.monto,
+              referencia: pago.referencia || "", fecha: hoy
+            });
+          }
+        }
+      }
+      // 4. Actualizar cotización
       await base44.entities.Cotizacion.update(cot.id, { estado: "Convertido_OV", orden_venta_id: ov.id, factura_id: factura.id });
       return { ov, factura };
     },
@@ -375,8 +482,9 @@ export default function CotizacionesTab() {
             converting={convertirOV.isPending}
             servicios={serviciosList}
             productos={productosList}
+            metodosPago={metodosPago}
             onSave={(data) => saveCot.mutate({ id: selected.id, data })}
-            onConvertirOV={(cot) => convertirOV.mutate(cot)}
+            onConvertirOV={(cot, pagosData) => convertirOV.mutate({ cot, pagosData })}
           />
         )}
       </Dialog>
