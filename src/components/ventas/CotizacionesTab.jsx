@@ -51,15 +51,17 @@ function exportXLS(rows) {
 
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
   const canEdit = cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador";
-  const esBorrador = cotizacion.estado === "Borrador";
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
   const [pickerTipo, setPickerTipo] = useState("Servicio");
   const [pickerSearch, setPickerSearch] = useState("");
   const [showPicker, setShowPicker] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [showResumen, setShowResumen] = useState(false);
+  const [showConfirmFinal, setShowConfirmFinal] = useState(false);
   const [pagos, setPagos] = useState([]);
+  const [pagoError, setPagoError] = useState("");
+
+  const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
 
   const calcTotal = () => lineas.reduce((s, l) => {
     const desc = calcDescLinea(l);
@@ -68,6 +70,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
   const updateLinea = (idx, field, val) => setLineas(prev => prev.map((l, i) => i !== idx ? l : { ...l, [field]: field === "nombre" || field === "tipo" ? val : parseFloat(val) || 0 }));
   const removeLinea = (idx) => setLineas(prev => prev.filter((_, i) => i !== idx));
+
   const addFromPicker = (item) => {
     setLineas(prev => [...prev, { nombre: item.nombre, tipo: pickerTipo, cantidad: 1, precio: pickerTipo === "Servicio" ? (item.precio || 0) : (item.precio_venta || 0), descuento_tipo: "", descuento_valor: 0, cargos_linea: 0 }]);
     setShowPicker(false);
@@ -84,23 +87,27 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   };
 
   const handleConvertir = () => {
-    if (esBorrador) {
-      const total = calcTotal();
-      setPagos([{ metodo: metodosPago[0] || "Efectivo", monto: total, referencia: "" }]);
-      setShowResumen(true);
-    } else {
-      setShowConfirm(true);
-    }
+    const total = calcTotal();
+    setPagos([{ metodo: metodosPago[0] || "Efectivo", monto: total, referencia: "" }]);
+    setPagoError("");
+    setShowResumen(true);
   };
 
-  const confirmarConvertir = (pagosData) => {
+  const handleCompletarVenta = () => {
+    if (totalPagado <= 0) {
+      setPagoError("Debes registrar al menos un método de pago con monto mayor a cero.");
+      return;
+    }
+    setPagoError("");
+    setShowConfirmFinal(true);
+  };
+
+  const confirmarConvertir = () => {
     const total = calcTotal();
-    onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagosData || null);
-    setShowConfirm(false);
+    onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagos);
+    setShowConfirmFinal(false);
     setShowResumen(false);
   };
-
-  const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
 
   return (
     <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -133,7 +140,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         </div>
       </DialogHeader>
 
-      {/* Resumen de venta con métodos de pago — solo para Borrador */}
+      {/* Resumen de venta con métodos de pago */}
       {showResumen && (
         <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-white shadow-sm p-5 space-y-4">
           <h3 className="font-bold text-slate-800 text-base border-b pb-2">Resumen de Venta</h3>
@@ -201,26 +208,30 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             </button>
           </div>
 
-          <div className="flex gap-2 justify-end pt-1">
-            <Button variant="outline" size="sm" onClick={() => setShowResumen(false)} className="rounded-lg">Cancelar</Button>
-            <Button size="sm" onClick={() => confirmarConvertir(pagos)} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
-              {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Completar Venta
-            </Button>
-          </div>
-        </div>
-      )}
+          {pagoError && (
+            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{pagoError}</p>
+          )}
 
-      {/* Confirmación simple para Cotizado */}
-      {showConfirm && (
-        <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3">
-          <p className="text-sm font-medium text-teal-800">¿Convertir cotización en Orden de Venta y crear Factura inmediatamente?</p>
-          <p className="text-xs text-teal-600">Se creará una Orden de Venta en estado <strong>Completada</strong> y una Factura en estado <strong>Facturado</strong>. La cotización quedará como <strong>Convertido en OV</strong>.</p>
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" size="sm" onClick={() => setShowConfirm(false)} className="rounded-lg">Cancelar</Button>
-            <Button size="sm" onClick={() => confirmarConvertir(null)} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
-              {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Sí, convertir
-            </Button>
-          </div>
+          {/* Confirmación final */}
+          {showConfirmFinal ? (
+            <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3">
+              <p className="text-sm font-semibold text-teal-800">¿Confirmar la conversión a Orden de Venta y Factura?</p>
+              <p className="text-xs text-teal-600">Se creará una <strong>Orden de Venta</strong> y una <strong>Factura</strong> con los datos y pagos registrados. Esta acción no se puede deshacer.</p>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" size="sm" onClick={() => setShowConfirmFinal(false)} className="rounded-lg">Volver</Button>
+                <Button size="sm" onClick={confirmarConvertir} disabled={converting} className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
+                  {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />} Sí, confirmar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2 justify-end pt-1">
+              <Button variant="outline" size="sm" onClick={() => setShowResumen(false)} className="rounded-lg">Cancelar</Button>
+              <Button size="sm" onClick={handleCompletarVenta} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-lg gap-1">
+                <ArrowRight className="w-3.5 h-3.5" /> Completar Venta
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
