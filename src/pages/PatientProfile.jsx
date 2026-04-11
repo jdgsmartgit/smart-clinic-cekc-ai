@@ -24,6 +24,7 @@ import NotesSection from "../components/profile/sections/NotesSection";
 import WeightControlSection from "../components/profile/sections/WeightControlSection";
 import BodyProgressSection from "../components/profile/sections/BodyProgressSection";
 import ExportSection from "../components/profile/sections/ExportSection";
+import EstadoCuentaSection from "../components/profile/sections/EstadoCuentaSection";
 
 export default function PatientProfile() {
   const navigate = useNavigate();
@@ -158,7 +159,7 @@ export default function PatientProfile() {
   const professionalName = user?.full_name || "";
   const patientFullName = `${patient.first_name} ${patient.last_name}`;
 
-  const NAV_ORDER = ["general","medical","assessment","measurements","lifestyle","consents","treatments","notes","weight","progress","export"];
+  const NAV_ORDER = ["general","medical","assessment","measurements","lifestyle","consents","treatments","notes","weight","progress","export","cuenta"];
 
   const handleSave = () => {
     toast.success("Datos del paciente guardados", { position: "top-right" });
@@ -275,6 +276,8 @@ export default function PatientProfile() {
             consents={consents}
           />
         );
+      case "cuenta":
+        return <EstadoCuentaSection patientId={patientId} />;
       default:
         return <GeneralDataSection patient={patient} />;
     }

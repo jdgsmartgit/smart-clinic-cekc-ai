@@ -21,7 +21,8 @@ import {
   ArrowLeft,
   Scale,
   BarChart2,
-  FileDown
+  FileDown,
+  CreditCard
 } from "lucide-react";
 import { differenceInYears } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -39,6 +40,7 @@ const navItems = [
   { id: "weight", label: "Control de Peso y Obesidad", icon: Scale },
   { id: "progress", label: "Comparativa y Progreso", icon: BarChart2 },
   { id: "export", label: "Exportar Historia Clínica", icon: FileDown },
+  { id: "cuenta", label: "Estado de Cuenta", icon: CreditCard },
 ];
 
 export default function PatientSidebar({

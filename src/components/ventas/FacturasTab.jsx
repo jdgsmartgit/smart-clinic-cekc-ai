@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, Archive, RotateCcw, FileText, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,56 @@ const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
 
 function FacturaDetalle({ factura, onClose }) {
+  const qc = useQueryClient();
+  const [monto, setMonto] = useState("");
+  const [metodo, setMetodo] = useState("Efectivo");
+  const [referencia, setReferencia] = useState("");
+
+  const { data: transacciones = [] } = useQuery({
+    queryKey: ["transacciones_factura", factura.id],
+    queryFn: () => base44.entities.TransaccionPago.filter({ factura_id: factura.id })
+  });
+
+  const { data: metodosList = [] } = useQuery({
+    queryKey: ["metodos_pago_fac"],
+    queryFn: () => base44.entities.MetodoPago.list()
+  });
+
+  const metodosOptions = metodosList.length > 0 ? metodosList.map(m => m.nombre) : ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
+
+  const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
+  const saldoPendiente = (factura.total || 0) - totalPagado;
+  const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago === "Pagada Parcial";
+
+  const abonoMutation = useMutation({
+    mutationFn: async () => {
+      const hoy = new Date().toISOString().split("T")[0];
+      const montoNum = parseFloat(monto);
+      await base44.entities.TransaccionPago.create({
+        orden_id: factura.orden_id, factura_id: factura.id,
+        metodo_pago: metodo, monto: montoNum, referencia, fecha: hoy
+      });
+      const nuevoTotalPagado = totalPagado + montoNum;
+      const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
+      const nuevoEstadoPago = nuevoSaldo <= 0 ? "Pagada Total" : "Pagada Parcial";
+      await base44.entities.Factura.update(factura.id, { saldo: nuevoSaldo, estado_pago: nuevoEstadoPago });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["transacciones_factura", factura.id] });
+      qc.invalidateQueries({ queryKey: ["facturas_todas"] });
+      qc.invalidateQueries({ queryKey: ["facturas_paciente"] });
+      setMonto(""); setReferencia("");
+    },
+    onError: (err) => alert("Error: " + err.message)
+  });
+
+  const handleAbono = () => {
+    const m = parseFloat(monto);
+    if (!m || m <= 0) return alert("Ingresa un monto válido");
+    if (m > saldoPendiente) return alert(`El monto supera el saldo pendiente (${fmt(saldoPendiente)})`);
+    abonoMutation.mutate();
+  };
+
   return (
     <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
       <DialogHeader>
@@ -44,12 +95,52 @@ function FacturaDetalle({ factura, onClose }) {
             <p className="text-lg font-bold text-teal-700">{fmt(factura.total)}</p>
           </div>
         </div>
-        {factura.saldo > 0 && (
-          <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
-            <span className="text-orange-700 font-medium">Saldo pendiente</span>
-            <span className="font-bold text-orange-700">{fmt(factura.saldo)}</span>
+
+        {/* Historial de pagos */}
+        {transacciones.length > 0 && (
+          <div className="border rounded-xl overflow-hidden">
+            <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Pagos registrados</div>
+            {transacciones.map((t, i) => (
+              <div key={i} className="flex items-center justify-between px-3 py-2 border-t text-sm">
+                <div>
+                  <span className="font-medium text-slate-700">{t.metodo_pago}</span>
+                  {t.referencia && <span className="text-slate-400 ml-2 text-xs">· {t.referencia}</span>}
+                  <span className="text-slate-400 ml-2 text-xs">{t.fecha}</span>
+                </div>
+                <span className="font-bold text-green-600">{fmt(t.monto)}</span>
+              </div>
+            ))}
+            <div className="flex justify-between px-3 py-2 border-t bg-slate-50">
+              <span className="font-semibold text-slate-600 text-sm">Total pagado</span>
+              <span className="font-bold text-slate-800">{fmt(totalPagado)}</span>
+            </div>
           </div>
         )}
+
+        {saldoPendiente > 0 && (
+          <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
+            <span className="text-orange-700 font-medium">Saldo pendiente</span>
+            <span className="font-bold text-orange-700">{fmt(saldoPendiente)}</span>
+          </div>
+        )}
+
+        {/* Formulario de abono */}
+        {canAbono && (
+          <div className="border border-teal-200 rounded-xl p-4 space-y-3 bg-teal-50/30">
+            <p className="text-sm font-semibold text-teal-800">Registrar Abono</p>
+            <div className="flex gap-2 flex-wrap">
+              <select value={metodo} onChange={e => setMetodo(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-44">
+                {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-44" />
+              <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
+              <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
+                {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar
+              </Button>
+            </div>
+          </div>
+        )}
+
         {factura.orden_numero && (
           <div className="border-t pt-3">
             <p className="text-xs text-slate-400 uppercase mb-1">Orden de Venta</p>
