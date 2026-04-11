@@ -50,7 +50,8 @@ function exportXLS(rows) {
 }
 
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
-  const canEdit = cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador";
+  const [converted, setConverted] = useState(false);
+  const canEdit = !converted && (cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador");
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
   const [pickerTipo, setPickerTipo] = useState("Servicio");
@@ -104,6 +105,9 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
   const confirmarConvertir = () => {
     const total = calcTotal();
+    setConverted(true);
+    setShowConfirmFinal(false);
+    setShowResumen(false);
     onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagos);
   };
 
@@ -129,7 +133,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
               </Button>
             )}
-            {cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
+            {!converted && cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
               <Button onClick={handleConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
                 {converting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />} Convertir en OV
               </Button>
