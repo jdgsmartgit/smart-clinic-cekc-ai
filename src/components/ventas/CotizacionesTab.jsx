@@ -105,8 +105,6 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   const confirmarConvertir = () => {
     const total = calcTotal();
     onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagos);
-    setShowConfirmFinal(false);
-    setShowResumen(false);
   };
 
   return (
@@ -349,13 +347,13 @@ export default function CotizacionesTab() {
 
   const deleteCot = useMutation({
     mutationFn: id => base44.entities.Cotizacion.delete(id),
-    onSuccess: () => { qc.invalidateQueries(["cotizaciones"]); toast.success("Cotización eliminada"); }
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cotizaciones"] }); toast.success("Cotización eliminada"); }
   });
 
   const saveCot = useMutation({
     mutationFn: async ({ id, data }) => base44.entities.Cotizacion.update(id, data),
     onSuccess: () => {
-      qc.invalidateQueries(["cotizaciones"]);
+      qc.invalidateQueries({ queryKey: ["cotizaciones"] });
       toast.success("Cotización actualizada");
       setSelected(null);
     }
@@ -409,9 +407,9 @@ export default function CotizacionesTab() {
     },
     onSuccess: () => {
       setSelected(null);
-      qc.invalidateQueries(["cotizaciones"]);
-      qc.invalidateQueries(["ordenes_count_cot"]);
-      qc.invalidateQueries(["facturas_count_cot"]);
+      qc.invalidateQueries({ queryKey: ["cotizaciones"] });
+      qc.invalidateQueries({ queryKey: ["ordenes_count_cot"] });
+      qc.invalidateQueries({ queryKey: ["facturas_count_cot"] });
       toast.success("Orden de Venta y Factura creadas exitosamente");
     },
     onError: (err) => toast.error("Error: " + err.message)
