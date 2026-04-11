@@ -127,7 +127,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={ESTADO_COLORS[cotizacion.estado]}>{ESTADO_LABELS[cotizacion.estado] || cotizacion.estado}</Badge>
+            {(() => { const est = converted ? "Convertido_OV" : cotizacion.estado; return <Badge className={ESTADO_COLORS[est]}>{ESTADO_LABELS[est] || est}</Badge>; })()}
             {canEdit && (
               <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl gap-1 text-teal-700 border-teal-300">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
