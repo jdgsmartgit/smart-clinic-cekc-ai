@@ -322,10 +322,7 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const confirmarMutation = useMutation({
     mutationFn: async () => {
-      // 1. Actualizar estado de devolución a Confirmado
       await base44.entities.DevolucionVenta.update(devolucionId, { estado: "Confirmado" });
-
-      // 2. Actualizar estado_pago de la factura vinculada
       if (dev.factura_id) {
         const facturas = await base44.entities.Factura.filter({ id: dev.factura_id });
         const factura = facturas[0];
@@ -341,7 +338,7 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
       queryClient.invalidateQueries({ queryKey: ["inventarios"] });
-      toast.success("Devolución confirmada y gasto generado");
+      toast.success("Devolución confirmada");
     },
     onError: () => toast.error("Error al confirmar devolución"),
   });
