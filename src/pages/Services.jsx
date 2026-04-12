@@ -33,7 +33,77 @@ const fmt = (n) => n !== undefined && n !== null && !isNaN(n)
   : "-";
 
 // ─── ComponenteSesionRow ───────────────────────────────────────────────────────
-function ComponenteRow({ comp, onDelete }) {
+function ComponenteRow({ comp, onDelete, onSaved }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    tipo_componente: comp.tipo_componente || "",
+    nombre_componente: comp.nombre_componente || "",
+    cantidad: comp.cantidad != null ? String(comp.cantidad) : "",
+    valor_unitario: comp.valor_unitario != null ? String(comp.valor_unitario) : "",
+    tiempo_minutos: comp.tiempo_minutos != null ? String(comp.tiempo_minutos) : "",
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data) => base44.entities.ComponenteSesion.update(comp.id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["componentes", comp.sesion_id] });
+      queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
+      setEditing(false);
+      onSaved?.();
+      toast.success("Componente actualizado");
+    }
+  });
+
+  const handleSave = () => {
+    const cant = parseFloat(form.cantidad) || 0;
+    const val = parseFloat(form.valor_unitario) || 0;
+    updateMutation.mutate({
+      tipo_componente: form.tipo_componente,
+      nombre_componente: form.nombre_componente,
+      cantidad: cant,
+      valor_unitario: val,
+      costo_total: cant * val,
+      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined,
+    });
+  };
+
+  if (editing) {
+    return (
+      <tr className="border-b border-teal-100 bg-teal-50/20 text-sm">
+        <td className="py-1.5 px-2">
+          <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
+            <SelectTrigger className="h-7 text-xs rounded-lg w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>{["Recurso","Equipo","Insumo","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+          </Select>
+        </td>
+        <td className="py-1.5 px-2">
+          <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />
+        </td>
+        <td className="py-1.5 px-2">
+          <Input type="number" step="0.01" value={form.cantidad} onChange={e => setForm(p => ({ ...p, cantidad: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-20" />
+        </td>
+        <td className="py-1.5 px-2">
+          <Input type="number" value={form.valor_unitario} onChange={e => setForm(p => ({ ...p, valor_unitario: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-24" />
+        </td>
+        <td className="py-1.5 px-2 text-right text-xs font-semibold text-teal-700">
+          {fmt((parseFloat(form.cantidad) || 0) * (parseFloat(form.valor_unitario) || 0))}
+        </td>
+        <td className="py-1.5 px-2">
+          <Input type="number" value={form.tiempo_minutos} onChange={e => setForm(p => ({ ...p, tiempo_minutos: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-16" />
+        </td>
+        <td className="py-1.5 px-2 text-right">
+          <div className="flex gap-1 justify-end">
+            <Button size="sm" onClick={handleSave} disabled={updateMutation.isPending} className="h-7 px-2 text-xs bg-teal-500 hover:bg-teal-600 text-white rounded-lg">
+              {updateMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-7 px-2 text-xs rounded-lg">✕</Button>
+          </div>
+        </td>
+      </tr>
+    );
+  }
+
   return (
     <tr className="border-b border-slate-50 hover:bg-slate-50 text-sm">
       <td className="py-2 px-3"><Badge className={`text-xs ${TIPO_COLORS[comp.tipo_componente] || "bg-slate-100 text-slate-700"}`}>{comp.tipo_componente}</Badge></td>
@@ -43,9 +113,14 @@ function ComponenteRow({ comp, onDelete }) {
       <td className="py-2 px-3 text-right font-semibold text-teal-700">{fmt(comp.costo_total)}</td>
       <td className="py-2 px-3 text-right">{comp.tiempo_minutos ? `${comp.tiempo_minutos} min` : "-"}</td>
       <td className="py-2 px-3 text-right">
-        <button onClick={() => onDelete(comp.id)} className="p-1 hover:bg-red-50 rounded text-slate-400 hover:text-red-500">
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex gap-1 justify-end">
+          <button onClick={() => setEditing(true)} className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-teal-600">
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={() => onDelete(comp.id)} className="p-1 hover:bg-red-50 rounded text-slate-400 hover:text-red-500">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -136,7 +211,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {componentes.map(c => <ComponenteRow key={c.id} comp={c} onDelete={(id) => deleteMutation.mutate(id)} />)}
+                  {componentes.map(c => <ComponenteRow key={c.id} comp={c} onDelete={(id) => deleteMutation.mutate(id)} onSaved={() => queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] })} />)}
                 </tbody>
               </table>
             </div>
