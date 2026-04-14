@@ -38,7 +38,11 @@ function getEstadoEval(porcentaje, meta) {
 export default function DiligenciarFormulario({ formulario, entidadTipo, entidadId, entidadNombre, onSuccess, onCancel, respuestaExistente = null }) {
   const queryClient = useQueryClient();
   const [respuestas, setRespuestas] = useState(respuestaExistente?.respuestas || {});
-  const [firma, setFirma] = useState(respuestaExistente?.firma_digital || null);
+  const [firmaPaciente, setFirmaPaciente] = useState(respuestaExistente?.firma_paciente || respuestaExistente?.firma_digital || null);
+  const [firmaProfesional, setFirmaProfesional] = useState(respuestaExistente?.firma_profesional || null);
+  const [firmaTestigo, setFirmaTestigo] = useState(respuestaExistente?.firma_testigo || null);
+  const [nombreProfesional, setNombreProfesional] = useState(respuestaExistente?.nombre_profesional || "");
+  const [nombreTestigo, setNombreTestigo] = useState(respuestaExistente?.nombre_testigo || "");
   const yaFirmado = !!respuestaExistente?.firmado;
 
   const setResp = (campoId, valor) => setRespuestas(p => ({ ...p, [campoId]: valor }));
@@ -58,6 +62,13 @@ export default function DiligenciarFormulario({ formulario, entidadTipo, entidad
     onError: () => toast.error("Error al guardar")
   });
 
+  const firmasRequeridas = () => {
+    if (formulario.requiere_firma && !firmaPaciente) return false;
+    if (formulario.requiere_firma_profesional && !firmaProfesional) return false;
+    if (formulario.requiere_firma_testigo && !firmaTestigo) return false;
+    return true;
+  };
+
   const handleSubmit = (firmando = false) => {
     const { obtenido, total, porcentaje } = formulario.es_evaluacion ? calcularPuntaje(formulario, respuestas) : {};
     const estado = firmando ? "Firmado" : "Completado";
@@ -71,7 +82,12 @@ export default function DiligenciarFormulario({ formulario, entidadTipo, entidad
       entidad_id: entidadId,
       entidad_nombre: entidadNombre,
       respuestas,
-      firma_digital: firma || undefined,
+      firma_paciente: firmaPaciente || undefined,
+      firma_profesional: firmaProfesional || undefined,
+      firma_testigo: firmaTestigo || undefined,
+      nombre_profesional: nombreProfesional || undefined,
+      nombre_testigo: nombreTestigo || undefined,
+      firma_digital: firmaPaciente || undefined,
       firmado: firmando,
       fecha_firma: firmando ? new Date().toISOString().split("T")[0] : undefined,
       estado,
@@ -221,10 +237,45 @@ export default function DiligenciarFormulario({ formulario, entidadTipo, entidad
         </div>
       ))}
 
-      {/* Firma */}
-      {formulario.requiere_firma && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-          <FirmaDigital onFirma={setFirma} firmaExistente={firma} disabled={yaFirmado} />
+      {/* Firmas */}
+      {(formulario.requiere_firma || formulario.requiere_firma_profesional || formulario.requiere_firma_testigo) && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-6">
+          <h3 className="font-semibold text-slate-800 text-base border-b border-slate-100 pb-2">Firmas</h3>
+
+          {formulario.requiere_firma && (
+            <div>
+              <p className="text-sm font-medium text-slate-700 mb-3">✍️ Firma del paciente</p>
+              <FirmaDigital onFirma={setFirmaPaciente} firmaExistente={firmaPaciente} disabled={yaFirmado} />
+            </div>
+          )}
+
+          {formulario.requiere_firma_profesional && (
+            <div>
+              <p className="text-sm font-medium text-slate-700 mb-2">🩺 Firma del profesional</p>
+              <Input
+                placeholder="Nombre del profesional"
+                value={nombreProfesional}
+                onChange={e => setNombreProfesional(e.target.value)}
+                disabled={yaFirmado}
+                className="rounded-lg mb-3 max-w-xs"
+              />
+              <FirmaDigital onFirma={setFirmaProfesional} firmaExistente={firmaProfesional} disabled={yaFirmado} />
+            </div>
+          )}
+
+          {formulario.requiere_firma_testigo && (
+            <div>
+              <p className="text-sm font-medium text-slate-700 mb-2">👤 Firma del testigo / proveedor</p>
+              <Input
+                placeholder="Nombre del testigo o proveedor"
+                value={nombreTestigo}
+                onChange={e => setNombreTestigo(e.target.value)}
+                disabled={yaFirmado}
+                className="rounded-lg mb-3 max-w-xs"
+              />
+              <FirmaDigital onFirma={setFirmaTestigo} firmaExistente={firmaTestigo} disabled={yaFirmado} />
+            </div>
+          )}
         </div>
       )}
 
@@ -236,8 +287,8 @@ export default function DiligenciarFormulario({ formulario, entidadTipo, entidad
             {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
             Guardar borrador
           </Button>
-          {formulario.requiere_firma ? (
-            <Button onClick={() => handleSubmit(true)} disabled={saveMutation.isPending || !firma} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+          {(formulario.requiere_firma || formulario.requiere_firma_profesional || formulario.requiere_firma_testigo) ? (
+            <Button onClick={() => handleSubmit(true)} disabled={saveMutation.isPending || !firmasRequeridas()} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
               <CheckCircle className="w-4 h-4 mr-2" /> Firmar y guardar
             </Button>
           ) : (

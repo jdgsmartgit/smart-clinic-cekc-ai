@@ -159,10 +159,24 @@ export default function FormularioEditor({ formularioExistente = null, onBack })
           <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-200 rounded-xl">
               <div>
-                <p className="text-sm font-medium text-blue-800">Requiere firma digital</p>
-                <p className="text-xs text-blue-600">El formulario incluirá campo de firma</p>
+                <p className="text-sm font-medium text-blue-800">✍️ Firma del paciente</p>
+                <p className="text-xs text-blue-600">Requiere firma del paciente</p>
               </div>
               <Switch checked={!!form.requiere_firma} onCheckedChange={v => setForm(p => ({ ...p, requiere_firma: v }))} />
+            </div>
+            <div className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-xl">
+              <div>
+                <p className="text-sm font-medium text-green-800">🩺 Firma del profesional</p>
+                <p className="text-xs text-green-600">Requiere firma del profesional</p>
+              </div>
+              <Switch checked={!!form.requiere_firma_profesional} onCheckedChange={v => setForm(p => ({ ...p, requiere_firma_profesional: v }))} />
+            </div>
+            <div className="flex items-center justify-between p-4 bg-orange-50 border border-orange-200 rounded-xl">
+              <div>
+                <p className="text-sm font-medium text-orange-800">👤 Firma testigo / proveedor</p>
+                <p className="text-xs text-orange-600">Requiere firma de testigo o proveedor</p>
+              </div>
+              <Switch checked={!!form.requiere_firma_testigo} onCheckedChange={v => setForm(p => ({ ...p, requiere_firma_testigo: v }))} />
             </div>
             <div className="flex items-center justify-between p-4 bg-purple-50 border border-purple-200 rounded-xl">
               <div>

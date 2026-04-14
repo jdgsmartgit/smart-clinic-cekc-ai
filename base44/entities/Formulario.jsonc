@@ -121,7 +121,17 @@
     "requiere_firma": {
       "type": "boolean",
       "default": false,
-      "description": "\u00bfRequiere firma digital?"
+      "description": "\u00bfRequiere firma del paciente?"
+    },
+    "requiere_firma_profesional": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u00bfRequiere firma del profesional?"
+    },
+    "requiere_firma_testigo": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u00bfRequiere firma de testigo/proveedor?"
     },
     "meta_aprobacion": {
       "type": "number",

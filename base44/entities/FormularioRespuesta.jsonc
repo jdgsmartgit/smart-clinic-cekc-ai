@@ -32,9 +32,29 @@
       "type": "object",
       "description": "Mapa campo_id -> valor de respuesta"
     },
+    "firma_paciente": {
+      "type": "string",
+      "description": "Data URL firma del paciente"
+    },
+    "firma_profesional": {
+      "type": "string",
+      "description": "Data URL firma del profesional"
+    },
+    "firma_testigo": {
+      "type": "string",
+      "description": "Data URL firma del testigo/proveedor"
+    },
+    "nombre_profesional": {
+      "type": "string",
+      "description": "Nombre del profesional que firma"
+    },
+    "nombre_testigo": {
+      "type": "string",
+      "description": "Nombre del testigo/proveedor que firma"
+    },
     "firma_digital": {
       "type": "string",
-      "description": "Data URL de la firma"
+      "description": "Data URL de la firma (legacy)"
     },
     "firmado": {
       "type": "boolean",
