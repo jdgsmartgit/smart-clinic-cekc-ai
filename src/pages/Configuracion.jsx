@@ -555,13 +555,65 @@ function CategoriasGastoSection() {
 }
 
 function FormulariosSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "", activo: true });
+
+  const { data: tipos = [] } = useQuery({ queryKey: ["tipos_formulario"], queryFn: () => base44.entities.TipoFormulario.list("nombre") });
+  const createT = useMutation({ mutationFn: (d) => base44.entities.TipoFormulario.create(d), onSuccess: () => { qc.invalidateQueries(["tipos_formulario"]); setEditing(null); toast.success("Tipo creado"); } });
+  const updateT = useMutation({ mutationFn: ({ id, d }) => base44.entities.TipoFormulario.update(id, d), onSuccess: () => { qc.invalidateQueries(["tipos_formulario"]); setEditing(null); toast.success("Tipo actualizado"); } });
+  const deleteT = useMutation({ mutationFn: (id) => base44.entities.TipoFormulario.delete(id), onSuccess: () => { qc.invalidateQueries(["tipos_formulario"]); toast.success("Tipo eliminado"); } });
+
+  const openNew = () => { setForm({ nombre: "", descripcion: "", activo: true }); setEditing("new"); };
+  const openEdit = (t) => { setForm({ nombre: t.nombre, descripcion: t.descripcion || "", activo: t.activo !== false }); setEditing(t); };
+  const save = () => editing === "new" ? createT.mutate(form) : updateT.mutate({ id: editing.id, d: form });
+
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800">Formularios</h2>
-      <p className="text-slate-500 text-sm">Gestiona los formularios personalizados de tu aplicación.</p>
-      <div className="text-center py-12 text-slate-400">
-        <FileText className="w-12 h-12 mx-auto mb-3 text-slate-200" />
-        <p>Contenido de formularios</p>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">Tipos de Formulario</h2>
+        <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nuevo</Button>
+      </div>
+      <p className="text-slate-500 text-sm">Configura los tipos disponibles al crear formularios.</p>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nuevo tipo" : "Editar tipo"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Consentimiento informado" /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+          </div>
+          <div className="flex items-center justify-between">
+            <Label className="text-xs text-slate-600">Activo</Label>
+            <Toggle checked={form.activo} onChange={(v) => setForm((p) => ({ ...p, activo: v }))} />
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {tipos.map((t) => (
+          <div key={t.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className={`w-2 h-2 rounded-full ${t.activo !== false ? "bg-green-400" : "bg-slate-300"}`} />
+              <div>
+                <p className="font-medium text-slate-800 text-sm">{t.nombre}</p>
+                {t.descripcion && <p className="text-xs text-slate-400 mt-0.5">{t.descripcion}</p>}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(t)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteT.mutate(t.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {tipos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay tipos de formulario configurados</p>}
       </div>
     </div>
   );

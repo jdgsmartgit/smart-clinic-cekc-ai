@@ -1,0 +1,22 @@
+{
+  "name": "TipoFormulario",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del tipo de formulario"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del tipo de formulario"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Si el tipo est\u00e1 disponible para usar"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}
