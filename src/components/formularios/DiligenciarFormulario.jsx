@@ -56,7 +56,7 @@ export default function DiligenciarFormulario({ formulario, entidadTipo, entidad
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["formulario_respuestas"] });
-      toast.success(firma ? "Formulario firmado y guardado" : "Formulario guardado");
+      toast.success(firmaPaciente ? "Formulario firmado y guardado" : "Formulario guardado");
       onSuccess?.();
     },
     onError: () => toast.error("Error al guardar")
