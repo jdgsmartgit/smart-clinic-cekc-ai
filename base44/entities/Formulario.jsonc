@@ -2,28 +2,145 @@
   "name": "Formulario",
   "type": "object",
   "properties": {
-    "nombre": {
-      "type": "string"
-    },
-    "tipo": {
+    "nombre_formulario": {
       "type": "string",
-      "enum": [
-        "Consentimiento",
-        "Anamnesis",
-        "Evaluaci\u00f3n",
-        "Encuesta satisfacci\u00f3n",
-        "Otro"
-      ]
+      "description": "Nombre del formulario"
     },
     "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del formulario"
+    },
+    "tipo_formulario": {
+      "type": "string",
+      "enum": [
+        "Consentimiento informado",
+        "Encuesta de satisfacci\u00f3n",
+        "Formulario cl\u00ednico",
+        "Prueba cut\u00e1nea",
+        "Prueba de alergias",
+        "Evaluaci\u00f3n t\u00e9cnica",
+        "Examen te\u00f3rico",
+        "Evaluaci\u00f3n pr\u00e1ctica",
+        "Checklist cl\u00ednico",
+        "Formulario administrativo",
+        "Formulario personalizado"
+      ],
+      "description": "Tipo de formulario"
+    },
+    "aplica_a": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "Paciente",
+          "Colaborador",
+          "Proveedor",
+          "Otro"
+        ]
+      },
+      "description": "A qui\u00e9n aplica el formulario"
+    },
+    "version": {
+      "type": "string",
+      "default": "1.0",
+      "description": "Versi\u00f3n del formulario"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Inactivo",
+        "Borrador"
+      ],
+      "default": "Borrador"
+    },
+    "secciones": {
+      "type": "array",
+      "description": "Secciones del formulario con sus campos",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "campos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "etiqueta": {
+                  "type": "string"
+                },
+                "placeholder": {
+                  "type": "string"
+                },
+                "requerido": {
+                  "type": "boolean"
+                },
+                "opciones": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "puntaje": {
+                  "type": "number"
+                },
+                "respuesta_correcta": {
+                  "type": "string"
+                },
+                "ancho": {
+                  "type": "string",
+                  "enum": [
+                    "full",
+                    "half",
+                    "third"
+                  ]
+                },
+                "contenido_texto": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requiere_firma": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u00bfRequiere firma digital?"
+    },
+    "meta_aprobacion": {
+      "type": "number",
+      "description": "Porcentaje m\u00ednimo para aprobar (evaluaciones)"
+    },
+    "es_evaluacion": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u00bfEs formulario de evaluaci\u00f3n con puntaje?"
+    },
+    "created_by_name": {
       "type": "string"
     },
-    "activo": {
-      "type": "boolean",
-      "default": true
+    "updated_by_name": {
+      "type": "string"
     }
   },
   "required": [
-    "nombre"
+    "nombre_formulario",
+    "tipo_formulario"
   ]
 }

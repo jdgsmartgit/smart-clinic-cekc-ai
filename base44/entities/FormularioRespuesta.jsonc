@@ -1,0 +1,87 @@
+{
+  "name": "FormularioRespuesta",
+  "type": "object",
+  "properties": {
+    "formulario_id": {
+      "type": "string",
+      "description": "ID del formulario plantilla"
+    },
+    "formulario_nombre": {
+      "type": "string"
+    },
+    "formulario_tipo": {
+      "type": "string"
+    },
+    "entidad_tipo": {
+      "type": "string",
+      "enum": [
+        "Paciente",
+        "Colaborador",
+        "Proveedor",
+        "Otro"
+      ]
+    },
+    "entidad_id": {
+      "type": "string",
+      "description": "ID del paciente, colaborador, etc."
+    },
+    "entidad_nombre": {
+      "type": "string"
+    },
+    "respuestas": {
+      "type": "object",
+      "description": "Mapa campo_id -> valor de respuesta"
+    },
+    "firma_digital": {
+      "type": "string",
+      "description": "Data URL de la firma"
+    },
+    "firmado": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_firma": {
+      "type": "string",
+      "format": "date"
+    },
+    "puntaje_obtenido": {
+      "type": "number"
+    },
+    "puntaje_total": {
+      "type": "number"
+    },
+    "porcentaje": {
+      "type": "number"
+    },
+    "estado_evaluacion": {
+      "type": "string",
+      "enum": [
+        "Aprobado",
+        "En entrenamiento",
+        "No aprobado"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Borrador",
+        "Completado",
+        "Firmado"
+      ],
+      "default": "Borrador"
+    },
+    "version_formulario": {
+      "type": "string"
+    },
+    "ip_dispositivo": {
+      "type": "string"
+    },
+    "diligenciado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "formulario_id",
+    "entidad_tipo"
+  ]
+}
