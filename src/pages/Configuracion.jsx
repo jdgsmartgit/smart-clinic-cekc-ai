@@ -556,28 +556,12 @@ function CategoriasGastoSection() {
 
 function FormulariosSection() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <h2 className="text-lg font-semibold text-slate-800">Formularios</h2>
-      <p className="text-slate-500 text-sm">Accede al módulo de formularios para crear y gestionar consentimientos, evaluaciones y checklists clínicos.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <a href="/Formularios" className="flex items-start gap-4 p-5 rounded-2xl border border-teal-100 bg-teal-50 hover:bg-teal-100 transition-colors group">
-          <div className="w-10 h-10 rounded-xl bg-teal-500 flex items-center justify-center shrink-0 group-hover:bg-teal-600 transition-colors">
-            <FileText className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <p className="font-semibold text-teal-800 text-sm">Ir a Formularios</p>
-            <p className="text-xs text-teal-600 mt-0.5">Crear, editar y gestionar todos los formularios</p>
-          </div>
-        </a>
-        <a href="/Formularios" className="flex items-start gap-4 p-5 rounded-2xl border border-purple-100 bg-purple-50 hover:bg-purple-100 transition-colors group">
-          <div className="w-10 h-10 rounded-xl bg-purple-500 flex items-center justify-center shrink-0 group-hover:bg-purple-600 transition-colors">
-            <Plus className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <p className="font-semibold text-purple-800 text-sm">Nuevo Formulario</p>
-            <p className="text-xs text-purple-600 mt-0.5">Crear un formulario desde cero</p>
-          </div>
-        </a>
+      <p className="text-slate-500 text-sm">Gestiona los formularios personalizados de tu aplicación.</p>
+      <div className="text-center py-12 text-slate-400">
+        <FileText className="w-12 h-12 mx-auto mb-3 text-slate-200" />
+        <p>Contenido de formularios</p>
       </div>
     </div>
   );
