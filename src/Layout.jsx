@@ -14,11 +14,9 @@ import {
   Heart,
   Calendar,
   Package,
-  Cpu,
   UserCog,
   BarChart2,
   FileText,
-  Plug,
   Settings,
   Receipt,
   ShoppingBag
@@ -43,6 +41,7 @@ const navItems = [
   { name: "Compras", icon: ShoppingBag, page: "Compras" },
   { name: "Gastos", icon: Receipt, page: "Gastos" },
   { name: "Reportes", icon: BarChart2, page: "Reportes" },
+  { name: "Formularios", icon: FileText, page: "Formularios" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },
 ];
 
