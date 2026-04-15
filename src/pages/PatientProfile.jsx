@@ -222,12 +222,9 @@ export default function PatientProfile() {
       case "consents":
         return (
           <ConsentsSection
-            {...sectionProps}
-            consents={consents}
-            treatments={treatments}
+            patientId={patientId}
             patientName={patientFullName}
             onUpdate={refetchConsents}
-            onSave={handleSave}
           />
         );
       case "lifestyle":
