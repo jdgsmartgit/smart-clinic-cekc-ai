@@ -142,6 +142,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [editingPhoto, setEditingPhoto] = useState(null);
+  const [deletePhotoId, setDeletePhotoId] = useState(null);
   const [activeTab, setActiveTab] = useState("sessions");
 
   const EMPTY_SESSION_FORM = {
@@ -313,6 +315,28 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       onPhotosUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
+  });
+
+  const updatePhotoMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.PhotoRecord.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
+      toast.success("Foto actualizada");
+      setEditingPhoto(null);
+      onPhotosUpdate?.();
+    },
+    onError: () => toast.error("Error al actualizar")
+  });
+
+  const deletePhotoMutation = useMutation({
+    mutationFn: (id) => base44.entities.PhotoRecord.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
+      toast.success("Foto eliminada");
+      setDeletePhotoId(null);
+      onPhotosUpdate?.();
+    },
+    onError: () => toast.error("Error al eliminar")
   });
 
   const handleFileUpload = async (e) => {
@@ -667,10 +691,18 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {photos.map((photo) =>
-          <div key={photo.id} className="relative group cursor-pointer" onClick={() => setSelectedPhoto(photo)}>
-                  <img src={photo.photo_url} alt={photo.photo_type} className="w-full h-36 object-cover rounded-xl" />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
-                    <Eye className="w-5 h-5 text-white" />
+          <div key={photo.id} className="relative group cursor-pointer">
+                  <img src={photo.photo_url} alt={photo.photo_type} onClick={() => setSelectedPhoto(photo)} className="w-full h-36 object-cover rounded-xl" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center gap-2">
+                    <button onClick={() => setSelectedPhoto(photo)} className="p-1.5 bg-white/20 hover:bg-white/30 rounded-lg transition-colors">
+                      <Eye className="w-4 h-4 text-white" />
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); setEditingPhoto(photo); }} className="p-1.5 bg-white/20 hover:bg-white/30 rounded-lg transition-colors">
+                      <Pencil className="w-4 h-4 text-white" />
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); setDeletePhotoId(photo.id); }} className="p-1.5 bg-red-500/70 hover:bg-red-500/90 rounded-lg transition-colors">
+                      <Trash2 className="w-4 h-4 text-white" />
+                    </button>
                   </div>
                   <Badge className={`absolute top-2 left-2 text-xs ${photoTypeColors[photo.photo_type]}`}>{photo.photo_type}</Badge>
                   <p className="absolute bottom-2 left-2 right-2 text-xs text-white bg-black/50 px-1.5 py-0.5 rounded">
@@ -788,6 +820,81 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteSessionMutation.mutate(deleteSessionId)} className="bg-red-500 hover:bg-red-600">
               {deleteSessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Edit Photo Dialog */}
+      {editingPhoto && (
+        <Dialog open={!!editingPhoto} onOpenChange={(o) => !o && setEditingPhoto(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Editar datos de fotografía</DialogTitle></DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              updatePhotoMutation.mutate({ id: editingPhoto.id, data: {
+                photo_type: editingPhoto.photo_type,
+                photo_date: editingPhoto.photo_date,
+                body_area: editingPhoto.body_area || "",
+                notes: editingPhoto.notes || "",
+                image_consent: !!editingPhoto.image_consent,
+              }});
+            }} className="space-y-4 mt-4">
+              <div>
+                <img src={editingPhoto.photo_url} alt="foto" className="w-full h-40 object-cover rounded-xl mb-4" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Tipo de foto *</Label>
+                  <Select value={editingPhoto.photo_type} onValueChange={(v) => setEditingPhoto(p => ({ ...p, photo_type: v }))}>
+                    <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Antes">Antes</SelectItem>
+                      <SelectItem value="Durante">Durante</SelectItem>
+                      <SelectItem value="Después">Después</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Fecha</Label>
+                  <Input type="date" value={editingPhoto.photo_date} onChange={(e) => setEditingPhoto(p => ({ ...p, photo_date: e.target.value }))} className="mt-1 rounded-xl" />
+                </div>
+              </div>
+              <div>
+                <Label>Área del cuerpo</Label>
+                <Input value={editingPhoto.body_area || ""} onChange={(e) => setEditingPhoto(p => ({ ...p, body_area: e.target.value }))} placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+              </div>
+              <div>
+                <Label>Notas</Label>
+                <Textarea value={editingPhoto.notes || ""} onChange={(e) => setEditingPhoto(p => ({ ...p, notes: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
+              </div>
+              <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                <Label className="text-slate-700 text-sm">Autorización uso de imagen</Label>
+                <Switch checked={!!editingPhoto.image_consent} onCheckedChange={(v) => setEditingPhoto(p => ({ ...p, image_consent: v }))} />
+              </div>
+              <div className="flex justify-end gap-3">
+                <Button type="button" variant="outline" onClick={() => setEditingPhoto(null)} className="rounded-xl">Cancelar</Button>
+                <Button type="submit" disabled={updatePhotoMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  {updatePhotoMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                  Guardar cambios
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete Photo Confirm */}
+      <AlertDialog open={!!deletePhotoId} onOpenChange={() => setDeletePhotoId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar fotografía?</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deletePhotoMutation.mutate(deletePhotoId)} className="bg-red-500 hover:bg-red-600">
+              {deletePhotoMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Eliminar"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
