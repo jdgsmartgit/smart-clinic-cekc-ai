@@ -50,6 +50,7 @@ function exportXLS(rows) {
 }
 
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
+  const convertingRef = useRef(false);
   const [converted, setConverted] = useState(false);
   const canEdit = !converted && (cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador");
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
@@ -104,6 +105,8 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   };
 
   const confirmarConvertir = () => {
+    if (convertingRef.current) return;
+    convertingRef.current = true;
     const total = calcTotal();
     setConverted(true);
     setShowConfirmFinal(false);
