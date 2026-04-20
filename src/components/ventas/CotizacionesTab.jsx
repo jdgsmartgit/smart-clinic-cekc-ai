@@ -387,10 +387,13 @@ export default function CotizacionesTab() {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, nombre: l.nombre, tipo: l.tipo, precio: l.precio, cantidad: l.cantidad, descuento_tipo: l.descuento_tipo, descuento_valor: l.descuento_valor, cargos_linea: l.cargos_linea, notas: l.notas, subtotal: (l.precio || 0) * (l.cantidad || 1) });
       }
       // 2. Crear Factura
+      const totalPagadoInicial = pagosData ? pagosData.reduce((s, p) => s + (p.monto || 0), 0) : total;
+      const saldoInicial = Math.max(0, total - totalPagadoInicial);
       const factura = await base44.entities.Factura.create({
         numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
         fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total,
         estado_factura: "Facturada", estado_pago: estadoPago,
+        saldo: saldoInicial,
         notas: cot.notas || ""
       });
       // 3. Registrar transacciones de pago (si vienen de borrador)
