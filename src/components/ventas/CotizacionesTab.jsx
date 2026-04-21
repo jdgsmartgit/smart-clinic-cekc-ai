@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown, Search } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown, Search, Eye } from "lucide-react";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import CotizacionVistaPrevia from "./CotizacionVistaPrevia";
 import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
@@ -434,6 +435,7 @@ export default function CotizacionesTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportRef = useRef(null);
   const [currentUser, setCurrentUser] = useState(null);
@@ -698,10 +700,13 @@ export default function CotizacionesTab() {
                   </td>
                   <td className="px-4 py-3 text-right font-bold text-slate-800">{fmt(c.total)}</td>
                   <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => setSelected(c)} className="p-1.5 hover:bg-teal-50 rounded-lg" title="Ver detalle">
-                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
-                      </button>
+                   <div className="flex items-center justify-end gap-1">
+                     <button onClick={() => setPreview(c)} className="p-1.5 hover:bg-blue-50 rounded-lg" title="Ver documento">
+                       <Eye className="w-3.5 h-3.5 text-blue-400" />
+                     </button>
+                     <button onClick={() => setSelected(c)} className="p-1.5 hover:bg-teal-50 rounded-lg" title="Editar">
+                       <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                     </button>
                       {c.estado !== "Convertido_OV" && (
                         <button onClick={() => { if (confirm("¿Eliminar cotización?")) deleteCot.mutate(c); }} className="p-1.5 hover:bg-red-50 rounded-lg">
                           <Trash2 className="w-3.5 h-3.5 text-red-400" />
@@ -718,6 +723,10 @@ export default function CotizacionesTab() {
           </table>
         </div>
       )}
+
+      <Dialog open={!!preview} onOpenChange={o => !o && setPreview(null)}>
+        {preview && <CotizacionVistaPrevia cotizacion={preview} />}
+      </Dialog>
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
         {selected && (
