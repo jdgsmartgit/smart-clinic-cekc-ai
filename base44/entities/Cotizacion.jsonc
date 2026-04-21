@@ -3,82 +3,83 @@
   "type": "object",
   "properties": {
     "numero_cotizacion": {
-      "type": "string"
+      "type": "string",
+      "description": "N\u00famero consecutivo de la cotizaci\u00f3n"
     },
     "cliente_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID del cliente"
     },
     "cliente_nombre": {
-      "type": "string"
+      "type": "string",
+      "description": "Nombre del cliente"
     },
     "fecha": {
       "type": "string",
-      "format": "date"
+      "format": "date",
+      "description": "Fecha de creaci\u00f3n de la cotizaci\u00f3n"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de \u00faltima modificaci\u00f3n"
     },
     "estado": {
       "type": "string",
       "enum": [
-        "Borrador",
         "Cotizado",
         "Convertido_OV",
-        "Facturado"
+        "Cancelada"
       ],
-      "default": "Cotizado"
+      "default": "Cotizado",
+      "description": "Estado de la cotizaci\u00f3n"
     },
-    "lineas": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "nombre": {
-            "type": "string"
-          },
-          "tipo": {
-            "type": "string"
-          },
-          "precio": {
-            "type": "number"
-          },
-          "cantidad": {
-            "type": "number"
-          },
-          "descuento_tipo": {
-            "type": "string"
-          },
-          "descuento_valor": {
-            "type": "number"
-          },
-          "cargos_linea": {
-            "type": "number"
-          },
-          "subtotal": {
-            "type": "number"
-          },
-          "impuesto_id": {
-            "type": "string"
-          },
-          "notas": {
-            "type": "string"
-          }
-        }
-      }
+    "descuento_global": {
+      "type": "number",
+      "default": 0,
+      "description": "Descuento global en monto"
+    },
+    "descuento_global_pct": {
+      "type": "number",
+      "default": 0,
+      "description": "Descuento global en porcentaje"
+    },
+    "cargos_global": {
+      "type": "number",
+      "default": 0,
+      "description": "Cargos globales en monto"
+    },
+    "cargos_global_pct": {
+      "type": "number",
+      "default": 0,
+      "description": "Cargos globales en porcentaje"
+    },
+    "propina": {
+      "type": "number",
+      "default": 0,
+      "description": "Propina"
     },
     "subtotal": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "description": "Subtotal antes de ajustes globales"
     },
     "total": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "description": "Total de la cotizaci\u00f3n"
     },
     "notas": {
-      "type": "string"
+      "type": "string",
+      "description": "Notas o comentarios de la cotizaci\u00f3n"
     },
     "orden_venta_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID de la orden de venta generada a partir de esta cotizaci\u00f3n"
     },
-    "cotizacion_id": {
-      "type": "string"
+    "orden_venta_numero": {
+      "type": "string",
+      "description": "N\u00famero de la orden de venta relacionada"
     },
     "creado_por": {
       "type": "string",

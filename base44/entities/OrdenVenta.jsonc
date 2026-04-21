@@ -5,6 +5,14 @@
     "numero": {
       "type": "string"
     },
+    "cotizacion_id": {
+      "type": "string",
+      "description": "ID de la cotizaci\u00f3n de origen (si aplica)"
+    },
+    "cotizacion_numero": {
+      "type": "string",
+      "description": "N\u00famero de la cotizaci\u00f3n de origen (si aplica)"
+    },
     "cliente_id": {
       "type": "string"
     },

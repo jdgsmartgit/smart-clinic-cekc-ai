@@ -74,12 +74,20 @@ export default function CartPanel({
     }
   };
 
-  const cargarCotizacion = (cot) => {
-    const lineas = (cot.lineas || []).map((l, i) => ({
-      ...l, _id: `cot_${i}_${Date.now()}`,
-      precio: l.precio || 0, cantidad: l.cantidad || 1,
+  const cargarCotizacion = async (cot) => {
+    // Cargar líneas desde la entidad LineaCotizacion
+    const lineasDB = await base44.entities.LineaCotizacion.filter({ cotizacion_id: cot.id });
+    const lineas = lineasDB.map((l, i) => ({
+      _id: `cot_${i}_${Date.now()}`,
+      nombre: l.articulo_nombre,
+      tipo: l.articulo_tipo,
+      precio: l.precio_unitario || 0,
+      cantidad: l.cantidad || 1,
       descuento_tipo: l.descuento_tipo || "Sin descuento",
-      descuento_valor: l.descuento_valor || 0, cargos_linea: l.cargos_linea || 0
+      descuento_valor: l.descuento_valor || 0,
+      cargos_linea: l.cargos_linea || 0,
+      notas: l.nota_linea || "",
+      impuesto_id: l.impuesto_id || ""
     }));
     setItems(lineas);
     setShowLoadCot(false);
@@ -89,18 +97,42 @@ export default function CartPanel({
   const crearCotizacion = async () => {
     const today = new Date().toISOString().split("T")[0];
     const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
-    await base44.entities.Cotizacion.create({
+    // 1. Crear encabezado de cotización
+    const cot = await base44.entities.Cotizacion.create({
       numero_cotizacion: cotNumero,
       cliente_id: cliente?.id || null,
       cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso",
       fecha: today,
       estado: "Cotizado",
-      lineas: items.map(it => ({ nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, cargos_linea: it.cargos_linea, notas: it.notas, impuesto_id: it.impuesto_id })),
       subtotal,
       total,
       notas: comentario,
       creado_por: usuarioActual
     });
+    // 2. Crear líneas de cotización como entidad separada
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const descValor = it.descuento_tipo === "Porcentaje"
+        ? (it.precio * it.cantidad) * (it.descuento_valor || 0) / 100
+        : (it.descuento_tipo === "Monto fijo" ? it.descuento_valor || 0 : 0);
+      const subtotalLinea = (it.precio || 0) * (it.cantidad || 1) - descValor + (it.cargos_linea || 0);
+      await base44.entities.LineaCotizacion.create({
+        cotizacion_id: cot.id,
+        numero_linea: i + 1,
+        articulo_id: it.articulo_id || "",
+        articulo_nombre: it.nombre,
+        articulo_tipo: it.tipo || "Servicio",
+        descripcion: it.descripcion || "",
+        cantidad: it.cantidad || 1,
+        precio_unitario: it.precio || 0,
+        descuento_tipo: it.descuento_tipo || "Sin descuento",
+        descuento_valor: it.descuento_valor || 0,
+        cargos_linea: it.cargos_linea || 0,
+        subtotal_linea: subtotalLinea,
+        precio_total: subtotalLinea,
+        nota_linea: it.notas || ""
+      });
+    }
     qc.invalidateQueries(["cotizaciones"]);
     setShowConfirmCot(false);
     toast.success(`Cotización ${cotNumero} creada`);

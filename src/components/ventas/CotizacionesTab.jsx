@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown } from "lucide-react";
+import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown, Search } from "lucide-react";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,49 +11,53 @@ import { toast } from "sonner";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
-const DEFAULT_METODOS = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
+const DEFAULT_METODOS = ["Efectivo", "Tarjeta Débito", "Tarjeta Crédito", "Transferencia Bancaria", "Nequi", "Daviplata"];
 
 const ESTADO_COLORS = {
-  Borrador: "bg-slate-100 text-slate-600",
   Cotizado: "bg-blue-100 text-blue-700",
   Convertido_OV: "bg-teal-100 text-teal-700",
-  Facturado: "bg-green-100 text-green-700",
+  Cancelada: "bg-red-100 text-red-700",
 };
 
 const ESTADO_LABELS = {
-  Borrador: "Borrador",
   Cotizado: "Cotizado",
   Convertido_OV: "Convertido en OV",
-  Facturado: "Facturado",
+  Cancelada: "Cancelada",
 };
 
 function calcDescLinea(item) {
-  if (item.descuento_tipo === "Porcentaje") return (item.precio * item.cantidad) * (item.descuento_valor || 0) / 100;
+  if (item.descuento_tipo === "Porcentaje") return (item.precio_unitario * item.cantidad) * (item.descuento_valor || 0) / 100;
   if (item.descuento_tipo === "Monto fijo") return item.descuento_valor || 0;
   return 0;
 }
 
 function exportCSV(rows) {
-  const headers = ["Número","Cliente","Fecha","Estado","Total","Notas"];
-  const csv = [headers, ...rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total, c.notas || ""])].map(r => r.join(",")).join("\n");
+  const headers = ["Número", "Cliente", "Fecha", "Estado", "Total", "OV Relacionada"];
+  const csv = [headers, ...rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total, c.orden_venta_numero || ""])].map(r => r.join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.csv"; a.click();
 }
 
 function exportXLS(rows) {
-  const headers = ["Número", "Cliente", "Fecha", "Estado", "Total", "Notas"];
-  const dataRows = rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total || 0, c.notas || ""]);
+  const headers = ["Número", "Cliente", "Fecha", "Estado", "Total", "OV Relacionada"];
+  const dataRows = rows.map(c => [c.numero_cotizacion, c.cliente_nombre || "", c.fecha || "", c.estado, c.total || 0, c.orden_venta_numero || ""]);
   const tableRows = [headers, ...dataRows].map(r => `<tr>${r.map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
-  const html = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px;font-size:12px}</style></head><body><table>${tableRows}</table></body></html>`;
+  const html = `<html><head><meta charset="utf-8"></head><body><table>${tableRows}</table></body></html>`;
   const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cotizaciones.xls"; a.click();
 }
 
-function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
-  const convertingRef = useRef(false);
-  const canEdit = cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador";
+// ─── Detalle de cotización ───────────────────────────────────────────────────
+function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], membresias = [], tarjetasRegalo = [], metodosPago = DEFAULT_METODOS }) {
+  const canEdit = cotizacion.estado === "Cotizado";
+
+  const { data: lineasDB = [], isLoading: loadingLineas } = useQuery({
+    queryKey: ["lineas_cotizacion", cotizacion.id],
+    queryFn: () => base44.entities.LineaCotizacion.filter({ cotizacion_id: cotizacion.id }, "numero_linea")
+  });
+
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
-  const [lineas, setLineas] = useState(cotizacion.lineas || []);
+  const [lineas, setLineas] = useState(null); // null = aún no inicializado desde DB
   const [pickerTipo, setPickerTipo] = useState("Servicio");
   const [pickerSearch, setPickerSearch] = useState("");
   const [showPicker, setShowPicker] = useState(false);
@@ -61,30 +65,70 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   const [showConfirmFinal, setShowConfirmFinal] = useState(false);
   const [pagos, setPagos] = useState([]);
   const [pagoError, setPagoError] = useState("");
+  const convertingRef = useRef(false);
 
-  const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
+  // Inicializar líneas desde DB una vez cargadas
+  useEffect(() => {
+    if (!loadingLineas && lineas === null) {
+      setLineas(lineasDB);
+    }
+  }, [loadingLineas, lineasDB]);
 
-  const calcTotal = () => lineas.reduce((s, l) => {
+  const lineasActuales = lineas ?? lineasDB;
+
+  const calcTotal = () => lineasActuales.reduce((s, l) => {
     const desc = calcDescLinea(l);
-    return s + (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
+    return s + (l.precio_unitario || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
   }, 0);
 
-  const updateLinea = (idx, field, val) => setLineas(prev => prev.map((l, i) => i !== idx ? l : { ...l, [field]: field === "nombre" || field === "tipo" ? val : parseFloat(val) || 0 }));
+  const updateLinea = (idx, field, val) => setLineas(prev => prev.map((l, i) => {
+    if (i !== idx) return l;
+    const updated = { ...l, [field]: ["articulo_nombre", "articulo_tipo", "nota_linea"].includes(field) ? val : parseFloat(val) || 0 };
+    const desc = calcDescLinea(updated);
+    updated.subtotal_linea = (updated.precio_unitario || 0) * (updated.cantidad || 1) - desc + (updated.cargos_linea || 0);
+    updated.precio_total = updated.subtotal_linea;
+    return updated;
+  }));
+
   const removeLinea = (idx) => setLineas(prev => prev.filter((_, i) => i !== idx));
 
   const addFromPicker = (item) => {
-    setLineas(prev => [...prev, { nombre: item.nombre, tipo: pickerTipo, cantidad: 1, precio: pickerTipo === "Servicio" ? (item.precio || 0) : (item.precio_venta || 0), descuento_tipo: "", descuento_valor: 0, cargos_linea: 0 }]);
+    const precio = pickerTipo === "Servicio" ? (item.precio || 0)
+      : pickerTipo === "Producto" ? (item.precio_venta || 0)
+      : (item.precio || 0);
+    const nuevaLinea = {
+      cotizacion_id: cotizacion.id,
+      numero_linea: lineasActuales.length + 1,
+      articulo_id: item.id,
+      articulo_nombre: item.nombre,
+      articulo_tipo: pickerTipo,
+      descripcion: item.descripcion || "",
+      cantidad: 1,
+      precio_unitario: precio,
+      descuento_tipo: "Sin descuento",
+      descuento_valor: 0,
+      cargos_linea: 0,
+      subtotal_linea: precio,
+      precio_total: precio,
+      nota_linea: ""
+    };
+    setLineas(prev => [...(prev ?? []), nuevaLinea]);
     setShowPicker(false);
     setPickerSearch("");
   };
 
-  const pickerItems = pickerTipo === "Servicio"
-    ? servicios.filter(s => !pickerSearch || s.nombre.toLowerCase().includes(pickerSearch.toLowerCase()))
-    : productos.filter(p => !pickerSearch || p.nombre.toLowerCase().includes(pickerSearch.toLowerCase()));
+  const getPickerItems = () => {
+    const q = pickerSearch.toLowerCase();
+    if (pickerTipo === "Servicio") return servicios.filter(s => !q || s.nombre.toLowerCase().includes(q));
+    if (pickerTipo === "Producto") return productos.filter(p => !q || p.nombre.toLowerCase().includes(q));
+    if (pickerTipo === "Membresía") return membresias.filter(m => !q || m.nombre.toLowerCase().includes(q));
+    if (pickerTipo === "Tarjeta Regalo") return tarjetasRegalo.filter(t => !q || t.nombre.toLowerCase().includes(q));
+    return [];
+  };
 
   const handleSave = () => {
     const total = calcTotal();
-    onSave({ ...campos, lineas, total });
+    onSave({ campos, lineas: lineasActuales, total });
   };
 
   const handleConvertir = () => {
@@ -95,6 +139,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   };
 
   const handleCompletarVenta = () => {
+    const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
     if (totalPagado <= 0) {
       setPagoError("Debes registrar al menos un método de pago con monto mayor a cero.");
       return;
@@ -106,20 +151,31 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
   const confirmarConvertir = () => {
     if (convertingRef.current) return;
     convertingRef.current = true;
-    const total = calcTotal();
     setShowConfirmFinal(false);
     setShowResumen(false);
-    onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagos);
+    onConvertirOV({ ...cotizacion, ...campos, lineas: lineasActuales, total: calcTotal() }, pagos);
   };
+
+  const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
+
+  if (loadingLineas && lineas === null) {
+    return (
+      <DialogContent className="max-w-3xl">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="w-6 h-6 animate-spin text-teal-500" />
+        </div>
+      </DialogContent>
+    );
+  }
 
   return (
     <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
       <DialogHeader>
-        <div className="flex items-center justify-between pr-6">
+        <div className="flex items-center justify-between pr-6 flex-wrap gap-2">
           <div>
             <DialogTitle className="text-xl font-bold text-teal-700">{cotizacion.numero_cotizacion}</DialogTitle>
             {canEdit ? (
-              <div className="flex gap-2 mt-1">
+              <div className="flex gap-2 mt-1 flex-wrap">
                 <input value={campos.cliente_nombre} onChange={e => setCampos(p => ({ ...p, cliente_nombre: e.target.value }))} placeholder="Cliente" className="text-sm border border-slate-200 rounded-lg px-2 py-1 w-40" />
                 <input type="date" value={campos.fecha} onChange={e => setCampos(p => ({ ...p, fecha: e.target.value }))} className="text-sm border border-slate-200 rounded-lg px-2 py-1" />
               </div>
@@ -128,14 +184,14 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {(() => { const est = cotizacion.estado; return <Badge className={ESTADO_COLORS[est]}>{ESTADO_LABELS[est] || est}</Badge>; })()}
+            <Badge className={ESTADO_COLORS[cotizacion.estado]}>{ESTADO_LABELS[cotizacion.estado] || cotizacion.estado}</Badge>
             {canEdit && (
               <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl gap-1 text-teal-700 border-teal-300">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
               </Button>
             )}
-            {cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
-              <Button onClick={handleConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
+            {canEdit && (
+              <Button onClick={handleConvertir} disabled={converting || lineasActuales.length === 0} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
                 {converting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />} Convertir en OV
               </Button>
             )}
@@ -143,19 +199,17 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         </div>
       </DialogHeader>
 
-      {/* Resumen de venta con métodos de pago */}
+      {/* Resumen con métodos de pago */}
       {showResumen && (
-        <div className="mx-6 mt-2 rounded-xl border border-teal-200 bg-white shadow-sm p-5 space-y-4">
+        <div className="mx-0 mt-2 rounded-xl border border-teal-200 bg-white shadow-sm p-5 space-y-4">
           <h3 className="font-bold text-slate-800 text-base border-b pb-2">Resumen de Venta</h3>
-
-          {/* Líneas */}
           <div className="space-y-1.5">
-            {lineas.map((l, i) => {
+            {lineasActuales.map((l, i) => {
               const desc = calcDescLinea(l);
-              const lt = (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
+              const lt = (l.precio_unitario || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
               return (
                 <div key={i} className="flex justify-between text-sm">
-                  <span className="text-slate-600">{l.nombre} ×{l.cantidad}</span>
+                  <span className="text-slate-600">{l.articulo_nombre} ×{l.cantidad}</span>
                   <span className="font-medium text-slate-800">{fmt(lt)}</span>
                 </div>
               );
@@ -175,27 +229,15 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
               </span>
             </div>
             {pagos.map((pago, i) => (
-              <div key={i} className="flex gap-2 items-center">
-                <select
-                  value={pago.metodo}
-                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, metodo: e.target.value } : pg))}
-                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-44 bg-white"
-                >
+              <div key={i} className="flex gap-2 items-center flex-wrap">
+                <select value={pago.metodo} onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, metodo: e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-44 bg-white">
                   {metodosPago.map(m => <option key={m} value={m}>{m}</option>)}
                 </select>
-                <input
-                  type="number"
-                  value={pago.monto || ""}
-                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, monto: +e.target.value } : pg))}
-                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-28"
-                  placeholder="Monto"
-                />
-                <input
-                  value={pago.referencia || ""}
-                  onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, referencia: e.target.value } : pg))}
-                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm flex-1"
-                  placeholder="Referencia (opcional)"
-                />
+                <input type="number" value={pago.monto || ""} onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, monto: +e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm w-28" placeholder="Monto" />
+                <input value={pago.referencia || ""} onChange={e => setPagos(prev => prev.map((pg, idx) => idx === i ? { ...pg, referencia: e.target.value } : pg))}
+                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm flex-1 min-w-[100px]" placeholder="Referencia (opcional)" />
                 {pagos.length > 1 && (
                   <button onClick={() => setPagos(prev => prev.filter((_, idx) => idx !== i))} className="p-1 hover:bg-red-50 rounded">
                     <X className="w-3.5 h-3.5 text-red-400" />
@@ -203,19 +245,14 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
                 )}
               </div>
             ))}
-            <button
-              onClick={() => setPagos(prev => [...prev, { metodo: metodosPago[0] || "Efectivo", monto: Math.max(0, calcTotal() - totalPagado), referencia: "" }])}
-              className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800"
-            >
+            <button onClick={() => setPagos(prev => [...prev, { metodo: metodosPago[0] || "Efectivo", monto: Math.max(0, calcTotal() - totalPagado), referencia: "" }])}
+              className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800">
               <Plus className="w-3.5 h-3.5" /> Agregar Método de Pago
             </button>
           </div>
 
-          {pagoError && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{pagoError}</p>
-          )}
+          {pagoError && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{pagoError}</p>}
 
-          {/* Confirmación final */}
           {showConfirmFinal ? (
             <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3">
               <p className="text-sm font-semibold text-teal-800">¿Confirmar la conversión a Orden de Venta y Factura?</p>
@@ -238,10 +275,12 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         </div>
       )}
 
+      {/* Tabla de líneas */}
       <div className="mt-4 space-y-4">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
             <tr>
+              <th className="text-left px-3 py-2">#</th>
               <th className="text-left px-3 py-2">Artículo</th>
               <th className="text-left px-3 py-2">Tipo</th>
               <th className="text-right px-3 py-2">Cant.</th>
@@ -251,58 +290,74 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {lineas.map((l, i) => {
+            {lineasActuales.map((l, i) => {
               const desc = calcDescLinea(l);
-              const lineTotal = (l.precio || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
+              const lineTotal = (l.precio_unitario || 0) * (l.cantidad || 1) - desc + (l.cargos_linea || 0);
               return (
-                <tr key={i} className="hover:bg-slate-50">
+                <tr key={l.id || i} className="hover:bg-slate-50">
+                  <td className="px-3 py-2 text-slate-400 text-xs">{l.numero_linea || i + 1}</td>
                   <td className="px-3 py-2">
-                    {canEdit ? <input value={l.nombre} onChange={e => updateLinea(i, "nombre", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-full text-sm" /> : <span className="font-medium text-slate-800">{l.nombre}</span>}
+                    {canEdit
+                      ? <input value={l.articulo_nombre} onChange={e => updateLinea(i, "articulo_nombre", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-full text-sm" />
+                      : <span className="font-medium text-slate-800">{l.articulo_nombre}</span>}
                   </td>
-                  <td className="px-3 py-2 text-slate-500">{l.tipo}</td>
+                  <td className="px-3 py-2 text-slate-500 text-xs">{l.articulo_tipo}</td>
                   <td className="px-3 py-2 text-right">
-                    {canEdit ? <input type="number" min="1" value={l.cantidad} onChange={e => updateLinea(i, "cantidad", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-16 text-right text-sm" /> : l.cantidad}
+                    {canEdit
+                      ? <input type="number" min="1" value={l.cantidad} onChange={e => updateLinea(i, "cantidad", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-16 text-right text-sm" />
+                      : l.cantidad}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {canEdit ? <input type="number" min="0" value={l.precio} onChange={e => updateLinea(i, "precio", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-24 text-right text-sm" /> : fmt(l.precio)}
+                    {canEdit
+                      ? <input type="number" min="0" value={l.precio_unitario} onChange={e => updateLinea(i, "precio_unitario", e.target.value)} className="border border-slate-200 rounded-lg px-2 py-1 w-24 text-right text-sm" />
+                      : fmt(l.precio_unitario)}
                   </td>
                   <td className="px-3 py-2 text-right font-bold text-slate-800">{fmt(lineTotal)}</td>
-                  {canEdit && <td className="px-2 py-2"><button onClick={() => removeLinea(i)} className="p-1 hover:bg-red-50 rounded"><X className="w-3.5 h-3.5 text-red-400" /></button></td>}
+                  {canEdit && (
+                    <td className="px-2 py-2">
+                      <button onClick={() => removeLinea(i)} className="p-1 hover:bg-red-50 rounded"><X className="w-3.5 h-3.5 text-red-400" /></button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
+            {lineasActuales.length === 0 && (
+              <tr><td colSpan={canEdit ? 7 : 6} className="text-center py-6 text-slate-400 text-xs">Sin artículos</td></tr>
+            )}
           </tbody>
         </table>
 
+        {/* Picker de artículos */}
         {canEdit && (
           <div className="px-3 space-y-2">
             {!showPicker ? (
               <button onClick={() => setShowPicker(true)} className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-800">
-                <Plus className="w-4 h-4" /> Agregar línea
+                <Plus className="w-4 h-4" /> Agregar artículo
               </button>
             ) : (
               <div className="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
-                    {["Servicio", "Producto"].map(t => (
+                    {["Servicio", "Producto", "Membresía", "Tarjeta Regalo"].map(t => (
                       <button key={t} onClick={() => { setPickerTipo(t); setPickerSearch(""); }}
-                        className={`px-3 py-1.5 font-medium transition-colors ${pickerTipo === t ? "bg-teal-500 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>
+                        className={`px-2 py-1.5 font-medium transition-colors ${pickerTipo === t ? "bg-teal-500 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>
                         {t}
                       </button>
                     ))}
                   </div>
-                  <input value={pickerSearch} onChange={e => setPickerSearch(e.target.value)} placeholder={`Buscar ${pickerTipo.toLowerCase()}...`} className="flex-1 border border-slate-200 rounded-lg px-2 py-1 text-sm" autoFocus />
+                  <input value={pickerSearch} onChange={e => setPickerSearch(e.target.value)} placeholder={`Buscar ${pickerTipo.toLowerCase()}...`}
+                    className="flex-1 border border-slate-200 rounded-lg px-2 py-1 text-sm min-w-[120px]" autoFocus />
                   <button onClick={() => { setShowPicker(false); setPickerSearch(""); }} className="p-1 hover:bg-slate-200 rounded">
                     <X className="w-4 h-4 text-slate-400" />
                   </button>
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-1">
-                  {pickerItems.length === 0 && <p className="text-xs text-slate-400 py-2 text-center">No hay resultados</p>}
-                  {pickerItems.map(item => (
+                  {getPickerItems().length === 0 && <p className="text-xs text-slate-400 py-2 text-center">No hay resultados</p>}
+                  {getPickerItems().map(item => (
                     <button key={item.id} onClick={() => addFromPicker(item)}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-white rounded-lg flex items-center justify-between group">
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-white rounded-lg flex items-center justify-between">
                       <span className="font-medium text-slate-700">{item.nombre}</span>
-                      <span className="text-xs text-teal-600">{fmt(pickerTipo === "Servicio" ? item.precio : item.precio_venta)}</span>
+                      <span className="text-xs text-teal-600">{fmt(pickerTipo === "Producto" ? item.precio_venta : item.precio)}</span>
                     </button>
                   ))}
                 </div>
@@ -311,6 +366,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
           </div>
         )}
 
+        {/* Total */}
         <div className="flex justify-end border-t pt-3">
           <div className="text-right">
             <p className="text-sm text-slate-500">Total</p>
@@ -318,21 +374,28 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
           </div>
         </div>
 
+        {/* Notas */}
         {canEdit ? (
-          <textarea value={campos.notas} onChange={e => setCampos(p => ({ ...p, notas: e.target.value }))} placeholder="Notas..." rows={2} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm resize-none" />
+          <textarea value={campos.notas} onChange={e => setCampos(p => ({ ...p, notas: e.target.value }))} placeholder="Notas..." rows={2}
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm resize-none" />
         ) : (
           cotizacion.notas && <div className="p-3 bg-slate-50 rounded-xl text-sm text-slate-600"><strong>Notas:</strong> {cotizacion.notas}</div>
         )}
+
+        {/* Footer de auditoría */}
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400 pt-2 border-t border-slate-100">
           {cotizacion.creado_por && <span>Creado por: <span className="font-medium text-slate-600">{cotizacion.creado_por}</span></span>}
           {cotizacion.modificado_por && <span>Modificado por: <span className="font-medium text-slate-600">{cotizacion.modificado_por}</span></span>}
-          {cotizacion.orden_venta_id && <span className="text-teal-600 font-mono">OV vinculada: {cotizacion.orden_venta_id}</span>}
+          {cotizacion.orden_venta_numero && (
+            <span className="text-teal-600 font-mono font-semibold">OV vinculada: {cotizacion.orden_venta_numero}</span>
+          )}
         </div>
       </div>
     </DialogContent>
   );
 }
 
+// ─── Tab principal ────────────────────────────────────────────────────────────
 export default function CotizacionesTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -350,27 +413,68 @@ export default function CotizacionesTab() {
     queryFn: () => base44.entities.Cotizacion.list("-created_date")
   });
   const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
-  const { data: productosList = [] } = useQuery({ queryKey: ["inventario_cot"], queryFn: () => base44.entities.Inventario.list() });
+  const { data: productosList = [] } = useQuery({
+    queryKey: ["inventario_cot_venta"],
+    queryFn: () => base44.entities.Inventario.filter({ venta_publica: true })
+  });
+  const { data: membresiasList = [] } = useQuery({
+    queryKey: ["membresias_cot"],
+    queryFn: () => base44.entities.Membresia.list()
+  });
   const { data: metodosDB = [] } = useQuery({ queryKey: ["metodos_pago_cot"], queryFn: () => base44.entities.MetodoPago.list() });
   const metodosPago = metodosDB.length > 0 ? metodosDB.map(m => m.nombre) : DEFAULT_METODOS;
   const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count_cot"], queryFn: () => base44.entities.OrdenVenta.list() });
-  const { data: facturasCount = [] } = useQuery({
-    queryKey: ["facturas_count_cot"],
-    queryFn: () => base44.entities.Factura.list()
-  });
+  const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count_cot"], queryFn: () => base44.entities.Factura.list() });
 
   const deleteCot = useMutation({
-    mutationFn: id => base44.entities.Cotizacion.delete(id),
+    mutationFn: async (cot) => {
+      // Eliminar líneas primero
+      const lineas = await base44.entities.LineaCotizacion.filter({ cotizacion_id: cot.id });
+      for (const l of lineas) await base44.entities.LineaCotizacion.delete(l.id);
+      await base44.entities.Cotizacion.delete(cot.id);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["cotizaciones"] }); toast.success("Cotización eliminada"); }
   });
 
   const saveCot = useMutation({
-    mutationFn: async ({ id, data }) => base44.entities.Cotizacion.update(id, {
-      ...data,
-      modificado_por: currentUser?.full_name || currentUser?.email || "Desconocido"
-    }),
+    mutationFn: async ({ id, campos, lineas, total }) => {
+      const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
+      const hoy = new Date().toISOString().split("T")[0];
+      // Actualizar encabezado
+      await base44.entities.Cotizacion.update(id, {
+        cliente_nombre: campos.cliente_nombre,
+        fecha: campos.fecha,
+        notas: campos.notas,
+        total,
+        fecha_modificacion: hoy,
+        modificado_por: usuarioActual
+      });
+      // Sincronizar líneas: borrar las existentes y recrear
+      const lineasExistentes = await base44.entities.LineaCotizacion.filter({ cotizacion_id: id });
+      for (const l of lineasExistentes) await base44.entities.LineaCotizacion.delete(l.id);
+      for (let i = 0; i < lineas.length; i++) {
+        const l = lineas[i];
+        await base44.entities.LineaCotizacion.create({
+          cotizacion_id: id,
+          numero_linea: i + 1,
+          articulo_id: l.articulo_id || "",
+          articulo_nombre: l.articulo_nombre,
+          articulo_tipo: l.articulo_tipo || "Servicio",
+          descripcion: l.descripcion || "",
+          cantidad: l.cantidad || 1,
+          precio_unitario: l.precio_unitario || 0,
+          descuento_tipo: l.descuento_tipo || "Sin descuento",
+          descuento_valor: l.descuento_valor || 0,
+          cargos_linea: l.cargos_linea || 0,
+          subtotal_linea: l.subtotal_linea || 0,
+          precio_total: l.precio_total || 0,
+          nota_linea: l.nota_linea || ""
+        });
+      }
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cotizaciones"] });
+      qc.invalidateQueries({ queryKey: ["lineas_cotizacion"] });
       toast.success("Cotización actualizada");
       setSelected(null);
     }
@@ -379,50 +483,97 @@ export default function CotizacionesTab() {
   const convertirOV = useMutation({
     mutationFn: async ({ cot, pagosData }) => {
       const lineas = cot.lineas || [];
-      const subtotalSinDesc = lineas.reduce((s, l) => s + (l.precio || 0) * (l.cantidad || 1), 0);
-      const descLineas = lineas.reduce((s, l) => s + calcDescLinea(l), 0);
+      const subtotalSinDesc = lineas.reduce((s, l) => s + (l.precio_unitario || 0) * (l.cantidad || 1), 0);
+      const descLineas = lineas.reduce((s, l) => {
+        if (l.descuento_tipo === "Porcentaje") return s + (l.precio_unitario * l.cantidad) * (l.descuento_valor || 0) / 100;
+        if (l.descuento_tipo === "Monto fijo") return s + (l.descuento_valor || 0);
+        return s;
+      }, 0);
       const subtotal = subtotalSinDesc - descLineas;
       const total = cot.total ?? subtotal;
       const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
       const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
       const hoy = new Date().toISOString().split("T")[0];
-      const estadoPago = pagosData
-        ? (pagosData.reduce((s, p) => s + (p.monto || 0), 0) >= total ? "Pagada Total" : "Pagada Parcial")
-        : "Pagada Total";
+      const totalPagadoInicial = pagosData ? pagosData.reduce((s, p) => s + (p.monto || 0), 0) : total;
+      const estadoPago = totalPagadoInicial >= total ? "Pagada Total" : "Pagada Parcial";
+
       // 1. Crear Orden de Venta
       const ov = await base44.entities.OrdenVenta.create({
-        numero: ovNumero, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
-        subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: 0,
-        descuento_global: 0, cargos_global: 0, propina: 0, subtotal, iva: 0, total,
-        comentarios: cot.notas, estado: "Completada", cotizacion_id: cot.id
+        numero: ovNumero,
+        cotizacion_id: cot.id,
+        cotizacion_numero: cot.numero_cotizacion,
+        cliente_id: cot.cliente_id || null,
+        cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
+        subtotal_sin_descuento: subtotalSinDesc,
+        descuento_lineas: descLineas,
+        cargos_lineas: 0,
+        descuento_global: 0,
+        cargos_global: 0,
+        propina: 0,
+        subtotal,
+        iva: 0,
+        total,
+        comentarios: cot.notas,
+        estado: "Completada"
       });
+
+      // 2. Crear líneas de la OV
       for (const l of lineas) {
-        await base44.entities.LineaOrden.create({ orden_id: ov.id, nombre: l.nombre, tipo: l.tipo, precio: l.precio, cantidad: l.cantidad, descuento_tipo: l.descuento_tipo, descuento_valor: l.descuento_valor, cargos_linea: l.cargos_linea, notas: l.notas, subtotal: (l.precio || 0) * (l.cantidad || 1) });
+        await base44.entities.LineaOrden.create({
+          orden_id: ov.id,
+          nombre: l.articulo_nombre,
+          tipo: l.articulo_tipo,
+          precio: l.precio_unitario,
+          cantidad: l.cantidad,
+          descuento_tipo: l.descuento_tipo,
+          descuento_valor: l.descuento_valor,
+          cargos_linea: l.cargos_linea,
+          notas: l.nota_linea,
+          subtotal: (l.precio_unitario || 0) * (l.cantidad || 1)
+        });
       }
-      // 2. Crear Factura
-      const totalPagadoInicial = pagosData ? pagosData.reduce((s, p) => s + (p.monto || 0), 0) : total;
+
+      // 3. Crear Factura
       const saldoInicial = Math.max(0, total - totalPagadoInicial);
       const factura = await base44.entities.Factura.create({
-        numero: facNumero, orden_id: ov.id, cliente_id: cot.cliente_id || null, cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
-        fecha: hoy, subtotal, descuento_total: descLineas, iva: 0, total,
-        estado_factura: "Facturada", estado_pago: estadoPago,
+        numero: facNumero,
+        orden_id: ov.id,
+        cliente_id: cot.cliente_id || null,
+        cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
+        fecha: hoy,
+        subtotal,
+        descuento_total: descLineas,
+        iva: 0,
+        total,
+        estado_factura: "Facturada",
+        estado_pago: estadoPago,
         saldo: saldoInicial,
         notas: cot.notas || ""
       });
-      // 3. Registrar transacciones de pago (si vienen de borrador)
+
+      // 4. Registrar transacciones de pago
       if (pagosData) {
         for (const pago of pagosData) {
           if (pago.monto > 0) {
             await base44.entities.TransaccionPago.create({
-              orden_id: ov.id, factura_id: factura.id,
-              metodo_pago: pago.metodo, monto: pago.monto,
-              referencia: pago.referencia || "", fecha: hoy
+              orden_id: ov.id,
+              factura_id: factura.id,
+              metodo_pago: pago.metodo,
+              monto: pago.monto,
+              referencia: pago.referencia || "",
+              fecha: hoy
             });
           }
         }
       }
-      // 4. Actualizar cotización
-      await base44.entities.Cotizacion.update(cot.id, { estado: "Convertido_OV", orden_venta_id: ov.id, factura_id: factura.id });
+
+      // 5. Actualizar cotización: estado + referencia a OV
+      await base44.entities.Cotizacion.update(cot.id, {
+        estado: "Convertido_OV",
+        orden_venta_id: ov.id,
+        orden_venta_numero: ovNumero
+      });
+
       return { ov, factura };
     },
     onSuccess: () => {
@@ -430,13 +581,14 @@ export default function CotizacionesTab() {
       qc.invalidateQueries({ queryKey: ["cotizaciones"] });
       qc.invalidateQueries({ queryKey: ["ordenes_count_cot"] });
       qc.invalidateQueries({ queryKey: ["facturas_count_cot"] });
+      qc.invalidateQueries({ queryKey: ["ordenes_venta"] });
       toast.success("Orden de Venta y Factura creadas exitosamente");
     },
     onError: (err) => toast.error("Error: " + err.message)
   });
 
   const filtered = cotizaciones.filter(c =>
-    !search || c.numero_cotizacion?.includes(search) || (c.cliente_nombre || "").toLowerCase().includes(search.toLowerCase())
+    !search || c.numero_cotizacion?.toLowerCase().includes(search.toLowerCase()) || (c.cliente_nombre || "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -444,7 +596,10 @@ export default function CotizacionesTab() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h2 className="text-lg font-semibold text-slate-800">Cotizaciones</h2>
         <div className="flex gap-2 items-center">
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl w-52" />
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl pl-9 w-52" />
+          </div>
           <div className="relative" ref={exportRef}>
             <Button variant="outline" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2">
               <Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" />
@@ -472,6 +627,7 @@ export default function CotizacionesTab() {
                 <th className="text-left px-4 py-3">Cliente</th>
                 <th className="text-left px-4 py-3">Fecha</th>
                 <th className="text-left px-4 py-3">Estado</th>
+                <th className="text-left px-4 py-3">OV Relacionada</th>
                 <th className="text-right px-4 py-3">Total</th>
                 <th className="text-right px-4 py-3">Acciones</th>
               </tr>
@@ -484,18 +640,31 @@ export default function CotizacionesTab() {
                   </td>
                   <td className="px-4 py-3 text-slate-700">{c.cliente_nombre || "—"}</td>
                   <td className="px-4 py-3 text-slate-500">{c.fecha || c.created_date?.split("T")[0] || "—"}</td>
-                  <td className="px-4 py-3"><Badge className={ESTADO_COLORS[c.estado]}>{c.estado}</Badge></td>
+                  <td className="px-4 py-3">
+                    <Badge className={ESTADO_COLORS[c.estado] || "bg-slate-100 text-slate-600"}>{ESTADO_LABELS[c.estado] || c.estado}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    {c.orden_venta_numero
+                      ? <span className="font-mono text-teal-600 font-semibold text-xs">{c.orden_venta_numero}</span>
+                      : <span className="text-slate-300">—</span>}
+                  </td>
                   <td className="px-4 py-3 text-right font-bold text-slate-800">{fmt(c.total)}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => setSelected(c)} className="p-1.5 hover:bg-teal-50 rounded-lg" title="Ver detalle"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
-                      <button onClick={() => { if (confirm("¿Eliminar cotización?")) deleteCot.mutate(c.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                      <button onClick={() => setSelected(c)} className="p-1.5 hover:bg-teal-50 rounded-lg" title="Ver detalle">
+                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                      {c.estado !== "Convertido_OV" && (
+                        <button onClick={() => { if (confirm("¿Eliminar cotización?")) deleteCot.mutate(c); }} className="p-1.5 hover:bg-red-50 rounded-lg">
+                          <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={6} className="text-center py-12 text-slate-400">No hay cotizaciones</td></tr>
+                <tr><td colSpan={7} className="text-center py-12 text-slate-400">No hay cotizaciones</td></tr>
               )}
             </tbody>
           </table>
@@ -511,8 +680,10 @@ export default function CotizacionesTab() {
             converting={convertirOV.isPending}
             servicios={serviciosList}
             productos={productosList}
+            membresias={membresiasList}
+            tarjetasRegalo={[]}
             metodosPago={metodosPago}
-            onSave={(data) => saveCot.mutate({ id: selected.id, data })}
+            onSave={({ campos, lineas, total }) => saveCot.mutate({ id: selected.id, campos, lineas, total })}
             onConvertirOV={(cot, pagosData) => convertirOV.mutate({ cot, pagosData })}
           />
         )}

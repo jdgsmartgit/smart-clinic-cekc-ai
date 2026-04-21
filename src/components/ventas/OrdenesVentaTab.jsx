@@ -87,6 +87,14 @@ function OrdenDetalle({ orden, factura, onClose }) {
           </div>
         )}
 
+        {orden.cotizacion_numero && (
+          <div className="border-t pt-3">
+            <p className="text-xs text-slate-400 uppercase mb-1">Cotización de origen</p>
+            <div className="flex items-center gap-3 bg-blue-50 rounded-xl px-3 py-2">
+              <span className="font-mono font-bold text-blue-700">{orden.cotizacion_numero}</span>
+            </div>
+          </div>
+        )}
         {orden.comentarios && <div className="p-3 bg-slate-50 rounded-xl text-slate-600"><strong>Notas:</strong> {orden.comentarios}</div>}
       </div>
     </DialogContent>
@@ -153,10 +161,10 @@ export default function OrdenesVentaTab() {
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>{["Nº Orden","Cliente","Estado","Total","Factura No","Fecha"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}</tr>
+            <tr>{["Nº Orden","Cliente","Estado","Total","Factura No","Cotización","Fecha"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtradas.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
+            {filtradas.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
             {filtradas.map(o => {
               const fac = getFac(o.id);
               return (
@@ -172,6 +180,11 @@ export default function OrdenesVentaTab() {
                       ? <ConsecutivoBtn label={fac.numero} id={fac.id} tab="facturas" onOpen={() => setSelected({ _type: "factura", ...fac })} />
                       : <span className="text-slate-300">—</span>
                     }
+                  </td>
+                  <td className="px-4 py-3">
+                    {o.cotizacion_numero
+                      ? <span className="font-mono text-blue-600 font-semibold text-xs">{o.cotizacion_numero}</span>
+                      : <span className="text-slate-300">—</span>}
                   </td>
                   <td className="px-4 py-3 text-slate-500">{o.created_date?.slice(0,10)}</td>
                 </tr>
