@@ -162,30 +162,26 @@ function FacturaDetalle({ factura, onClose }) {
           </div>
         )}
 
-        {saldoPendiente > 0 && (
-          <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
-            <span className="text-orange-700 font-medium">Saldo pendiente</span>
-            <span className="font-bold text-orange-700">{fmt(saldoPendiente)}</span>
-          </div>
-        )}
+        <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
+          <span className="text-orange-700 font-medium">Saldo pendiente</span>
+          <span className="font-bold text-orange-700">{fmt(saldoPendiente)}</span>
+        </div>
 
         {/* Formulario de abono */}
-        {canAbono && (
-          <div className="border border-teal-200 rounded-xl p-4 space-y-3 bg-teal-50/30">
-            <p className="text-sm font-semibold text-teal-800">Registrar Abono</p>
-            <div className="flex gap-2 flex-wrap">
-              <select value={metodo} onChange={e => setMetodo(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-44">
-                {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-44" />
-              <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm" />
-              <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
-              <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
-                {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar
-              </Button>
-            </div>
+        <div className="border border-teal-200 rounded-xl p-4 space-y-3 bg-teal-50/30">
+          <p className="text-sm font-semibold text-teal-800">Registrar Abono</p>
+          <div className="flex gap-2 flex-wrap">
+            <select value={metodo} onChange={e => setMetodo(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-44">
+              {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-44" />
+            <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm" />
+            <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
+            <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
+              {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar
+            </Button>
           </div>
-        )}
+        </div>
 
         {factura.orden_numero && (
           <div className="border-t pt-3">
