@@ -49,7 +49,10 @@ function exportXLS(rows) {
 
 // ─── Detalle de cotización ───────────────────────────────────────────────────
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], membresias = [], tarjetasRegalo = [], metodosPago = DEFAULT_METODOS }) {
-  const canEdit = cotizacion.estado === "Cotizado";
+  // Estado local que puede actualizarse si se detecta que ya fue convertida
+  const [estadoLocal, setEstadoLocal] = useState(cotizacion.estado);
+  const yaConvertida = estadoLocal === "Convertido_OV";
+  const canEdit = estadoLocal === "Cotizado";
 
   const { data: lineasDB = [], isLoading: loadingLineas } = useQuery({
     queryKey: ["lineas_cotizacion", cotizacion.id],
@@ -148,12 +151,19 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     setShowConfirmFinal(true);
   };
 
-  const confirmarConvertir = () => {
+  const confirmarConvertir = async () => {
     if (convertingRef.current) return;
     convertingRef.current = true;
     setShowConfirmFinal(false);
     setShowResumen(false);
-    onConvertirOV({ ...cotizacion, ...campos, lineas: lineasActuales, total: calcTotal() }, pagos);
+    try {
+      await onConvertirOV({ ...cotizacion, ...campos, lineas: lineasActuales, total: calcTotal() }, pagos);
+    } catch (err) {
+      if (err?.message === "YA_CONVERTIDA") {
+        setEstadoLocal("Convertido_OV");
+      }
+      convertingRef.current = false;
+    }
   };
 
   const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
@@ -163,6 +173,30 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
       <DialogContent className="max-w-3xl">
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-teal-500" />
+        </div>
+      </DialogContent>
+    );
+  }
+
+  // Pantalla bloqueada: ya convertida
+  if (yaConvertida && !converting) {
+    return (
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold text-teal-700">{cotizacion.numero_cotizacion}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4 py-8 text-center">
+          <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center">
+            <ArrowRight className="w-8 h-8 text-teal-600" />
+          </div>
+          <div>
+            <p className="text-lg font-bold text-slate-800">Cotización ya convertida</p>
+            <p className="text-sm text-slate-500 mt-1">Esta cotización ya fue convertida en una Orden de Venta y no puede volver a procesarse.</p>
+            {cotizacion.orden_venta_numero && (
+              <p className="mt-2 text-sm font-mono font-bold text-teal-600">OV vinculada: {cotizacion.orden_venta_numero}</p>
+            )}
+          </div>
+          <Button onClick={onClose} className="rounded-xl mt-2">Cerrar</Button>
         </div>
       </DialogContent>
     );
@@ -482,6 +516,13 @@ export default function CotizacionesTab() {
 
   const convertirOV = useMutation({
     mutationFn: async ({ cot, pagosData }) => {
+      // PASO 0: Verificar estado FRESCO desde la DB antes de proceder
+      const cotFresh = await base44.entities.Cotizacion.list().then(list => list.find(c => c.id === cot.id));
+      if (!cotFresh || cotFresh.estado === "Convertido_OV") {
+        const err = new Error("YA_CONVERTIDA");
+        throw err;
+      }
+
       const lineas = cot.lineas || [];
       const subtotalSinDesc = lineas.reduce((s, l) => s + (l.precio_unitario || 0) * (l.cantidad || 1), 0);
       const descLineas = lineas.reduce((s, l) => {
@@ -497,7 +538,7 @@ export default function CotizacionesTab() {
       const totalPagadoInicial = pagosData ? pagosData.reduce((s, p) => s + (p.monto || 0), 0) : total;
       const estadoPago = totalPagadoInicial >= total ? "Pagada Total" : "Pagada Parcial";
 
-      // 1. Crear Orden de Venta
+      // PASO 1: Crear Orden de Venta
       const ov = await base44.entities.OrdenVenta.create({
         numero: ovNumero,
         cotizacion_id: cot.id,
@@ -517,7 +558,14 @@ export default function CotizacionesTab() {
         estado: "Completada"
       });
 
-      // 2. Crear líneas de la OV
+      // PASO 2: INMEDIATAMENTE marcar cotización como Convertido_OV (antes de cualquier otra operación)
+      await base44.entities.Cotizacion.update(cot.id, {
+        estado: "Convertido_OV",
+        orden_venta_id: ov.id,
+        orden_venta_numero: ovNumero
+      });
+
+      // PASO 3: Crear líneas de la OV (si falla, la cotización ya quedó protegida)
       for (const l of lineas) {
         await base44.entities.LineaOrden.create({
           orden_id: ov.id,
@@ -533,7 +581,7 @@ export default function CotizacionesTab() {
         });
       }
 
-      // 3. Crear Factura
+      // PASO 4: Crear Factura
       const saldoInicial = Math.max(0, total - totalPagadoInicial);
       const factura = await base44.entities.Factura.create({
         numero: facNumero,
@@ -551,7 +599,7 @@ export default function CotizacionesTab() {
         notas: cot.notas || ""
       });
 
-      // 4. Registrar transacciones de pago
+      // PASO 5: Registrar transacciones de pago
       if (pagosData) {
         for (const pago of pagosData) {
           if (pago.monto > 0) {
@@ -567,13 +615,6 @@ export default function CotizacionesTab() {
         }
       }
 
-      // 5. Actualizar cotización: estado + referencia a OV
-      await base44.entities.Cotizacion.update(cot.id, {
-        estado: "Convertido_OV",
-        orden_venta_id: ov.id,
-        orden_venta_numero: ovNumero
-      });
-
       return { ov, factura };
     },
     onSuccess: () => {
@@ -584,7 +625,14 @@ export default function CotizacionesTab() {
       qc.invalidateQueries({ queryKey: ["ordenes_venta"] });
       toast.success("Orden de Venta y Factura creadas exitosamente");
     },
-    onError: (err) => toast.error("Error: " + err.message)
+    onError: (err) => {
+      if (err?.message === "YA_CONVERTIDA") {
+        toast.error("Esta cotización ya fue convertida en una Orden de Venta.");
+        qc.invalidateQueries({ queryKey: ["cotizaciones"] });
+      } else {
+        toast.error("Error al convertir: " + err.message);
+      }
+    }
   });
 
   const filtered = cotizaciones.filter(c =>
