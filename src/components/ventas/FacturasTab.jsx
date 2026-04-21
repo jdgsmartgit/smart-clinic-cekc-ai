@@ -41,7 +41,7 @@ function FacturaDetalle({ factura, onClose }) {
   const metodosOptions = metodosList.length > 0 ? metodosList.map(m => m.nombre) : ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
 
   const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
-  const saldoPendiente = (factura.total || 0) - totalPagado;
+  const saldoPendiente = factura.saldo != null ? factura.saldo : (factura.total || 0) - totalPagado;
   const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago === "Pagada Parcial";
 
   const abonoMutation = useMutation({
