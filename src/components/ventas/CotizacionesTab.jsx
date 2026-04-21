@@ -51,8 +51,7 @@ function exportXLS(rows) {
 
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], metodosPago = DEFAULT_METODOS }) {
   const convertingRef = useRef(false);
-  const [converted, setConverted] = useState(false);
-  const canEdit = !converted && (cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador");
+  const canEdit = cotizacion.estado === "Cotizado" || cotizacion.estado === "Borrador";
   const [campos, setCampos] = useState({ cliente_nombre: cotizacion.cliente_nombre || "", fecha: cotizacion.fecha || "", notas: cotizacion.notas || "" });
   const [lineas, setLineas] = useState(cotizacion.lineas || []);
   const [pickerTipo, setPickerTipo] = useState("Servicio");
@@ -108,7 +107,6 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
     if (convertingRef.current) return;
     convertingRef.current = true;
     const total = calcTotal();
-    setConverted(true);
     setShowConfirmFinal(false);
     setShowResumen(false);
     onConvertirOV({ ...cotizacion, ...campos, lineas, total }, pagos);
@@ -130,13 +128,13 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {(() => { const est = converted ? "Convertido_OV" : cotizacion.estado; return <Badge className={ESTADO_COLORS[est]}>{ESTADO_LABELS[est] || est}</Badge>; })()}
+            {(() => { const est = cotizacion.estado; return <Badge className={ESTADO_COLORS[est]}>{ESTADO_LABELS[est] || est}</Badge>; })()}
             {canEdit && (
               <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl gap-1 text-teal-700 border-teal-300">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
               </Button>
             )}
-            {!converted && cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
+            {cotizacion.estado !== "Convertido_OV" && cotizacion.estado !== "Facturado" && (
               <Button onClick={handleConvertir} disabled={converting} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
                 {converting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />} Convertir en OV
               </Button>
