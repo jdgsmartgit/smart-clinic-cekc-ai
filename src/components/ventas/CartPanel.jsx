@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, ClipboardList } from "lucide-react";
@@ -26,7 +26,12 @@ export default function CartPanel({
   propina, setPropina, ovNumero, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
   const qc = useQueryClient();
+  const [currentUser, setCurrentUser] = useState(null);
   const [editLinea, setEditLinea] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
   const [showCliente, setShowCliente] = useState(false);
   const [showExtras, setShowExtras] = useState(null);
   const [searchCliente, setSearchCliente] = useState("");
@@ -83,6 +88,7 @@ export default function CartPanel({
 
   const crearCotizacion = async () => {
     const today = new Date().toISOString().split("T")[0];
+    const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
     await base44.entities.Cotizacion.create({
       numero_cotizacion: cotNumero,
       cliente_id: cliente?.id || null,
@@ -92,7 +98,8 @@ export default function CartPanel({
       lineas: items.map(it => ({ nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, cargos_linea: it.cargos_linea, notas: it.notas, impuesto_id: it.impuesto_id })),
       subtotal,
       total,
-      notas: comentario
+      notas: comentario,
+      creado_por: usuarioActual
     });
     qc.invalidateQueries(["cotizaciones"]);
     setShowConfirmCot(false);

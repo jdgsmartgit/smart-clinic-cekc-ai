@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown } from "lucide-react";
@@ -323,7 +323,11 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         ) : (
           cotizacion.notas && <div className="p-3 bg-slate-50 rounded-xl text-sm text-slate-600"><strong>Notas:</strong> {cotizacion.notas}</div>
         )}
-        {cotizacion.orden_venta_id && <div className="text-xs text-teal-600 font-mono">OV vinculada: {cotizacion.orden_venta_id}</div>}
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400 pt-2 border-t border-slate-100">
+          {cotizacion.creado_por && <span>Creado por: <span className="font-medium text-slate-600">{cotizacion.creado_por}</span></span>}
+          {cotizacion.modificado_por && <span>Modificado por: <span className="font-medium text-slate-600">{cotizacion.modificado_por}</span></span>}
+          {cotizacion.orden_venta_id && <span className="text-teal-600 font-mono">OV vinculada: {cotizacion.orden_venta_id}</span>}
+        </div>
       </div>
     </DialogContent>
   );
@@ -335,6 +339,11 @@ export default function CotizacionesTab() {
   const [selected, setSelected] = useState(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportRef = useRef(null);
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
 
   const { data: cotizaciones = [], isLoading } = useQuery({
     queryKey: ["cotizaciones"],
@@ -356,7 +365,10 @@ export default function CotizacionesTab() {
   });
 
   const saveCot = useMutation({
-    mutationFn: async ({ id, data }) => base44.entities.Cotizacion.update(id, data),
+    mutationFn: async ({ id, data }) => base44.entities.Cotizacion.update(id, {
+      ...data,
+      modificado_por: currentUser?.full_name || currentUser?.email || "Desconocido"
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cotizaciones"] });
       toast.success("Cotización actualizada");

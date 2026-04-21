@@ -79,6 +79,14 @@
     },
     "cotizacion_id": {
       "type": "string"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Nombre o email del usuario que cre\u00f3 la cotizaci\u00f3n"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "Nombre o email del usuario que modific\u00f3 la cotizaci\u00f3n por \u00faltima vez"
     }
   },
   "required": [
