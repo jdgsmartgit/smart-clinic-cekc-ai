@@ -14,6 +14,10 @@
       "type": "string",
       "description": "Email del paciente para acceso al portal"
     },
+    "password": {
+      "type": "string",
+      "description": "Contrase\u00f1a de acceso al portal establecida por el admin"
+    },
     "estado": {
       "type": "string",
       "enum": [
