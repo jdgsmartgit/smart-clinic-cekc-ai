@@ -14,11 +14,60 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 });
     }
 
-    await base44.asServiceRole.integrations.Core.SendEmail({
-      to: patientEmail,
-      subject: "Acceso a tu Portal de Paciente - Smart Clinic",
-      body: `Hola ${patientNombre || 'paciente'},\n\nTe damos la bienvenida al Portal de Pacientes de Smart Clinic.\n\nPuedes acceder a tu portal en el siguiente enlace:\n${portalUrl}/portal\n\nEn el portal podrás:\n- Consultar tus citas agendadas\n- Ver tu evolución y medidas corporales\n- Revisar tus recomendaciones personalizadas\n- Comunicarte con tu asesora\n- Y mucho más\n\nSi tienes alguna pregunta, no dudes en contactarnos.\n\nSaludos,\nEquipo Smart Clinic`
+    const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+
+    const emailBody = `
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="background: linear-gradient(135deg, #f8e8ee, #e0f2f1); padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 24px;">
+    <h1 style="color: #2d3748; margin: 0; font-size: 24px;">Smart Clinic</h1>
+    <p style="color: #4a5568; margin: 8px 0 0 0;">Portal de Pacientes</p>
+  </div>
+  <h2 style="color: #2d3748;">¡Bienvenido/a, ${patientNombre || 'Paciente'}!</h2>
+  <p style="color: #4a5568; line-height: 1.6;">
+    Te damos la bienvenida al <strong>Portal de Pacientes de Smart Clinic</strong>. 
+    A partir de ahora puedes acceder a toda tu información de salud y estética en un solo lugar.
+  </p>
+  <div style="background: #f7fafc; border-radius: 8px; padding: 20px; margin: 24px 0;">
+    <p style="color: #4a5568; margin: 0 0 12px 0; font-weight: bold;">En el portal encontrarás:</p>
+    <ul style="color: #4a5568; line-height: 2; margin: 0; padding-left: 20px;">
+      <li>📅 Tus citas agendadas</li>
+      <li>📊 Tu evolución y medidas corporales</li>
+      <li>💬 Chat con tu asesora</li>
+      <li>📋 Recomendaciones personalizadas</li>
+      <li>🧾 Estado de cuenta</li>
+    </ul>
+  </div>
+  <div style="text-align: center; margin: 32px 0;">
+    <a href="${portalUrl}/portal" 
+       style="background: #38b2ac; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-size: 16px; font-weight: bold; display: inline-block;">
+      Acceder al Portal
+    </a>
+  </div>
+  <p style="color: #718096; font-size: 13px; text-align: center;">
+    Si tienes alguna pregunta, no dudes en contactarnos.<br/>
+    <strong>Equipo Smart Clinic</strong>
+  </p>
+</div>
+    `;
+
+    const resendRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: "Smart Clinic <onboarding@resend.dev>",
+        to: [patientEmail],
+        subject: "¡Acceso a tu Portal de Paciente - Smart Clinic!",
+        html: emailBody
+      })
     });
+
+    if (!resendRes.ok) {
+      const err = await resendRes.json();
+      throw new Error(err.message || "Error enviando email con Resend");
+    }
 
     await base44.asServiceRole.entities.PortalAcceso.update(accesoId, {
       invitacion_enviada: true,
