@@ -4,7 +4,7 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -398,6 +398,9 @@ export default function Services() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" });
+  const [search, setSearch] = useState("");
+  const [filterTipo, setFilterTipo] = useState("Todos");
+  const [filterInvasivo, setFilterInvasivo] = useState("Todos");
 
   const { data: servicios = [], isLoading } = useQuery({
     queryKey: ["servicios"],
@@ -446,6 +449,13 @@ export default function Services() {
       is_invasive: form.is_invasive || false
     });
   };
+
+  const serviciosFiltrados = servicios.filter(s => {
+    const matchSearch = !search || s.nombre?.toLowerCase().includes(search.toLowerCase()) || s.descripcion?.toLowerCase().includes(search.toLowerCase());
+    const matchTipo = filterTipo === "Todos" || s.tipo_servicio === filterTipo;
+    const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
+    return matchSearch && matchTipo && matchInvasivo;
+  });
 
   if (selected) return (
     <div className="p-6 lg:p-8 max-w-5xl mx-auto">
@@ -543,6 +553,44 @@ export default function Services() {
         </DialogContent>
       </Dialog>
 
+      {/* Search & Filters */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar servicios..."
+            className="pl-9 rounded-xl"
+          />
+          {search && (
+            <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <Select value={filterTipo} onValueChange={setFilterTipo}>
+          <SelectTrigger className="w-44 rounded-xl">
+            <SelectValue placeholder="Tipo" />
+          </SelectTrigger>
+          <SelectContent>
+            {["Todos","Corporal","Facial","Medico","Bienestar","Otro"].map(t => (
+              <SelectItem key={t} value={t}>{t}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filterInvasivo} onValueChange={setFilterInvasivo}>
+          <SelectTrigger className="w-40 rounded-xl">
+            <SelectValue placeholder="Invasivo" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Todos">Todos</SelectItem>
+            <SelectItem value="Sí">Invasivo</SelectItem>
+            <SelectItem value="No">No invasivo</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>
       ) : servicios.length === 0 ? (
@@ -553,6 +601,13 @@ export default function Services() {
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          {serviciosFiltrados.length === 0 && (
+            <div className="text-center py-10 text-slate-400">
+              <Search className="w-8 h-8 mx-auto mb-2 text-slate-200" />
+              <p className="text-sm">No se encontraron servicios con los filtros aplicados</p>
+            </div>
+          )}
+          {serviciosFiltrados.length > 0 && (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-xs text-slate-500 uppercase">
@@ -565,7 +620,7 @@ export default function Services() {
               </tr>
             </thead>
             <tbody>
-              {servicios.map(s => (
+              {serviciosFiltrados.map(s => (
                 <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || ""}`}>{s.tipo_servicio}</Badge></td>
@@ -582,6 +637,7 @@ export default function Services() {
               ))}
             </tbody>
           </table>
+          )}
         </div>
       )}
     </div>
