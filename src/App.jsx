@@ -35,6 +35,7 @@ import PatientCiclo from './pages/patient-portal/PatientCiclo';
 import PatientHistoria from './pages/patient-portal/PatientHistoria';
 import PatientFidelizacion from './pages/patient-portal/PatientFidelizacion';
 import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
+import PortalAdmin from './pages/PortalAdmin';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -84,6 +85,7 @@ const AuthenticatedApp = () => {
       <Route path="/Landing" element={<Landing />} />
       <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
       <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
+      <Route path="/PortalAdmin" element={<LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper>} />
       <Route path="/Services" element={
         <LayoutWrapper currentPageName="Services">
           <Services />

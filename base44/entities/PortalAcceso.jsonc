@@ -1,0 +1,98 @@
+{
+  "name": "PortalAcceso",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID del paciente vinculado"
+    },
+    "patient_nombre": {
+      "type": "string",
+      "description": "Nombre completo del paciente"
+    },
+    "patient_email": {
+      "type": "string",
+      "description": "Email del paciente para acceso al portal"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Suspendido",
+        "Pendiente",
+        "Bloqueado"
+      ],
+      "default": "Pendiente",
+      "description": "Estado del acceso al portal"
+    },
+    "ultimo_acceso": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha y hora del \u00faltimo acceso"
+    },
+    "invitacion_enviada": {
+      "type": "boolean",
+      "default": false,
+      "description": "Si se ha enviado la invitaci\u00f3n por correo"
+    },
+    "fecha_invitacion": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha de env\u00edo de la invitaci\u00f3n"
+    },
+    "permisos": {
+      "type": "object",
+      "description": "Permisos del paciente en el portal",
+      "properties": {
+        "ver_citas": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_evolucion": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_historia": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_cuenta": {
+          "type": "boolean",
+          "default": true
+        },
+        "usar_chat": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_recomendaciones": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_documentos": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_ciclo": {
+          "type": "boolean",
+          "default": true
+        },
+        "ver_fidelizacion": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "notas_admin": {
+      "type": "string",
+      "description": "Notas internas del administrador"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Admin que cre\u00f3 el acceso"
+    }
+  },
+  "required": [
+    "patient_id",
+    "patient_email"
+  ]
+}

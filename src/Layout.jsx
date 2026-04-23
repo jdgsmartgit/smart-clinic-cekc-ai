@@ -20,7 +20,8 @@ import {
   Settings,
   Receipt,
   ShoppingBag,
-  Smartphone
+  Smartphone,
+  ShieldCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -45,6 +46,7 @@ const navItems = [
   { name: "Formularios", icon: FileText, page: "Formularios" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },
   { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal" },
+  { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin" },
 ];
 
 export default function Layout({ children, currentPageName }) {
