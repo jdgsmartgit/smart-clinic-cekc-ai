@@ -1,0 +1,53 @@
+{
+  "name": "SolicitudReagendamiento",
+  "type": "object",
+  "properties": {
+    "cita_id": {
+      "type": "string",
+      "description": "ID de la cita original"
+    },
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "paciente_nombre": {
+      "type": "string"
+    },
+    "motivo": {
+      "type": "string",
+      "description": "Motivo del reagendamiento"
+    },
+    "fecha_sugerida": {
+      "type": "string",
+      "format": "date"
+    },
+    "hora_sugerida": {
+      "type": "string",
+      "description": "Hora sugerida HH:MM"
+    },
+    "sede_sugerida": {
+      "type": "string"
+    },
+    "profesional_sugerido": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Pendiente",
+        "Aprobado",
+        "Rechazado"
+      ],
+      "default": "Pendiente"
+    },
+    "notas_asesora": {
+      "type": "string",
+      "description": "Respuesta de la asesora"
+    }
+  },
+  "required": [
+    "cita_id",
+    "paciente_id",
+    "motivo"
+  ]
+}

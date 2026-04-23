@@ -1,0 +1,47 @@
+{
+  "name": "RecomendacionPaciente",
+  "type": "object",
+  "properties": {
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "titulo": {
+      "type": "string",
+      "description": "T\u00edtulo de la recomendaci\u00f3n"
+    },
+    "contenido": {
+      "type": "string",
+      "description": "Contenido de la recomendaci\u00f3n"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "General",
+        "Pre-Tratamiento",
+        "Post-Tratamiento",
+        "Agua",
+        "Nutrici\u00f3n",
+        "Ejercicio"
+      ],
+      "default": "General"
+    },
+    "activa": {
+      "type": "boolean",
+      "default": true
+    },
+    "fecha_asignacion": {
+      "type": "string",
+      "format": "date"
+    },
+    "asignado_por": {
+      "type": "string",
+      "description": "Profesional que asigna"
+    }
+  },
+  "required": [
+    "paciente_id",
+    "titulo",
+    "contenido"
+  ]
+}

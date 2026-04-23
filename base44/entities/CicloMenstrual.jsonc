@@ -1,0 +1,29 @@
+{
+  "name": "CicloMenstrual",
+  "type": "object",
+  "properties": {
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "fecha_ultima_menstruacion": {
+      "type": "string",
+      "format": "date"
+    },
+    "duracion_ciclo_dias": {
+      "type": "number",
+      "default": 28
+    },
+    "duracion_menstruacion_dias": {
+      "type": "number",
+      "default": 5
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "paciente_id",
+    "fecha_ultima_menstruacion"
+  ]
+}

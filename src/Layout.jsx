@@ -19,7 +19,8 @@ import {
   FileText,
   Settings,
   Receipt,
-  ShoppingBag
+  ShoppingBag,
+  Smartphone
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -43,6 +44,7 @@ const navItems = [
   { name: "Reportes", icon: BarChart2, page: "Reportes" },
   { name: "Formularios", icon: FileText, page: "Formularios" },
   { name: "Configuración", icon: Settings, page: "Configuracion" },
+  { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal" },
 ];
 
 export default function Layout({ children, currentPageName }) {
@@ -169,7 +171,7 @@ export default function Layout({ children, currentPageName }) {
               return (
                 <Link
                   key={item.page}
-                  to={createPageUrl(item.page)}
+                  to={item.externalPath || createPageUrl(item.page)}
                   onClick={() => setSidebarOpen(false)}
                   title={collapsed ? item.name : undefined}
                   className={`flex items-center gap-3 rounded-xl transition-all duration-200 group ${

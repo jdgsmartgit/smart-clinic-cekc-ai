@@ -1,0 +1,39 @@
+{
+  "name": "MensajeChat",
+  "type": "object",
+  "properties": {
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "remitente": {
+      "type": "string",
+      "enum": [
+        "Paciente",
+        "Asesora"
+      ],
+      "description": "Qui\u00e9n env\u00eda el mensaje"
+    },
+    "mensaje": {
+      "type": "string",
+      "description": "Contenido del mensaje"
+    },
+    "imagen_url": {
+      "type": "string",
+      "description": "URL de imagen adjunta (opcional)"
+    },
+    "leido": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_envio": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "paciente_id",
+    "remitente",
+    "mensaje"
+  ]
+}

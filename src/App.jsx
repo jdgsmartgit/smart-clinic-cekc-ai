@@ -21,6 +21,20 @@ import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import PatientPortalLayout from '@/components/patient-portal/PatientPortalLayout';
+import PatientDashboard from './pages/patient-portal/PatientDashboard';
+import PatientProfilePage from './pages/patient-portal/PatientProfilePage';
+import PatientCitas from './pages/patient-portal/PatientCitas';
+import PatientEvolucion from './pages/patient-portal/PatientEvolucion';
+import PatientChat from './pages/patient-portal/PatientChat';
+import PatientMas from './pages/patient-portal/PatientMas';
+import PatientNotificaciones from './pages/patient-portal/PatientNotificaciones';
+import PatientCuenta from './pages/patient-portal/PatientCuenta';
+import PatientRecomendaciones from './pages/patient-portal/PatientRecomendaciones';
+import PatientCiclo from './pages/patient-portal/PatientCiclo';
+import PatientHistoria from './pages/patient-portal/PatientHistoria';
+import PatientFidelizacion from './pages/patient-portal/PatientFidelizacion';
+import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -87,6 +101,23 @@ const AuthenticatedApp = () => {
           }
         />
       ))}
+      {/* Portal Paciente */}
+      <Route path="/portal" element={<PatientPortalLayout />}>
+        <Route index element={<PatientDashboard />} />
+        <Route path="citas" element={<PatientCitas />} />
+        <Route path="evolucion" element={<PatientEvolucion />} />
+        <Route path="chat" element={<PatientChat />} />
+        <Route path="mas" element={<PatientMas />} />
+        <Route path="perfil" element={<PatientProfilePage />} />
+        <Route path="notificaciones" element={<PatientNotificaciones />} />
+        <Route path="cuenta" element={<PatientCuenta />} />
+        <Route path="recomendaciones" element={<PatientRecomendaciones />} />
+        <Route path="ciclo" element={<PatientCiclo />} />
+        <Route path="historia" element={<PatientHistoria />} />
+        <Route path="fidelizacion" element={<PatientFidelizacion />} />
+        <Route path="documentos" element={<PatientDocumentos />} />
+      </Route>
+
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

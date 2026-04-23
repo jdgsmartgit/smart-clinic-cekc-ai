@@ -1,0 +1,43 @@
+{
+  "name": "NotificacionPaciente",
+  "type": "object",
+  "properties": {
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "titulo": {
+      "type": "string",
+      "description": "T\u00edtulo de la notificaci\u00f3n"
+    },
+    "mensaje": {
+      "type": "string",
+      "description": "Mensaje de la notificaci\u00f3n"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Cita",
+        "Tratamiento",
+        "Administrativo",
+        "Agua",
+        "Nutrici\u00f3n",
+        "Motivaci\u00f3n"
+      ],
+      "default": "Administrativo"
+    },
+    "leido": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_envio": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "paciente_id",
+    "titulo",
+    "mensaje"
+  ]
+}
