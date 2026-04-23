@@ -14,18 +14,16 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
 
   const invitarMutation = useMutation({
     mutationFn: async () => {
-      // Enviar invitación por email
-      await base44.integrations.Core.SendEmail({
-        to: acceso.patient_email,
-        subject: "Acceso a tu Portal de Paciente - Smart Clinic",
-        body: `Hola ${acceso.patient_nombre},\n\nTe damos la bienvenida al Portal de Pacientes de Smart Clinic.\n\nPuedes acceder a tu portal en el siguiente enlace:\n${window.location.origin}/portal\n\nEn el portal podrás:\n- Consultar tus citas agendadas\n- Ver tu evolución y medidas corporales\n- Revisar tus recomendaciones personalizadas\n- Comunicarte con tu asesora\n- Y mucho más\n\nSi tienes alguna pregunta, no dudes en contactarnos.\n\nSaludos,\nEquipo Smart Clinic`
+      await base44.functions.invoke('enviarInvitacionPortal', {
+        accesoId: acceso.id,
+        patientEmail: acceso.patient_email,
+        patientNombre: acceso.patient_nombre,
+        portalUrl: window.location.origin,
       });
-      // Actualizar registro de acceso
-      await base44.entities.PortalAcceso.update(acceso.id, {
-        invitacion_enviada: true,
-        fecha_invitacion: new Date().toISOString(),
-        estado: acceso.estado === "Pendiente" ? "Activo" : acceso.estado
-      });
+      // Actualizar estado si está Pendiente
+      if (acceso.estado === "Pendiente") {
+        await base44.entities.PortalAcceso.update(acceso.id, { estado: "Activo" });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["portal_accesos"] });
