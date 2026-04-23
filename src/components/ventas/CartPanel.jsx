@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, ClipboardList } from "lucide-react";
+import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, ClipboardList, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ export default function CartPanel({
   items, setItems, cliente, setCliente, comentario, setComentario,
   descGlobal, setDescGlobal, cargosGlobal, setCargosGlobal,
   descGlobalPct, setDescGlobalPct, cargosGlobalPct, setCargosGlobalPct,
-  propina, setPropina, ovNumero, onGuardarCotizacion, onNext, pacientes, onShowArticulos
+  propina, setPropina, ovNumero, fechaVenta, setFechaVenta, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
   const qc = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
@@ -224,6 +224,20 @@ export default function CartPanel({
         {cargosGlobalMonto > 0 && <div className="flex justify-between text-slate-500"><span>Cargos Global{cargosGlobalPct > 0 ? ` (${cargosGlobalPct}%)` : ""}</span><span>+{fmt(cargosGlobalMonto)}</span></div>}
         {(propina || 0) > 0 && <div className="flex justify-between text-slate-500"><span>Propina</span><span>+{fmt(propina)}</span></div>}
         <div className="flex justify-between font-bold text-slate-800 text-base border-t pt-1"><span>Total</span><span className="text-teal-700">{fmt(total)}</span></div>
+      </div>
+
+      {/* Fecha de venta */}
+      <div className="px-4 pb-2">
+        <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          <CalendarDays className="w-4 h-4 text-amber-600 shrink-0" />
+          <Label className="text-xs text-amber-700 shrink-0">Fecha de venta:</Label>
+          <Input
+            type="date"
+            value={fechaVenta || ""}
+            onChange={e => setFechaVenta(e.target.value)}
+            className="text-xs rounded-xl border-0 bg-transparent p-0 h-auto focus-visible:ring-0 shadow-none flex-1"
+          />
+        </div>
       </div>
 
       {/* Comentario */}

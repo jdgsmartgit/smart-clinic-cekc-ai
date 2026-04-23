@@ -5,6 +5,11 @@
     "numero": {
       "type": "string"
     },
+    "fecha_venta": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la venta registrada"
+    },
     "orden_id": {
       "type": "string"
     },

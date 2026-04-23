@@ -5,6 +5,11 @@
     "numero": {
       "type": "string"
     },
+    "fecha_venta": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la venta (puede ser diferente a la fecha de creaci\u00f3n)"
+    },
     "cotizacion_id": {
       "type": "string",
       "description": "ID de la cotizaci\u00f3n de origen (si aplica)"

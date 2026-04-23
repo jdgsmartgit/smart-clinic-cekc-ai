@@ -27,6 +27,7 @@ export default function VentaPOS() {
   const [propina, setPropina] = useState(0);
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [facturaCreada, setFacturaCreada] = useState(null);
+  const [fechaVenta, setFechaVenta] = useState(new Date().toISOString().split("T")[0]);
 
   const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
@@ -54,7 +55,7 @@ export default function VentaPOS() {
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
-      const ovData = { numero: ovNumero, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
+      const ovData = { numero: ovNumero, fecha_venta: fechaVenta, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create(ovData);
       for (const it of items) {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
@@ -67,7 +68,7 @@ export default function VentaPOS() {
     mutationFn: async ({ ov, pagos }) => {
       const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
       const estadoPago = totalPagado >= total ? "Pagada Total" : totalPagado > 0 ? "Pagada Parcial" : "Pendiente";
-      const fac = await base44.entities.Factura.create({ numero: facNumero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
+      const fac = await base44.entities.Factura.create({ numero: facNumero, fecha_venta: fechaVenta, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
       for (const pago of pagos) {
         await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_numero: ov.numero, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia });
       }
@@ -138,7 +139,9 @@ export default function VentaPOS() {
   const resetCart = () => {
     setItems([]); setCliente(null); setComentario(""); setDescGlobal(0); setCargosGlobal(0);
     setDescGlobalPct(0); setCargosGlobalPct(0); setPropina(0);
-    setOrdenCreada(null); setFacturaCreada(null); setStep(0);
+    setOrdenCreada(null); setFacturaCreada(null);
+    setFechaVenta(new Date().toISOString().split("T")[0]);
+    setStep(0);
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "citas"] });
   };
 
@@ -158,6 +161,7 @@ export default function VentaPOS() {
           cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
           propina={propina} setPropina={setPropina}
           ovNumero={ovNumero}
+          fechaVenta={fechaVenta} setFechaVenta={setFechaVenta}
           onNext={handleProcederPago}
           pacientes={pacientes}
           onShowArticulos={() => setMobileView('articulos')}
