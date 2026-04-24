@@ -114,11 +114,11 @@ export default function PatientProfile() {
     general: !!patient,
     medical: !!medicalHistory,
     assessment: !!initialAssessment,
-    measurements: measurements.length > 0,
+    measurements: (measurements ?? []).length > 0,
     lifestyle: !!lifestyle,
-    consents: consents.length > 0,
-    treatments: treatments.length > 0,
-    notes: notes.length > 0,
+    consents: (consents ?? []).length > 0,
+    treatments: (treatments ?? []).length > 0,
+    notes: (notes ?? []).length > 0,
     weight: false,
   }), [patient, medicalHistory, initialAssessment, measurements, lifestyle, consents, treatments, notes]);
 
