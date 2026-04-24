@@ -36,6 +36,8 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
   const [showNuevoProd, setShowNuevoProd] = useState(false);
+  const [busquedaProd, setBusquedaProd] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
   const [inventario, setInventario] = useState(inventarioProp || []);
   const [user, setUser] = useState(null);
 
@@ -61,6 +63,19 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
   const refreshInventario = () => base44.entities.Inventario.list().then(setInventario);
 
+  const prodsFiltrados = busquedaProd.trim()
+    ? inventario.filter(p =>
+        p.nombre?.toLowerCase().includes(busquedaProd.toLowerCase()) ||
+        p.codigo?.toLowerCase().includes(busquedaProd.toLowerCase())
+      )
+    : inventario;
+
+  const seleccionarProducto = (prod) => {
+    setSelectedProductoId(prod.id);
+    setBusquedaProd(`${prod.nombre}${prod.codigo ? ` (${prod.codigo})` : ""}`);
+    setShowDropdown(false);
+  };
+
   const agregarLinea = () => {
     if (!selectedProductoId) return;
     const prod = inventario.find(p => p.id === selectedProductoId);
@@ -69,6 +84,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     const nueva = { producto_id: prod.id, producto_nombre: prod.nombre, producto_codigo: prod.codigo || "", cantidad_pedida: 1, cantidad_recibida: 0, cantidad_pendiente: 1, costo_unitario: prod.precio_compra || 0, subtotal: prod.precio_compra || 0, _tempId: Date.now() };
     setLineas(p => [...p, nueva]);
     setSelectedProductoId("");
+    setBusquedaProd("");
   };
 
   const updateLinea = (idx, field, val) => {
@@ -271,11 +287,37 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
       {/* Agregar producto */}
       {(isNew || canEdit) && (
-        <div className="flex gap-2">
-          <Select value={selectedProductoId} onValueChange={setSelectedProductoId}>
-            <SelectTrigger className="rounded-xl flex-1"><SelectValue placeholder="Agregar producto del catálogo..." /></SelectTrigger>
-            <SelectContent>{inventario.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}{p.codigo ? ` (${p.codigo})` : ""}</SelectItem>)}</SelectContent>
-          </Select>
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-48">
+            <Input
+              value={busquedaProd}
+              onChange={e => { setBusquedaProd(e.target.value); setSelectedProductoId(""); setShowDropdown(true); }}
+              onFocus={() => setShowDropdown(true)}
+              onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+              placeholder="Buscar producto del catálogo..."
+              className="rounded-xl"
+            />
+            {showDropdown && prodsFiltrados.length > 0 && (
+              <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto">
+                {prodsFiltrados.map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onMouseDown={() => seleccionarProducto(p)}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-slate-50 flex items-center justify-between"
+                  >
+                    <span>{p.nombre}{p.codigo ? <span className="text-slate-400 ml-1">({p.codigo})</span> : ""}</span>
+                    {p.stock_actual != null && <span className="text-xs text-slate-400 ml-2">Stock: {p.stock_actual}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showDropdown && busquedaProd.trim() && prodsFiltrados.length === 0 && (
+              <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-lg px-4 py-3 text-sm text-slate-400">
+                Sin resultados
+              </div>
+            )}
+          </div>
           <Button onClick={agregarLinea} variant="outline" className="rounded-xl gap-1"><Plus className="w-4 h-4" /> Agregar</Button>
           <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>
         </div>
