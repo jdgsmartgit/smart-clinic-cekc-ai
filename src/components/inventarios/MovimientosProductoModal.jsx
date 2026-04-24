@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, List, ArrowUp, ArrowDown, Package } from "lucide-react";
+import { Loader2, List, ArrowUp, ArrowDown, Package, ExternalLink } from "lucide-react";
 
 const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "—";
 
@@ -18,6 +18,17 @@ const TIPO_COLOR = {
   "Devolución de OC":    "bg-red-100 text-red-700",
   "Ajuste de Inventario":"bg-amber-100 text-amber-700",
   "Conteo Físico":       "bg-slate-100 text-slate-600",
+};
+
+const TIPO_LINK = {
+  "Orden de Compra":      "/Compras",
+  "Transferencia Recibo": "/Compras",
+  "Transferencia Envío":  "/Compras",
+  "Devolución de OC":     "/Compras",
+  "Orden de Venta":       "/Ventas",
+  "Cotización":           "/Ventas",
+  "Factura":              "/Ventas",
+  "Devolución de OV":     "/Ventas",
 };
 
 function fmtFecha(iso) {
@@ -226,7 +237,23 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
                         {m.tipo}
                       </Badge>
                     </td>
-                    <td className="py-2 px-3 font-mono text-xs text-slate-700">{m.documento}</td>
+                    <td className="py-2 px-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-slate-700">{m.documento}</span>
+                        {TIPO_LINK[m.tipo] && (
+                          <a
+                            href={TIPO_LINK[m.tipo]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={e => e.stopPropagation()}
+                            className="shrink-0 text-teal-500 hover:text-teal-700 transition-colors"
+                            title={`Ir a ${m.tipo}`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </td>
                     <td className="py-2 px-3 text-center">
                       {m.direccion === "Ingreso" && (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
