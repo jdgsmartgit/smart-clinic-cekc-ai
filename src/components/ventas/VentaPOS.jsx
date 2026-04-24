@@ -117,10 +117,10 @@ export default function VentaPOS() {
         await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
         await base44.entities.TransaccionInventario.create({
           fecha: new Date().toISOString(),
-          tipo_movimiento: "Orden de Venta",
+          tipo_movimiento: "Factura",
                   tipo: "Salida",
-                  documento: ov?.numero || fac?.numero || "",
-                  documento_id: ov?.id || fac?.id || "",
+                  documento: fac?.numero || ov?.numero || "",
+                  documento_id: fac?.id || ov?.id || "",
           inventario_id: prod.id,
           producto_codigo: prod.codigo || it.codigo || "",
           producto_nombre: prod.nombre || it.nombre || "",

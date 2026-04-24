@@ -85,16 +85,19 @@ function DocumentoDetalle({ movimiento, onClose }) {
   const { data: lineasOV = [] } = useQuery({
     queryKey: ["doc_ov_lineas", docId],
     queryFn: () => base44.entities.LineaOrden.filter({ orden_id: docId }),
-    enabled: (tipo === "Orden de Venta") && !!docId,
+    enabled: (tipo === "Orden de Venta") && !!ov?.id,
     staleTime: 30000,
   });
 
-  const { data: factura } = useQuery({
+  // Factura: cargada si tipo="Factura" O si tipo="Orden de Venta" y no se encontró OV (datos legacy)
+  const { data: facturaDirecta } = useQuery({
     queryKey: ["doc_factura", docId],
     queryFn: () => base44.entities.Factura.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Factura" && !!docId,
+    enabled: (tipo === "Factura" || tipo === "Orden de Venta") && !!docId,
     staleTime: 30000,
   });
+
+
 
   const { data: cot } = useQuery({
     queryKey: ["doc_cot", docId],
@@ -177,38 +180,60 @@ function DocumentoDetalle({ movimiento, onClose }) {
   }
 
   if (tipo === "Orden de Venta") {
-    if (!ov) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-teal-400" /></div>;
+    // Si hay OV, mostrarla; si no (datos legacy con doc_id=factura), mostrar la factura
+    if (ov) {
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-bold text-slate-800 text-base">{ov.numero}</p>
+              <Badge className={`text-xs mt-1 ${ESTADO_COLOR[ov.estado] || "bg-slate-100 text-slate-600"}`}>{ov.estado}</Badge>
+            </div>
+          </div>
+          <div className="bg-slate-50 rounded-xl p-3 space-y-0.5">
+            <InfoRow label="Cliente" value={ov.cliente_nombre} />
+            <InfoRow label="Fecha" value={fmtFecha(ov.fecha_venta)} />
+            {ov.cotizacion_numero && <InfoRow label="Cotización" value={ov.cotizacion_numero} />}
+            <InfoRow label="Subtotal" value={fmt(ov.subtotal)} />
+            <InfoRow label="IVA" value={fmt(ov.iva)} />
+            <InfoRow label="Total" value={fmt(ov.total)} />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Líneas</p>
+            <div className="space-y-1">
+              {lineasOV.map(l => (
+                <div key={l.id} className="flex justify-between items-center bg-white border border-slate-100 rounded-lg px-3 py-2">
+                  <div><p className="text-xs font-medium text-slate-700">{l.descripcion || l.nombre}</p></div>
+                  <div className="text-right">
+                    <p className="text-xs font-semibold text-slate-700">{l.cantidad} uds · {fmt(l.precio_unitario)}</p>
+                    <p className="text-xs text-slate-400">{fmt(l.precio_total)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    // Fallback: mostrar factura si el doc_id apunta a una factura (datos legacy)
+    if (!facturaDirecta) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-teal-400" /></div>;
     return (
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-bold text-slate-800 text-base">{ov.numero}</p>
-            <Badge className={`text-xs mt-1 ${ESTADO_COLOR[ov.estado] || "bg-slate-100 text-slate-600"}`}>{ov.estado}</Badge>
+        <div>
+          <p className="font-bold text-slate-800 text-base">{facturaDirecta.numero}</p>
+          <div className="flex gap-1 mt-1 flex-wrap">
+            <Badge className={`text-xs ${ESTADO_COLOR[facturaDirecta.estado_pago] || "bg-slate-100 text-slate-600"}`}>{facturaDirecta.estado_pago}</Badge>
+            <Badge className="text-xs bg-slate-100 text-slate-600">{facturaDirecta.estado_factura}</Badge>
           </div>
         </div>
         <div className="bg-slate-50 rounded-xl p-3 space-y-0.5">
-          <InfoRow label="Cliente" value={ov.cliente_nombre} />
-          <InfoRow label="Fecha" value={fmtFecha(ov.fecha_venta)} />
-          {ov.cotizacion_numero && <InfoRow label="Cotización" value={ov.cotizacion_numero} />}
-          <InfoRow label="Subtotal" value={fmt(ov.subtotal)} />
-          <InfoRow label="IVA" value={fmt(ov.iva)} />
-          <InfoRow label="Total" value={fmt(ov.total)} />
-        </div>
-        <div>
-          <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Líneas</p>
-          <div className="space-y-1">
-            {lineasOV.map(l => (
-              <div key={l.id} className="flex justify-between items-center bg-white border border-slate-100 rounded-lg px-3 py-2">
-                <div>
-                  <p className="text-xs font-medium text-slate-700">{l.descripcion || l.nombre}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-semibold text-slate-700">{l.cantidad} uds · {fmt(l.precio_unitario)}</p>
-                  <p className="text-xs text-slate-400">{fmt(l.precio_total)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+          <InfoRow label="Cliente" value={facturaDirecta.cliente_nombre} />
+          <InfoRow label="Fecha" value={fmtFecha(facturaDirecta.fecha_venta)} />
+          {facturaDirecta.orden_numero && <InfoRow label="OV" value={facturaDirecta.orden_numero} />}
+          <InfoRow label="Subtotal" value={fmt(facturaDirecta.subtotal)} />
+          <InfoRow label="IVA" value={fmt(facturaDirecta.iva)} />
+          <InfoRow label="Total" value={fmt(facturaDirecta.total)} />
+          <InfoRow label="Saldo" value={fmt(facturaDirecta.saldo)} />
         </div>
       </div>
     );
@@ -318,24 +343,24 @@ function DocumentoDetalle({ movimiento, onClose }) {
   }
 
   if (tipo === "Factura") {
-    if (!factura) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-teal-400" /></div>;
+    if (!facturaDirecta) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-teal-400" /></div>;
     return (
       <div className="space-y-3">
         <div>
-          <p className="font-bold text-slate-800 text-base">{factura.numero}</p>
+          <p className="font-bold text-slate-800 text-base">{facturaDirecta.numero}</p>
           <div className="flex gap-1 mt-1 flex-wrap">
-            <Badge className={`text-xs ${ESTADO_COLOR[factura.estado_pago] || "bg-slate-100 text-slate-600"}`}>{factura.estado_pago}</Badge>
-            <Badge className="text-xs bg-slate-100 text-slate-600">{factura.estado_factura}</Badge>
+            <Badge className={`text-xs ${ESTADO_COLOR[facturaDirecta.estado_pago] || "bg-slate-100 text-slate-600"}`}>{facturaDirecta.estado_pago}</Badge>
+            <Badge className="text-xs bg-slate-100 text-slate-600">{facturaDirecta.estado_factura}</Badge>
           </div>
         </div>
         <div className="bg-slate-50 rounded-xl p-3 space-y-0.5">
-          <InfoRow label="Cliente" value={factura.cliente_nombre} />
-          <InfoRow label="Fecha" value={fmtFecha(factura.fecha_venta)} />
-          {factura.orden_numero && <InfoRow label="OV" value={factura.orden_numero} />}
-          <InfoRow label="Subtotal" value={fmt(factura.subtotal)} />
-          <InfoRow label="IVA" value={fmt(factura.iva)} />
-          <InfoRow label="Total" value={fmt(factura.total)} />
-          <InfoRow label="Saldo" value={fmt(factura.saldo)} />
+          <InfoRow label="Cliente" value={facturaDirecta.cliente_nombre} />
+          <InfoRow label="Fecha" value={fmtFecha(facturaDirecta.fecha_venta)} />
+          {facturaDirecta.orden_numero && <InfoRow label="OV" value={facturaDirecta.orden_numero} />}
+          <InfoRow label="Subtotal" value={fmt(facturaDirecta.subtotal)} />
+          <InfoRow label="IVA" value={fmt(facturaDirecta.iva)} />
+          <InfoRow label="Total" value={fmt(facturaDirecta.total)} />
+          <InfoRow label="Saldo" value={fmt(facturaDirecta.saldo)} />
         </div>
       </div>
     );
@@ -488,7 +513,7 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
   const tabs = [
     { key: "todos",              label: "Todos",    count: movimientos.length },
     { key: "OC",                 label: "OC",       count: movimientos.filter(m => m.tipo === "Orden de Compra").length },
-    { key: "OV",                 label: "OV",       count: movimientos.filter(m => m.tipo === "Orden de Venta").length },
+    { key: "OV",                 label: "OV",       count: movimientos.filter(m => m.tipo === "Orden de Venta" || m.tipo === "Factura").length },
     { key: "Cotización",         label: "Cotiz.",   count: movimientos.filter(m => m.tipo === "Cotización").length },
     { key: "Devolución de OV",   label: "Dev. OV",  count: movimientos.filter(m => m.tipo === "Devolución de OV").length },
     { key: "Devolución de OC",   label: "Dev. OC",  count: movimientos.filter(m => m.tipo === "Devolución de OC").length },
@@ -497,7 +522,7 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
 
   const filtrados = tab === "todos" ? movimientos
     : tab === "OC"    ? movimientos.filter(m => m.tipo === "Orden de Compra")
-    : tab === "OV"    ? movimientos.filter(m => m.tipo === "Orden de Venta")
+    : tab === "OV"    ? movimientos.filter(m => m.tipo === "Orden de Venta" || m.tipo === "Factura")
     : tab === "ajuste"? movimientos.filter(m => ["Ajuste de Inventario", "Conteo Físico"].includes(m.tipo))
     : movimientos.filter(m => m.tipo === tab);
 
