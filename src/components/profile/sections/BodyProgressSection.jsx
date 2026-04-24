@@ -49,14 +49,15 @@ function TrendIcon({ diff }) {
   return <TrendingDown className="w-4 h-4 text-green-500" />;
 }
 
-export default function BodyProgressSection({ measurements = [] }) {
+export default function BodyProgressSection({ measurements }) {
+  const safeM = measurements ?? [];
   const [selected, setSelected] = useState(["weight", "body_fat_percentage", "abdomen_mid"]);
 
   const sorted = useMemo(() =>
-    [...measurements]
+    [...safeM]
       .sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date))
       .map(enrichRecord),
-    [measurements]
+    [safeM]
   );
 
   const initial = sorted[0];
@@ -83,7 +84,7 @@ export default function BodyProgressSection({ measurements = [] }) {
     return { ...v, ini, cur, diff };
   });
 
-  if (measurements.length === 0) {
+  if (safeM.length === 0) {
     return (
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
         className="bg-white rounded-2xl p-12 shadow-sm border border-slate-100 text-center">
