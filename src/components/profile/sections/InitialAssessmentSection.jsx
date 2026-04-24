@@ -191,10 +191,10 @@ export default function InitialAssessmentSection({ patientId, assessment, onUpda
                     <SelectValue placeholder="Seleccionar" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Ectomorfo">Ectomorfo</SelectItem>
-                    <SelectItem value="Mesomorfo">Mesomorfo</SelectItem>
-                    <SelectItem value="Endomorfo">Endomorfo</SelectItem>
-                    <SelectItem value="Mixto">Mixto</SelectItem>
+                    <SelectItem value="Ectomorfo">Ectomorfo — delgado, huesos finos, metabolismo rápido</SelectItem>
+                    <SelectItem value="Mesomorfo">Mesomorfo — musculoso, atlético, gana músculo fácilmente</SelectItem>
+                    <SelectItem value="Endomorfo">Endomorfo — tendencia a acumular grasa, metabolismo lento</SelectItem>
+                    <SelectItem value="Mixto">Mixto — combinación de características de varios biotipos</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
