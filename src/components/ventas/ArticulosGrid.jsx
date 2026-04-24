@@ -15,7 +15,7 @@ export default function ArticulosGrid({ onAdd, onBack }) {
   const [search, setSearch] = useState("");
 
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
-  const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios_venta"], queryFn: () => base44.entities.Inventario.filter({ categoria: "Producto venta" }) });
+  const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios_venta"], queryFn: () => base44.entities.Inventario.filter({ venta_publica: true }) });
   const { data: productos = [] } = useQuery({ queryKey: ["productos"], queryFn: () => base44.entities.Producto.list() });
   const { data: membresias = [] } = useQuery({ queryKey: ["membresias"], queryFn: () => base44.entities.Membresia.list() });
 
