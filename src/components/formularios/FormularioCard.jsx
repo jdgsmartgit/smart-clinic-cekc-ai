@@ -19,12 +19,12 @@ export default function FormularioCard({ formulario, onEdit, onDelete, onDuplica
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-200 p-5 flex flex-col">
       <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-teal-500" />
           </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-800 truncate">{formulario.nombre_formulario}</p>
+          <div className="min-w-0 overflow-hidden">
+            <p className="font-semibold text-slate-800 truncate max-w-full">{formulario.nombre_formulario}</p>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <Badge className={`text-xs ${TIPO_COLORS[formulario.tipo_formulario] || "bg-slate-100 text-slate-600"}`}>{formulario.tipo_formulario}</Badge>
               {formulario.version && <span className="text-xs text-slate-400">v{formulario.version}</span>}
