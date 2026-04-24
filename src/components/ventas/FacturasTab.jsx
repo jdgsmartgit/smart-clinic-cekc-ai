@@ -40,8 +40,9 @@ function FacturaDetalle({ factura, onClose }) {
 
   const metodosOptions = metodosList.length > 0 ? metodosList.map(m => m.nombre) : ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
 
+  // Siempre recalcular saldo en base a transacciones reales para reflejar abonos inmediatamente
   const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
-  const saldoPendiente = factura.saldo != null ? factura.saldo : (factura.total || 0) - totalPagado;
+  const saldoPendiente = Math.max(0, (factura.total || 0) - totalPagado);
   const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago === "Pagada Parcial";
 
   const abonoMutation = useMutation({
@@ -63,6 +64,8 @@ function FacturaDetalle({ factura, onClose }) {
       qc.invalidateQueries({ queryKey: ["transacciones_factura", factura.id] });
       qc.invalidateQueries({ queryKey: ["facturas_todas"] });
       qc.invalidateQueries({ queryKey: ["facturas_paciente"] });
+      // Refrescar también las transacciones de inmediato para actualizar el saldo en pantalla
+      qc.refetchQueries({ queryKey: ["transacciones_factura", factura.id] });
       setMonto(""); setReferencia("");
     },
     onError: (err) => alert("Error: " + err.message)
@@ -162,9 +165,11 @@ function FacturaDetalle({ factura, onClose }) {
           </div>
         )}
 
-        <div className="flex justify-between items-center bg-orange-50 px-4 py-3 rounded-xl">
-          <span className="text-orange-700 font-medium">Saldo pendiente</span>
-          <span className="font-bold text-orange-700">{fmt(saldoPendiente)}</span>
+        <div className={`flex justify-between items-center px-4 py-3 rounded-xl ${saldoPendiente <= 0 ? "bg-green-50" : "bg-orange-50"}`}>
+          <span className={`font-medium ${saldoPendiente <= 0 ? "text-green-700" : "text-orange-700"}`}>Saldo pendiente</span>
+          <span className={`font-bold ${saldoPendiente <= 0 ? "text-green-700" : "text-orange-700"}`}>
+            {saldoPendiente <= 0 ? "✓ Pagado" : fmt(saldoPendiente)}
+          </span>
         </div>
 
         {/* Formulario de abono */}
