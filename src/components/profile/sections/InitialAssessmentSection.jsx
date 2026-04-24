@@ -19,27 +19,34 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-const TREATMENT_AREAS = [
-  "Rostro completo",
-  "Frente",
-  "Entrecejo",
-  "Contorno de ojos",
-  "Pómulos",
-  "Nariz",
-  "Labios",
-  "Mentón",
-  "Papada",
-  "Cuello",
-  "Escote",
-  "Brazos",
-  "Abdomen",
-  "Espalda",
-  "Flancos",
-  "Glúteos",
-  "Muslos",
-  "Rodillas",
-  "Piernas"
+const TREATMENT_AREAS_BY_ZONE = [
+  {
+    zone: "Rostro",
+    areas: ["Rostro completo", "Frente", "Entrecejo", "Contorno de ojos", "Pómulos", "Nariz", "Labios", "Mentón", "Papada"]
+  },
+  {
+    zone: "Cuello y escote",
+    areas: ["Cuello", "Escote"]
+  },
+  {
+    zone: "Tronco superior",
+    areas: ["Brazos", "Espalda", "Escápulas"]
+  },
+  {
+    zone: "Tronco medio",
+    areas: ["Abdomen", "Flancos", "Cintura"]
+  },
+  {
+    zone: "Tronco inferior",
+    areas: ["Glúteos", "Cadera"]
+  },
+  {
+    zone: "Piernas",
+    areas: ["Muslos", "Rodillas", "Piernas", "Pantorrillas"]
+  }
 ];
+
+const ALL_TREATMENT_AREAS = TREATMENT_AREAS_BY_ZONE.flatMap(z => z.areas);
 
 export default function InitialAssessmentSection({ patientId, assessment, onUpdate, professionalName, onSave }) {
   const queryClient = useQueryClient();
@@ -202,22 +209,29 @@ export default function InitialAssessmentSection({ patientId, assessment, onUpda
 
             <div>
               <Label className="text-slate-700 mb-3 block">Zonas a tratar</Label>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                {TREATMENT_AREAS.map((area) => (
-                  <div key={area} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={area}
-                      checked={formData.treatment_areas.includes(area)}
-                      onCheckedChange={(checked) => handleAreaChange(area, checked)}
-                    />
-                    <label htmlFor={area} className="text-sm text-slate-600 cursor-pointer">
-                      {area}
-                    </label>
+              <div className="space-y-4">
+                {TREATMENT_AREAS_BY_ZONE.map(({ zone, areas }) => (
+                  <div key={zone}>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{zone}</p>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {areas.map((area) => (
+                        <div key={area} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={area}
+                            checked={formData.treatment_areas.includes(area)}
+                            onCheckedChange={(checked) => handleAreaChange(area, checked)}
+                          />
+                          <label htmlFor={area} className="text-sm text-slate-600 cursor-pointer">
+                            {area}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
               {formData.treatment_areas.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-3">
+                <div className="flex flex-wrap gap-2 mt-4">
                   {formData.treatment_areas.map((area) => (
                     <Badge key={area} variant="secondary" className="bg-teal-100 text-teal-700">
                       {area}
