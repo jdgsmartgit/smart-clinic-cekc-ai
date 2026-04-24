@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -925,11 +925,25 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 export default function TreatmentsSection({ patientId, patient, measurements = [], treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [servicioSearch, setServicioSearch] = useState("");
+  const [servicioDropOpen, setServicioDropOpen] = useState(false);
+  const servicioRef = React.useRef(null);
 
   const { data: servicios = [] } = useQuery({
     queryKey: ["servicios"],
     queryFn: () => base44.entities.Servicio.list()
   });
+
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (servicioRef.current && !servicioRef.current.contains(e.target)) {
+        setServicioDropOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
   const [selectedTreatmentId, setSelectedTreatmentId] = useState(null);
   const [deleteTreatmentId, setDeleteTreatmentId] = useState(null);
   const [formData, setFormData] = useState({
@@ -1006,19 +1020,48 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
               <DialogHeader><DialogTitle>Crear Plan de Tratamiento</DialogTitle></DialogHeader>
               <form onSubmit={(e) => {e.preventDefault();if (!formData.treatment_name || !formData.treatment_type) {toast.error("Completa los campos obligatorios");return;}saveMutation.mutate(formData);}} className="space-y-4 mt-4">
                 {servicios.length > 0 && (
-                  <div className="p-3 bg-slate-50 rounded-xl">
+                  <div className="p-3 bg-slate-50 rounded-xl" ref={servicioRef}>
                     <Label className="text-xs text-slate-500">Cargar desde servicio (opcional)</Label>
-                    <select
-                      className="mt-1 w-full h-9 rounded-xl border border-input bg-white px-3 text-sm"
-                      onChange={e => {
-                        const s = servicios.find(sv => sv.id === e.target.value);
-                        if (s) setFormData(p => ({ ...p, treatment_name: s.nombre, treatment_type: s.tipo_servicio || p.treatment_type, is_invasive: !!s.is_invasive }));
-                      }}
-                      defaultValue=""
-                    >
-                      <option value="">Seleccionar servicio...</option>
-                      {servicios.map(s => <option key={s.id} value={s.id}>{s.nombre}{s.is_invasive ? " ⚡" : ""}</option>)}
-                    </select>
+                    <div className="relative mt-1">
+                      <Input
+                        value={servicioSearch}
+                        onChange={e => { setServicioSearch(e.target.value); setServicioDropOpen(true); }}
+                        onFocus={() => setServicioDropOpen(true)}
+                        placeholder="Buscar servicio..."
+                        className="rounded-xl pr-8"
+                      />
+                      {servicioSearch && (
+                        <button type="button" onClick={() => { setServicioSearch(""); setServicioDropOpen(false); }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                      {servicioDropOpen && (
+                        <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
+                          {servicios
+                            .filter(s => s.nombre.toLowerCase().includes(servicioSearch.toLowerCase()))
+                            .map(s => (
+                              <button
+                                key={s.id}
+                                type="button"
+                                className="w-full text-left px-3 py-2 text-sm hover:bg-teal-50 hover:text-teal-700 transition-colors flex items-center justify-between"
+                                onMouseDown={e => {
+                                  e.preventDefault();
+                                  setFormData(p => ({ ...p, treatment_name: s.nombre, treatment_type: s.tipo_servicio || p.treatment_type, is_invasive: !!s.is_invasive }));
+                                  setServicioSearch(s.nombre);
+                                  setServicioDropOpen(false);
+                                }}
+                              >
+                                <span>{s.nombre}</span>
+                                {s.is_invasive && <span className="text-xs text-orange-500">⚡ Invasivo</span>}
+                              </button>
+                            ))}
+                          {servicios.filter(s => s.nombre.toLowerCase().includes(servicioSearch.toLowerCase())).length === 0 && (
+                            <p className="px-3 py-2 text-sm text-slate-400">Sin resultados</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">
