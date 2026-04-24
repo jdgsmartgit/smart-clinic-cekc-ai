@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AjusteInventarioModal from "@/components/inventarios/AjusteInventarioModal";
+import MovimientosProductoModal from "@/components/inventarios/MovimientosProductoModal";
 import TransaccionesInventarioTab from "@/components/inventarios/TransaccionesInventarioTab";
 import ActivosFijosTab from "@/components/inventarios/ActivosFijosTab";
 import ConteoFisicoTab from "@/components/inventarios/ConteoFisicoTab";
@@ -91,12 +92,6 @@ export default function Inventarios() {
   const fileRef = useRef(null);
   const [showAjuste, setShowAjuste] = useState(false);
   const [showTxModal, setShowTxModal] = useState(false);
-
-  const { data: transaccionesProducto = [], isLoading: loadingTx } = useQuery({
-    queryKey: ["transacciones_producto", editId],
-    queryFn: () => base44.entities.TransaccionInventario.filter({ inventario_id: editId }, "-fecha"),
-    enabled: !!editId && showTxModal
-  });
 
   const { data: unidadesMedida = [] } = useQuery({
     queryKey: ["unidades_medida"],
@@ -417,58 +412,13 @@ export default function Inventarios() {
         </div>
       )}
 
-      {/* Transacciones del Producto Modal */}
-      <Dialog open={showTxModal} onOpenChange={setShowTxModal}>
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <List className="w-4 h-4 text-teal-600" />
-              Transacciones — {form.nombre}
-            </DialogTitle>
-          </DialogHeader>
-          {loadingTx ? (
-            <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-teal-500" /></div>
-          ) : transaccionesProducto.length === 0 ? (
-            <div className="text-center py-12 text-slate-400">
-              <Package className="w-10 h-10 mx-auto mb-2 text-slate-200" />
-              <p className="text-sm">No hay transacciones registradas para este producto</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
-                    <th className="text-left py-2.5 px-3">Fecha</th>
-                    <th className="text-left py-2.5 px-3">Documento</th>
-                    <th className="text-left py-2.5 px-3">Movimiento</th>
-                    <th className="text-center py-2.5 px-3">Tipo</th>
-                    <th className="text-right py-2.5 px-3">Cantidad</th>
-                    <th className="text-right py-2.5 px-3">Stock</th>
-                    <th className="text-left py-2.5 px-3">Autorizado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transaccionesProducto.map(t => (
-                    <tr key={t.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="py-2 px-3 text-xs text-slate-500 whitespace-nowrap">{t.fecha ? new Date(t.fecha).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
-                      <td className="py-2 px-3 font-mono text-xs text-slate-600">{t.documento || "—"}</td>
-                      <td className="py-2 px-3 text-xs text-slate-700">{t.tipo_movimiento}</td>
-                      <td className="py-2 px-3 text-center">
-                        {t.tipo === "Ingreso"
-                          ? <Badge className="bg-green-100 text-green-700 text-xs gap-1"><ArrowUp className="w-3 h-3" />{t.tipo}</Badge>
-                          : <Badge className="bg-red-100 text-red-700 text-xs gap-1"><ArrowDown className="w-3 h-3" />{t.tipo}</Badge>}
-                      </td>
-                      <td className="py-2 px-3 text-right font-semibold">{t.cantidad ?? 0}</td>
-                      <td className="py-2 px-3 text-right text-slate-500">{t.nuevo_stock ?? "—"}</td>
-                      <td className="py-2 px-3 text-xs text-slate-500">{t.autorizado_por || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Movimientos del Producto Modal */}
+      <MovimientosProductoModal
+        open={showTxModal}
+        onOpenChange={setShowTxModal}
+        inventarioId={editId}
+        nombreProducto={form.nombre}
+      />
 
       {/* Form Dialog */}
       <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } }}>
