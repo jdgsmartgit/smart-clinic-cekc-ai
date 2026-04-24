@@ -71,7 +71,7 @@ export default function OrdenesCompraTab({ userRole }) {
         proveedores={proveedores}
         inventario={inventario}
         nextNumero={nextNumero}
-        onBack={() => { setSelectedId(null); setShowCreate(false); }}
+        onBack={() => { qc.invalidateQueries({ queryKey: ["ordenes_compra"] }); setSelectedId(null); setShowCreate(false); }}
       />
     );
   }
