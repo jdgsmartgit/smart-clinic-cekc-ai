@@ -118,9 +118,9 @@ export default function VentaPOS() {
         await base44.entities.TransaccionInventario.create({
           fecha: new Date().toISOString(),
           tipo_movimiento: "Orden de Venta",
-          tipo: "Salida",
-          documento: fac?.numero || ov?.numero || "",
-          documento_id: fac?.id || ov?.id || "",
+                  tipo: "Salida",
+                  documento: ov?.numero || fac?.numero || "",
+                  documento_id: ov?.id || fac?.id || "",
           inventario_id: prod.id,
           producto_codigo: prod.codigo || it.codigo || "",
           producto_nombre: prod.nombre || it.nombre || "",
