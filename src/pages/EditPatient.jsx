@@ -51,6 +51,10 @@ export default function EditPatient() {
     marital_status: "",
     emergency_contact_name: "",
     emergency_contact_phone: "",
+    emergency_contact_relationship: "",
+    eps: "",
+    ips: "",
+    nota: "",
     status: "Activo"
   });
 
@@ -77,6 +81,10 @@ export default function EditPatient() {
         marital_status: patient.marital_status || "",
         emergency_contact_name: patient.emergency_contact_name || "",
         emergency_contact_phone: patient.emergency_contact_phone || "",
+        emergency_contact_relationship: patient.emergency_contact_relationship || "",
+        eps: patient.eps || "",
+        ips: patient.ips || "",
+        nota: patient.nota || "",
         status: patient.status || "Activo"
       });
     }
@@ -406,7 +414,7 @@ export default function EditPatient() {
           </div>
 
           {/* Emergency Contact Section */}
-          <div className="p-6">
+          <div className="p-6 border-b border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-100 to-red-200 flex items-center justify-center">
                 <Heart className="w-5 h-5 text-red-600" />
@@ -431,6 +439,59 @@ export default function EditPatient() {
                   value={formData.emergency_contact_phone}
                   onChange={(e) => handleChange("emergency_contact_phone", e.target.value)}
                   className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-slate-700">Parentesco</Label>
+                <Input
+                  value={formData.emergency_contact_relationship}
+                  onChange={(e) => handleChange("emergency_contact_relationship", e.target.value)}
+                  placeholder="Ej: Madre, Esposo/a, Hijo/a"
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* EPS / IPS / Nota Section */}
+          <div className="p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-100 to-purple-200 flex items-center justify-center">
+                <Heart className="w-5 h-5 text-purple-600" />
+              </div>
+              <h2 className="text-lg font-semibold text-slate-800">Información Adicional</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-slate-700">EPS</Label>
+                <Input
+                  value={formData.eps}
+                  onChange={(e) => handleChange("eps", e.target.value)}
+                  placeholder="Nombre de la EPS"
+                  className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-slate-700">IPS</Label>
+                <Input
+                  value={formData.ips}
+                  onChange={(e) => handleChange("ips", e.target.value)}
+                  placeholder="Nombre de la IPS"
+                  className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <Label className="text-slate-700">Nota</Label>
+                <Textarea
+                  value={formData.nota}
+                  onChange={(e) => handleChange("nota", e.target.value)}
+                  placeholder="Observaciones o notas adicionales del paciente"
+                  className="rounded-xl"
+                  rows={3}
                 />
               </div>
             </div>

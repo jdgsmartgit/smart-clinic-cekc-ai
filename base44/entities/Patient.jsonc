@@ -79,6 +79,22 @@
       "type": "string",
       "description": "Tel\u00e9fono contacto de emergencia"
     },
+    "emergency_contact_relationship": {
+      "type": "string",
+      "description": "Parentesco del contacto de emergencia"
+    },
+    "eps": {
+      "type": "string",
+      "description": "EPS del paciente"
+    },
+    "ips": {
+      "type": "string",
+      "description": "IPS del paciente"
+    },
+    "nota": {
+      "type": "string",
+      "description": "Nota u observaciones adicionales del paciente"
+    },
     "profile_photo": {
       "type": "string",
       "description": "Foto de perfil del paciente"
