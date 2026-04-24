@@ -42,7 +42,25 @@ export default function EditLineaDialog({ linea, open, onClose, onSave }) {
           <div><Label className="text-xs text-slate-500">Nombre del Artículo</Label><p className="text-sm font-medium text-slate-700 mt-1">{f.nombre}</p></div>
           <div className="grid grid-cols-2 gap-3">
             <div><Label className="text-xs">Precio</Label><Input type="number" value={f.precio || ""} onChange={e => setF(p=>({...p, precio: +e.target.value}))} className="mt-1 rounded-xl" /></div>
-            <div><Label className="text-xs">Cantidad</Label><Input type="number" min={1} value={f.cantidad || 1} onChange={e => setF(p=>({...p, cantidad: +e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div>
+               <Label className="text-xs">Cantidad</Label>
+               <Input
+                 type="number" min={1}
+                 max={f.stock !== undefined && f.stock !== null ? f.stock : undefined}
+                 value={f.cantidad || 1}
+                 onChange={e => {
+                   const val = +e.target.value;
+                   const maxStock = f.stock !== undefined && f.stock !== null ? f.stock : Infinity;
+                   setF(p => ({...p, cantidad: Math.min(Math.max(1, val), maxStock)}));
+                 }}
+                 className="mt-1 rounded-xl"
+               />
+               {f.stock !== undefined && f.stock !== null && (
+                 <p className={`text-xs mt-1 ${(f.cantidad || 1) >= f.stock ? "text-orange-500 font-medium" : "text-slate-400"}`}>
+                   Stock disponible: {f.stock}
+                 </p>
+               )}
+             </div>
           </div>
           <div>
             <Label className="text-xs">Descuento de Línea</Label>
