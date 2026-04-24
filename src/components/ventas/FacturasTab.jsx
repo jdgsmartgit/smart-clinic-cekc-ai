@@ -33,6 +33,13 @@ function FacturaDetalle({ factura, onClose }) {
     queryFn: () => base44.entities.TransaccionPago.filter({ factura_id: factura.id })
   });
 
+  const { data: facturaActualizada } = useQuery({
+    queryKey: ["factura_detalle", factura.id],
+    queryFn: () => base44.entities.Factura.filter({ id: factura.id }),
+    select: (data) => data[0],
+  });
+  const facturaViva = facturaActualizada || factura;
+
   const { data: metodosList = [] } = useQuery({
     queryKey: ["metodos_pago_fac"],
     queryFn: () => base44.entities.MetodoPago.list()
@@ -66,6 +73,7 @@ function FacturaDetalle({ factura, onClose }) {
       qc.invalidateQueries({ queryKey: ["facturas_paciente"] });
       // Refrescar también las transacciones de inmediato para actualizar el saldo en pantalla
       qc.refetchQueries({ queryKey: ["transacciones_factura", factura.id] });
+      qc.invalidateQueries({ queryKey: ["factura_detalle", factura.id] });
       setMonto(""); setReferencia("");
     },
     onError: (err) => alert("Error: " + err.message)
@@ -87,8 +95,8 @@ function FacturaDetalle({ factura, onClose }) {
             <p className="text-sm text-slate-500">{factura.cliente_nombre || "Sin cliente"} · {factura.created_date?.slice(0,10)}</p>
           </div>
           <div className="flex gap-2">
-            <Badge className={ESTADO_F[factura.estado_factura] || "bg-slate-100"}>{factura.estado_factura}</Badge>
-            <Badge className={ESTADO_P[factura.estado_pago] || "bg-slate-100"}>{factura.estado_pago}</Badge>
+            <Badge className={ESTADO_F[facturaViva.estado_factura] || "bg-slate-100"}>{facturaViva.estado_factura}</Badge>
+            <Badge className={ESTADO_P[facturaViva.estado_pago] || "bg-slate-100"}>{facturaViva.estado_pago}</Badge>
           </div>
         </div>
       </DialogHeader>
