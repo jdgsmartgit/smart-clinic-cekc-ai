@@ -590,7 +590,7 @@ export default function Inventarios() {
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Stock y Logística</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div><Label className="text-xs">Stock actual</Label><Input type="number" value={form.stock_actual} onChange={e => setForm(p => ({ ...p, stock_actual: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                <div><Label className="text-xs">Stock actual</Label><Input type="number" value={form.stock_actual} readOnly disabled className="mt-1 rounded-xl bg-slate-100 cursor-not-allowed" /></div>
                 <div><Label className="text-xs">Ordenado</Label><Input type="number" value={form.stock_ordenado} onChange={e => setForm(p => ({ ...p, stock_ordenado: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Mínimo</Label><Input type="number" value={form.stock_minimo} onChange={e => setForm(p => ({ ...p, stock_minimo: e.target.value }))} className="mt-1 rounded-xl" /></div>
                 <div><Label className="text-xs">Máximo</Label><Input type="number" value={form.stock_maximo} onChange={e => setForm(p => ({ ...p, stock_maximo: e.target.value }))} className="mt-1 rounded-xl" /></div>
