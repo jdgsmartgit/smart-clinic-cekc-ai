@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { User, MapPin, Briefcase, Heart, Phone } from "lucide-react";
+import { User, MapPin, Briefcase, Heart, Phone, Building2, StickyNote } from "lucide-react";
 import { differenceInYears, format } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -73,9 +73,27 @@ export default function GeneralDataSection({ patient }) {
           Contacto de Emergencia
         </h3>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <InfoItem label="Nombre" value={patient.emergency_contact_name} />
           <InfoItem label="Teléfono" value={patient.emergency_contact_phone} icon={Phone} />
+          <InfoItem label="Parentesco" value={patient.emergency_contact_relationship} />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+        <h3 className="text-lg font-semibold text-slate-800 mb-6 flex items-center gap-2">
+          <Building2 className="w-5 h-5 text-purple-500" />
+          Información Adicional
+        </h3>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <InfoItem label="EPS" value={patient.eps} />
+          <InfoItem label="IPS" value={patient.ips} />
+          {patient.nota && (
+            <div className="md:col-span-2 lg:col-span-3">
+              <InfoItem label="Nota" value={patient.nota} icon={StickyNote} />
+            </div>
+          )}
         </div>
       </div>
     </motion.div>
