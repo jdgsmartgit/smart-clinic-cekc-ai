@@ -78,13 +78,22 @@ function DocumentoDetalle({ movimiento, onClose }) {
   const { data: ov } = useQuery({
     queryKey: ["doc_ov", docId],
     queryFn: () => base44.entities.OrdenVenta.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Orden de Venta" && !!docId,
+    enabled: (tipo === "Orden de Venta") && !!docId,
+    staleTime: 30000,
   });
 
   const { data: lineasOV = [] } = useQuery({
     queryKey: ["doc_ov_lineas", docId],
     queryFn: () => base44.entities.LineaOrden.filter({ orden_id: docId }),
-    enabled: tipo === "Orden de Venta" && !!docId,
+    enabled: (tipo === "Orden de Venta") && !!docId,
+    staleTime: 30000,
+  });
+
+  const { data: factura } = useQuery({
+    queryKey: ["doc_factura", docId],
+    queryFn: () => base44.entities.Factura.filter({ id: docId }).then(r => r[0]),
+    enabled: tipo === "Factura" && !!docId,
+    staleTime: 30000,
   });
 
   const { data: cot } = useQuery({
@@ -308,6 +317,30 @@ function DocumentoDetalle({ movimiento, onClose }) {
     );
   }
 
+  if (tipo === "Factura") {
+    if (!factura) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-teal-400" /></div>;
+    return (
+      <div className="space-y-3">
+        <div>
+          <p className="font-bold text-slate-800 text-base">{factura.numero}</p>
+          <div className="flex gap-1 mt-1 flex-wrap">
+            <Badge className={`text-xs ${ESTADO_COLOR[factura.estado_pago] || "bg-slate-100 text-slate-600"}`}>{factura.estado_pago}</Badge>
+            <Badge className="text-xs bg-slate-100 text-slate-600">{factura.estado_factura}</Badge>
+          </div>
+        </div>
+        <div className="bg-slate-50 rounded-xl p-3 space-y-0.5">
+          <InfoRow label="Cliente" value={factura.cliente_nombre} />
+          <InfoRow label="Fecha" value={fmtFecha(factura.fecha_venta)} />
+          {factura.orden_numero && <InfoRow label="OV" value={factura.orden_numero} />}
+          <InfoRow label="Subtotal" value={fmt(factura.subtotal)} />
+          <InfoRow label="IVA" value={fmt(factura.iva)} />
+          <InfoRow label="Total" value={fmt(factura.total)} />
+          <InfoRow label="Saldo" value={fmt(factura.saldo)} />
+        </div>
+      </div>
+    );
+  }
+
   // Tipo sin panel de detalle (Ajuste, Transferencia, etc.)
   return (
     <div className="text-center py-10 text-slate-400">
@@ -378,7 +411,7 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
       nuevo_stock: t.nuevo_stock,
       direccion: t.tipo,
       detalle: t.creado_por ? `Por: ${t.creado_por}` : "",
-      tieneDetalle: ["Orden de Compra", "Orden de Venta", "Devolución de OV", "Devolución de OC"].includes(t.tipo_movimiento) && !!t.documento_id,
+      tieneDetalle: ["Orden de Compra", "Orden de Venta", "Factura", "Devolución de OV", "Devolución de OC"].includes(t.tipo_movimiento) && !!t.documento_id,
     })),
     ...lineasOC.map(l => ({
       id: "oc_" + l.id,
