@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
 import { motion } from "framer-motion";
-import { UserPlus, Users, Filter } from "lucide-react";
+import { UserPlus, Users, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,18 +18,32 @@ import {
 import SearchBar from "../components/patients/SearchBar";
 import PatientCard from "../components/patients/PatientCard";
 
+const PAGE_SIZE = 20;
+
 export default function Patients() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
-  // Debounce search input by 300ms to avoid filtering on every keystroke
+  // Debounce search input by 300ms
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    const t = setTimeout(() => { setDebouncedSearch(searchQuery); setPage(1); }, 300);
     return () => clearTimeout(t);
   }, [searchQuery]);
 
-  // Load all patients only when searching, otherwise load first 200
+  // Reset page on filter change
+  useEffect(() => { setPage(1); }, [statusFilter]);
+
+  // Lightweight query just for the total count (ids only, large limit)
+  const { data: allPatients = [] } = useQuery({
+    queryKey: ["patients_count"],
+    queryFn: () => base44.entities.Patient.list("-created_date", 10000),
+    staleTime: 60000,
+  });
+  const totalRegistered = allPatients.length;
+
+  // Load patients: all when searching, first 200 otherwise
   const { data: patients = [], isLoading } = useQuery({
     queryKey: ["patients", !!debouncedSearch],
     queryFn: () => base44.entities.Patient.list("-created_date", debouncedSearch ? 5000 : 200),
@@ -56,6 +70,9 @@ export default function Patients() {
     });
   }, [patients, debouncedSearch, statusFilter]);
 
+  const totalPages = Math.ceil(filteredPatients.length / PAGE_SIZE);
+  const paginatedPatients = filteredPatients.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -69,9 +86,9 @@ export default function Patients() {
             Pacientes
           </h1>
           <p className="text-slate-500 mt-1">
-            {filteredPatients.length !== patients.length
-              ? `${filteredPatients.length} de ${patients.length} pacientes`
-              : `${patients.length} pacientes registrados`}
+            {debouncedSearch || statusFilter !== "all"
+              ? `${filteredPatients.length} resultados · ${totalRegistered} registrados en total`
+              : `${totalRegistered} pacientes registrados`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -171,11 +188,39 @@ export default function Patients() {
           )}
         </motion.div>
       ) : (
-        <div className="grid gap-4">
-          {filteredPatients.map((patient, index) => (
-            <PatientCard key={patient.id} patient={patient} index={index} />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4">
+            {paginatedPatients.map((patient, index) => (
+              <PatientCard key={patient.id} patient={patient} index={(page - 1) * PAGE_SIZE + index} />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-sm text-slate-500">
+                Página {page} de {totalPages} · mostrando {paginatedPatients.length} de {filteredPatients.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+                  const p = start + i;
+                  return (
+                    <Button key={p} size="sm" variant={p === page ? "default" : "outline"} className="rounded-xl w-9" onClick={() => setPage(p)}>
+                      {p}
+                    </Button>
+                  );
+                })}
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
