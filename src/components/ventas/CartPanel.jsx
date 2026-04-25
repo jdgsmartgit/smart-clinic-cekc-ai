@@ -142,14 +142,10 @@ export default function CartPanel({
     <div className="w-full md:w-[380px] shrink-0 flex flex-col bg-white border-l border-slate-100 h-full">
       {/* Cliente */}
       <div className="px-4 pt-3 pb-2 border-b border-slate-100 space-y-2">
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setCliente(null)} className={`flex-1 rounded-xl text-xs h-8 ${!cliente ? "bg-slate-800 text-white border-slate-800" : ""}`}>
-            <User className="w-3 h-3 mr-1" /> Cliente de Paso
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setShowCliente(true)} className={`flex-1 rounded-xl text-xs h-8 ${cliente ? "bg-teal-500 text-white border-teal-500" : ""}`}>
-            <UserPlus className="w-3 h-3 mr-1" /> {cliente ? `${cliente.first_name} ${cliente.last_name}` : "Seleccionar Cliente"}
-          </Button>
-        </div>
+        <Button size="sm" variant="outline" onClick={() => setShowCliente(true)} className={`w-full rounded-xl text-xs h-9 ${cliente ? "bg-teal-500 text-white border-teal-500 hover:bg-teal-600" : "border-orange-300 text-orange-700 hover:bg-orange-50"}`}>
+          <UserPlus className="w-3 h-3 mr-1" />
+          {cliente ? `${cliente.first_name} ${cliente.last_name}` : "⚠ Seleccionar Cliente (obligatorio)"}
+        </Button>
         {cliente && (
           <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl">
             <span>Cliente: <strong>{cliente.first_name} {cliente.last_name}</strong></span>
@@ -262,7 +258,7 @@ export default function CartPanel({
         <Button variant="outline" onClick={() => setShowConfirmCot(true)} disabled={items.length === 0} className="rounded-xl text-sm flex-1 gap-1">
           <ClipboardList className="w-4 h-4" /> Cotizar
         </Button>
-        <Button onClick={onNext} disabled={items.length === 0} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white flex-1 text-sm">Pago →</Button>
+        <Button onClick={onNext} disabled={items.length === 0 || !cliente} title={!cliente ? "Debes seleccionar un cliente" : ""} className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white flex-1 text-sm disabled:opacity-50">Pago →</Button>
       </div>
 
       <EditLineaDialog linea={editLinea} open={!!editLinea} onClose={() => setEditLinea(null)} onSave={saveLinea} />
