@@ -24,7 +24,7 @@ export default function Patients() {
 
   const { data: patients = [], isLoading } = useQuery({
     queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 500),
+    queryFn: () => base44.entities.Patient.list("-created_date", 10000),
   });
 
   const filteredPatients = useMemo(() => {
@@ -61,7 +61,9 @@ export default function Patients() {
             Pacientes
           </h1>
           <p className="text-slate-500 mt-1">
-            {patients.length} pacientes registrados
+            {filteredPatients.length !== patients.length
+              ? `${filteredPatients.length} de ${patients.length} pacientes`
+              : `${patients.length} pacientes registrados`}
           </p>
         </div>
         <div className="flex items-center gap-2">
