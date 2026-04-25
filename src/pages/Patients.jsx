@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
@@ -20,22 +20,30 @@ import PatientCard from "../components/patients/PatientCard";
 
 export default function Patients() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
+  // Debounce search input by 300ms to avoid filtering on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  // Load all patients only when searching, otherwise load first 200
   const { data: patients = [], isLoading } = useQuery({
-    queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 10000),
+    queryKey: ["patients", !!debouncedSearch],
+    queryFn: () => base44.entities.Patient.list("-created_date", debouncedSearch ? 5000 : 200),
   });
 
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
-      const searchLower = searchQuery.toLowerCase();
+      const searchLower = debouncedSearch.toLowerCase();
       const matchesSearch =
-        !searchQuery ||
+        !debouncedSearch ||
         patient.first_name?.toLowerCase().includes(searchLower) ||
         patient.last_name?.toLowerCase().includes(searchLower) ||
         patient.document_number?.toLowerCase().includes(searchLower) ||
-        patient.phone?.includes(searchQuery) ||
+        patient.phone?.includes(debouncedSearch) ||
         patient.email?.toLowerCase().includes(searchLower);
 
       const matchesStatus =
@@ -46,7 +54,7 @@ export default function Patients() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [patients, searchQuery, statusFilter]);
+  }, [patients, debouncedSearch, statusFilter]);
 
   return (
     <div className="space-y-6">
