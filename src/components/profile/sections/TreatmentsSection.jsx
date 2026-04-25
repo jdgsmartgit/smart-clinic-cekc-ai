@@ -268,12 +268,21 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
         const fat = calcNavyBodyFat(cleanMeasure.abdomen_mid, cleanMeasure.hip, cleanMeasure.neck, cleanMeasure.height, sex);
         if (fat != null) {
           cleanMeasure.body_fat_percentage = fat;
-          cleanMeasure.clasificacion_grasa = getFatCategory(fat, sex);
+          const fatCat = getFatCategory(fat, sex);
+          if (fatCat) cleanMeasure.clasificacion_grasa = fatCat.label;
           const patientAge = calcAgeFromBirthDate(patient?.birth_date);
           const water = calcWatsonWater(cleanMeasure.weight, cleanMeasure.height, sex, patientAge);
           const muscle = water !== null ? parseFloat((100 - fat - water).toFixed(1)) : null;
-          if (water != null) {cleanMeasure.water_percentage = water;cleanMeasure.clasificacion_agua = getWaterCategory(water, sex);}
-          if (muscle != null) {cleanMeasure.muscle_mass_percentage = muscle;cleanMeasure.clasificacion_musculo = getMuscleCategory(muscle, sex);}
+          if (water != null) {
+            cleanMeasure.water_percentage = water;
+            const waterCat = getWaterCategory(water, sex);
+            if (waterCat) cleanMeasure.clasificacion_agua = waterCat.label;
+          }
+          if (muscle != null) {
+            cleanMeasure.muscle_mass_percentage = muscle;
+            const muscleCat = getMuscleCategory(muscle, sex);
+            if (muscleCat) cleanMeasure.clasificacion_musculo = muscleCat.label;
+          }
         }
         if (isEdit && editingSession.measurementId) {
           await base44.entities.BodyMeasurement.update(editingSession.measurementId, cleanMeasure);

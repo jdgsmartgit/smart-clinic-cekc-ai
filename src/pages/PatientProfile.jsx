@@ -49,7 +49,7 @@ export default function PatientProfile() {
 
   const { data: patient, isLoading: loadingPatient } = useQuery({
     queryKey: ["patient", patientId],
-    queryFn: () => base44.entities.Patient.filter({ id: patientId }).then(res => res[0]),
+    queryFn: () => base44.entities.Patient.get(patientId),
     enabled: !!patientId,
   });
 
