@@ -196,14 +196,16 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       const allM = await base44.entities.BodyMeasurement.filter({ session_evolution_id: session.id });
       if (allM.length) measurement = allM[0];
     } catch {}
-    // Parse treated_area and procedure from combined field
-    const parts = (session.procedure_performed || "").split(" | ");
+    // Parse treated_area and procedure from combined field (format: "area | procedure")
+    const pipeIdx = (session.procedure_performed || "").indexOf(" | ");
+    const treated_area = pipeIdx >= 0 ? session.procedure_performed.substring(0, pipeIdx) : "";
+    const procedure_performed = pipeIdx >= 0 ? session.procedure_performed.substring(pipeIdx + 3) : (session.procedure_performed || "");
     setSessionForm({
       session_date: session.session_date || formatBogota(new Date(), "yyyy-MM-dd"),
       session_number: session.session_number || "",
-      treated_area: parts.length > 1 ? parts[0] : "",
-      procedure_performed: parts.length > 1 ? parts.slice(1).join(" | ") : session.procedure_performed || "",
-      equipment_params: (session.equipment_used || [])[0] || "",
+      treated_area,
+      procedure_performed,
+      equipment_params: Array.isArray(session.equipment_used) ? session.equipment_used.join(", ") : (session.equipment_used || ""),
       patient_reaction: session.patient_reaction || "",
       observed_changes: session.observed_changes || "",
       post_session_recommendations: session.post_session_recommendations || "",
