@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
   CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil,
-  TrendingUp, TrendingDown, Minus, Star } from "lucide-react";
+  TrendingUp, TrendingDown, Minus, Star, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -139,6 +139,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
   const [deleteSessionId, setDeleteSessionId] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
+  const [viewingSession, setViewingSession] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -575,12 +576,16 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                           <CheckCircle className="w-3 h-3 mr-1" />Firmado
                         </Badge>
                 }
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                onClick={() => setViewingSession(session)} title="Ver detalle">
+                        <FileText className="w-3.5 h-3.5" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-teal-400 hover:text-teal-600 hover:bg-teal-50"
-                onClick={() => openEditSession(session)}>
+                onClick={() => openEditSession(session)} title="Editar">
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
-                onClick={() => setDeleteSessionId(session.id)}>
+                onClick={() => setDeleteSessionId(session.id)} title="Eliminar">
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
@@ -810,6 +815,67 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
           </div>
         </div>
       }
+
+      {/* View Session Dialog */}
+      <Dialog open={!!viewingSession} onOpenChange={(o) => !o && setViewingSession(null)}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-teal-600" />
+              Sesión #{viewingSession?.session_number}
+            </DialogTitle>
+          </DialogHeader>
+          {viewingSession && (
+            <div className="space-y-3 mt-2 text-sm">
+              <div className="flex items-center gap-2 text-slate-500">
+                <Calendar className="w-4 h-4" />
+                <span>{formatBogota(viewingSession.session_date, "d 'de' MMMM yyyy", { locale: es })}</span>
+              </div>
+              {viewingSession.procedure_performed && (
+                <div className="p-3 bg-slate-50 rounded-xl">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Procedimiento</p>
+                  <p className="text-slate-700">{viewingSession.procedure_performed}</p>
+                </div>
+              )}
+              {Array.isArray(viewingSession.equipment_used) && viewingSession.equipment_used.length > 0 && (
+                <div className="p-3 bg-slate-50 rounded-xl">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Aparatología / Parámetros</p>
+                  <p className="text-slate-700">{viewingSession.equipment_used.join(", ")}</p>
+                </div>
+              )}
+              {viewingSession.patient_reaction && (
+                <div className="p-3 bg-slate-50 rounded-xl">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Reacción del paciente</p>
+                  <p className="text-slate-700">{viewingSession.patient_reaction}</p>
+                </div>
+              )}
+              {viewingSession.observed_changes && (
+                <div className="p-3 bg-slate-50 rounded-xl">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Cambios observados</p>
+                  <p className="text-slate-700">{viewingSession.observed_changes}</p>
+                </div>
+              )}
+              {viewingSession.post_session_recommendations && (
+                <div className="p-3 bg-teal-50 rounded-xl">
+                  <p className="text-xs font-semibold text-teal-600 uppercase tracking-wide mb-1">Recomendaciones post sesión</p>
+                  <p className="text-slate-700">{viewingSession.post_session_recommendations}</p>
+                </div>
+              )}
+              {viewingSession.professional_name && (
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 text-slate-500">
+                  <User className="w-4 h-4" />
+                  <span>{viewingSession.professional_name}</span>
+                  {viewingSession.professional_signature && (
+                    <Badge className="bg-green-100 text-green-700 text-xs ml-auto">
+                      <CheckCircle className="w-3 h-3 mr-1" />Firmado
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Delete session confirm */}
       <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>
