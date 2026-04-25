@@ -50,16 +50,15 @@ function TrendIcon({ diff }) {
 }
 
 export default function BodyProgressSection({ measurements }) {
+  const safeM = measurements ?? [];
   const [selected, setSelected] = useState(["weight", "body_fat_percentage", "abdomen_mid"]);
 
   const sorted = useMemo(() =>
-    [...(measurements ?? [])]
+    [...safeM]
       .sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date))
       .map(enrichRecord),
-    [measurements]
+    [safeM]
   );
-
-  const safeM = measurements ?? [];
 
   const initial = sorted[0];
   const current = sorted[sorted.length - 1];

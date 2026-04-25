@@ -379,9 +379,6 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     return parseFloat((weight / (h * h)).toFixed(1));
   };
 
-  const [weightScale, setWeightScale] = useState({ min: null, max: null });
-  const [compScale, setCompScale] = useState({ min: null, max: null });
-
   const weightChartData = treatmentMeasurements.map((m) => ({
     date: formatBogota(m.measurement_date, "dd/MM"),
     Peso: m.weight ?? null,
@@ -394,27 +391,6 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     "% Músculo": m.muscle_mass_percentage ?? null,
     "% Agua": m.water_percentage ?? null
   })).filter((d) => d["% Grasa"] !== null || d["% Músculo"] !== null);
-
-  // Calcular dominios automáticos
-  const weightDomain = (() => {
-    const vals = weightChartData.flatMap(d => [d.Peso, d.IMC]).filter(Boolean);
-    if (!vals.length) return ["auto", "auto"];
-    const autoMin = Math.floor(Math.min(...vals)) - 2;
-    const autoMax = Math.ceil(Math.max(...vals)) + 2;
-    const min = weightScale.min !== null ? weightScale.min : autoMin;
-    const max = weightScale.max !== null ? weightScale.max : autoMax;
-    return [min, max];
-  })();
-
-  const compDomain = (() => {
-    const vals = compChartData.flatMap(d => [d["% Grasa"], d["% Músculo"], d["% Agua"]]).filter(Boolean);
-    if (!vals.length) return [0, 100];
-    const autoMin = Math.max(0, Math.floor(Math.min(...vals)) - 5);
-    const autoMax = Math.min(100, Math.ceil(Math.max(...vals)) + 5);
-    const min = compScale.min !== null ? compScale.min : autoMin;
-    const max = compScale.max !== null ? compScale.max : autoMax;
-    return [min, max];
-  })();
 
   return (
     <div className="space-y-4">
@@ -759,28 +735,12 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       {/* 3. Gráfica Evolución de Peso */}
       {weightChartData.length > 1 &&
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-4">
-            <h4 className="text-base font-semibold text-slate-800">Evolución de Peso</h4>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>Escala Y:</span>
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400">Min</span>
-                <input type="number" value={weightScale.min ?? weightDomain[0]} onChange={e => setWeightScale(s => ({ ...s, min: e.target.value === "" ? null : Number(e.target.value) }))}
-                  className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-1 focus:ring-teal-400" />
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400">Max</span>
-                <input type="number" value={weightScale.max ?? weightDomain[1]} onChange={e => setWeightScale(s => ({ ...s, max: e.target.value === "" ? null : Number(e.target.value) }))}
-                  className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-1 focus:ring-teal-400" />
-              </div>
-              <button onClick={() => setWeightScale({ min: null, max: null })} className="text-xs text-teal-500 hover:text-teal-700 underline">Reset</button>
-            </div>
-          </div>
+          <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Peso</h4>
           <ResponsiveContainer width="100%" height={180}>
             <LineChart data={weightChartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} domain={weightDomain} />
+              <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
               <Line type="monotone" dataKey="Peso" stroke="#14b8a6" strokeWidth={2} dot={{ r: 3 }} />
               <Line type="monotone" dataKey="IMC" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
@@ -792,28 +752,12 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       {/* 4. Gráfica Evolución de Composición Corporal */}
       {compChartData.length > 1 &&
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-4">
-            <h4 className="text-base font-semibold text-slate-800">Evolución de Composición Corporal</h4>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>Escala Y:</span>
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400">Min</span>
-                <input type="number" value={compScale.min ?? compDomain[0]} onChange={e => setCompScale(s => ({ ...s, min: e.target.value === "" ? null : Number(e.target.value) }))}
-                  className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-1 focus:ring-teal-400" />
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400">Max</span>
-                <input type="number" value={compScale.max ?? compDomain[1]} onChange={e => setCompScale(s => ({ ...s, max: e.target.value === "" ? null : Number(e.target.value) }))}
-                  className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-1 focus:ring-teal-400" />
-              </div>
-              <button onClick={() => setCompScale({ min: null, max: null })} className="text-xs text-teal-500 hover:text-teal-700 underline">Reset</button>
-            </div>
-          </div>
+          <h4 className="text-base font-semibold text-slate-800 mb-4">Evolución de Composición Corporal</h4>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={compChartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} unit="%" domain={compDomain} />
+              <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} />
               <Tooltip formatter={(v) => v !== null ? `${v}%` : "-"} />
               <Line type="monotone" dataKey="% Grasa" stroke="#f97316" strokeWidth={2} dot={{ r: 3 }} connectNulls />
               <Line type="monotone" dataKey="% Músculo" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} connectNulls />
