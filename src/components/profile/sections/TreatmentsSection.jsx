@@ -431,17 +431,10 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       </div>
 
       {/* Sessions Tab */}
-      {activeTab === "sessions" &&
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-4">
-            <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
-            <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
-              <Plus className="w-4 h-4 mr-1" />Nueva Sesión
-            </Button>
-            <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null);}setSessionDialogOpen(o);}}>
-             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
-              <form onSubmit={(e) => {e.preventDefault();sessionMutation.mutate(sessionForm);}} className="space-y-4 mt-4">
+      <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null);}setSessionDialogOpen(o);}}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
+          <form onSubmit={(e) => {e.preventDefault();sessionMutation.mutate(sessionForm);}} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Fecha de sesión</Label>
@@ -546,10 +539,18 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                     {editingSession ? "Actualizar Sesión" : "Guardar Sesión"}
                   </Button>
                 </div>
-              </form>
-            </DialogContent>
-            </Dialog>
-            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {activeTab === "sessions" &&
+      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+          <div className="flex items-center justify-between mb-4">
+            <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
+            <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
+              <Plus className="w-4 h-4 mr-1" />Nueva Sesión
+            </Button>
+          </div>
 
           {sortedSessions.length === 0 ?
         <div className="text-center py-8 text-slate-400">
