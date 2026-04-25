@@ -90,9 +90,24 @@ function AbonoRow({ factura }) {
       {transacciones.length > 0 && (
         <div className="border-t border-slate-100 bg-slate-50">
           {transacciones.map((t, i) => (
-            <div key={i} className="flex justify-between px-4 py-1.5 text-xs border-b border-slate-100 last:border-0">
-              <span className="text-slate-500">{t.metodo}{t.referencia ? ` · ${t.referencia}` : ""} · {t.fecha}{t.hora ? ` ${t.hora}` : ""}</span>
-              <span className="font-semibold text-green-600">{fmt(t.monto)}</span>
+            <div key={i} className="flex justify-between items-start px-4 py-2 text-xs border-b border-slate-100 last:border-0 gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-700 bg-slate-200 rounded px-1.5 py-0.5">{t.metodo}</span>
+                  {t.referencia && <span className="text-slate-400">Ref: {t.referencia}</span>}
+                </div>
+                {(t.fecha || t.hora) && (
+                  <p className="text-slate-500">
+                    <span className="font-medium">Fecha pago:</span> {t.fecha || "—"}{t.hora ? ` ${t.hora}` : ""}
+                  </p>
+                )}
+                {t.created_date && (
+                  <p className="text-slate-400">
+                    <span className="font-medium">Registrado:</span> {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}
+                  </p>
+                )}
+              </div>
+              <span className="font-bold text-green-600 shrink-0">{fmt(t.monto)}</span>
             </div>
           ))}
         </div>
