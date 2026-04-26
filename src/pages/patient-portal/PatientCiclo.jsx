@@ -5,7 +5,7 @@ import { Moon, Save, Loader2 } from "lucide-react";
 import { addDays, differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Customized } from "recharts";
 
 const FASES = [
   { nombre: "Menstruación", emoji: "🔴", color: "bg-red-100 text-red-700", descripcion: "Período menstrual. Descansa y cuídate mucho.", hex: "#fca5a5", textColor: "#b91c1c" },
@@ -150,7 +150,7 @@ export default function PatientCiclo() {
       {form.fecha_ultima_menstruacion && (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
           <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Distribución del ciclo</p>
-          <div style={{ height: 260 }}>
+          <div style={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -172,6 +172,28 @@ export default function PatientCiclo() {
                     <Cell key={i} fill={FASES[i].hex} stroke="white" strokeWidth={2} />
                   ))}
                 </Pie>
+                {/* Aguja de dial via Customized */}
+                <Customized component={(props) => {
+                  if (!faseActual) return null;
+                  const { width, height } = props;
+                  const cx = width / 2;
+                  const cy = height / 2;
+                  const totalDias = form.duracion_ciclo_dias || 28;
+                  const diaActual = faseActual.dia - 1;
+                  const angleDeg = 90 - (diaActual / totalDias) * 360;
+                  const angleRad = (angleDeg * Math.PI) / 180;
+                  const needleLen = 46;
+                  const nx = cx + needleLen * Math.cos(angleRad);
+                  const ny = cy - needleLen * Math.sin(angleRad);
+                  const faseColor = faseActual.hex;
+                  return (
+                    <g>
+                      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke={faseColor} strokeWidth={3} strokeLinecap="round" />
+                      <circle cx={cx} cy={cy} r={6} fill={faseColor} stroke="white" strokeWidth={2} />
+                      <circle cx={cx} cy={cy} r={2} fill="white" />
+                    </g>
+                  );
+                }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
