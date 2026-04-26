@@ -36,6 +36,7 @@ import PatientHistoria from './pages/patient-portal/PatientHistoria';
 import PatientFidelizacion from './pages/patient-portal/PatientFidelizacion';
 import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
 import PortalAdmin from './pages/PortalAdmin';
+import PortalInvitacion from './pages/PortalInvitacion';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -120,6 +121,7 @@ const AuthenticatedApp = () => {
         <Route path="documentos" element={<PatientDocumentos />} />
       </Route>
 
+      <Route path="/portal/invitacion" element={<PortalInvitacion />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

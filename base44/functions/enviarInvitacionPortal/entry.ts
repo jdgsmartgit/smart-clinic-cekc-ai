@@ -8,7 +8,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { accesoId, patientEmail, patientNombre, portalUrl } = await req.json();
+    const { accesoId, patientEmail, patientNombre, portalUrl, invitationUrl } = await req.json();
+    const linkAcceso = invitationUrl || (portalUrl ? `${portalUrl}/portal` : '/portal');
 
     if (!accesoId || !patientEmail) {
       return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 });
@@ -38,10 +39,14 @@ Deno.serve(async (req) => {
     </ul>
   </div>
   <div style="text-align: center; margin: 32px 0;">
-    <a href="${portalUrl}/portal" 
+    <a href="${linkAcceso}" 
        style="background: #38b2ac; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-size: 16px; font-weight: bold; display: inline-block;">
-      Acceder al Portal
+      Activar mi acceso al Portal
     </a>
+  </div>
+  <p style="color: #718096; font-size: 12px; text-align: center; margin-top: 8px;">
+    ⏳ Este enlace expira en 7 días
+  </p>
   </div>
   <p style="color: #718096; font-size: 13px; text-align: center;">
     Si tienes alguna pregunta, no dudes en contactarnos.<br/>

@@ -44,6 +44,15 @@
       "format": "date-time",
       "description": "Fecha de env\u00edo de la invitaci\u00f3n"
     },
+    "token_invitacion": {
+      "type": "string",
+      "description": "Token \u00fanico para el enlace de invitaci\u00f3n"
+    },
+    "token_expiracion": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha de expiraci\u00f3n del token de invitaci\u00f3n"
+    },
     "permisos": {
       "type": "object",
       "description": "Permisos del paciente en el portal",

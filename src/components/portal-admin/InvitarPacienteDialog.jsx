@@ -1,22 +1,43 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Send, CheckCircle2, Mail, Copy, MessageCircle, Link, Check } from "lucide-react";
+import { Loader2, Send, CheckCircle2, Mail, Copy, MessageCircle, Link, Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const queryClient = useQueryClient();
   const [sent, setSent] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [invitationUrl, setInvitationUrl] = useState("");
+  const [generatingToken, setGeneratingToken] = useState(false);
 
-  const portalUrl = `${window.location.origin}/portal`;
+  // Generar token al abrir el diálogo
+  useEffect(() => {
+    if (open && acceso?.id) {
+      generateToken();
+    }
+  }, [open, acceso?.id]);
+
+  const generateToken = async () => {
+    setGeneratingToken(true);
+    try {
+      const res = await base44.functions.invoke("generarTokenInvitacion", { accesoId: acceso.id });
+      const token = res.data.token;
+      const url = `${window.location.origin}/portal/invitacion?token=${token}`;
+      setInvitationUrl(url);
+    } catch (err) {
+      toast.error("Error generando enlace de invitación");
+    } finally {
+      setGeneratingToken(false);
+    }
+  };
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(portalUrl);
+    navigator.clipboard.writeText(invitationUrl);
     setCopied(true);
     toast.success("Enlace copiado al portapapeles");
     setTimeout(() => setCopied(false), 2000);
@@ -25,7 +46,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const handleWhatsApp = () => {
     const nombre = acceso?.patient_nombre || "Paciente";
     const mensaje = encodeURIComponent(
-      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente donde podrás ver tu historial, citas y más.\n\n🔗 Ingresa aquí: ${portalUrl}\n\nSi tienes dudas, no dudes en contactarnos.`
+      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente de Smart Clinic.\n\nDesde allí podrás ver tus citas, evolución, recomendaciones y más 🌸\n\n🔗 Activa tu acceso aquí:\n${invitationUrl}\n\n⏳ Este enlace expira en 7 días.\n\n¡Te esperamos!`
     );
     window.open(`https://wa.me/?text=${mensaje}`, "_blank");
   };
@@ -36,11 +57,8 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
         accesoId: acceso.id,
         patientEmail: acceso.patient_email,
         patientNombre: acceso.patient_nombre,
-        portalUrl,
+        invitationUrl,
       });
-      if (acceso.estado === "Pendiente") {
-        await base44.entities.PortalAcceso.update(acceso.id, { estado: "Activo" });
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["portal_accesos"] });
@@ -52,6 +70,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const handleClose = () => {
     setSent(false);
     setCopied(false);
+    setInvitationUrl("");
     onClose();
   };
 
@@ -61,77 +80,86 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
         <DialogHeader>
           <DialogTitle>Enviar Invitación al Portal</DialogTitle>
         </DialogHeader>
-        <div className="py-4 space-y-4">
+
+        <div className="py-2 space-y-4">
+          {/* Paciente info */}
+          <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-sm font-semibold text-slate-600 shrink-0">
+              {acceso?.patient_nombre?.charAt(0) || "?"}
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{acceso?.patient_nombre}</p>
+              <p className="text-xs text-slate-500">{acceso?.patient_email}</p>
+            </div>
+          </div>
+
           {sent ? (
-            <div className="text-center py-6">
+            <div className="text-center py-4">
               <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
               <p className="font-semibold text-slate-800">¡Invitación enviada por correo!</p>
               <p className="text-sm text-slate-500 mt-1">
-                Se ha enviado el correo a <strong>{acceso?.patient_email}</strong>
+                Enviada a <strong>{acceso?.patient_email}</strong>
               </p>
-              {/* Opciones de compartir también tras el envío */}
-              <div className="mt-5 space-y-2">
-                <p className="text-xs text-slate-400 mb-2">También puedes compartir el enlace directamente:</p>
-                <div className="flex gap-2 justify-center">
-                  <Button variant="outline" size="sm" onClick={handleCopyLink} className="rounded-xl gap-2">
-                    {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied ? "¡Copiado!" : "Copiar enlace"}
-                  </Button>
-                  <Button size="sm" onClick={handleWhatsApp} className="rounded-xl bg-green-500 hover:bg-green-600 text-white gap-2">
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    WhatsApp
-                  </Button>
-                </div>
-              </div>
               <Button onClick={handleClose} className="mt-4 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
                 Cerrar
               </Button>
             </div>
           ) : (
             <>
-              {/* Paciente info */}
-              <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-xl border border-blue-100">
-                <Mail className="w-8 h-8 text-blue-500 shrink-0" />
-                <div>
-                  <p className="text-sm font-medium text-blue-800">Paciente:</p>
-                  <p className="text-sm font-semibold text-blue-900">{acceso?.patient_nombre}</p>
-                  <p className="text-xs text-blue-600">{acceso?.patient_email}</p>
-                </div>
-              </div>
-
-              {/* Enlace del portal */}
+              {/* Enlace generado */}
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <Link className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-xs font-semibold text-slate-500 uppercase">Enlace del portal</span>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Link className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-xs font-semibold text-slate-500 uppercase">Enlace de invitación</span>
+                  </div>
+                  <button
+                    onClick={generateToken}
+                    disabled={generatingToken}
+                    className="text-xs text-teal-600 hover:text-teal-700 flex items-center gap-1 disabled:opacity-50"
+                    title="Regenerar enlace"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${generatingToken ? "animate-spin" : ""}`} />
+                    Regenerar
+                  </button>
                 </div>
-                <p className="text-xs text-slate-600 break-all font-mono bg-white rounded-lg px-3 py-2 border border-slate-100">
-                  {portalUrl}
-                </p>
+                {generatingToken ? (
+                  <div className="flex items-center gap-2 py-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-teal-500" />
+                    <span className="text-xs text-slate-400">Generando enlace seguro...</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 break-all font-mono bg-white rounded-lg px-3 py-2 border border-slate-100">
+                    {invitationUrl}
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-400 mt-1.5">⏳ Expira en 7 días</p>
               </div>
 
               {/* Opciones de envío */}
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-500 uppercase">Opciones de envío</p>
+                <p className="text-xs font-semibold text-slate-400 uppercase">Cómo enviar</p>
 
                 {/* Copiar enlace */}
                 <button
                   onClick={handleCopyLink}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors text-left"
+                  disabled={generatingToken || !invitationUrl}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${copied ? "bg-green-100" : "bg-slate-100"}`}>
                     {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4 text-slate-600" />}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-slate-700">{copied ? "¡Enlace copiado!" : "Copiar enlace"}</p>
-                    <p className="text-xs text-slate-400">Pega el enlace en cualquier medio</p>
+                    <p className="text-sm font-semibold text-slate-700">{copied ? "¡Copiado!" : "Copiar enlace"}</p>
+                    <p className="text-xs text-slate-400">Pega en WhatsApp, SMS u otro medio</p>
                   </div>
                 </button>
 
                 {/* WhatsApp */}
                 <button
                   onClick={handleWhatsApp}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-green-200 hover:border-green-300 hover:bg-green-50 transition-colors text-left"
+                  disabled={generatingToken || !invitationUrl}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-green-200 hover:border-green-300 hover:bg-green-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
                     <MessageCircle className="w-4 h-4 text-green-600" />
@@ -145,8 +173,8 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
                 {/* Email */}
                 <button
                   onClick={() => invitarMutation.mutate()}
-                  disabled={invitarMutation.isPending}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-teal-200 hover:border-teal-300 hover:bg-teal-50 transition-colors text-left disabled:opacity-50"
+                  disabled={invitarMutation.isPending || generatingToken || !invitationUrl}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-teal-200 hover:border-teal-300 hover:bg-teal-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className="w-9 h-9 rounded-xl bg-teal-100 flex items-center justify-center shrink-0">
                     {invitarMutation.isPending
@@ -160,7 +188,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
                 </button>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-1">
                 <Button variant="outline" onClick={handleClose} className="rounded-xl">Cerrar</Button>
               </div>
             </>
