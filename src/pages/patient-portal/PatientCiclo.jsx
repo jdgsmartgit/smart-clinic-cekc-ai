@@ -143,6 +143,41 @@ export default function PatientCiclo() {
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Ciclo Menstrual 🌙</h2>
 
+      {/* Formulario */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <p className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <Moon className="w-4 h-4 text-indigo-400" /> Registrar mi ciclo
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Última mens.</label>
+            <input type="date" value={form.fecha_ultima_menstruacion}
+              onChange={e => setForm(f => ({ ...f, fecha_ultima_menstruacion: e.target.value }))}
+              className="border border-amber-200 rounded-xl px-2 py-2 text-xs w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Ciclo (días)</label>
+            <input type="number" min={21} max={45} value={form.duracion_ciclo_dias}
+              onChange={e => setForm(f => ({ ...f, duracion_ciclo_dias: Number(e.target.value) }))}
+              className="border border-amber-200 rounded-xl px-2 py-2 text-xs w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Período (días)</label>
+            <input type="number" min={2} max={10} value={form.duracion_menstruacion_dias}
+              onChange={e => setForm(f => ({ ...f, duracion_menstruacion_dias: Number(e.target.value) }))}
+              className="border border-amber-200 rounded-xl px-2 py-2 text-xs w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
+          </div>
+        </div>
+        <button
+          onClick={() => saveMutation.mutate()}
+          disabled={saveMutation.isPending || !form.fecha_ultima_menstruacion}
+          className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl py-2.5 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+        >
+          {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          Guardar
+        </button>
+      </div>
+
       {/* Recordatorio diario */}
       {patient && (
         <RecordatorioCiclo patientId={patient.id} onRegistrar={handleAbrirRegistro} />
@@ -238,57 +273,6 @@ export default function PatientCiclo() {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Fases del ciclo */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
-        <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Fases del ciclo</p>
-        <div className="space-y-2">
-          {FASES.map(f => (
-            <div key={f.nombre} className={`flex items-center gap-3 p-2.5 rounded-xl ${faseActual?.nombre === f.nombre ? f.color : "bg-slate-50"}`}>
-              <span className="text-lg">{f.emoji}</span>
-              <div>
-                <p className="text-xs font-semibold text-slate-700">{f.nombre}</p>
-                <p className="text-xs text-slate-400">{f.descripcion}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Formulario */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-4">
-        <p className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-          <Moon className="w-4 h-4 text-indigo-400" /> Registrar mi ciclo
-        </p>
-        <div>
-          <label className="text-xs text-slate-400 mb-1 block">Fecha última menstruación</label>
-          <input type="date" value={form.fecha_ultima_menstruacion}
-            onChange={e => setForm(f => ({ ...f, fecha_ultima_menstruacion: e.target.value }))}
-            className="border border-amber-200 rounded-xl px-3 py-2 text-sm w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-slate-400 mb-1 block">Duración del ciclo (días)</label>
-            <input type="number" min={21} max={45} value={form.duracion_ciclo_dias}
-              onChange={e => setForm(f => ({ ...f, duracion_ciclo_dias: Number(e.target.value) }))}
-              className="border border-amber-200 rounded-xl px-3 py-2 text-sm w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
-          </div>
-          <div>
-            <label className="text-xs text-slate-400 mb-1 block">Duración período (días)</label>
-            <input type="number" min={2} max={10} value={form.duracion_menstruacion_dias}
-              onChange={e => setForm(f => ({ ...f, duracion_menstruacion_dias: Number(e.target.value) }))}
-              className="border border-amber-200 rounded-xl px-3 py-2 text-sm w-full focus:outline-none focus:ring-1 focus:ring-amber-300" />
-          </div>
-        </div>
-        <button
-          onClick={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending || !form.fecha_ultima_menstruacion}
-          className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl py-2.5 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-        >
-          {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          Guardar
-        </button>
       </div>
 
       {/* Registro diario */}
