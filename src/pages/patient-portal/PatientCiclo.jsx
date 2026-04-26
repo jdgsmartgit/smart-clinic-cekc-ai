@@ -2,16 +2,72 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Moon, Save, Loader2 } from "lucide-react";
-import { addDays, differenceInDays, format, isWithinInterval } from "date-fns";
+import { addDays, differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
 const FASES = [
-  { nombre: "Menstruación", emoji: "🔴", color: "bg-red-100 text-red-700", descripcion: "Período menstrual. Descansa y cuídate mucho." },
-  { nombre: "Folicular", emoji: "🌱", color: "bg-green-100 text-green-700", descripcion: "Energía creciente. Buen momento para ejercicio moderado." },
-  { nombre: "Ovulación", emoji: "✨", color: "bg-yellow-100 text-yellow-700", descripcion: "Pico de energía. Es el mejor momento para tratamientos estéticos." },
-  { nombre: "Lútea", emoji: "🌙", color: "bg-purple-100 text-purple-700", descripcion: "Prepárate para descansar. Evita procedimientos invasivos." },
+  { nombre: "Menstruación", emoji: "🔴", color: "bg-red-100 text-red-700", descripcion: "Período menstrual. Descansa y cuídate mucho.", hex: "#fca5a5", textColor: "#b91c1c" },
+  { nombre: "Folicular",    emoji: "🌱", color: "bg-green-100 text-green-700", descripcion: "Energía creciente. Buen momento para ejercicio moderado.", hex: "#86efac", textColor: "#15803d" },
+  { nombre: "Ovulación",    emoji: "✨", color: "bg-yellow-100 text-yellow-700", descripcion: "Pico de energía. Es el mejor momento para tratamientos estéticos.", hex: "#fde047", textColor: "#a16207" },
+  { nombre: "Lútea",        emoji: "🌙", color: "bg-purple-100 text-purple-700", descripcion: "Prepárate para descansar. Evita procedimientos invasivos.", hex: "#d8b4fe", textColor: "#7e22ce" },
 ];
+
+// Returns durations in days for each phase given cycle length and period length
+function calcularDuraciones(duracionCiclo, duracionMenstruacion) {
+  const mens = duracionMenstruacion || 5;
+  const folic = 14 - mens;           // Folicular: del fin de mens hasta ovulación ~día14
+  const ovul = 3;                    // Ovulación: ~3 días
+  const lutea = duracionCiclo - mens - folic - ovul;
+  return [mens, Math.max(folic, 1), ovul, Math.max(lutea, 1)];
+}
+
+// Builds phase date ranges from the last menstruation date
+function calcularFechasFases(fechaUltima, duracionCiclo, duracionMenstruacion) {
+  if (!fechaUltima) return [];
+  const inicio = new Date(fechaUltima + "T00:00:00");
+  const durs = calcularDuraciones(duracionCiclo, duracionMenstruacion);
+  const result = [];
+  let cursor = inicio;
+  for (let i = 0; i < FASES.length; i++) {
+    const start = cursor;
+    const end = addDays(cursor, durs[i] - 1);
+    result.push({ ...FASES[i], duracion: durs[i], inicio: start, fin: end });
+    cursor = addDays(end, 1);
+  }
+  return result;
+}
+
+// Custom label rendered outside the donut
+function DonutLabel({ cx, cy, midAngle, outerRadius, fase, index }) {
+  const RADIAN = Math.PI / 180;
+  const LINE_LEN = 28;
+  const TAG_OFFSET = 6;
+  const mx = cx + (outerRadius + LINE_LEN) * Math.cos(-midAngle * RADIAN);
+  const my = cy + (outerRadius + LINE_LEN) * Math.sin(-midAngle * RADIAN);
+  const ex = mx + (Math.cos(-midAngle * RADIAN) >= 0 ? 1 : -1) * TAG_OFFSET;
+  const ey = my;
+  const anchor = Math.cos(-midAngle * RADIAN) >= 0 ? "start" : "end";
+  const lx = cx + outerRadius * Math.cos(-midAngle * RADIAN);
+  const ly = cy + outerRadius * Math.sin(-midAngle * RADIAN);
+
+  return (
+    <g>
+      <line x1={lx} y1={ly} x2={mx} y2={my} stroke={fase.hex} strokeWidth={1.5} />
+      <line x1={mx} y1={my} x2={ex} y2={ey} stroke={fase.hex} strokeWidth={1.5} />
+      <text x={ex + (anchor === "start" ? 4 : -4)} y={ey - 9} textAnchor={anchor} fill={fase.textColor} fontSize={9} fontWeight="700">
+        {fase.emoji} {fase.nombre}
+      </text>
+      <text x={ex + (anchor === "start" ? 4 : -4)} y={ey + 1} textAnchor={anchor} fill="#64748b" fontSize={8}>
+        {format(fase.inicio, "d MMM", { locale: es })}
+      </text>
+      <text x={ex + (anchor === "start" ? 4 : -4)} y={ey + 11} textAnchor={anchor} fill="#94a3b8" fontSize={8}>
+        → {format(fase.fin, "d MMM", { locale: es })}
+      </text>
+    </g>
+  );
+}
 
 function calcularFase(fechaUltima, duracionCiclo) {
   if (!fechaUltima) return null;
@@ -68,6 +124,9 @@ export default function PatientCiclo() {
   const proximaMenstruacion = form.fecha_ultima_menstruacion
     ? addDays(new Date(form.fecha_ultima_menstruacion + "T00:00:00"), form.duracion_ciclo_dias || 28)
     : null;
+  const fasesConFechas = calcularFechasFases(form.fecha_ultima_menstruacion, form.duracion_ciclo_dias || 28, form.duracion_menstruacion_dias || 5);
+  const duraciones = calcularDuraciones(form.duracion_ciclo_dias || 28, form.duracion_menstruacion_dias || 5);
+  const donutData = FASES.map((f, i) => ({ name: f.nombre, value: duraciones[i] }));
 
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
@@ -84,6 +143,46 @@ export default function PatientCiclo() {
               Próxima menstruación: {format(proximaMenstruacion, "d 'de' MMMM", { locale: es })}
             </p>
           )}
+        </div>
+      )}
+
+      {/* Gráfico de anillo de fases */}
+      {form.fecha_ultima_menstruacion && (
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
+          <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Distribución del ciclo</p>
+          <div style={{ height: 260 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={donutData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={52}
+                  outerRadius={78}
+                  dataKey="value"
+                  startAngle={90}
+                  endAngle={-270}
+                  labelLine={false}
+                  label={(props) => {
+                    const fase = fasesConFechas[props.index];
+                    return fase ? <DonutLabel {...props} fase={fase} /> : null;
+                  }}
+                >
+                  {donutData.map((_, i) => (
+                    <Cell key={i} fill={FASES[i].hex} stroke="white" strokeWidth={2} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          {/* Centro del donut: día actual */}
+          <div className="flex justify-center -mt-4 mb-2">
+            {faseActual && (
+              <span className="text-xs text-slate-500">
+                Día <strong className="text-slate-700">{faseActual.dia}</strong> de {form.duracion_ciclo_dias || 28}
+              </span>
+            )}
+          </div>
         </div>
       )}
 
