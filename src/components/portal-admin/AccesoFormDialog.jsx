@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import {
@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import PermisosEditor from "./PermisosEditor";
-import { Loader2, Save, Eye, EyeOff } from "lucide-react";
+import { Loader2, Save, Eye, EyeOff, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
 
 const DEFAULT_PERMISOS = {
@@ -36,6 +36,19 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
     estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }, password: ""
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [patientSearch, setPatientSearch] = useState("");
+  const [patientDropOpen, setPatientDropOpen] = useState(false);
+  const patientRef = useRef(null);
+
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (patientRef.current && !patientRef.current.contains(e.target)) {
+        setPatientDropOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
 
   useEffect(() => {
     if (acceso) {
@@ -48,11 +61,13 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
         permisos: { ...DEFAULT_PERMISOS, ...(acceso.permisos || {}) },
         password: acceso.password || ""
       });
+      setPatientSearch(acceso.patient_nombre || "");
     } else {
       setForm({
         patient_id: "", patient_email: "", patient_nombre: "",
         estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }, password: ""
       });
+      setPatientSearch("");
     }
   }, [acceso, open]);
 
@@ -91,20 +106,43 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
         <form onSubmit={handleSubmit} className="space-y-5 mt-2">
           {/* Paciente */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            <div ref={patientRef}>
               <Label>Paciente *</Label>
-              <Select value={form.patient_id} onValueChange={handlePatientChange} disabled={isEditing}>
-                <SelectTrigger className="mt-1 rounded-xl">
-                  <SelectValue placeholder="Seleccionar paciente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.first_name} {p.last_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="relative mt-1">
+                <Input
+                  value={patientSearch}
+                  onChange={e => { setPatientSearch(e.target.value); setPatientDropOpen(true); }}
+                  onFocus={() => !isEditing && setPatientDropOpen(true)}
+                  placeholder="Buscar paciente..."
+                  className="rounded-xl pr-8"
+                  disabled={isEditing}
+                />
+                {patientSearch && !isEditing ? (
+                  <button type="button" onClick={() => { setPatientSearch(""); setForm(f => ({ ...f, patient_id: "", patient_nombre: "", patient_email: "" })); setPatientDropOpen(false); }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : !isEditing && (
+                  <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                )}
+                {patientDropOpen && !isEditing && (
+                  <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
+                    {patients
+                      .filter(p => `${p.first_name} ${p.last_name}`.toLowerCase().includes(patientSearch.toLowerCase()))
+                      .map(p => (
+                        <button key={p.id} type="button"
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-teal-50 hover:text-teal-700 transition-colors"
+                          onMouseDown={e => { e.preventDefault(); handlePatientChange(p.id); setPatientSearch(`${p.first_name} ${p.last_name}`); setPatientDropOpen(false); }}>
+                          {p.first_name} {p.last_name}
+                          {p.email && <span className="text-xs text-slate-400 ml-2">{p.email}</span>}
+                        </button>
+                      ))}
+                    {patients.filter(p => `${p.first_name} ${p.last_name}`.toLowerCase().includes(patientSearch.toLowerCase())).length === 0 && (
+                      <p className="px-3 py-2 text-sm text-slate-400">Sin resultados</p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
             <div>
               <Label>Email de acceso *</Label>
