@@ -143,7 +143,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
                 {/* Copiar enlace */}
                 <button
                   onClick={handleCopyLink}
-                  disabled={generatingToken || !invitationUrl}
+                  disabled={!invitationUrl}
                   className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${copied ? "bg-green-100" : "bg-slate-100"}`}>
@@ -158,7 +158,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
                 {/* WhatsApp */}
                 <button
                   onClick={handleWhatsApp}
-                  disabled={generatingToken || !invitationUrl}
+                  disabled={!invitationUrl}
                   className="w-full flex items-center gap-3 p-3 rounded-xl border border-green-200 hover:border-green-300 hover:bg-green-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
@@ -173,7 +173,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
                 {/* Email */}
                 <button
                   onClick={() => invitarMutation.mutate()}
-                  disabled={invitarMutation.isPending || generatingToken || !invitationUrl}
+                  disabled={invitarMutation.isPending || !invitationUrl}
                   className="w-full flex items-center gap-3 p-3 rounded-xl border border-teal-200 hover:border-teal-300 hover:bg-teal-50 transition-colors text-left disabled:opacity-40"
                 >
                   <div className="w-9 h-9 rounded-xl bg-teal-100 flex items-center justify-center shrink-0">
