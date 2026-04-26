@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   Users, UserPlus, ShieldCheck, ShieldOff, Trash2, Pencil,
   Send, Megaphone, Activity, Clock, CheckCircle2, AlertCircle,
-  Search, Filter, MoreVertical, RefreshCw, Eye
+  Search, Filter, MoreVertical, RefreshCw, Eye, MessageSquare
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import EstadoBadge from "@/components/portal-admin/EstadoBadge";
 import AccesoFormDialog from "@/components/portal-admin/AccesoFormDialog";
 import InvitarPacienteDialog from "@/components/portal-admin/InvitarPacienteDialog";
 import NotificacionMasivaDialog from "@/components/portal-admin/NotificacionMasivaDialog";
+import ChatAsesoraDialog from "@/components/portal-admin/ChatAsesoraDialog";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -50,11 +51,23 @@ export default function PortalAdmin() {
   const [invitandoAcceso, setInvitandoAcceso] = useState(null);
   const [showNotif, setShowNotif] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [chatAcceso, setChatAcceso] = useState(null);
 
   const { data: accesos = [], isLoading, refetch } = useQuery({
     queryKey: ["portal_accesos"],
     queryFn: () => base44.entities.PortalAcceso.list("-created_date")
   });
+
+  // Mensajes no leídos del paciente por paciente_id
+  const { data: mensajesNoLeidos = [] } = useQuery({
+    queryKey: ["chat_noLeidos"],
+    queryFn: () => base44.entities.MensajeChat.filter({ remitente: "Paciente", leido: false }),
+    refetchInterval: 10000,
+  });
+  const noLeidosPorPaciente = mensajesNoLeidos.reduce((acc, m) => {
+    acc[m.paciente_id] = (acc[m.paciente_id] || 0) + 1;
+    return acc;
+  }, {});
 
   const toggleEstadoMutation = useMutation({
     mutationFn: ({ id, estado }) => base44.entities.PortalAcceso.update(id, { estado }),
@@ -215,6 +228,15 @@ export default function PortalAdmin() {
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg relative"
+                            onClick={() => setChatAcceso(acc)} title="Chat">
+                            <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
+                            {noLeidosPorPaciente[acc.patient_id] > 0 && (
+                              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] flex items-center justify-center font-bold">
+                                {noLeidosPorPaciente[acc.patient_id]}
+                              </span>
+                            )}
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg"
                             onClick={() => setInvitandoAcceso(acc)} title="Enviar invitación">
                             <Send className="w-3.5 h-3.5 text-teal-600" />
@@ -281,6 +303,12 @@ export default function PortalAdmin() {
           acceso={invitandoAcceso}
         />
       )}
+
+      <ChatAsesoraDialog
+        open={!!chatAcceso}
+        onClose={() => setChatAcceso(null)}
+        acceso={chatAcceso}
+      />
 
       <NotificacionMasivaDialog
         open={showNotif}
