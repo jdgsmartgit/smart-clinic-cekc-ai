@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Moon, Save, Loader2 } from "lucide-react";
+import { Moon, Save, Loader2, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 import CicloSugerencias from "@/components/patient-portal/CicloSugerencias";
+import RecordatorioCiclo from "@/components/patient-portal/RecordatorioCiclo";
+import RegistroDiarioForm from "@/components/patient-portal/RegistroDiarioForm";
 import { addDays, differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
@@ -86,6 +88,8 @@ export default function PatientCiclo() {
   const [user, setUser] = useState(null);
   const [patient, setPatient] = useState(null);
   const [form, setForm] = useState({ fecha_ultima_menstruacion: "", duracion_ciclo_dias: 28, duracion_menstruacion_dias: 5 });
+  const [registroAbierto, setRegistroAbierto] = useState(false);
+  const registroRef = useRef(null);
 
   useEffect(() => { base44.auth.me().then(setUser); }, []);
 
@@ -129,9 +133,19 @@ export default function PatientCiclo() {
   const duraciones = calcularDuraciones(form.duracion_ciclo_dias || 28, form.duracion_menstruacion_dias || 5);
   const donutData = FASES.map((f, i) => ({ name: f.nombre, value: duraciones[i] }));
 
+  const handleAbrirRegistro = () => {
+    setRegistroAbierto(true);
+    setTimeout(() => registroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+  };
+
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Ciclo Menstrual 🌙</h2>
+
+      {/* Recordatorio diario */}
+      {patient && (
+        <RecordatorioCiclo patientId={patient.id} onRegistrar={handleAbrirRegistro} />
+      )}
 
       {/* Fase actual */}
       {faseActual && (
@@ -243,6 +257,38 @@ export default function PatientCiclo() {
           Guardar
         </button>
       </div>
+
+      {/* Registro diario */}
+      {patient && (
+        <div ref={registroRef} className="bg-white rounded-2xl shadow-sm border border-rose-100 overflow-hidden">
+          <button
+            onClick={() => setRegistroAbierto(a => !a)}
+            className="w-full flex items-center gap-3 px-4 py-3.5 text-left"
+          >
+            <div className="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center shrink-0">
+              <ClipboardList className="w-4 h-4 text-rose-500" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-slate-700">Registro diario</p>
+              <p className="text-xs text-slate-400">Síntomas, ánimo, actividad y más</p>
+            </div>
+            {registroAbierto
+              ? <ChevronUp className="w-4 h-4 text-slate-400" />
+              : <ChevronDown className="w-4 h-4 text-slate-400" />
+            }
+          </button>
+          {registroAbierto && (
+            <div className="px-4 pb-4 border-t border-rose-50">
+              <div className="pt-3">
+                <RegistroDiarioForm
+                  pacienteId={patient.id}
+                  onGuardado={() => setRegistroAbierto(false)}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Banco de sugerencias */}
       {faseActual && (

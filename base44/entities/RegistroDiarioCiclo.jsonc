@@ -1,0 +1,76 @@
+{
+  "name": "RegistroDiarioCiclo",
+  "type": "object",
+  "properties": {
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "fecha_registro": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del registro diario"
+    },
+    "sintomas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "S\u00edntomas seleccionados"
+    },
+    "estado_animo": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Estados de \u00e1nimo seleccionados"
+    },
+    "actividad_sexual": {
+      "type": "string",
+      "enum": [
+        "S\u00ed",
+        "No",
+        "Protegida",
+        "Sin protecci\u00f3n"
+      ],
+      "description": "Actividad sexual"
+    },
+    "moco_cervical": {
+      "type": "string",
+      "enum": [
+        "Seco",
+        "Pegajoso",
+        "Cremoso",
+        "Acuoso",
+        "Clara de huevo",
+        "No observado"
+      ],
+      "description": "Tipo de moco cervical"
+    },
+    "manchado": {
+      "type": "string",
+      "enum": [
+        "Sin manchado",
+        "Leve",
+        "Moderado",
+        "Abundante"
+      ],
+      "description": "Nivel de manchado"
+    },
+    "otros": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Otros s\u00edntomas o eventos"
+    },
+    "notas": {
+      "type": "string",
+      "description": "Notas libres del d\u00eda"
+    }
+  },
+  "required": [
+    "paciente_id",
+    "fecha_registro"
+  ]
+}
