@@ -3,10 +3,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Send, Loader2, Image, X, MessageSquare, Pencil, Check } from "lucide-react";
+import { Send, Loader2, Image, X, MessageSquare, Pencil, Check, BookOpen } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import PatientInfoPanel from "./PatientInfoPanel";
+import CatalogoDialog from "./CatalogoDialog";
 
 export default function ChatAsesoraDialog({ open, onClose, acceso }) {
   const qc = useQueryClient();
@@ -14,6 +15,7 @@ export default function ChatAsesoraDialog({ open, onClose, acceso }) {
   const [uploadingImg, setUploadingImg] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editingTexto, setEditingTexto] = useState("");
+  const [catalogoOpen, setCatalogoOpen] = useState(false);
   const bottomRef = useRef(null);
 
   const { data: mensajes = [] } = useQuery({
@@ -200,6 +202,13 @@ export default function ChatAsesoraDialog({ open, onClose, acceso }) {
               }
               <input type="file" accept="image/*" className="hidden" onChange={handleImage} />
             </label>
+            <button
+              onClick={() => setCatalogoOpen(true)}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors shrink-0"
+              title="Catálogo de productos y servicios"
+            >
+              <BookOpen className="w-4 h-4 text-slate-500" />
+            </button>
             <textarea
               value={texto}
               onChange={e => setTexto(e.target.value)}
@@ -225,6 +234,14 @@ export default function ChatAsesoraDialog({ open, onClose, acceso }) {
         {acceso?.patient_id && (
           <PatientInfoPanel patientId={acceso.patient_id} />
         )}
+        <CatalogoDialog
+          open={catalogoOpen}
+          onClose={() => setCatalogoOpen(false)}
+          onSend={(msg) => {
+            setTexto(prev => prev ? prev + "\n" + msg : msg);
+            setCatalogoOpen(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
