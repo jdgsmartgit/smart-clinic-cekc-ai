@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
 
-function AbonoRow({ factura }) {
+function AbonoRow({ factura, patientId }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [monto, setMonto] = useState("");
@@ -51,7 +51,7 @@ function AbonoRow({ factura }) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transacciones_factura", factura.id] });
-      qc.invalidateQueries({ queryKey: ["facturas_paciente"] });
+      qc.invalidateQueries({ queryKey: ["facturas_paciente", patientId] });
       qc.invalidateQueries({ queryKey: ["facturas_todas"] });
       setMonto(""); setReferencia(""); setOpen(false);
     },
@@ -135,14 +135,16 @@ function AbonoRow({ factura }) {
 }
 
 export default function EstadoCuentaSection({ patientId }) {
-  const { data: facturas = [], isLoading } = useQuery({
+  const { data: rawFacturas = [], isLoading } = useQuery({
     queryKey: ["facturas_paciente", patientId],
     queryFn: () => base44.entities.Factura.filter({ cliente_id: patientId }, "-created_date"),
     enabled: !!patientId
   });
 
+  // Deduplicar por id para evitar facturas repetidas
+  const facturas = rawFacturas.filter((f, idx, arr) => arr.findIndex(x => x.id === f.id) === idx);
+
   const totalDeuda = facturas.filter(f => f.estado_pago !== "Pagada Total").reduce((s, f) => {
-    const pagado = 0; // saldo ya calculado en factura
     return s + Math.max(0, f.saldo || 0);
   }, 0);
 
@@ -171,14 +173,14 @@ export default function EstadoCuentaSection({ patientId }) {
       {parciales.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-orange-600 uppercase tracking-wide">Pagos Pendientes</h3>
-          {parciales.map(f => <AbonoRow key={f.id} factura={f} />)}
+          {parciales.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} />)}
         </div>
       )}
 
       {otras.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Historial</h3>
-          {otras.map(f => <AbonoRow key={f.id} factura={f} />)}
+          {otras.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} />)}
         </div>
       )}
 
