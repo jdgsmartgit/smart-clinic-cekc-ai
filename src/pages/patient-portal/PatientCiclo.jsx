@@ -224,6 +224,38 @@ export default function PatientCiclo() {
         </div>
       )}
 
+      {/* Fases del ciclo */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
+        <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Fases del ciclo</p>
+        <div className="space-y-2">
+          {FASES.map(f => (
+            <div key={f.nombre} className={`flex items-center gap-3 p-2.5 rounded-xl ${faseActual?.nombre === f.nombre ? f.color : "bg-slate-50"}`}>
+              <span className="text-lg">{f.emoji}</span>
+              <div>
+                <p className="text-xs font-semibold text-slate-700">{f.nombre}</p>
+                <p className="text-xs text-slate-400">{f.descripcion}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Fases del ciclo */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
+        <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Fases del ciclo</p>
+        <div className="space-y-2">
+          {FASES.map(f => (
+            <div key={f.nombre} className={`flex items-center gap-3 p-2.5 rounded-xl ${faseActual?.nombre === f.nombre ? f.color : "bg-slate-50"}`}>
+              <span className="text-lg">{f.emoji}</span>
+              <div>
+                <p className="text-xs font-semibold text-slate-700">{f.nombre}</p>
+                <p className="text-xs text-slate-400">{f.descripcion}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Formulario */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-4">
         <p className="text-sm font-semibold text-slate-700 flex items-center gap-2">
@@ -295,22 +327,6 @@ export default function PatientCiclo() {
       {faseActual && (
         <CicloSugerencias faseActual={faseActual} fasesConFechas={fasesConFechas} />
       )}
-
-      {/* Fases del ciclo */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
-        <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Fases del ciclo</p>
-        <div className="space-y-2">
-          {FASES.map(f => (
-            <div key={f.nombre} className={`flex items-center gap-3 p-2.5 rounded-xl ${faseActual?.nombre === f.nombre ? f.color : "bg-slate-50"}`}>
-              <span className="text-lg">{f.emoji}</span>
-              <div>
-                <p className="text-xs font-semibold text-slate-700">{f.nombre}</p>
-                <p className="text-xs text-slate-400">{f.descripcion}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
