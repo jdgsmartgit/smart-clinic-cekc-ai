@@ -72,14 +72,15 @@ function DonutLabel({ cx, cy, midAngle, outerRadius, fase, index }) {
   );
 }
 
-function calcularFase(fechaUltima, duracionCiclo) {
+function calcularFase(fechaUltima, duracionCiclo, duracionMenstruacion) {
   if (!fechaUltima) return null;
   const inicio = new Date(fechaUltima + "T00:00:00");
   const hoy = new Date();
-  const dias = differenceInDays(hoy, inicio) % duracionCiclo;
-  if (dias < 5) return { ...FASES[0], dia: dias + 1 };
-  if (dias < 14) return { ...FASES[1], dia: dias + 1 };
-  if (dias < 17) return { ...FASES[2], dia: dias + 1 };
+  const dias = differenceInDays(hoy, inicio) % (duracionCiclo || 28);
+  const [mens, folic, ovul] = calcularDuraciones(duracionCiclo || 28, duracionMenstruacion || 5);
+  if (dias < mens) return { ...FASES[0], dia: dias + 1 };
+  if (dias < mens + folic) return { ...FASES[1], dia: dias + 1 };
+  if (dias < mens + folic + ovul) return { ...FASES[2], dia: dias + 1 };
   return { ...FASES[3], dia: dias + 1 };
 }
 
@@ -125,7 +126,7 @@ export default function PatientCiclo() {
     }
   });
 
-  const faseActual = calcularFase(form.fecha_ultima_menstruacion, form.duracion_ciclo_dias || 28);
+  const faseActual = calcularFase(form.fecha_ultima_menstruacion, form.duracion_ciclo_dias || 28, form.duracion_menstruacion_dias || 5);
   const proximaMenstruacion = form.fecha_ultima_menstruacion
     ? addDays(new Date(form.fecha_ultima_menstruacion + "T00:00:00"), form.duracion_ciclo_dias || 28)
     : null;
