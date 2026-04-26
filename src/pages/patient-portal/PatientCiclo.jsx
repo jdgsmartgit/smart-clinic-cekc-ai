@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Moon, Save, Loader2 } from "lucide-react";
+import CicloSugerencias from "@/components/patient-portal/CicloSugerencias";
 import { addDays, differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
@@ -242,6 +243,11 @@ export default function PatientCiclo() {
           Guardar
         </button>
       </div>
+
+      {/* Banco de sugerencias */}
+      {faseActual && (
+        <CicloSugerencias faseActual={faseActual} fasesConFechas={fasesConFechas} />
+      )}
 
       {/* Fases del ciclo */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
