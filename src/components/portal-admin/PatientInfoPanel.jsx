@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { User, Calendar, Receipt, FileText, Heart, ChevronDown, ChevronUp } from "lucide-react";
+import { User, Calendar, Receipt, FileText, Heart, ChevronDown, ChevronUp, ShoppingCart } from "lucide-react";
+import VentaDialog from "./VentaDialog";
 
 function Section({ icon: Icon, title, children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -35,6 +36,7 @@ function Row({ label, value }) {
 }
 
 export default function PatientInfoPanel({ patientId }) {
+  const [ventaOpen, setVentaOpen] = useState(false);
   const { data: patient } = useQuery({
     queryKey: ["patient", patientId],
     queryFn: () => base44.entities.Patient.filter({ id: patientId }).then(r => r[0]),
@@ -83,6 +85,7 @@ export default function PatientInfoPanel({ patientId }) {
   );
 
   return (
+    <>
     <div className="w-72 flex flex-col border-l border-slate-100 bg-white overflow-y-auto h-full shrink-0">
       {/* Header paciente */}
       <div className="px-4 py-3 bg-gradient-to-br from-teal-50 to-rose-50 border-b border-slate-100 shrink-0">
@@ -96,6 +99,12 @@ export default function PatientInfoPanel({ patientId }) {
         <span className={`mt-1 inline-block text-[10px] px-2 py-0.5 rounded-full font-medium ${
           patient.status === "Activo" ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-600"
         }`}>{patient.status}</span>
+        <button
+          onClick={() => setVentaOpen(true)}
+          className="mt-2 w-full flex items-center justify-center gap-1.5 bg-teal-500 hover:bg-teal-600 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-colors"
+        >
+          <ShoppingCart className="w-3.5 h-3.5" /> Vender
+        </button>
       </div>
 
       {/* Datos personales */}
@@ -219,5 +228,12 @@ export default function PatientInfoPanel({ patientId }) {
         )}
       </Section>
     </div>
+
+    <VentaDialog
+      open={ventaOpen}
+      onClose={() => setVentaOpen(false)}
+      patient={patient}
+    />
+    </>
   );
 }
