@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Send, Loader2, Image } from "lucide-react";
+import { Send, Loader2, Image, X, MessageSquare } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import PatientInfoPanel from "./PatientInfoPanel";
 
 export default function ChatAsesoraDialog({ open, onClose, acceso }) {
   const qc = useQueryClient();
@@ -68,78 +69,104 @@ export default function ChatAsesoraDialog({ open, onClose, acceso }) {
   );
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden rounded-2xl flex flex-col h-[600px]">
-        <DialogHeader className="px-4 py-3 border-b border-slate-100 bg-white shrink-0">
-          <DialogTitle className="text-sm font-bold text-slate-800">
-            Chat con {acceso?.patient_nombre || "Paciente"}
-          </DialogTitle>
-          <p className="text-xs text-slate-400">{acceso?.patient_email}</p>
-        </DialogHeader>
-
-        {/* Mensajes */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/50">
-          {ordenados.length === 0 && (
-            <div className="text-center py-12 text-slate-400 text-sm">
-              Aún no hay mensajes con este paciente
+    // onOpenChange sin acción → bloquea cierre por clic fuera / Escape
+    <Dialog open={open} onOpenChange={() => {}}>
+      <DialogContent
+        className="max-w-[900px] p-0 overflow-hidden rounded-2xl flex h-[680px] [&>button:last-of-type]:hidden"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        {/* Panel chat */}
+        <div className="flex flex-col flex-1 min-w-0">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-slate-100 bg-white shrink-0 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-teal-500" />
+              <div>
+                <p className="text-sm font-bold text-slate-800 leading-tight">
+                  Chat con {acceso?.patient_nombre || "Paciente"}
+                </p>
+                <p className="text-xs text-slate-400">{acceso?.patient_email}</p>
+              </div>
             </div>
-          )}
-          {ordenados.map((m) => {
-            const esAsesora = m.remitente === "Asesora";
-            return (
-              <div key={m.id} className={`flex ${esAsesora ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${
-                  esAsesora
-                    ? "bg-teal-500 text-white rounded-br-md"
-                    : "bg-white text-slate-700 rounded-bl-md shadow-sm border border-slate-100"
-                }`}>
-                  {m.imagen_url && (
-                    <img src={m.imagen_url} alt="" className="rounded-xl mb-1.5 max-w-full max-h-48 object-cover" />
-                  )}
-                  <p className="text-sm leading-relaxed">{m.mensaje}</p>
-                  <div className={`flex items-center gap-1 mt-1 ${esAsesora ? "justify-end" : ""}`}>
-                    <span className={`text-[10px] ${esAsesora ? "text-teal-100" : "text-slate-300"}`}>
-                      {m.fecha_envio ? format(new Date(m.fecha_envio), "HH:mm", { locale: es }) : ""}
-                    </span>
-                    {!esAsesora && !m.leido && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block ml-1" title="No leído" />
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors text-slate-400 hover:text-slate-700"
+              title="Cerrar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Mensajes */}
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/50">
+            {ordenados.length === 0 && (
+              <div className="text-center py-12 text-slate-400 text-sm">
+                Aún no hay mensajes con este paciente
+              </div>
+            )}
+            {ordenados.map((m) => {
+              const esAsesora = m.remitente === "Asesora";
+              return (
+                <div key={m.id} className={`flex ${esAsesora ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${
+                    esAsesora
+                      ? "bg-teal-500 text-white rounded-br-md"
+                      : "bg-white text-slate-700 rounded-bl-md shadow-sm border border-slate-100"
+                  }`}>
+                    {m.imagen_url && (
+                      <img src={m.imagen_url} alt="" className="rounded-xl mb-1.5 max-w-full max-h-48 object-cover" />
                     )}
+                    <p className="text-sm leading-relaxed">{m.mensaje}</p>
+                    <div className={`flex items-center gap-1 mt-1 ${esAsesora ? "justify-end" : ""}`}>
+                      <span className={`text-[10px] ${esAsesora ? "text-teal-100" : "text-slate-300"}`}>
+                        {m.fecha_envio ? format(new Date(m.fecha_envio), "HH:mm", { locale: es }) : ""}
+                      </span>
+                      {!esAsesora && !m.leido && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block ml-1" title="No leído" />
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-          <div ref={bottomRef} />
+              );
+            })}
+            <div ref={bottomRef} />
+          </div>
+
+          {/* Input */}
+          <div className="px-4 py-3 bg-white border-t border-slate-100 flex gap-2 items-end shrink-0">
+            <label className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer transition-colors shrink-0">
+              {uploadingImg
+                ? <Loader2 className="w-4 h-4 text-slate-500 animate-spin" />
+                : <Image className="w-4 h-4 text-slate-500" />
+              }
+              <input type="file" accept="image/*" className="hidden" onChange={handleImage} />
+            </label>
+            <textarea
+              value={texto}
+              onChange={e => setTexto(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+              placeholder="Escribe tu respuesta..."
+              rows={1}
+              className="flex-1 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-teal-300 max-h-28"
+            />
+            <button
+              onClick={handleSend}
+              disabled={sendMutation.isPending || !texto.trim()}
+              className="p-2.5 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-40 transition-colors shrink-0"
+            >
+              {sendMutation.isPending
+                ? <Loader2 className="w-4 h-4 text-white animate-spin" />
+                : <Send className="w-4 h-4 text-white" />
+              }
+            </button>
+          </div>
         </div>
 
-        {/* Input */}
-        <div className="px-4 py-3 bg-white border-t border-slate-100 flex gap-2 items-end shrink-0">
-          <label className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer transition-colors shrink-0">
-            {uploadingImg
-              ? <Loader2 className="w-4 h-4 text-slate-500 animate-spin" />
-              : <Image className="w-4 h-4 text-slate-500" />
-            }
-            <input type="file" accept="image/*" className="hidden" onChange={handleImage} />
-          </label>
-          <textarea
-            value={texto}
-            onChange={e => setTexto(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-            placeholder="Escribe tu respuesta..."
-            rows={1}
-            className="flex-1 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-teal-300 max-h-28"
-          />
-          <button
-            onClick={handleSend}
-            disabled={sendMutation.isPending || !texto.trim()}
-            className="p-2.5 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-40 transition-colors shrink-0"
-          >
-            {sendMutation.isPending
-              ? <Loader2 className="w-4 h-4 text-white animate-spin" />
-              : <Send className="w-4 h-4 text-white" />
-            }
-          </button>
-        </div>
+        {/* Panel información paciente */}
+        {acceso?.patient_id && (
+          <PatientInfoPanel patientId={acceso.patient_id} />
+        )}
       </DialogContent>
     </Dialog>
   );
