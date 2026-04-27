@@ -13,6 +13,7 @@ const DEFAULT_METODOS = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transf
 
 export default function Paso2Pagos({ orden, cliente, items, totales, onBack, onComplete }) {
   const [pagos, setPagos] = useState([{ metodo: "Efectivo", monto: totales.total, referencia: "" }]);
+  const [completando, setCompletando] = useState(false);
 
   const { data: metodosDB = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
   const metodos = metodosDB.length > 0 ? metodosDB.map(m => m.nombre) : DEFAULT_METODOS;
@@ -84,8 +85,12 @@ export default function Paso2Pagos({ orden, cliente, items, totales, onBack, onC
           </span>
         </div>
 
-        <Button onClick={() => onComplete(pagos)} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white h-11">
-          <CheckCircle className="w-4 h-4 mr-2" /> Completar Venta
+        <Button
+          onClick={() => { setCompletando(true); onComplete(pagos); }}
+          disabled={completando}
+          className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white h-11 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <CheckCircle className="w-4 h-4 mr-2" /> {completando ? "Procesando..." : "Completar Venta"}
         </Button>
       </div>
     </div>
