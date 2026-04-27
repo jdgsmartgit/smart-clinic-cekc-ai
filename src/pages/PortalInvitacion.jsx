@@ -173,10 +173,10 @@ export default function PortalInvitacion() {
                 Tu contraseña ha sido creada exitosamente. Ya puedes ingresar al portal.
               </p>
               <Button
-                onClick={() => window.location.href = "/portal"}
+                onClick={() => window.location.href = "/portal/login"}
                 className="mt-6 w-full bg-teal-500 hover:bg-teal-600 text-white rounded-xl h-11"
               >
-                Ir al Portal
+                Iniciar sesión en el Portal
               </Button>
             </div>
           )}
