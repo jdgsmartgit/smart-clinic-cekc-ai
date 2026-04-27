@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Token requerido' }, { status: 400 });
     }
 
-    // Buscar acceso con este token
+    // Buscar acceso con este token usando service role (no requiere usuario autenticado)
     const accesos = await base44.asServiceRole.entities.PortalAcceso.filter({ token_invitacion: token });
 
     if (!accesos || accesos.length === 0) {
@@ -18,7 +18,6 @@ Deno.serve(async (req) => {
 
     const acceso = accesos[0];
 
-    // Verificar expiración
     if (acceso.token_expiracion && new Date() > new Date(acceso.token_expiracion)) {
       return Response.json({ error: 'El enlace de invitación ha expirado' }, { status: 410 });
     }

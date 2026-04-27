@@ -3,13 +3,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { accesoId, token, password } = await req.json();
+    const { accesoId, token } = await req.json();
 
     if (!accesoId || !token) {
       return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 });
     }
 
-    // Re-validar el token por seguridad
+    // Validar token usando service role (no requiere usuario autenticado)
     const acceso = await base44.asServiceRole.entities.PortalAcceso.get(accesoId);
     if (!acceso || acceso.token_invitacion !== token) {
       return Response.json({ error: 'Token inválido' }, { status: 403 });
@@ -19,14 +19,11 @@ Deno.serve(async (req) => {
     }
 
     // Activar acceso e invalidar el token
-    const updateData = {
+    await base44.asServiceRole.entities.PortalAcceso.update(accesoId, {
       estado: 'Activo',
       token_invitacion: null,
       token_expiracion: null,
-    };
-    if (password) updateData.password = password;
-
-    await base44.asServiceRole.entities.PortalAcceso.update(accesoId, updateData);
+    });
 
     return Response.json({ success: true });
   } catch (error) {
