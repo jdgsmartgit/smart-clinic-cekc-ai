@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { CalendarDays, TrendingUp, CreditCard, Bell, ChevronRight, Droplets, Apple, Dumbbell, Star } from "lucide-react";
 import { format, isAfter } from "date-fns";
 import { es } from "date-fns/locale";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -17,17 +18,13 @@ const motivationalMessages = [
 ];
 
 export default function PatientDashboard() {
+  const { session } = usePortalPatient();
   const [patient, setPatient] = useState(null);
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    base44.auth.me().then(setUser);
-  }, []);
 
   const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_email", user?.email],
-    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
-    enabled: !!user?.email,
+    queryKey: ["portal_patient_by_id", session?.patientId],
+    queryFn: () => base44.entities.Patient.filter({ id: session?.patientId }),
+    enabled: !!session?.patientId,
   });
 
   useEffect(() => {
@@ -89,7 +86,7 @@ export default function PatientDashboard() {
           {format(today, "EEEE, d 'de' MMMM", { locale: es })}
         </p>
         <h1 className="text-xl font-bold text-amber-900">
-          Hola, {patient?.first_name || user?.full_name?.split(" ")[0] || "bienvenida"} 👋
+          Hola, {patient?.first_name || session?.patientNombre?.split(" ")[0] || "bienvenida"} 👋
         </h1>
         <p className="text-sm text-amber-700 mt-1">{motivacion}</p>
       </div>

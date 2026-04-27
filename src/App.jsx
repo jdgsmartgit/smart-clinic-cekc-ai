@@ -38,6 +38,9 @@ import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
 import PortalAdmin from './pages/PortalAdmin';
 import PortalInvitacion from './pages/PortalInvitacion';
 import PortalGuard from '@/components/PortalGuard';
+import { PortalPatientProvider } from '@/lib/PortalPatientContext';
+import PortalAuthGuard from '@/components/patient-portal/PortalAuthGuard';
+import PortalLogin from './pages/patient-portal/PortalLogin';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -103,7 +106,9 @@ const AuthenticatedApp = () => {
         />
       ))}
       {/* Portal Paciente */}
-      <Route path="/portal" element={<PatientPortalLayout />}>
+      <Route path="/portal/login" element={<PortalLogin />} />
+      <Route path="/portal/invitacion" element={<PortalInvitacion />} />
+      <Route path="/portal" element={<PortalAuthGuard><PatientPortalLayout /></PortalAuthGuard>}>
         <Route index element={<PatientDashboard />} />
         <Route path="citas" element={<PatientCitas />} />
         <Route path="evolucion" element={<PatientEvolucion />} />
@@ -118,8 +123,6 @@ const AuthenticatedApp = () => {
         <Route path="fidelizacion" element={<PatientFidelizacion />} />
         <Route path="documentos" element={<PatientDocumentos />} />
       </Route>
-
-      <Route path="/portal/invitacion" element={<PortalInvitacion />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
@@ -131,11 +134,13 @@ function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <NavigationTracker />
-          <AuthenticatedApp />
-        </Router>
-        <Toaster />
+        <PortalPatientProvider>
+          <Router>
+            <NavigationTracker />
+            <AuthenticatedApp />
+          </Router>
+          <Toaster />
+        </PortalPatientProvider>
       </QueryClientProvider>
     </AuthProvider>
   )

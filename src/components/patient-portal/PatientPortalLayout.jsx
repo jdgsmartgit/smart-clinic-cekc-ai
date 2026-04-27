@@ -1,5 +1,6 @@
-import { Outlet, useLocation, Link } from "react-router-dom";
-import { LayoutDashboard, User, CalendarDays, Bell, MessageCircle, FileText, TrendingUp, CreditCard, Heart } from "lucide-react";
+import { Outlet, useLocation, Link, useNavigate } from "react-router-dom";
+import { LayoutDashboard, User, CalendarDays, Bell, MessageCircle, FileText, TrendingUp, CreditCard, Heart, LogOut } from "lucide-react";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
 
 const navItems = [
   { label: "Inicio", icon: LayoutDashboard, path: "/portal" },
@@ -11,6 +12,13 @@ const navItems = [
 
 export default function PatientPortalLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { logout } = usePortalPatient();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/portal/login", { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-amber-50/40" style={{ fontFamily: "'Segoe UI', sans-serif" }}>
@@ -22,9 +30,14 @@ export default function PatientPortalLayout() {
           </div>
           <span className="font-semibold text-amber-900 text-sm">Mi Portal</span>
         </div>
-        <Link to="/portal/notificaciones" className="relative p-2">
-          <Bell className="w-5 h-5 text-amber-700" />
-        </Link>
+        <div className="flex items-center gap-1">
+          <Link to="/portal/notificaciones" className="relative p-2">
+            <Bell className="w-5 h-5 text-amber-700" />
+          </Link>
+          <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-red-500 transition-colors" title="Cerrar sesión">
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}
