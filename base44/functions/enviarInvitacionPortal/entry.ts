@@ -23,31 +23,34 @@ Deno.serve(async (req) => {
     <h1 style="color: #2d3748; margin: 0; font-size: 24px;">Smart Clinic</h1>
     <p style="color: #4a5568; margin: 8px 0 0 0;">Portal de Pacientes</p>
   </div>
-  <h2 style="color: #2d3748;">¡Bienvenido/a, ${patientNombre || 'Paciente'}!</h2>
+  <h2 style="color: #2d3748;">¡Bienvenida, ${patientNombre || 'Paciente'}! 🌸</h2>
   <p style="color: #4a5568; line-height: 1.6;">
-    Te damos la bienvenida al <strong>Portal de Pacientes de Smart Clinic</strong>. 
-    A partir de ahora puedes acceder a toda tu información de salud y estética en un solo lugar.
+    Te invitamos a activar tu acceso al <strong>Portal de Pacientes de Smart Clinic</strong>, 
+    donde podrás ver tus citas, evolución, recomendaciones y mucho más.
   </p>
-  <div style="background: #f7fafc; border-radius: 8px; padding: 20px; margin: 24px 0;">
-    <p style="color: #4a5568; margin: 0 0 12px 0; font-weight: bold;">En el portal encontrarás:</p>
-    <ul style="color: #4a5568; line-height: 2; margin: 0; padding-left: 20px;">
-      <li>📅 Tus citas agendadas</li>
-      <li>📊 Tu evolución y medidas corporales</li>
-      <li>💬 Chat con tu asesora</li>
-      <li>📋 Recomendaciones personalizadas</li>
-      <li>🧾 Estado de cuenta</li>
-    </ul>
+
+  <p style="color: #2d3748; font-weight: bold; margin-bottom: 8px;">Para acceder, sigue estos sencillos pasos:</p>
+
+  <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 16px; margin-bottom: 12px;">
+    <p style="margin: 0; color: #92400e;"><strong>Paso 1 —</strong> Haz clic en el botón de abajo para activar tu invitación:</p>
   </div>
-  <div style="text-align: center; margin: 32px 0;">
+
+  <div style="text-align: center; margin: 16px 0 24px 0;">
     <a href="${linkAcceso}" 
-       style="background: #38b2ac; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-size: 16px; font-weight: bold; display: inline-block;">
-      Activar mi acceso al Portal
+       style="background: #f59e0b; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-size: 16px; font-weight: bold; display: inline-block;">
+      1️⃣ Activar mi invitación
     </a>
+    <p style="color: #9ca3af; font-size: 12px; margin-top: 8px;">⏳ Este enlace expira en 7 días</p>
   </div>
-  <p style="color: #718096; font-size: 12px; text-align: center; margin-top: 8px;">
-    ⏳ Este enlace expira en 7 días
-  </p>
+
+  <div style="background: #e0f2f1; border: 1px solid #99f6e4; border-radius: 8px; padding: 16px; margin-bottom: 12px;">
+    <p style="margin: 0; color: #134e4a;"><strong>Paso 2 —</strong> Recibirás otro correo de Smart Clinic para <strong>crear tu contraseña</strong>. Revisa también tu carpeta de spam.</p>
   </div>
+
+  <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+    <p style="margin: 0; color: #14532d;"><strong>Paso 3 —</strong> Una vez creada tu contraseña, ingresa al portal con tu correo <strong>${patientEmail}</strong> y la clave que tú misma configuraste.</p>
+  </div>
+
   <p style="color: #718096; font-size: 13px; text-align: center;">
     Si tienes alguna pregunta, no dudes en contactarnos.<br/>
     <strong>Equipo Smart Clinic</strong>

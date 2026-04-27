@@ -54,7 +54,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const handleWhatsApp = () => {
     const nombre = acceso?.patient_nombre || "Paciente";
     const mensaje = encodeURIComponent(
-      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente de Smart Clinic.\n\nDesde allí podrás ver tus citas, evolución, recomendaciones y más 🌸\n\n🔗 Activa tu acceso aquí:\n${invitationUrl}\n\n⏳ Este enlace expira en 7 días.\n\n¡Te esperamos!`
+      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente de Smart Clinic 🌸\n\nPara activar tu acceso:\n\n1️⃣ Abre este enlace:\n${invitationUrl}\n\n2️⃣ Revisa tu correo (${acceso?.patient_email}) — recibirás un mensaje de Smart Clinic para *crear tu contraseña*. Revisa también la carpeta de spam.\n\n3️⃣ Una vez creada tu contraseña, ingresa al portal con tu correo y la clave que tú misma creaste.\n\n⏳ El enlace de activación expira en 7 días.\n\n¡Te esperamos!`
     );
     window.open(`https://wa.me/?text=${mensaje}`, "_blank");
   };
