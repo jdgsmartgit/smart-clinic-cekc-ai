@@ -1,7 +1,6 @@
-import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
-import { Star, Gift, Award, TrendingUp } from "lucide-react";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
+import { portalFilter } from "@/lib/portalApi";
 
 const BENEFICIOS = [
   { puntos: 100, label: "Descuento 5%", icon: "🎁", descripcion: "En tu próximo tratamiento" },
@@ -10,25 +9,15 @@ const BENEFICIOS = [
 ];
 
 export default function PatientFidelizacion() {
-  const [user, setUser] = useState(null);
-  const [patient, setPatient] = useState(null);
-
-  useEffect(() => { base44.auth.me().then(setUser); }, []);
-
-  const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_email", user?.email],
-    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
-    enabled: !!user?.email,
-  });
-  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
+  const { session } = usePortalPatient();
+  const patientId = session?.patientId;
 
   const { data: facturas = [] } = useQuery({
-    queryKey: ["portal_facturas", patient?.id],
-    queryFn: () => base44.entities.Factura.filter({ cliente_id: patient?.id }),
-    enabled: !!patient?.id,
+    queryKey: ["portal_facturas", patientId],
+    queryFn: () => portalFilter("Factura", { cliente_id: patientId }, session),
+    enabled: !!patientId,
   });
 
-  // Cálculo básico de puntos: 1 punto por cada $1,000 COP pagados
   const totalPagado = facturas.reduce((s, f) => s + ((f.total || 0) - (f.saldo || 0)), 0);
   const puntos = Math.floor(totalPagado / 1000);
   const proximoBeneficio = BENEFICIOS.find(b => b.puntos > puntos);
@@ -37,7 +26,6 @@ export default function PatientFidelizacion() {
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Mi Fidelización ⭐</h2>
 
-      {/* Puntos */}
       <div className="bg-gradient-to-br from-amber-400 to-rose-400 rounded-3xl p-6 text-white text-center shadow-lg">
         <p className="text-xs font-medium opacity-80 uppercase mb-2">Tus puntos acumulados</p>
         <p className="text-5xl font-black mb-1">{puntos}</p>
@@ -45,12 +33,11 @@ export default function PatientFidelizacion() {
         {proximoBeneficio && (
           <div className="mt-4 bg-white/20 rounded-2xl p-3">
             <p className="text-xs">Faltan {proximoBeneficio.puntos - puntos} puntos para</p>
-            <p className="text-sm font-bold">{proximoBeneficio.emoji} {proximoBeneficio.label}</p>
+            <p className="text-sm font-bold">{proximoBeneficio.icon} {proximoBeneficio.label}</p>
           </div>
         )}
       </div>
 
-      {/* Progreso */}
       {proximoBeneficio && (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
           <div className="flex items-center justify-between mb-2">
@@ -70,7 +57,6 @@ export default function PatientFidelizacion() {
         </div>
       )}
 
-      {/* Beneficios */}
       <div className="space-y-3">
         <p className="text-xs font-semibold text-slate-500 uppercase">Beneficios disponibles</p>
         {BENEFICIOS.map(b => {

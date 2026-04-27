@@ -9,7 +9,7 @@ const ALLOWED_ENTITIES = [
   'InitialAssessment', 'Consent', 'PhotoRecord', 'LifestyleHabits', 'ClinicalNote',
   'MensajeChat', 'CicloMenstrual', 'RegistroDiarioCiclo', 'WeightControlTracking',
   'WeightControlPlan', 'WeightControlAssessment', 'ObesityPhenotypeQuickTest',
-  'Membresia', 'PortalAcceso'
+  'Membresia', 'PortalAcceso', 'FormularioRespuesta', 'SolicitudReagendamiento'
 ];
 
 Deno.serve(async (req) => {

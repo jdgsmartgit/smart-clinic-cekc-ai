@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Moon, Save, Loader2, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 import CicloSugerencias from "@/components/patient-portal/CicloSugerencias";
@@ -9,6 +8,8 @@ import { addDays, differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
 import { PieChart, Pie, Cell, ResponsiveContainer, Customized } from "recharts";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
+import { portalFilter, portalCreate, portalUpdate } from "@/lib/portalApi";
 
 const FASES = [
   { nombre: "Menstruación", emoji: "🔴", color: "bg-red-100 text-red-700", descripcion: "Período menstrual. Descansa y cuídate mucho.", hex: "#fca5a5", textColor: "#b91c1c" },
@@ -86,25 +87,16 @@ function calcularFase(fechaUltima, duracionCiclo, duracionMenstruacion) {
 
 export default function PatientCiclo() {
   const qc = useQueryClient();
-  const [user, setUser] = useState(null);
-  const [patient, setPatient] = useState(null);
+  const { session } = usePortalPatient();
+  const patientId = session?.patientId;
   const [form, setForm] = useState({ fecha_ultima_menstruacion: "", duracion_ciclo_dias: 28, duracion_menstruacion_dias: 5 });
   const [registroAbierto, setRegistroAbierto] = useState(false);
   const registroRef = useRef(null);
 
-  useEffect(() => { base44.auth.me().then(setUser); }, []);
-
-  const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_email", user?.email],
-    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
-    enabled: !!user?.email,
-  });
-  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
-
   const { data: ciclos = [] } = useQuery({
-    queryKey: ["portal_ciclo", patient?.id],
-    queryFn: () => base44.entities.CicloMenstrual.filter({ paciente_id: patient?.id }),
-    enabled: !!patient?.id,
+    queryKey: ["portal_ciclo", patientId],
+    queryFn: () => portalFilter("CicloMenstrual", { paciente_id: patientId }, session),
+    enabled: !!patientId,
   });
 
   const ciclo = ciclos[0];
@@ -118,8 +110,8 @@ export default function PatientCiclo() {
 
   const saveMutation = useMutation({
     mutationFn: () => ciclo
-      ? base44.entities.CicloMenstrual.update(ciclo.id, { ...form, paciente_id: patient.id })
-      : base44.entities.CicloMenstrual.create({ ...form, paciente_id: patient.id }),
+      ? portalUpdate("CicloMenstrual", ciclo.id, { ...form, paciente_id: patientId }, session)
+      : portalCreate("CicloMenstrual", { ...form, paciente_id: patientId }, session),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["portal_ciclo"] });
       toast.success("Ciclo guardado correctamente 🌙");
@@ -179,8 +171,8 @@ export default function PatientCiclo() {
       </div>
 
       {/* Recordatorio diario */}
-      {patient && (
-        <RecordatorioCiclo patientId={patient.id} onRegistrar={handleAbrirRegistro} />
+      {patientId && (
+        <RecordatorioCiclo patientId={patientId} onRegistrar={handleAbrirRegistro} />
       )}
 
       {/* Fase actual */}
@@ -276,7 +268,7 @@ export default function PatientCiclo() {
       </div>
 
       {/* Registro diario */}
-      {patient && (
+      {patientId && (
         <div ref={registroRef} className="bg-white rounded-2xl shadow-sm border border-rose-100 overflow-hidden">
           <button
             onClick={() => setRegistroAbierto(a => !a)}
@@ -298,7 +290,7 @@ export default function PatientCiclo() {
             <div className="px-4 pb-4 border-t border-rose-50">
               <div className="pt-3">
                 <RegistroDiarioForm
-                  pacienteId={patient.id}
+                  pacienteId={patientId}
                   onGuardado={() => setRegistroAbierto(false)}
                 />
               </div>

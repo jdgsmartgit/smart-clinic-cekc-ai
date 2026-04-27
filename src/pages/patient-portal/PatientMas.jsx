@@ -1,6 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { User, Bell, CreditCard, FileText, Heart, Moon, Star, Shield, LogOut } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
 
 const secciones = [
   { icon: User, label: "Mi Perfil", path: "/portal/perfil", color: "bg-rose-100 text-rose-500" },
@@ -14,6 +14,14 @@ const secciones = [
 ];
 
 export default function PatientMas() {
+  const { logout } = usePortalPatient();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/portal/login", { replace: true });
+  };
+
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Más opciones ✨</h2>
@@ -31,7 +39,7 @@ export default function PatientMas() {
       </div>
 
       <button
-        onClick={() => base44.auth.logout()}
+        onClick={handleLogout}
         className="w-full flex items-center justify-center gap-2 bg-white border border-red-100 text-red-400 hover:bg-red-50 rounded-2xl py-3 text-sm font-medium transition-colors"
       >
         <LogOut className="w-4 h-4" /> Cerrar sesión

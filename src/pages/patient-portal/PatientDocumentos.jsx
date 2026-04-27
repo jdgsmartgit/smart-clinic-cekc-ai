@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Shield, FileText, ExternalLink, CheckCircle } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
+import { portalFilter } from "@/lib/portalApi";
 
 const POLITICAS = [
   { titulo: "Términos y Condiciones", emoji: "📜", descripcion: "Condiciones generales de uso del servicio." },
@@ -12,29 +12,19 @@ const POLITICAS = [
 ];
 
 export default function PatientDocumentos() {
-  const [user, setUser] = useState(null);
-  const [patient, setPatient] = useState(null);
-
-  useEffect(() => { base44.auth.me().then(setUser); }, []);
-
-  const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_email", user?.email],
-    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
-    enabled: !!user?.email,
-  });
-  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
+  const { session } = usePortalPatient();
+  const patientId = session?.patientId;
 
   const { data: consentimientos = [] } = useQuery({
-    queryKey: ["portal_consentimientos", patient?.id],
-    queryFn: () => base44.entities.Consent.filter({ patient_id: patient?.id }),
-    enabled: !!patient?.id,
+    queryKey: ["portal_consentimientos", patientId],
+    queryFn: () => portalFilter("Consent", { patient_id: patientId }, session),
+    enabled: !!patientId,
   });
 
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Documentos Legales 📄</h2>
 
-      {/* Políticas */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
         <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Políticas vigentes</p>
         <div className="space-y-2">
@@ -53,7 +43,6 @@ export default function PatientDocumentos() {
         </div>
       </div>
 
-      {/* Consentimientos firmados */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
         <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Consentimientos firmados</p>
         {consentimientos.length === 0 ? (

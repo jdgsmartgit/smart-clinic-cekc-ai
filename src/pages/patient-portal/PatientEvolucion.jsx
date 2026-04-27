@@ -1,39 +1,30 @@
-import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, Scale, Droplets, Zap } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { usePortalPatient } from "@/lib/PortalPatientContext";
+import { portalFilter } from "@/lib/portalApi";
 
 export default function PatientEvolucion() {
-  const [user, setUser] = useState(null);
-  const [patient, setPatient] = useState(null);
+  const { session } = usePortalPatient();
+  const patientId = session?.patientId;
   const [tab, setTab] = useState("mediciones");
 
-  useEffect(() => { base44.auth.me().then(setUser); }, []);
-
-  const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_email", user?.email],
-    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
-    enabled: !!user?.email,
-  });
-
-  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
-
   const { data: mediciones = [] } = useQuery({
-    queryKey: ["portal_mediciones", patient?.id],
-    queryFn: () => base44.entities.BodyMeasurement.filter({ patient_id: patient?.id }),
-    enabled: !!patient?.id,
+    queryKey: ["portal_mediciones", patientId],
+    queryFn: () => portalFilter("BodyMeasurement", { patient_id: patientId }, session),
+    enabled: !!patientId,
   });
 
   const { data: fotos = [] } = useQuery({
-    queryKey: ["portal_fotos", patient?.id],
-    queryFn: () => base44.entities.PhotoRecord.filter({ patient_id: patient?.id }),
-    enabled: !!patient?.id,
+    queryKey: ["portal_fotos", patientId],
+    queryFn: () => portalFilter("PhotoRecord", { patient_id: patientId }, session),
+    enabled: !!patientId,
   });
 
-  const medOrdenadas = mediciones.sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
+  const medOrdenadas = [...mediciones].sort((a, b) => new Date(a.measurement_date) - new Date(b.measurement_date));
   const ultima = medOrdenadas[medOrdenadas.length - 1];
   const primera = medOrdenadas[0];
 
@@ -54,7 +45,6 @@ export default function PatientEvolucion() {
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Mi Evolución 📈</h2>
 
-      {/* Tabs */}
       <div className="flex gap-2 bg-amber-100/60 rounded-2xl p-1">
         {[["mediciones", "Mediciones"], ["fotos", "Fotos antes/después"]].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}
@@ -66,7 +56,6 @@ export default function PatientEvolucion() {
 
       {tab === "mediciones" && (
         <>
-          {/* Indicadores clave */}
           {ultima && (
             <div className="grid grid-cols-2 gap-3">
               <IndicadorCard icon={<Scale className="w-5 h-5 text-amber-500" />} label="Peso actual" value={ultima.weight ? `${ultima.weight} kg` : "—"} sub={primera?.weight ? `Inicio: ${primera.weight} kg` : ""} color="bg-amber-50" />
@@ -76,7 +65,6 @@ export default function PatientEvolucion() {
             </div>
           )}
 
-          {/* Gráfica de peso */}
           {chartData.length > 1 && (
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
               <p className="text-sm font-semibold text-slate-700 mb-3">Evolución del peso</p>
@@ -92,7 +80,6 @@ export default function PatientEvolucion() {
             </div>
           )}
 
-          {/* Tabla mediciones */}
           {ultima && (
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
               <p className="text-sm font-semibold text-slate-700 mb-3">Última medición · {format(new Date(ultima.measurement_date), "d 'de' MMMM yyyy", { locale: es })}</p>
