@@ -8,11 +8,11 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { accesoId, patientEmail, patientNombre, portalUrl, invitationUrl } = await req.json();
-    const linkAcceso = invitationUrl || (portalUrl ? `${portalUrl}/portal` : '/portal');
+    const { accesoId, patientEmail, patientNombre, invitationUrl } = await req.json();
+    const linkAcceso = invitationUrl;
 
-    if (!accesoId || !patientEmail) {
-      return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 });
+    if (!accesoId || !patientEmail || !linkAcceso) {
+      return Response.json({ error: 'Faltan datos requeridos (accesoId, patientEmail, invitationUrl)' }, { status: 400 });
     }
 
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
