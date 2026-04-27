@@ -25,14 +25,6 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const generateToken = async () => {
     setGeneratingToken(true);
     try {
-      // Invitar al paciente como usuario de la app (rol "user") para que pueda hacer login
-      if (acceso?.patient_email) {
-        try {
-          await base44.users.inviteUser(acceso.patient_email, "user");
-        } catch (e) {
-          // Si ya existe el usuario, ignorar el error
-        }
-      }
       const res = await base44.functions.invoke("generarTokenInvitacion", { accesoId: acceso.id });
       const token = res.data.token;
       const url = `${window.location.origin}/portal/invitacion?token=${token}`;
@@ -54,7 +46,7 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const handleWhatsApp = () => {
     const nombre = acceso?.patient_nombre || "Paciente";
     const mensaje = encodeURIComponent(
-      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente de Smart Clinic 🌸\n\nPara activar tu acceso:\n\n1️⃣ Abre este enlace:\n${invitationUrl}\n\n2️⃣ Revisa tu correo (${acceso?.patient_email}) — recibirás un mensaje de Smart Clinic para *crear tu contraseña*. Revisa también la carpeta de spam.\n\n3️⃣ Una vez creada tu contraseña, ingresa al portal con tu correo y la clave que tú misma creaste.\n\n⏳ El enlace de activación expira en 7 días.\n\n¡Te esperamos!`
+      `Hola ${nombre} 👋, te invitamos a acceder a tu portal de paciente de Smart Clinic.\n\nDesde allí podrás ver tus citas, evolución, recomendaciones y más 🌸\n\n🔗 Activa tu acceso aquí:\n${invitationUrl}\n\n⏳ Este enlace expira en 7 días.\n\n¡Te esperamos!`
     );
     window.open(`https://wa.me/?text=${mensaje}`, "_blank");
   };

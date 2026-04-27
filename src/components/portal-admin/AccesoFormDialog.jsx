@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import PermisosEditor from "./PermisosEditor";
-import { Loader2, Save, ChevronDown, X } from "lucide-react";
+import { Loader2, Save, Eye, EyeOff, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
 
 const DEFAULT_PERMISOS = {
@@ -33,8 +33,9 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
 
   const [form, setForm] = useState({
     patient_id: "", patient_email: "", patient_nombre: "",
-    estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }
+    estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }, password: ""
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [patientSearch, setPatientSearch] = useState("");
   const [patientDropOpen, setPatientDropOpen] = useState(false);
   const patientRef = useRef(null);
@@ -57,13 +58,14 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
         patient_nombre: acceso.patient_nombre || "",
         estado: acceso.estado || "Pendiente",
         notas_admin: acceso.notas_admin || "",
-        permisos: { ...DEFAULT_PERMISOS, ...(acceso.permisos || {}) }
+        permisos: { ...DEFAULT_PERMISOS, ...(acceso.permisos || {}) },
+        password: acceso.password || ""
       });
       setPatientSearch(acceso.patient_nombre || "");
     } else {
       setForm({
         patient_id: "", patient_email: "", patient_nombre: "",
-        estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }
+        estado: "Pendiente", notas_admin: "", permisos: { ...DEFAULT_PERMISOS }, password: ""
       });
       setPatientSearch("");
     }
@@ -177,6 +179,28 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
               permisos={form.permisos}
               onChange={p => setForm(f => ({ ...f, permisos: p }))}
             />
+          </div>
+
+          {/* Contraseña */}
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+            <Label className="text-amber-800 font-semibold">Contraseña de acceso al portal</Label>
+            <p className="text-xs text-amber-600">El admin establece la contraseña que el paciente usará para ingresar al portal.</p>
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                value={form.password}
+                onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                className="mt-1 rounded-xl pr-10"
+                placeholder="Ingresa una contraseña segura..."
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <div>
