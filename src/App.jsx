@@ -119,7 +119,6 @@ const AuthenticatedApp = () => {
         <Route path="documentos" element={<PatientDocumentos />} />
       </Route>
 
-      <Route path="/portal/invitacion" element={<PortalInvitacion />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
@@ -133,7 +132,12 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <NavigationTracker />
-          <AuthenticatedApp />
+          <Routes>
+            {/* Ruta pública — no requiere autenticación */}
+            <Route path="/portal/invitacion" element={<PortalInvitacion />} />
+            {/* Todas las demás rutas pasan por el flujo de auth */}
+            <Route path="*" element={<AuthenticatedApp />} />
+          </Routes>
         </Router>
         <Toaster />
       </QueryClientProvider>
