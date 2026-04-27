@@ -4,21 +4,29 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Send, Image, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter, portalCreate } from "@/lib/portalApi";
 
 export default function PatientChat() {
   const qc = useQueryClient();
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
   const [texto, setTexto] = useState("");
   const [uploadingImg, setUploadingImg] = useState(false);
   const bottomRef = useRef(null);
 
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
+  });
+
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
+
   const { data: mensajes = [] } = useQuery({
-    queryKey: ["portal_chat", patientId],
-    queryFn: () => portalFilter("MensajeChat", { paciente_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_chat", patient?.id],
+    queryFn: () => base44.entities.MensajeChat.filter({ paciente_id: patient?.id }),
+    enabled: !!patient?.id,
     refetchInterval: 5000,
   });
 
@@ -27,16 +35,16 @@ export default function PatientChat() {
   }, [mensajes]);
 
   const sendMutation = useMutation({
-    mutationFn: (payload) => portalCreate("MensajeChat", {
-      paciente_id: patientId,
+    mutationFn: (payload) => base44.entities.MensajeChat.create({
+      paciente_id: patient.id,
       remitente: "Paciente",
       mensaje: payload.mensaje,
       imagen_url: payload.imagen_url || null,
       fecha_envio: new Date().toISOString(),
       leido: false,
-    }, session),
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["portal_chat", patientId] });
+      qc.invalidateQueries({ queryKey: ["portal_chat", patient?.id] });
       setTexto("");
     }
   });
@@ -59,11 +67,13 @@ export default function PatientChat() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-7.5rem)] max-w-lg mx-auto">
+      {/* Header */}
       <div className="px-4 py-3 border-b border-amber-100 bg-white">
         <p className="text-sm font-bold text-amber-900">Chat con tu Asesora 💬</p>
         <p className="text-xs text-slate-400">Estamos aquí para ayudarte</p>
       </div>
 
+      {/* Mensajes */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-amber-50/30">
         {ordenados.length === 0 && (
           <div className="text-center py-10">
@@ -90,6 +100,7 @@ export default function PatientChat() {
         <div ref={bottomRef} />
       </div>
 
+      {/* Input */}
       <div className="px-4 py-3 bg-white border-t border-amber-100 flex gap-2 items-end">
         <label className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 cursor-pointer transition-colors shrink-0">
           {uploadingImg ? <Loader2 className="w-4 h-4 text-amber-600 animate-spin" /> : <Image className="w-4 h-4 text-amber-600" />}

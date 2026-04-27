@@ -1,9 +1,9 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, Droplets, Apple, CalendarDays, Shield, CheckCheck } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter, portalUpdate } from "@/lib/portalApi";
 
 const TIPO_ICON = {
   "Cita": CalendarDays,
@@ -24,24 +24,33 @@ const TIPO_COLOR = {
 
 export default function PatientNotificaciones() {
   const qc = useQueryClient();
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
+
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
+  });
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
 
   const { data: notificaciones = [] } = useQuery({
-    queryKey: ["portal_notifs", patientId],
-    queryFn: () => portalFilter("NotificacionPaciente", { paciente_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_notifs", patient?.id],
+    queryFn: () => base44.entities.NotificacionPaciente.filter({ paciente_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   const marcarLeidaMutation = useMutation({
-    mutationFn: (id) => portalUpdate("NotificacionPaciente", id, { leido: true }, session),
+    mutationFn: (id) => base44.entities.NotificacionPaciente.update(id, { leido: true }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["portal_notifs"] })
   });
 
   const marcarTodasMutation = useMutation({
     mutationFn: async () => {
       const noLeidas = notificaciones.filter(n => !n.leido);
-      await Promise.all(noLeidas.map(n => portalUpdate("NotificacionPaciente", n.id, { leido: true }, session)));
+      await Promise.all(noLeidas.map(n => base44.entities.NotificacionPaciente.update(n.id, { leido: true })));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["portal_notifs"] })
   });

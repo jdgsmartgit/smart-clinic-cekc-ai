@@ -1,32 +1,42 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, CheckCircle, ClipboardList } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter } from "@/lib/portalApi";
+import { Link } from "react-router-dom";
 
 export default function PatientHistoria() {
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
   const [tab, setTab] = useState("consentimientos");
 
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
+  });
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
+
   const { data: consentimientos = [] } = useQuery({
-    queryKey: ["portal_consentimientos", patientId],
-    queryFn: () => portalFilter("Consent", { patient_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_consentimientos", patient?.id],
+    queryFn: () => base44.entities.Consent.filter({ patient_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   const { data: formularios = [] } = useQuery({
-    queryKey: ["portal_formularios_rta", patientId],
-    queryFn: () => portalFilter("FormularioRespuesta", { patient_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_formularios_rta", patient?.id],
+    queryFn: () => base44.entities.FormularioRespuesta.filter({ patient_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Historia Clínica 📋</h2>
 
+      {/* Tabs */}
       <div className="flex gap-1 bg-amber-100/60 rounded-2xl p-1">
         {[["consentimientos", "Consentimientos"], ["formularios", "Formularios"]].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}

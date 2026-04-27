@@ -1,9 +1,9 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, CheckCircle, Clock, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter } from "@/lib/portalApi";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -14,24 +14,35 @@ const ESTADO_P = {
 };
 
 export default function PatientCuenta() {
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
+
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
+  });
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
 
   const { data: facturas = [] } = useQuery({
-    queryKey: ["portal_facturas", patientId],
-    queryFn: () => portalFilter("Factura", { cliente_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_facturas", patient?.id],
+    queryFn: () => base44.entities.Factura.filter({ cliente_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   const totalFacturado = facturas.reduce((s, f) => s + (f.total || 0), 0);
   const totalPagado = facturas.reduce((s, f) => s + ((f.total || 0) - (f.saldo || 0)), 0);
   const saldoPendiente = facturas.reduce((s, f) => s + (f.saldo || 0), 0);
+
   const ordenadas = [...facturas].sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
 
   return (
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Estado de Cuenta 💳</h2>
 
+      {/* Resumen */}
       <div className="bg-gradient-to-br from-teal-50 to-amber-50 rounded-3xl p-5 space-y-3 border border-amber-100">
         <div className="grid grid-cols-3 gap-3 text-center">
           <div>
@@ -54,6 +65,7 @@ export default function PatientCuenta() {
         )}
       </div>
 
+      {/* Facturas */}
       <div className="space-y-3">
         <p className="text-xs font-semibold text-slate-500 uppercase">Mis Facturas</p>
         {ordenadas.length === 0 ? (

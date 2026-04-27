@@ -1,21 +1,29 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Droplets, Apple, Dumbbell, Star, Shield, Heart } from "lucide-react";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter } from "@/lib/portalApi";
 
 const TIPO_ICON = { "Agua": Droplets, "Nutrición": Apple, "Ejercicio": Dumbbell, "General": Star, "Pre-Tratamiento": Shield, "Post-Tratamiento": Heart };
 const TIPO_COLOR = { "Agua": "bg-sky-100 text-sky-600", "Nutrición": "bg-green-100 text-green-600", "Ejercicio": "bg-orange-100 text-orange-600", "General": "bg-amber-100 text-amber-600", "Pre-Tratamiento": "bg-purple-100 text-purple-600", "Post-Tratamiento": "bg-rose-100 text-rose-500" };
 
 export default function PatientRecomendaciones() {
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
   const [filtro, setFiltro] = useState("Todos");
 
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
+  });
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
+
   const { data: recomendaciones = [] } = useQuery({
-    queryKey: ["portal_recomendaciones", patientId],
-    queryFn: () => portalFilter("RecomendacionPaciente", { paciente_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_recomendaciones", patient?.id],
+    queryFn: () => base44.entities.RecomendacionPaciente.filter({ paciente_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   const tipos = ["Todos", ...new Set(recomendaciones.map(r => r.tipo))];
@@ -27,6 +35,7 @@ export default function PatientRecomendaciones() {
     <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
       <h2 className="text-lg font-bold text-amber-900">Mis Recomendaciones 🌸</h2>
 
+      {/* Filtros */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {tipos.map(t => (
           <button key={t} onClick={() => setFiltro(t)}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { CalendarDays, TrendingUp, CreditCard, Bell, ChevronRight, Droplets, Apple, Dumbbell, Star } from "lucide-react";
 import { format, isAfter } from "date-fns";
 import { es } from "date-fns/locale";
 import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter } from "@/lib/portalApi";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -19,43 +19,47 @@ const motivationalMessages = [
 
 export default function PatientDashboard() {
   const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [patient, setPatient] = useState(null);
 
   const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_id", patientId],
-    queryFn: () => portalFilter("Patient", { id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_patient_by_id", session?.patientId],
+    queryFn: () => base44.entities.Patient.filter({ id: session?.patientId }),
+    enabled: !!session?.patientId,
   });
 
-  const patient = patients[0] || null;
+  useEffect(() => {
+    if (patients.length > 0) setPatient(patients[0]);
+  }, [patients]);
+
+  const patientId = patient?.id;
 
   const { data: citas = [] } = useQuery({
     queryKey: ["portal_citas", patientId],
-    queryFn: () => portalFilter("Cita", { paciente_id: patientId }, session),
+    queryFn: () => base44.entities.Cita.filter({ paciente_id: patientId }),
     enabled: !!patientId,
   });
 
   const { data: facturas = [] } = useQuery({
     queryKey: ["portal_facturas", patientId],
-    queryFn: () => portalFilter("Factura", { cliente_id: patientId }, session),
+    queryFn: () => base44.entities.Factura.filter({ cliente_id: patientId }),
     enabled: !!patientId,
   });
 
   const { data: notificaciones = [] } = useQuery({
     queryKey: ["portal_notifs", patientId],
-    queryFn: () => portalFilter("NotificacionPaciente", { paciente_id: patientId }, session),
+    queryFn: () => base44.entities.NotificacionPaciente.filter({ paciente_id: patientId }),
     enabled: !!patientId,
   });
 
   const { data: recomendaciones = [] } = useQuery({
     queryKey: ["portal_recomendaciones", patientId],
-    queryFn: () => portalFilter("RecomendacionPaciente", { paciente_id: patientId, activa: true }, session),
+    queryFn: () => base44.entities.RecomendacionPaciente.filter({ paciente_id: patientId, activa: true }),
     enabled: !!patientId,
   });
 
   const { data: mediciones = [] } = useQuery({
     queryKey: ["portal_mediciones", patientId],
-    queryFn: () => portalFilter("BodyMeasurement", { patient_id: patientId }, session),
+    queryFn: () => base44.entities.BodyMeasurement.filter({ patient_id: patientId }),
     enabled: !!patientId,
   });
 

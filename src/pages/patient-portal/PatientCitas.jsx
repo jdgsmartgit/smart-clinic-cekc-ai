@@ -1,12 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock, CheckCircle, RotateCcw, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { format, isAfter, isBefore } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
-import { usePortalPatient } from "@/lib/PortalPatientContext";
-import { portalFilter, portalCreate, portalUpdate } from "@/lib/portalApi";
 
 const ESTADO_COLOR = {
   "Programada": "bg-blue-100 text-blue-700",
@@ -18,22 +16,25 @@ const ESTADO_COLOR = {
 
 export default function PatientCitas() {
   const qc = useQueryClient();
-  const { session } = usePortalPatient();
-  const patientId = session?.patientId;
+  const [user, setUser] = useState(null);
+  const [patient, setPatient] = useState(null);
   const [showReagendar, setShowReagendar] = useState(null);
   const [form, setForm] = useState({ motivo: "", fecha_sugerida: "", hora_sugerida: "" });
 
+  useEffect(() => { base44.auth.me().then(setUser); }, []);
+
   const { data: patients = [] } = useQuery({
-    queryKey: ["portal_patient_by_id", patientId],
-    queryFn: () => portalFilter("Patient", { id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_patient_by_email", user?.email],
+    queryFn: () => base44.entities.Patient.filter({ email: user?.email }),
+    enabled: !!user?.email,
   });
-  const patient = patients[0] || null;
+
+  useEffect(() => { if (patients[0]) setPatient(patients[0]); }, [patients]);
 
   const { data: citas = [] } = useQuery({
-    queryKey: ["portal_citas", patientId],
-    queryFn: () => portalFilter("Cita", { paciente_id: patientId }, session),
-    enabled: !!patientId,
+    queryKey: ["portal_citas", patient?.id],
+    queryFn: () => base44.entities.Cita.filter({ paciente_id: patient?.id }),
+    enabled: !!patient?.id,
   });
 
   const today = new Date();
@@ -45,7 +46,7 @@ export default function PatientCitas() {
     .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
   const confirmarMutation = useMutation({
-    mutationFn: (id) => portalUpdate("Cita", id, { estado: "Confirmada" }, session),
+    mutationFn: (id) => base44.entities.Cita.update(id, { estado: "Confirmada" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["portal_citas"] });
       toast.success("Cita confirmada ✅");
@@ -53,15 +54,15 @@ export default function PatientCitas() {
   });
 
   const reagendarMutation = useMutation({
-    mutationFn: (cita) => portalCreate("SolicitudReagendamiento", {
+    mutationFn: (cita) => base44.entities.SolicitudReagendamiento.create({
       cita_id: cita.id,
-      paciente_id: patientId,
-      paciente_nombre: patient ? `${patient.first_name} ${patient.last_name}` : session?.patientNombre,
+      paciente_id: patient.id,
+      paciente_nombre: `${patient.first_name} ${patient.last_name}`,
       motivo: form.motivo,
       fecha_sugerida: form.fecha_sugerida,
       hora_sugerida: form.hora_sugerida,
       estado: "Pendiente"
-    }, session),
+    }),
     onSuccess: () => {
       toast.success("Solicitud enviada. Tu asesora te contactará pronto 📩");
       setShowReagendar(null);
@@ -118,6 +119,7 @@ export default function PatientCitas() {
                   </button>
                 </div>
 
+                {/* Formulario reagendamiento */}
                 {showReagendar === cita.id && (
                   <div className="mt-3 bg-amber-50 rounded-xl p-3 space-y-2 border border-amber-200">
                     <p className="text-xs font-semibold text-amber-800">Solicitar cambio de cita</p>
