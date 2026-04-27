@@ -5,7 +5,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { accesoId, token, password } = await req.json();
 
-    if (!accesoId || !token || !password) {
+    if (!accesoId || !token) {
       return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 });
     }
 
@@ -18,13 +18,15 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'El enlace ha expirado' }, { status: 410 });
     }
 
-    // Guardar contraseña, activar acceso e invalidar el token
-    await base44.asServiceRole.entities.PortalAcceso.update(accesoId, {
-      password,
+    // Activar acceso e invalidar el token
+    const updateData = {
       estado: 'Activo',
       token_invitacion: null,
       token_expiracion: null,
-    });
+    };
+    if (password) updateData.password = password;
+
+    await base44.asServiceRole.entities.PortalAcceso.update(accesoId, updateData);
 
     return Response.json({ success: true });
   } catch (error) {
