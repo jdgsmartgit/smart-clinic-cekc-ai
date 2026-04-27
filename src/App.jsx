@@ -37,6 +37,7 @@ import PatientFidelizacion from './pages/patient-portal/PatientFidelizacion';
 import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
 import PortalAdmin from './pages/PortalAdmin';
 import PortalInvitacion from './pages/PortalInvitacion';
+import PortalGuard from '@/components/PortalGuard';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -72,35 +73,32 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
-      <Route path="/PatientProfile" element={<PatientProfile />} />
-      <Route path="/Services" element={<LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper>} />
-      <Route path="/Agenda" element={<LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper>} />
-      <Route path="/Inventarios" element={<LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper>} />
-      <Route path="/ActivosFijos" element={<LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper>} />
-      <Route path="/Personal" element={<LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper>} />
-      <Route path="/Reportes" element={<LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper>} />
-      <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
-      <Route path="/Ventas" element={<LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper>} />
-      <Route path="/Gastos" element={<LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper>} />
-      <Route path="/Compras" element={<LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper>} />
-      <Route path="/Landing" element={<Landing />} />
-      <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
-      <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
-      <Route path="/PortalAdmin" element={<LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper>} />
-      <Route path="/Services" element={
-        <LayoutWrapper currentPageName="Services">
-          <Services />
-        </LayoutWrapper>
-      } />
-      <Route path="/" element={<LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper>} />
+      <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
+      <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
+      <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Personal" element={<PortalGuard><LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Reportes" element={<PortalGuard><LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Configuracion" element={<PortalGuard><LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Ventas" element={<PortalGuard><LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Gastos" element={<PortalGuard><LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Compras" element={<PortalGuard><LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper></PortalGuard>} />
+      <Route path="/Landing" element={<PortalGuard><Landing /></PortalGuard>} />
+      <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
+      <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
+      <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
+      <Route path="/" element={<PortalGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></PortalGuard>} />
       {Object.entries(Pages).map(([path, Page]) => (
         <Route
           key={path}
           path={`/${path}`}
           element={
-            <LayoutWrapper currentPageName={path}>
-              <Page />
-            </LayoutWrapper>
+            <PortalGuard>
+              <LayoutWrapper currentPageName={path}>
+                <Page />
+              </LayoutWrapper>
+            </PortalGuard>
           }
         />
       ))}
