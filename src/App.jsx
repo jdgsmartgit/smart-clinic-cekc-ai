@@ -105,44 +105,53 @@ const AuthenticatedApp = () => {
           }
         />
       ))}
-      {/* Portal Paciente */}
-      <Route path="/portal/login" element={<PortalLogin />} />
-      <Route path="/portal/invitacion" element={<PortalInvitacion />} />
-      <Route path="/portal" element={<PortalAuthGuard><PatientPortalLayout /></PortalAuthGuard>}>
-        <Route index element={<PatientDashboard />} />
-        <Route path="citas" element={<PatientCitas />} />
-        <Route path="evolucion" element={<PatientEvolucion />} />
-        <Route path="chat" element={<PatientChat />} />
-        <Route path="mas" element={<PatientMas />} />
-        <Route path="perfil" element={<PatientProfilePage />} />
-        <Route path="notificaciones" element={<PatientNotificaciones />} />
-        <Route path="cuenta" element={<PatientCuenta />} />
-        <Route path="recomendaciones" element={<PatientRecomendaciones />} />
-        <Route path="ciclo" element={<PatientCiclo />} />
-        <Route path="historia" element={<PatientHistoria />} />
-        <Route path="fidelizacion" element={<PatientFidelizacion />} />
-        <Route path="documentos" element={<PatientDocumentos />} />
-      </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
 };
 
 
+const PortalRoutes = () => (
+  <Routes>
+    <Route path="/portal/login" element={<PortalLogin />} />
+    <Route path="/portal/invitacion" element={<PortalInvitacion />} />
+    <Route path="/portal" element={<PortalAuthGuard><PatientPortalLayout /></PortalAuthGuard>}>
+      <Route index element={<PatientDashboard />} />
+      <Route path="citas" element={<PatientCitas />} />
+      <Route path="evolucion" element={<PatientEvolucion />} />
+      <Route path="chat" element={<PatientChat />} />
+      <Route path="mas" element={<PatientMas />} />
+      <Route path="perfil" element={<PatientProfilePage />} />
+      <Route path="notificaciones" element={<PatientNotificaciones />} />
+      <Route path="cuenta" element={<PatientCuenta />} />
+      <Route path="recomendaciones" element={<PatientRecomendaciones />} />
+      <Route path="ciclo" element={<PatientCiclo />} />
+      <Route path="historia" element={<PatientHistoria />} />
+      <Route path="fidelizacion" element={<PatientFidelizacion />} />
+      <Route path="documentos" element={<PatientDocumentos />} />
+    </Route>
+  </Routes>
+);
+
 function App() {
+  const isPortalRoute = window.location.pathname.startsWith('/portal');
 
   return (
-    <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <PortalPatientProvider>
-          <Router>
-            <NavigationTracker />
-            <AuthenticatedApp />
-          </Router>
-          <Toaster />
-        </PortalPatientProvider>
-      </QueryClientProvider>
-    </AuthProvider>
+    <QueryClientProvider client={queryClientInstance}>
+      <PortalPatientProvider>
+        <Router>
+          <NavigationTracker />
+          {isPortalRoute ? (
+            <PortalRoutes />
+          ) : (
+            <AuthProvider>
+              <AuthenticatedApp />
+            </AuthProvider>
+          )}
+        </Router>
+        <Toaster />
+      </PortalPatientProvider>
+    </QueryClientProvider>
   )
 }
 
