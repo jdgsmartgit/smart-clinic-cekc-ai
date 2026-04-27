@@ -140,11 +140,11 @@ function App() {
     <QueryClientProvider client={queryClientInstance}>
       <PortalPatientProvider>
         <Router>
-          <NavigationTracker />
           {isPortalRoute ? (
             <PortalRoutes />
           ) : (
             <AuthProvider>
+              <NavigationTracker />
               <AuthenticatedApp />
             </AuthProvider>
           )}
