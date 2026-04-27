@@ -168,15 +168,19 @@ export default function PortalInvitacion() {
               <div className="w-16 h-16 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-8 h-8 text-green-500" />
               </div>
-              <h2 className="text-lg font-bold text-slate-800 mb-2">¡Cuenta activada!</h2>
+              <h2 className="text-lg font-bold text-slate-800 mb-2">¡Contraseña guardada!</h2>
               <p className="text-slate-500 text-sm">
-                Tu contraseña ha sido creada exitosamente. Ya puedes ingresar al portal.
+                Tu acceso ha sido configurado. Ingresa con tu correo y la contraseña que acabas de crear.
               </p>
+              <div className="mt-4 bg-teal-50 rounded-xl p-3 border border-teal-100 text-left">
+                <p className="text-xs text-teal-700 font-semibold mb-1">📧 Tu correo de acceso:</p>
+                <p className="text-sm text-teal-800 font-mono">{accesoData?.patient_email}</p>
+              </div>
               <Button
-                onClick={() => window.location.href = "/portal"}
-                className="mt-6 w-full bg-teal-500 hover:bg-teal-600 text-white rounded-xl h-11"
+                onClick={() => base44.auth.redirectToLogin("/portal")}
+                className="mt-5 w-full bg-teal-500 hover:bg-teal-600 text-white rounded-xl h-11"
               >
-                Ir al Portal
+                Iniciar sesión en el Portal
               </Button>
             </div>
           )}

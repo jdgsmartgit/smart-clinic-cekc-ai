@@ -25,6 +25,14 @@ export default function InvitarPacienteDialog({ open, onClose, acceso }) {
   const generateToken = async () => {
     setGeneratingToken(true);
     try {
+      // Invitar al paciente como usuario de la app (rol "user") para que pueda hacer login
+      if (acceso?.patient_email) {
+        try {
+          await base44.users.inviteUser(acceso.patient_email, "user");
+        } catch (e) {
+          // Si ya existe el usuario, ignorar el error
+        }
+      }
       const res = await base44.functions.invoke("generarTokenInvitacion", { accesoId: acceso.id });
       const token = res.data.token;
       const url = `${window.location.origin}/portal/invitacion?token=${token}`;
