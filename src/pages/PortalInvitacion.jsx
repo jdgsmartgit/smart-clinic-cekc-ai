@@ -28,9 +28,13 @@ export default function PortalInvitacion() {
       await base44.functions.invoke("activarAccesoPortal", {
         accesoId: res.data.accesoId,
         token,
-        password: null, // No se necesita contraseña, Base44 maneja auth
+        password: null,
       });
       setStep("ready");
+      // Redirigir automáticamente al login de Base44 después de 3 segundos
+      setTimeout(() => {
+        base44.auth.redirectToLogin("/portal");
+      }, 3000);
     } catch (err) {
       setError(err?.response?.data?.error || "El enlace es inválido o ha expirado.");
       setStep("error");
@@ -73,44 +77,34 @@ export default function PortalInvitacion() {
 
           {/* Listo para ingresar */}
           {step === "ready" && (
-            <div className="py-2">
+            <div className="py-2 text-center">
               <div className="w-16 h-16 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-8 h-8 text-green-500" />
               </div>
-              <h2 className="text-xl font-bold text-slate-800 mb-1 text-center">
+              <h2 className="text-xl font-bold text-slate-800 mb-2">
                 ¡Bienvenida, {accesoData?.patient_nombre?.split(" ")[0]}! 🌸
               </h2>
-              <p className="text-slate-500 text-sm text-center mb-5">
-                Tu acceso al portal fue activado. Sigue estos pasos para crear tu contraseña e ingresar:
+              <p className="text-slate-500 text-sm mb-6">
+                Tu acceso fue activado. En unos segundos te llevaremos a crear tu contraseña...
               </p>
 
-              {/* Paso 1 */}
-              <div className="flex gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl mb-3">
-                <div className="w-7 h-7 rounded-full bg-amber-400 text-white text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">1</div>
-                <div>
-                  <p className="text-sm font-semibold text-amber-900">Revisa tu correo electrónico</p>
-                  <p className="text-xs text-amber-700 mt-0.5">
-                    Recibiste un correo de <strong>Smart Clinic</strong> en <span className="font-mono">{accesoData?.patient_email}</span> con un enlace para <strong>crear tu contraseña</strong>. Revisa también la carpeta de spam.
-                  </p>
-                </div>
+              <div className="flex items-center justify-center gap-2 mb-6">
+                <Loader2 className="w-4 h-4 animate-spin text-teal-500" />
+                <span className="text-sm text-teal-600 font-medium">Redirigiendo al inicio de sesión...</span>
               </div>
 
-              {/* Paso 2 */}
-              <div className="flex gap-3 p-4 bg-teal-50 border border-teal-200 rounded-2xl mb-5">
-                <div className="w-7 h-7 rounded-full bg-teal-500 text-white text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">2</div>
-                <div>
-                  <p className="text-sm font-semibold text-teal-900">Crea tu contraseña y accede</p>
-                  <p className="text-xs text-teal-700 mt-0.5">
-                    Haz clic en el enlace del correo para crear tu contraseña. Luego regresa aquí e ingresa con tu correo y la contraseña que creaste.
-                  </p>
-                </div>
+              <div className="bg-teal-50 rounded-xl p-4 border border-teal-100 text-left mb-6">
+                <p className="text-xs text-teal-700 font-semibold mb-1">💡 ¿Cómo crear tu contraseña?</p>
+                <p className="text-xs text-teal-600">
+                  En la pantalla de inicio de sesión, ingresa tu correo <strong>{accesoData?.patient_email}</strong> y sigue el proceso para establecer tu contraseña. También revisa tu bandeja de entrada por un email de activación.
+                </p>
               </div>
 
               <Button
                 onClick={() => base44.auth.redirectToLogin("/portal")}
                 className="w-full bg-teal-500 hover:bg-teal-600 text-white rounded-xl h-11 text-base"
               >
-                Ya creé mi contraseña — Ingresar al Portal
+                Ir ahora → Crear mi contraseña
               </Button>
             </div>
           )}
