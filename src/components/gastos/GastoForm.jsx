@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Paperclip, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-export default function GastoForm({ open, onClose, gasto = null, onSaved }) {
+export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenCompraId = null, ordenCompraNumero = null }) {
   const qc = useQueryClient();
   const isEdit = !!gasto;
 
@@ -56,7 +56,12 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved }) {
       if (!form.categoria) throw new Error("La categoría es obligatoria");
       if (!form.valor || +form.valor <= 0) throw new Error("El valor debe ser mayor a 0");
       const numero = isEdit ? gasto.numero : `GAS-${String((gastosCount.length || 0) + 1).padStart(5, "0")}`;
-      const data = { ...form, valor: +form.valor, origen: "Manual", numero, comprobante_url: comprobanteUrl };
+      const origen = ordenCompraId ? "Compra" : "Manual";
+      const data = { ...form, valor: +form.valor, origen, numero, comprobante_url: comprobanteUrl };
+      if (ordenCompraId && !isEdit) {
+        data.compra_id = ordenCompraId;
+        if (!data.descripcion && ordenCompraNumero) data.descripcion = `Gasto asociado a OC ${ordenCompraNumero}`;
+      }
       if (isEdit) return base44.entities.Gasto.update(gasto.id, data);
       return base44.entities.Gasto.create(data);
     },

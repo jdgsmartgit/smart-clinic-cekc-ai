@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, Plus, Trash2, CheckCircle, PackageOpen, Save, Loader2, Package } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, CheckCircle, PackageOpen, Save, Loader2, Package, Receipt } from "lucide-react";
 import { base44 as b44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import NuevoProductoModal from "./NuevoProductoModal";
+import GastoForm from "@/components/gastos/GastoForm";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("es-CO") : "—";
@@ -36,12 +37,19 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
   const [showNuevoProd, setShowNuevoProd] = useState(false);
+  const [showGastoForm, setShowGastoForm] = useState(false);
   const [busquedaProd, setBusquedaProd] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [inventario, setInventario] = useState(inventarioProp || []);
   const [user, setUser] = useState(null);
 
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
+
+  const { data: gastosOC = [], refetch: refetchGastosOC } = useQuery({
+    queryKey: ["gastos_oc", ocId],
+    queryFn: () => base44.entities.Gasto.filter({ compra_id: ocId }),
+    enabled: !!ocId,
+  });
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -232,9 +240,18 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const canEdit = userRole === "admin" && estado === "BORRADOR";
   const canReceive = !isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(estado) && (userRole === "admin" || userRole === "user");
 
+  const fmt2 = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       <NuevoProductoModal open={showNuevoProd} onClose={() => setShowNuevoProd(false)} onCreated={(p) => { refreshInventario(); setSelectedProductoId(p.id); }} />
+      <GastoForm
+        open={showGastoForm}
+        onClose={() => setShowGastoForm(false)}
+        ordenCompraId={ocId}
+        ordenCompraNumero={oc?.numero}
+        onSaved={() => refetchGastosOC()}
+      />
 
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -256,6 +273,9 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
             <Button onClick={handleSaveAndConfirm} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar OC</Button>
           </>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar OC</Button>}
+          {!isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(estado) && (
+            <Button onClick={() => setShowGastoForm(true)} variant="outline" className="rounded-xl gap-2 border-orange-200 text-orange-700 hover:bg-orange-50"><Receipt className="w-4 h-4" /> Registrar Gasto</Button>
+          )}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir Productos</Button>}
           {receiving && <>
             <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); }} className="rounded-xl">Cancelar</Button>
@@ -419,6 +439,49 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
         </div>
       ) : ["POR_RECIBIR", "RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(estado) && (
         <NotasEditor oc={oc} onSaved={(notas) => setOc(p => ({ ...p, notas }))} />
+      )}
+
+      {/* Gastos asociados a la OC */}
+      {!isNew && gastosOC.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-orange-50">
+            <div className="flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-orange-600" />
+              <span className="font-semibold text-sm text-orange-800">Gastos asociados a esta OC</span>
+            </div>
+            <span className="text-xs text-orange-700 font-medium">
+              Total: {fmt2(gastosOC.reduce((s, g) => s + (g.valor || 0), 0))}
+            </span>
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b text-xs text-slate-500 uppercase">
+                <th className="text-left px-4 py-2">N°</th>
+                <th className="text-left px-3 py-2">Fecha</th>
+                <th className="text-left px-3 py-2">Categoría</th>
+                <th className="text-left px-3 py-2">Descripción</th>
+                <th className="text-left px-3 py-2">Método Pago</th>
+                <th className="text-center px-3 py-2">Estado</th>
+                <th className="text-right px-4 py-2">Valor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {gastosOC.map(g => (
+                <tr key={g.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2 text-xs text-slate-500">{g.numero || "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{g.fecha}</td>
+                  <td className="px-3 py-2"><span className="bg-orange-100 text-orange-700 text-xs px-2 py-0.5 rounded-full">{g.categoria}</span></td>
+                  <td className="px-3 py-2 text-slate-600 max-w-xs truncate">{g.descripcion || "—"}</td>
+                  <td className="px-3 py-2 text-slate-500 text-xs">{g.metodo_pago || "—"}</td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${g.estado === "Pagado" ? "bg-green-100 text-green-700" : g.estado === "Pendiente" ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}`}>{g.estado}</span>
+                  </td>
+                  <td className="px-4 py-2 text-right font-semibold text-orange-700">{fmt2(g.valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
