@@ -35,18 +35,13 @@ export default function Patients() {
   // Reset page on filter change
   useEffect(() => { setPage(1); }, [statusFilter]);
 
-  // Lightweight query just for the total count (ids only, large limit)
-  const { data: allPatients = [] } = useQuery({
-    queryKey: ["patients_count"],
+  const totalRegistered = patients.length;
+
+  // Load all patients for client-side filtering
+  const { data: patients = [], isLoading } = useQuery({
+    queryKey: ["patients"],
     queryFn: () => base44.entities.Patient.list("-created_date", 10000),
     staleTime: 60000,
-  });
-  const totalRegistered = allPatients.length;
-
-  // Load patients: all when searching, first 200 otherwise
-  const { data: patients = [], isLoading } = useQuery({
-    queryKey: ["patients", !!debouncedSearch],
-    queryFn: () => base44.entities.Patient.list("-created_date", debouncedSearch ? 5000 : 200),
   });
 
   const filteredPatients = useMemo(() => {
