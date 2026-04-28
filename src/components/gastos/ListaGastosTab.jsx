@@ -26,6 +26,9 @@ export default function ListaGastosTab({ userRole }) {
   const [editingGasto, setEditingGasto] = useState(null);
 
   const { data: gastos = [] } = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
+  const { data: ordenesCompra = [] } = useQuery({ queryKey: ["ordenes_compra_lookup"], queryFn: () => base44.entities.OrdenCompra.list() });
+
+  const ocMap = Object.fromEntries(ordenesCompra.map(oc => [oc.id, oc.numero]));
 
   const deleteMutation = useMutation({
     mutationFn: (g) => {
@@ -96,6 +99,7 @@ export default function ListaGastosTab({ userRole }) {
                 <th className="text-left px-4 py-3">Descripción</th>
                 <th className="text-left px-4 py-3">Proveedor</th>
                 <th className="text-left px-4 py-3">Origen</th>
+                <th className="text-left px-4 py-3">Documento</th>
                 <th className="text-left px-4 py-3">Estado</th>
                 <th className="text-right px-4 py-3">Valor</th>
                 <th className="px-4 py-3"></th>
@@ -103,7 +107,7 @@ export default function ListaGastosTab({ userRole }) {
             </thead>
             <tbody className="divide-y divide-slate-50">
               {filtered.length === 0 && (
-                <tr><td colSpan={9} className="text-center text-slate-400 py-12">No hay gastos registrados</td></tr>
+                <tr><td colSpan={10} className="text-center text-slate-400 py-12">No hay gastos registrados</td></tr>
               )}
               {filtered.map(g => (
                 <tr key={g.id} className="hover:bg-slate-50">
@@ -114,6 +118,14 @@ export default function ListaGastosTab({ userRole }) {
                   <td className="px-4 py-3 text-slate-500">{g.proveedor_nombre || "-"}</td>
                   <td className="px-4 py-3">
                     <Badge variant="outline" className="text-xs">{g.origen || "Manual"}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-xs font-mono text-slate-600">
+                    {g.compra_id && ocMap[g.compra_id]
+                      ? <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{ocMap[g.compra_id]}</span>
+                      : g.compra_id
+                        ? <span className="text-slate-400">OC vinculada</span>
+                        : <span className="text-slate-300">—</span>
+                    }
                   </td>
                   <td className="px-4 py-3">
                     <Badge className={`text-xs ${ESTADO_COLORS[g.estado] || ""}`}>{g.estado}</Badge>
