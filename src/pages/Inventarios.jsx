@@ -525,7 +525,7 @@ export default function Inventarios() {
                     <Label htmlFor="inventariable" className="text-xs cursor-pointer">Inventariable</Label>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Switch id="venta_publica" checked={form.venta_publica} onCheckedChange={v => setForm(p => ({ ...p, venta_publica: v, precio_venta: v ? p.precio_venta : "" }))} />
+                    <Switch id="venta_publica" checked={form.venta_publica} onCheckedChange={v => setForm(p => ({ ...p, venta_publica: v }))} />
                     <Label htmlFor="venta_publica" className="text-xs cursor-pointer">Venta Público</Label>
                   </div>
                   <div className="flex items-center gap-2">
