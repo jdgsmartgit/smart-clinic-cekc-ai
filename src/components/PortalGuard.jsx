@@ -14,10 +14,11 @@ export default function PortalGuard({ children }) {
   useEffect(() => {
     base44.auth.me()
       .then((user) => {
-        if (user?.role === "admin") {
-          setStatus("admin");
-        } else {
+        // Only redirect to portal if the role is explicitly "patient"
+        if (user?.role === "patient") {
           setStatus("patient");
+        } else {
+          setStatus("admin"); // admin, user, or any other role can access admin area
         }
       })
       .catch(() => setStatus("admin")); // If not logged in, let AuthProvider handle it
