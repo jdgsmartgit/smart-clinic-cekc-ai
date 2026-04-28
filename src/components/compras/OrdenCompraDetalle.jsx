@@ -205,6 +205,29 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
   if (!isNew && !oc) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>;
 
+  function NotasEditor({ oc, onSaved }) {
+    const [nota, setNota] = useState(oc?.notas || "");
+    const [guardando, setGuardando] = useState(false);
+    const handleGuardar = async () => {
+      setGuardando(true);
+      await base44.entities.OrdenCompra.update(oc.id, { notas: nota });
+      onSaved(nota);
+      toast.success("Nota guardada");
+      setGuardando(false);
+    };
+    return (
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 space-y-2">
+        <Label className="text-xs">Notas</Label>
+        <Textarea value={nota} onChange={e => setNota(e.target.value)} className="rounded-xl resize-none mt-1" rows={3} placeholder="Agrega notas a esta orden..." />
+        <div className="flex justify-end">
+          <Button onClick={handleGuardar} disabled={guardando} size="sm" className="rounded-xl bg-teal-500 hover:bg-teal-600 text-white gap-2">
+            {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Guardar nota
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const estado = isNew ? "BORRADOR" : oc?.estado;
   const canEdit = userRole === "admin" && estado === "BORRADOR";
   const canReceive = !isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(estado) && (userRole === "admin" || userRole === "user");
@@ -389,11 +412,13 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
       </div>
 
       {/* Notas */}
-      {isNew && (
+      {isNew ? (
         <div className="bg-white rounded-2xl border border-slate-100 p-5">
           <Label className="text-xs">Notas</Label>
           <Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none mt-1" rows={3} />
         </div>
+      ) : ["POR_RECIBIR", "RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(estado) && (
+        <NotasEditor oc={oc} onSaved={(notas) => setOc(p => ({ ...p, notas }))} />
       )}
     </div>
   );
