@@ -35,14 +35,14 @@ export default function Patients() {
   // Reset page on filter change
   useEffect(() => { setPage(1); }, [statusFilter]);
 
-  const totalRegistered = patients.length;
-
   // Load all patients for client-side filtering
   const { data: patients = [], isLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: () => base44.entities.Patient.list("-created_date", 10000),
     staleTime: 60000,
   });
+
+  const totalRegistered = patients.length;
 
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
