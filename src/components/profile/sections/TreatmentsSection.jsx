@@ -443,7 +443,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null);}setSessionDialogOpen(o);}}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
-          <form onSubmit={(e) => {e.preventDefault();sessionMutation.mutate(sessionForm);}} className="space-y-4 mt-4">
+          <form onSubmit={(e) => {
+              e.preventDefault();
+              // Validar límite de sesiones (solo para sesiones nuevas)
+              if (!editingSession && treatment.total_sessions && sessions.length >= treatment.total_sessions) {
+                toast.error(`Este tratamiento tiene un límite de ${treatment.total_sessions} sesiones. Ya se registraron ${sessions.length}.`);
+                return;
+              }
+              sessionMutation.mutate(sessionForm);
+            }} className="space-y-4 mt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Fecha de sesión</Label>
@@ -556,9 +564,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
-            <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
-              <Plus className="w-4 h-4 mr-1" />Nueva Sesión
-            </Button>
+            {treatment.total_sessions && sessions.length >= treatment.total_sessions ? (
+              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-medium">
+                Límite alcanzado ({sessions.length}/{treatment.total_sessions})
+              </span>
+            ) : (
+              <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
+                <Plus className="w-4 h-4 mr-1" />Nueva Sesión
+              </Button>
+            )}
           </div>
 
           {sortedSessions.length === 0 ?
