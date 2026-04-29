@@ -47,8 +47,10 @@ export default function Patients() {
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
       const searchLower = debouncedSearch.toLowerCase();
+      const fullName = `${patient.first_name || ""} ${patient.last_name || ""}`.toLowerCase();
       const matchesSearch =
         !debouncedSearch ||
+        fullName.includes(searchLower) ||
         patient.first_name?.toLowerCase().includes(searchLower) ||
         patient.last_name?.toLowerCase().includes(searchLower) ||
         patient.document_number?.toLowerCase().includes(searchLower) ||
