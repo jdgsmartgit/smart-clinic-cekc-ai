@@ -47,12 +47,21 @@ export default function Patients() {
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
       const searchLower = debouncedSearch.toLowerCase();
-      const fullName = `${patient.first_name || ""} ${patient.last_name || ""}`.toLowerCase();
+      // Build multiple name combinations to support partial queries like "Juan García" or "Juan Carlos García"
+      const firstName = (patient.first_name || "").toLowerCase().trim();
+      const lastName = (patient.last_name || "").toLowerCase().trim();
+      const firstNames = firstName.split(/\s+/);   // ["juan", "carlos"]
+      const lastNames = lastName.split(/\s+/);     // ["garcia", "lopez"]
+      const queryWords = searchLower.trim().split(/\s+/);
+
+      // Check if every query word is found somewhere in first or last name parts
+      const allWordsMatch = queryWords.every(word =>
+        [...firstNames, ...lastNames].some(part => part.startsWith(word))
+      );
+
       const matchesSearch =
         !debouncedSearch ||
-        fullName.includes(searchLower) ||
-        patient.first_name?.toLowerCase().includes(searchLower) ||
-        patient.last_name?.toLowerCase().includes(searchLower) ||
+        allWordsMatch ||
         patient.document_number?.toLowerCase().includes(searchLower) ||
         patient.phone?.includes(debouncedSearch) ||
         patient.email?.toLowerCase().includes(searchLower);
