@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -38,6 +38,7 @@ const navItems = [
   { id: "assessment", label: "Valoración Inicial", icon: ClipboardCheck },
   { id: "measurements", label: "Mediciones Corporales", icon: Ruler },
   { id: "treatments", label: "Planes de Tratamiento", icon: Sparkles },
+  { id: "citas", label: "Citas", icon: CalendarDays },
   { id: "consents", label: "Consentimientos Informados", icon: FileCheck },
   { id: "lifestyle", label: "Hábitos y Estilo de Vida", icon: Leaf },
   { id: "notes", label: "Seguimiento y Observaciones", icon: StickyNote },
