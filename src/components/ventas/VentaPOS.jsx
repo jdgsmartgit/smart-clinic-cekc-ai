@@ -29,13 +29,33 @@ export default function VentaPOS() {
   const [facturaCreada, setFacturaCreada] = useState(null);
   const [fechaVenta, setFechaVenta] = useState(new Date().toISOString().split("T")[0]);
 
-  const { data: ordenesCount = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
-  const { data: facturasCount = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
 
-  const ovNumero = `OV-${String((ordenesCount.length || 0) + 1).padStart(6, "0")}`;
-  const facNumero = `FAC-${String((facturasCount.length || 0) + 1).padStart(4, "0")}`;
+  // Obtener el último número usado para mostrar una preview (no definitivo)
+  const { data: ordenesAll = [] } = useQuery({ queryKey: ["ordenes_count"], queryFn: () => base44.entities.OrdenVenta.list() });
+  const { data: facturasAll = [] } = useQuery({ queryKey: ["facturas_count"], queryFn: () => base44.entities.Factura.list() });
+
+  // Preview del consecutivo (solo informativo, el real se calcula al momento de guardar)
+  const getNextOvNum = (ordenes) => {
+    if (!ordenes.length) return "OV-000001";
+    const maxNum = Math.max(...ordenes.map(o => {
+      const m = (o.numero || "").match(/OV-(\d+)/);
+      return m ? parseInt(m[1]) : 0;
+    }));
+    return `OV-${String(maxNum + 1).padStart(6, "0")}`;
+  };
+  const getNextFacNum = (facturas) => {
+    if (!facturas.length) return "FAC-0001";
+    const maxNum = Math.max(...facturas.map(f => {
+      const m = (f.numero || "").match(/FAC-(\d+)/);
+      return m ? parseInt(m[1]) : 0;
+    }));
+    return `FAC-${String(maxNum + 1).padStart(4, "0")}`;
+  };
+
+  const ovNumero = getNextOvNum(ordenesAll);
+  const facNumero = getNextFacNum(facturasAll);
 
   // Totals (mirroring CartPanel logic)
   const subtotalSinDesc = items.reduce((s, i) => s + i.precio * i.cantidad, 0);
@@ -55,7 +75,10 @@ export default function VentaPOS() {
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
-      const ovData = { numero: ovNumero, fecha_venta: fechaVenta, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
+      // Recalcular consecutivo en tiempo real para evitar duplicados
+      const todasOrdenes = await base44.entities.OrdenVenta.list();
+      const freshOvNum = getNextOvNum(todasOrdenes);
+      const ovData = { numero: freshOvNum, fecha_venta: fechaVenta, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create(ovData);
       for (const it of items) {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
@@ -66,9 +89,12 @@ export default function VentaPOS() {
 
   const guardarFactura = useMutation({
     mutationFn: async ({ ov, pagos }) => {
+      // Recalcular consecutivo en tiempo real para evitar duplicados
+      const todasFacturas = await base44.entities.Factura.list();
+      const freshFacNum = getNextFacNum(todasFacturas);
       const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
       const estadoPago = totalPagado >= total ? "Pagada Total" : totalPagado > 0 ? "Pagada Parcial" : "Pendiente";
-      const fac = await base44.entities.Factura.create({ numero: facNumero, fecha_venta: fechaVenta, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
+      const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaVenta, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
       for (const pago of pagos) {
         await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_numero: ov.numero, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia });
       }
