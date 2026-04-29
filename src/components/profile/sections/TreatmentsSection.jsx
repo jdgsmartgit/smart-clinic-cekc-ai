@@ -416,6 +416,15 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
           </div>
         </div>
         {treatment.objective && <p className="text-sm text-slate-600 mt-3">{treatment.objective}</p>}
+        <div className="flex flex-wrap gap-3 mt-2 text-xs text-slate-400">
+          {treatment.origen && (
+            <span className={`px-2 py-0.5 rounded-md font-medium ${treatment.origen === "Venta" ? "bg-blue-50 text-blue-600" : "bg-violet-50 text-violet-600"}`}>
+              {treatment.origen === "Venta" ? "🛒 Origen: Venta" : "➕ Origen: Manual"}
+            </span>
+          )}
+          {treatment.creado_por && <span title="Creado por">👤 Creado por: {treatment.creado_por}</span>}
+          {treatment.modificado_por && <span title="Modificado por">✏️ Modificado por: {treatment.modificado_por}</span>}
+        </div>
         {treatment.total_sessions &&
         <div className="mt-3 space-y-1">
             <div className="flex justify-between text-sm">
@@ -1016,7 +1025,12 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 // ─── Treatments List ──────────────────────────────────────────────────────────
 export default function TreatmentsSection({ patientId, patient, measurements = [], treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
+  const [currentUser, setCurrentUser] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
   const [servicioSearch, setServicioSearch] = useState("");
   const [servicioDropOpen, setServicioDropOpen] = useState(false);
   const servicioRef = React.useRef(null);
@@ -1051,7 +1065,10 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       patient_id: patientId,
       total_sessions: data.total_sessions ? parseInt(data.total_sessions) : null,
       equipment_used: data.equipment_used ? data.equipment_used.split(",").map((s) => s.trim()) : [],
-      products_used: data.products_used ? data.products_used.split(",").map((s) => s.trim()) : []
+      products_used: data.products_used ? data.products_used.split(",").map((s) => s.trim()) : [],
+      origen: "Manual",
+      creado_por: currentUser?.full_name || currentUser?.email || "",
+      modificado_por: currentUser?.full_name || currentUser?.email || "",
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });
@@ -1277,12 +1294,25 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                            ? <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" title="Tratamiento invasivo" />
                            : <Star className="w-4 h-4 text-slate-300" title="No invasivo" />}
                       </div>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
+                      <div className="flex items-center gap-4 mt-2 text-xs text-slate-500 flex-wrap">
                         {treatment.start_date &&
                       <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatBogota(treatment.start_date, "dd/MM/yyyy")}</span>
                       }
                         <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" />{completedSessions} sesiones</span>
                         <span className="flex items-center gap-1"><Camera className="w-3 h-3" />{treatmentPhotos} fotos</span>
+                        {treatment.origen && (
+                          <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium ${treatment.origen === "Venta" ? "bg-blue-50 text-blue-600" : "bg-violet-50 text-violet-600"}`}>
+                            {treatment.origen === "Venta" ? "🛒 Venta" : "➕ Manual"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-3 mt-1.5 text-xs text-slate-400">
+                        {treatment.creado_por && (
+                          <span title="Creado por">👤 {treatment.creado_por}</span>
+                        )}
+                        {treatment.modificado_por && treatment.modificado_por !== treatment.creado_por && (
+                          <span title="Modificado por">✏️ {treatment.modificado_por}</span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 ml-2">

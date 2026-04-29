@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -15,7 +15,12 @@ function calcDescLinea(item) {
 
 export default function VentaPOS() {
   const queryClient = useQueryClient();
+  const [currentUser, setCurrentUser] = useState(null);
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
   const [mobileView, setMobileView] = useState("carrito");
   const [items, setItems] = useState([]);
   const [cliente, setCliente] = useState(null);
@@ -121,6 +126,9 @@ export default function VentaPOS() {
         start_date: today,
         status: "Activo",
         completed_sessions: 0,
+        origen: "Venta",
+        creado_por: currentUser?.full_name || currentUser?.email || "",
+        modificado_por: currentUser?.full_name || currentUser?.email || "",
       });
     }
   };

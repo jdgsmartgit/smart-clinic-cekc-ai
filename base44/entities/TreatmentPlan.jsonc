@@ -85,6 +85,23 @@
       "type": "number",
       "default": 0,
       "description": "Sesiones completadas"
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "Manual",
+        "Venta"
+      ],
+      "default": "Manual",
+      "description": "Origen del tratamiento: Manual (bot\u00f3n) o Venta (POS)"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 el tratamiento"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el tratamiento"
     }
   },
   "required": [
