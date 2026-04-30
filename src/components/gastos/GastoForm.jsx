@@ -55,7 +55,14 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
     mutationFn: async () => {
       if (!form.categoria) throw new Error("La categoría es obligatoria");
       if (!form.valor || +form.valor <= 0) throw new Error("El valor debe ser mayor a 0");
-      const numero = isEdit ? gasto.numero : `GAS-${String((gastosCount.length || 0) + 1).padStart(5, "0")}`;
+      let nextNum = 1;
+      if (!isEdit) {
+        gastosCount.forEach(g => {
+          const match = (g.numero || "").match(/GAS-(\d+)/);
+          if (match) nextNum = Math.max(nextNum, parseInt(match[1]) + 1);
+        });
+      }
+      const numero = isEdit ? gasto.numero : `GAS-${String(nextNum).padStart(5, "0")}`;
       const origen = ordenCompraId ? "Compra" : "Manual";
       const data = { ...form, valor: +form.valor, origen, numero, comprobante_url: comprobanteUrl };
       if (ordenCompraId && !isEdit) {
