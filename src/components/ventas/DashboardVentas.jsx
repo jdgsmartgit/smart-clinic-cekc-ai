@@ -23,10 +23,10 @@ export default function DashboardVentas() {
     return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,value])=>({name,value}));
   };
 
-  // Top clientes por monto
+  // Top clientes por monto — basado en facturas reales
   const topClientesMonto = () => {
     const map = {};
-    ordenes.forEach(o => { if (o.cliente_nombre) map[o.cliente_nombre] = (map[o.cliente_nombre] || 0) + (o.total || 0); });
+    facturas.forEach(f => { if (f.cliente_nombre) map[f.cliente_nombre] = (map[f.cliente_nombre] || 0) + (f.total || 0); });
     return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,value])=>({name,value}));
   };
 
