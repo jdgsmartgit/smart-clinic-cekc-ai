@@ -211,6 +211,7 @@ export default function FacturasTab({ archivadas = false }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [filtroPago, setFiltroPago] = useState("Todos");
   const [selected, setSelected] = useState(null);
 
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
@@ -228,7 +229,8 @@ export default function FacturasTab({ archivadas = false }) {
   const filtradas = lista.filter(f => {
     const matchSearch = (f.numero || "").includes(search) || (f.cliente_nombre || "").toLowerCase().includes(search.toLowerCase()) || (f.orden_numero || "").includes(search);
     const matchEstado = filtroEstado === "Todos" || f.estado_factura === filtroEstado;
-    return matchSearch && matchEstado;
+    const matchPago = filtroPago === "Todos" || f.estado_pago === filtroPago;
+    return matchSearch && matchEstado && matchPago;
   });
 
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -267,6 +269,10 @@ export default function FacturasTab({ archivadas = false }) {
         <Select value={filtroEstado} onValueChange={setFiltroEstado}>
           <SelectTrigger className="w-40 rounded-xl"><SelectValue /></SelectTrigger>
           <SelectContent>{["Todos","Facturada","Sin facturar","Cancelada","Reembolsada","Abandonada"].map(e=><SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={filtroPago} onValueChange={setFiltroPago}>
+          <SelectTrigger className="w-44 rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>{["Todos","Pendiente","Pagada Parcial","Pagada Total"].map(e=><SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
