@@ -19,9 +19,15 @@ const InfoItem = ({ label, value, icon: Icon }) => (
 );
 
 export default function GeneralDataSection({ patient }) {
+  const parseLocalDate = (dateStr) => {
+    if (!dateStr) return null;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  };
+
   const getAge = (birthDate) => {
     if (!birthDate) return null;
-    return differenceInYears(new Date(), new Date(birthDate));
+    return differenceInYears(new Date(), parseLocalDate(birthDate));
   };
 
   return (
@@ -43,7 +49,7 @@ export default function GeneralDataSection({ patient }) {
           <InfoItem label="Número de Documento" value={patient.document_number} />
           <InfoItem 
             label="Fecha de Nacimiento" 
-            value={patient.birth_date ? `${format(new Date(patient.birth_date), "d 'de' MMMM 'de' yyyy", { locale: es })} (${getAge(patient.birth_date)} años)` : null} 
+            value={patient.birth_date ? `${format(parseLocalDate(patient.birth_date), "d 'de' MMMM 'de' yyyy", { locale: es })} (${getAge(patient.birth_date)} años)` : null} 
           />
           <InfoItem label="Sexo" value={patient.sex} />
           <InfoItem label="Estado Civil" value={patient.marital_status} />
