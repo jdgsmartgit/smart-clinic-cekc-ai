@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,6 +32,22 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
   });
   const [uploadingFile, setUploadingFile] = useState(false);
   const [comprobanteUrl, setComprobanteUrl] = useState(gasto?.comprobante_url || "");
+
+  useEffect(() => {
+    setForm({
+      fecha: gasto?.fecha || new Date().toISOString().split("T")[0],
+      categoria: gasto?.categoria || "",
+      proveedor_id: gasto?.proveedor_id || "",
+      proveedor_nombre: gasto?.proveedor_nombre || "",
+      descripcion: gasto?.descripcion || "",
+      observaciones: gasto?.observaciones || "",
+      valor: gasto?.valor || "",
+      metodo_pago: gasto?.metodo_pago || "Efectivo",
+      estado: gasto?.estado || "Pagado",
+      sede: gasto?.sede || "",
+    });
+    setComprobanteUrl(gasto?.comprobante_url || "");
+  }, [gasto, open]);
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
