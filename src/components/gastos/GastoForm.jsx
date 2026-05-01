@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,8 +7,81 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Paperclip, Loader2 } from "lucide-react";
+import { Paperclip, Loader2, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
+
+function SearchableSelect({ value, onChange, options, placeholder, displayKey = "label", valueKey = "value" }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  const selected = options.find(o => o[valueKey] === value);
+
+  useEffect(() => {
+    const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  const filtered = options.filter(o => (o[displayKey] || "").toLowerCase().includes(query.toLowerCase()));
+
+  const handleSelect = (opt) => {
+    onChange(opt[valueKey], opt);
+    setQuery("");
+    setOpen(false);
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("", null);
+    setQuery("");
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <div
+        className="flex h-9 w-full items-center justify-between rounded-xl border border-input bg-transparent px-3 py-2 text-sm shadow-sm cursor-pointer"
+        onClick={() => { setOpen(o => !o); }}
+      >
+        <span className={selected ? "text-foreground" : "text-muted-foreground"}>
+          {selected ? selected[displayKey] : placeholder}
+        </span>
+        <div className="flex items-center gap-1">
+          {value && <X className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600" onClick={handleClear} />}
+          <ChevronDown className="w-4 h-4 opacity-50" />
+        </div>
+      </div>
+      {open && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+          <div className="p-2 border-b border-slate-100">
+            <input
+              autoFocus
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Buscar..."
+              className="w-full text-sm px-2 py-1 outline-none bg-transparent placeholder:text-slate-400"
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <div className="px-3 py-2 text-sm text-slate-400">Sin resultados</div>
+            ) : (
+              filtered.map((opt, i) => (
+                <div
+                  key={i}
+                  onClick={() => handleSelect(opt)}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-slate-50 ${opt[valueKey] === value ? "bg-teal-50 text-teal-700 font-medium" : "text-slate-700"}`}
+                >
+                  {opt[displayKey]}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenCompraId = null, ordenCompraNumero = null }) {
   const qc = useQueryClient();
@@ -119,27 +192,22 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
 
           <div>
             <Label className="text-xs">Categoría *</Label>
-            <Select value={form.categoria} onValueChange={v => set("categoria", v)}>
-              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar categoría" /></SelectTrigger>
-              <SelectContent>
-                {categorias.filter(c => c.activa !== false).map(c => (
-                  <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={form.categoria}
+              onChange={(v) => set("categoria", v)}
+              options={categorias.filter(c => c.activa !== false).map(c => ({ label: c.nombre, value: c.nombre }))}
+              placeholder="Seleccionar categoría"
+            />
           </div>
 
           <div>
             <Label className="text-xs">Proveedor</Label>
-            <Select value={form.proveedor_id} onValueChange={handleProveedorChange}>
-              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar proveedor" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={null}>Sin proveedor</SelectItem>
-                {proveedores.filter(p => p.activo !== false).map(p => (
-                  <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={form.proveedor_id}
+              onChange={(v, opt) => { set("proveedor_id", v || ""); set("proveedor_nombre", opt?.nombre || ""); }}
+              options={[{ label: "Sin proveedor", value: "", nombre: "" }, ...proveedores.filter(p => p.activo !== false).map(p => ({ label: p.nombre, value: p.id, nombre: p.nombre }))]}
+              placeholder="Seleccionar proveedor"
+            />
           </div>
 
           <div>
