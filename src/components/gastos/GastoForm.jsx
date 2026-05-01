@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +9,55 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Paperclip, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+
+function SearchableInput({ value, onChange, options, placeholder, displayKey = "nombre" }) {
+  const [query, setQuery] = useState(value || "");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => { setQuery(value || ""); }, [value]);
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const filtered = options.filter(o =>
+    (typeof o === "string" ? o : o[displayKey] || "").toLowerCase().includes(query.toLowerCase())
+  );
+
+  const handleSelect = (opt) => {
+    const label = typeof opt === "string" ? opt : opt[displayKey];
+    setQuery(label);
+    onChange(opt);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <Input
+        value={query}
+        onChange={e => { setQuery(e.target.value); onChange(null); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        placeholder={placeholder}
+        className="rounded-xl"
+      />
+      {open && filtered.length > 0 && (
+        <ul className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto text-sm">
+          {filtered.map((opt, i) => {
+            const label = typeof opt === "string" ? opt : opt[displayKey];
+            return (
+              <li key={i} onMouseDown={() => handleSelect(opt)} className="px-3 py-2 cursor-pointer hover:bg-slate-50">
+                {label}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenCompraId = null, ordenCompraNumero = null }) {
   const qc = useQueryClient();
@@ -119,27 +168,31 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
 
           <div>
             <Label className="text-xs">Categoría *</Label>
-            <Select value={form.categoria} onValueChange={v => set("categoria", v)}>
-              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar categoría" /></SelectTrigger>
-              <SelectContent>
-                {categorias.filter(c => c.activa !== false).map(c => (
-                  <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableInput
+              value={form.categoria}
+              onChange={opt => set("categoria", typeof opt === "string" ? opt : opt?.nombre || "")}
+              options={categorias.filter(c => c.activa !== false).map(c => c.nombre)}
+              placeholder="Buscar categoría..."
+            />
           </div>
 
           <div>
             <Label className="text-xs">Proveedor</Label>
-            <Select value={form.proveedor_id} onValueChange={handleProveedorChange}>
-              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar proveedor" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={null}>Sin proveedor</SelectItem>
-                {proveedores.filter(p => p.activo !== false).map(p => (
-                  <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableInput
+              value={form.proveedor_nombre}
+              onChange={opt => {
+                if (!opt) { set("proveedor_id", ""); set("proveedor_nombre", ""); return; }
+                if (typeof opt === "object" && opt.id) {
+                  set("proveedor_id", opt.id);
+                  set("proveedor_nombre", opt.nombre);
+                } else {
+                  set("proveedor_id", "");
+                  set("proveedor_nombre", typeof opt === "string" ? opt : "");
+                }
+              }}
+              options={proveedores.filter(p => p.activo !== false)}
+              placeholder="Buscar proveedor..."
+            />
           </div>
 
           <div>
