@@ -77,7 +77,14 @@ export default function NuevaCitaForm({ open, onClose }) {
     setSearch(`${p.first_name} ${p.last_name}`);
   };
 
+  const VALORACIONES = [
+    { id: "valoracion_corporal", treatment_name: "Valoración Corporal", treatment_type: "Corporal", total_sessions: 1, completed_sessions: 0, _esValoracion: true },
+    { id: "valoracion_facial", treatment_name: "Valoración Facial", treatment_type: "Facial", total_sessions: 1, completed_sessions: 0, _esValoracion: true },
+  ];
+
   const handleSelectPlan = (planId) => {
+    const valoracion = VALORACIONES.find(v => v.id === planId);
+    if (valoracion) { setSelectedPlan(valoracion); return; }
     const plan = tratamientos.find(t => t.id === planId);
     setSelectedPlan(plan || null);
   };
@@ -95,14 +102,16 @@ export default function NuevaCitaForm({ open, onClose }) {
     e.preventDefault();
     if (!selectedPaciente) { toast.error("Selecciona un paciente"); return; }
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
-    const duplicada = citasPlan.find(c => c.estado !== "Cancelada" && c.numero_sesion === proximaSesion);
-    if (duplicada) { toast.error(`La sesión #${proximaSesion} ya está registrada para este tratamiento.`); return; }
+    const esValoracion = !!selectedPlan._esValoracion;
+    if (!esValoracion) {
+      const duplicada = citasPlan.find(c => c.estado !== "Cancelada" && c.numero_sesion === proximaSesion);
+      if (duplicada) { toast.error(`La sesión #${proximaSesion} ya está registrada para este tratamiento.`); return; }
+    }
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
       servicio: selectedPlan.treatment_name,
-      treatment_plan_id: selectedPlan.id,
-      numero_sesion: proximaSesion,
+      ...(!esValoracion && { treatment_plan_id: selectedPlan.id, numero_sesion: proximaSesion }),
       fecha: form.fecha,
       hora: form.hora,
       duracion: form.duracion,
@@ -177,19 +186,32 @@ export default function NuevaCitaForm({ open, onClose }) {
               <Select value={selectedPlan?.id || ""} onValueChange={handleSelectPlan}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar tratamiento..." /></SelectTrigger>
                 <SelectContent>
-                  {tratamientos.map(t => (
-                    <SelectItem key={t.id} value={t.id}>
-                      <span className="font-medium">{t.treatment_name}</span>
-                      <span className="text-slate-400 ml-2 text-xs">· {t.treatment_type} · {t.completed_sessions || 0}/{t.total_sessions || "?"} sesiones</span>
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="valoracion_corporal">
+                    <span className="font-medium">Valoración Corporal</span>
+                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
+                  </SelectItem>
+                  <SelectItem value="valoracion_facial">
+                    <span className="font-medium">Valoración Facial</span>
+                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
+                  </SelectItem>
+                  {tratamientos.length > 0 && (
+                    <>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Tratamientos del paciente</div>
+                      {tratamientos.map(t => (
+                        <SelectItem key={t.id} value={t.id}>
+                          <span className="font-medium">{t.treatment_name}</span>
+                          <span className="text-slate-400 ml-2 text-xs">· {t.treatment_type} · {t.completed_sessions || 0}/{t.total_sessions || "?"} sesiones</span>
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             )}
           </div>
 
           {/* Número de sesión automático */}
-          {selectedPlan && (
+          {selectedPlan && !selectedPlan._esValoracion && (
             <div>
               <Label>Número de Sesión</Label>
               {loadingCitas ? (
