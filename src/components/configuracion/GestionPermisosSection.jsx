@@ -1,0 +1,354 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Check } from "lucide-react";
+
+// Catálogo de permisos disponibles agrupados por módulo
+const PERMISOS_DISPONIBLES = {
+  "Pacientes": [
+    { key: "paciente:ver", label: "Ver pacientes" },
+    { key: "paciente:crear", label: "Crear pacientes" },
+    { key: "paciente:editar", label: "Editar pacientes" },
+  ],
+};
+
+function Toggle({ checked, onChange }) {
+  return (
+    <label className="relative inline-flex items-center cursor-pointer">
+      <input type="checkbox" className="sr-only" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <div className={`w-10 h-6 rounded-full transition-colors ${checked ? "bg-teal-500" : "bg-slate-200"}`}>
+        <div className={`w-4 h-4 bg-white rounded-full shadow mt-1 transition-transform ${checked ? "translate-x-5" : "translate-x-1"}`} />
+      </div>
+    </label>
+  );
+}
+
+function RolForm({ rol, onClose, onSaved }) {
+  const qc = useQueryClient();
+  const isEdit = !!rol?.id;
+  const [form, setForm] = useState({
+    nombre: rol?.nombre || "",
+    descripcion: rol?.descripcion || "",
+    permissions: rol?.permissions || [],
+    activo: rol?.activo !== false,
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data) => isEdit
+      ? base44.entities.Role.update(rol.id, data)
+      : base44.entities.Role.create(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["roles"] });
+      toast.success(isEdit ? "Rol actualizado" : "Rol creado");
+      onSaved?.();
+      onClose();
+    },
+    onError: () => toast.error("Error al guardar el rol"),
+  });
+
+  const togglePermiso = (key) => {
+    setForm((p) => ({
+      ...p,
+      permissions: p.permissions.includes(key)
+        ? p.permissions.filter((k) => k !== key)
+        : [...p.permissions, key],
+    }));
+  };
+
+  const toggleGrupo = (permisos) => {
+    const keys = permisos.map((p) => p.key);
+    const allSelected = keys.every((k) => form.permissions.includes(k));
+    setForm((p) => ({
+      ...p,
+      permissions: allSelected
+        ? p.permissions.filter((k) => !keys.includes(k))
+        : [...new Set([...p.permissions, ...keys])],
+    }));
+  };
+
+  return (
+    <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-slate-700">{isEdit ? "Editar Rol" : "Nuevo Rol"}</h3>
+        <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label className="text-xs">Nombre *</Label>
+          <Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Recepcionista" />
+        </div>
+        <div>
+          <Label className="text-xs">Descripción</Label>
+          <Input value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción del rol" />
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <Label className="text-xs font-semibold text-slate-700">Permisos</Label>
+          <span className="text-xs text-teal-600 font-medium">{form.permissions.length} seleccionado(s)</span>
+        </div>
+        <div className="space-y-3">
+          {Object.entries(PERMISOS_DISPONIBLES).map(([grupo, permisos]) => {
+            const keys = permisos.map((p) => p.key);
+            const allSelected = keys.every((k) => form.permissions.includes(k));
+            const someSelected = keys.some((k) => form.permissions.includes(k));
+            return (
+              <div key={grupo} className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <button
+                  onClick={() => toggleGrupo(permisos)}
+                  className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition-colors"
+                >
+                  <span className="font-medium text-sm text-slate-700">{grupo}</span>
+                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${allSelected ? "bg-teal-500 border-teal-500" : someSelected ? "border-teal-400 bg-teal-50" : "border-slate-300"}`}>
+                    {allSelected && <Check className="w-3 h-3 text-white" />}
+                    {someSelected && !allSelected && <div className="w-2 h-2 bg-teal-400 rounded-sm" />}
+                  </div>
+                </button>
+                <div className="border-t border-slate-100 px-4 py-2 grid grid-cols-2 gap-2">
+                  {permisos.map((permiso) => (
+                    <label key={permiso.key} className="flex items-center gap-2 cursor-pointer py-1">
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={form.permissions.includes(permiso.key)}
+                        onChange={() => togglePermiso(permiso.key)}
+                      />
+                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${form.permissions.includes(permiso.key) ? "bg-teal-500 border-teal-500" : "border-slate-300"}`}>
+                        {form.permissions.includes(permiso.key) && <Check className="w-2.5 h-2.5 text-white" />}
+                      </div>
+                      <span className="text-xs text-slate-600">{permiso.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <Label className="text-xs text-slate-600">Activo</Label>
+        <Toggle checked={form.activo} onChange={(v) => setForm((p) => ({ ...p, activo: v }))} />
+      </div>
+
+      <div className="flex gap-2 pt-1">
+        <Button variant="outline" onClick={onClose} className="flex-1 rounded-xl">Cancelar</Button>
+        <Button onClick={() => mutation.mutate(form)} disabled={!form.nombre || mutation.isPending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
+          {mutation.isPending ? "Guardando..." : "Guardar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AsignarRolesUsuario({ usuario, roles, onClose }) {
+  const qc = useQueryClient();
+  const [selectedRoles, setSelectedRoles] = useState(usuario.assigned_roles || []);
+
+  const mutation = useMutation({
+    mutationFn: () => base44.entities.User.update(usuario.id, { assigned_roles: selectedRoles }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["usuarios_permisos"] });
+      toast.success("Roles actualizados");
+      onClose();
+    },
+    onError: () => toast.error("Error al actualizar roles"),
+  });
+
+  const toggleRol = (rolId) => {
+    setSelectedRoles((prev) =>
+      prev.includes(rolId) ? prev.filter((r) => r !== rolId) : [...prev, rolId]
+    );
+  };
+
+  return (
+    <div className="border border-purple-100 rounded-2xl p-5 bg-purple-50/20 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-semibold text-slate-700">Asignar Roles</h3>
+          <p className="text-xs text-slate-500 mt-0.5">{usuario.full_name || usuario.email}</p>
+        </div>
+        <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
+      </div>
+
+      <div className="space-y-2">
+        {roles.filter((r) => r.activo !== false).map((rol) => (
+          <label key={rol.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-teal-200 hover:bg-teal-50/30 transition-colors">
+            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${selectedRoles.includes(rol.id) ? "bg-teal-500 border-teal-500" : "border-slate-300"}`}>
+              {selectedRoles.includes(rol.id) && <Check className="w-3 h-3 text-white" />}
+            </div>
+            <input type="checkbox" className="sr-only" checked={selectedRoles.includes(rol.id)} onChange={() => toggleRol(rol.id)} />
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm text-slate-700">{rol.nombre}</p>
+              {rol.descripcion && <p className="text-xs text-slate-400 truncate">{rol.descripcion}</p>}
+            </div>
+            <span className="text-xs text-slate-400">{(rol.permissions || []).length} permisos</span>
+          </label>
+        ))}
+        {roles.filter((r) => r.activo !== false).length === 0 && (
+          <p className="text-sm text-slate-400 text-center py-4">No hay roles activos disponibles</p>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={onClose} className="flex-1 rounded-xl">Cancelar</Button>
+        <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
+          {mutation.isPending ? "Guardando..." : "Guardar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function GestionPermisosSection() {
+  const qc = useQueryClient();
+  const [activeView, setActiveView] = useState("roles"); // "roles" | "usuarios"
+  const [editingRol, setEditingRol] = useState(null);
+  const [showNewRol, setShowNewRol] = useState(false);
+  const [asignandoUsuario, setAsignandoUsuario] = useState(null);
+
+  const { data: roles = [] } = useQuery({ queryKey: ["roles"], queryFn: () => base44.entities.Role.list() });
+  const { data: usuarios = [] } = useQuery({ queryKey: ["usuarios_permisos"], queryFn: () => base44.entities.User.list() });
+
+  const deleteRol = useMutation({
+    mutationFn: (id) => base44.entities.Role.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles"] }); toast.success("Rol eliminado"); },
+  });
+
+  const getRolesUsuario = (usuario) => {
+    const ids = usuario.assigned_roles || [];
+    return roles.filter((r) => ids.includes(r.id));
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">Gestión de Permisos</h2>
+      </div>
+
+      {/* Sub-nav */}
+      <div className="flex gap-2 border-b border-slate-100 pb-1">
+        <button
+          onClick={() => setActiveView("roles")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-t-xl text-sm font-medium transition-colors ${activeView === "roles" ? "bg-teal-50 text-teal-700 border-b-2 border-teal-500" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          <Shield className="w-4 h-4" /> Roles
+        </button>
+        <button
+          onClick={() => setActiveView("usuarios")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-t-xl text-sm font-medium transition-colors ${activeView === "usuarios" ? "bg-teal-50 text-teal-700 border-b-2 border-teal-500" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          <Users className="w-4 h-4" /> Usuarios
+        </button>
+      </div>
+
+      {/* Roles View */}
+      {activeView === "roles" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-slate-500">Define roles y asígnales permisos específicos.</p>
+            <Button size="sm" onClick={() => { setShowNewRol(true); setEditingRol(null); }} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
+              <Plus className="w-4 h-4" /> Nuevo Rol
+            </Button>
+          </div>
+
+          {(showNewRol && !editingRol) && (
+            <RolForm onClose={() => setShowNewRol(false)} onSaved={() => setShowNewRol(false)} />
+          )}
+
+          <div className="space-y-2">
+            {roles.map((rol) => (
+              <div key={rol.id}>
+                {editingRol?.id === rol.id ? (
+                  <RolForm rol={rol} onClose={() => setEditingRol(null)} onSaved={() => setEditingRol(null)} />
+                ) : (
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-2 h-2 rounded-full ${rol.activo !== false ? "bg-green-400" : "bg-slate-300"}`} />
+                      <div>
+                        <p className="font-medium text-slate-800 text-sm">{rol.nombre}</p>
+                        <p className="text-xs text-slate-400">
+                          {(rol.permissions || []).length === 0
+                            ? "Sin permisos asignados"
+                            : (rol.permissions || []).join(" · ")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded-lg">{(rol.permissions || []).length} permisos</span>
+                      <button onClick={() => { setEditingRol(rol); setShowNewRol(false); }} className="p-1.5 hover:bg-white rounded-lg">
+                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                      <button onClick={() => deleteRol.mutate(rol.id)} className="p-1.5 hover:bg-red-50 rounded-lg">
+                        <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            {roles.length === 0 && !showNewRol && (
+              <p className="text-sm text-slate-400 text-center py-8">No hay roles configurados. Crea el primero.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Usuarios View */}
+      {activeView === "usuarios" && (
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500">Asigna uno o más roles a cada usuario del sistema.</p>
+
+          <div className="space-y-2">
+            {usuarios.map((usuario) => {
+              const rolesUsuario = getRolesUsuario(usuario);
+              return (
+                <div key={usuario.id}>
+                  {asignandoUsuario?.id === usuario.id ? (
+                    <AsignarRolesUsuario usuario={usuario} roles={roles} onClose={() => setAsignandoUsuario(null)} />
+                  ) : (
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">
+                          {(usuario.full_name || usuario.email || "?").charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-medium text-slate-800 text-sm">{usuario.full_name || "Sin nombre"}</p>
+                          <p className="text-xs text-slate-400">{usuario.email}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex gap-1 flex-wrap justify-end max-w-xs">
+                          {rolesUsuario.length === 0 ? (
+                            <span className="text-xs text-slate-400">Sin roles asignados</span>
+                          ) : (
+                            rolesUsuario.map((r) => (
+                              <span key={r.id} className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded-lg">{r.nombre}</span>
+                            ))
+                          )}
+                        </div>
+                        <button onClick={() => setAsignandoUsuario(usuario)} className="p-1.5 hover:bg-white rounded-lg shrink-0">
+                          <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {usuarios.length === 0 && (
+              <p className="text-sm text-slate-400 text-center py-8">No hay usuarios registrados.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

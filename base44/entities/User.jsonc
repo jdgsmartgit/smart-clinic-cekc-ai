@@ -1,0 +1,23 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "user"
+      ],
+      "default": "user",
+      "description": "Rol principal del sistema"
+    },
+    "assigned_roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs de roles personalizados asignados al usuario",
+      "default": []
+    }
+  }
+}

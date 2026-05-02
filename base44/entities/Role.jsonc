@@ -1,0 +1,29 @@
+{
+  "name": "Role",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del rol"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del rol"
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de permisos asignados al rol"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Indica si el rol est\u00e1 activo"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}
