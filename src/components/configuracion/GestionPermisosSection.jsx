@@ -10,10 +10,79 @@ import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Chec
 
 // Catálogo de permisos disponibles agrupados por módulo
 const PERMISOS_DISPONIBLES = {
+  "Dashboard": [
+    { key: "dashboard:ver", label: "Ver dashboard" },
+  ],
   "Pacientes": [
     { key: "paciente:ver", label: "Ver pacientes" },
     { key: "paciente:crear", label: "Crear pacientes" },
     { key: "paciente:editar", label: "Editar pacientes" },
+    { key: "paciente:eliminar", label: "Eliminar pacientes" },
+  ],
+  "Agenda": [
+    { key: "agenda:ver", label: "Ver agenda" },
+    { key: "agenda:crear", label: "Crear citas" },
+    { key: "agenda:editar", label: "Editar citas" },
+    { key: "agenda:eliminar", label: "Eliminar citas" },
+  ],
+  "Ventas": [
+    { key: "ventas:ver", label: "Ver ventas" },
+    { key: "ventas:crear", label: "Crear ventas" },
+    { key: "ventas:editar", label: "Editar ventas" },
+    { key: "ventas:cancelar", label: "Cancelar ventas" },
+    { key: "ventas:factura", label: "Gestionar facturas" },
+    { key: "ventas:cierre_caja", label: "Cierre de caja" },
+  ],
+  "Servicios": [
+    { key: "servicios:ver", label: "Ver servicios" },
+    { key: "servicios:crear", label: "Crear servicios" },
+    { key: "servicios:editar", label: "Editar servicios" },
+    { key: "servicios:eliminar", label: "Eliminar servicios" },
+  ],
+  "Inventarios": [
+    { key: "inventarios:ver", label: "Ver inventarios" },
+    { key: "inventarios:editar", label: "Editar inventarios" },
+    { key: "inventarios:ajuste", label: "Realizar ajustes" },
+    { key: "inventarios:conteo", label: "Conteo físico" },
+  ],
+  "Compras": [
+    { key: "compras:ver", label: "Ver compras" },
+    { key: "compras:crear", label: "Crear órdenes de compra" },
+    { key: "compras:editar", label: "Editar compras" },
+    { key: "compras:transferencias", label: "Gestionar transferencias" },
+    { key: "compras:devoluciones", label: "Gestionar devoluciones" },
+  ],
+  "Gastos": [
+    { key: "gastos:ver", label: "Ver gastos" },
+    { key: "gastos:crear", label: "Registrar gastos" },
+    { key: "gastos:editar", label: "Editar gastos" },
+    { key: "gastos:eliminar", label: "Eliminar gastos" },
+  ],
+  "Personal": [
+    { key: "personal:ver", label: "Ver personal" },
+    { key: "personal:crear", label: "Crear empleados" },
+    { key: "personal:editar", label: "Editar empleados" },
+    { key: "personal:eliminar", label: "Eliminar empleados" },
+  ],
+  "Reportes": [
+    { key: "reportes:ver", label: "Ver reportes" },
+    { key: "reportes:exportar", label: "Exportar reportes" },
+  ],
+  "Formularios": [
+    { key: "formularios:ver", label: "Ver formularios" },
+    { key: "formularios:crear", label: "Crear formularios" },
+    { key: "formularios:editar", label: "Editar formularios" },
+    { key: "formularios:eliminar", label: "Eliminar formularios" },
+  ],
+  "Portal Paciente (Admin)": [
+    { key: "portal:ver", label: "Ver portal admin" },
+    { key: "portal:invitar", label: "Invitar pacientes" },
+    { key: "portal:gestionar", label: "Gestionar accesos" },
+  ],
+  "Configuración": [
+    { key: "configuracion:ver", label: "Ver configuración" },
+    { key: "configuracion:editar", label: "Editar configuración" },
+    { key: "configuracion:roles", label: "Gestionar roles y permisos" },
   ],
 };
 
