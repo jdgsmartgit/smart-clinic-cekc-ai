@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 
 const TenantContext = createContext(null);
 
@@ -8,6 +9,45 @@ export function TenantProvider({ children }) {
     empresa: null,
     sede: null,
   });
+  const [loading, setLoading] = useState(true);
+
+  // Auto-load tenant context from the logged-in user's UsuarioTenant record
+  useEffect(() => {
+    const initContext = async () => {
+      try {
+        const user = await base44.auth.me();
+        if (!user) { setLoading(false); return; }
+
+        // superadmin (role=admin with no UsuarioTenant) → full access
+        if (user.role === "admin") {
+          const registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id });
+          if (registros.length === 0) { setLoading(false); return; } // pure superadmin
+          const ut = registros[0];
+          await _cargarContexto(ut);
+        } else {
+          const registros = await base44.entities.UsuarioTenant.filter({ email: user.email });
+          if (registros.length > 0) await _cargarContexto(registros[0]);
+        }
+      } catch (e) {
+        console.warn("TenantContext init error:", e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const _cargarContexto = async (ut) => {
+      const tenants = ut.tenant_id ? await base44.entities.Tenant.filter({ id: ut.tenant_id }) : [];
+      const empresas = ut.empresa_id ? await base44.entities.Empresa.filter({ id: ut.empresa_id }) : [];
+      const sedes = ut.sede_id ? await base44.entities.Sede.filter({ id: ut.sede_id }) : [];
+      setContexto({
+        tenant: tenants[0] || null,
+        empresa: empresas[0] || null,
+        sede: sedes[0] || null,
+      });
+    };
+
+    initContext();
+  }, []);
 
   const isSuperAdmin = contexto.tenant === null && contexto.empresa === null;
 
@@ -23,6 +63,7 @@ export function TenantProvider({ children }) {
     <TenantContext.Provider value={{
       ...contexto,
       isSuperAdmin,
+      loading,
       setContexto,
       filtroSede,
     }}>

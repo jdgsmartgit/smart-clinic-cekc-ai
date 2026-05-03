@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
 import { motion } from "framer-motion";
@@ -21,6 +22,7 @@ import PatientCard from "../components/patients/PatientCard";
 const PAGE_SIZE = 20;
 
 export default function Patients() {
+  const { filtroSede } = useTenant();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -36,9 +38,12 @@ export default function Patients() {
   useEffect(() => { setPage(1); }, [statusFilter]);
 
   // Load all patients for client-side filtering
+  const filtro = filtroSede();
   const { data: patients = [], isLoading } = useQuery({
-    queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 10000),
+    queryKey: ["patients", filtro],
+    queryFn: () => Object.keys(filtro).length
+      ? base44.entities.Patient.filter(filtro, "-created_date", 10000)
+      : base44.entities.Patient.list("-created_date", 10000),
     staleTime: 60000,
   });
 

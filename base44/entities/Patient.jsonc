@@ -108,6 +108,18 @@
       ],
       "default": "Activo",
       "description": "Estado del paciente"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
     }
   },
   "required": [
