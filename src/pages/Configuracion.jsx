@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
+import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +25,8 @@ const TABS = [
 { id: "formularios", label: "Formularios", icon: FileText },
 { id: "integraciones", label: "Integraciones", icon: Plug },
 { id: "config_colaborador", label: "Config. Colaborador", icon: Users },
-{ id: "permisos", label: "Permisos y Roles", icon: Lock }];
+{ id: "permisos", label: "Permisos y Roles", icon: Lock },
+{ id: "fidelizacion", label: "Fidelización", icon: Star }];
 
 
 export default function Configuracion() {
@@ -177,6 +179,7 @@ export default function Configuracion() {
           {activeTab === "integraciones" && <IntegracionesSection />}
           {activeTab === "config_colaborador" && <ConfigColaboradorSection />}
           {activeTab === "permisos" && <GestionPermisosSection />}
+          {activeTab === "fidelizacion" && <FidelizacionSection />}
 
           {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">

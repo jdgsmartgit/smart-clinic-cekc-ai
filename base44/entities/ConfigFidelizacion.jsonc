@@ -1,0 +1,30 @@
+{
+  "name": "ConfigFidelizacion",
+  "type": "object",
+  "properties": {
+    "puntos_por_monto": {
+      "type": "number",
+      "default": 1,
+      "description": "Puntos ganados por unidad de dinero"
+    },
+    "monto_por_punto": {
+      "type": "number",
+      "default": 1000,
+      "description": "Pesos COP requeridos para ganar 1 punto"
+    },
+    "mensaje_acumulacion": {
+      "type": "string",
+      "description": "Mensaje personalizado de c\u00f3mo se acumulan los puntos"
+    },
+    "terminos_condiciones": {
+      "type": "string",
+      "description": "T\u00e9rminos y condiciones generales del programa"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Programa de fidelizaci\u00f3n activo"
+    }
+  },
+  "required": []
+}

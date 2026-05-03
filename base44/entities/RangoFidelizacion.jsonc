@@ -1,0 +1,42 @@
+{
+  "name": "RangoFidelizacion",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del rango (ej: Bronce, Plata, Oro)"
+    },
+    "puntos_minimos": {
+      "type": "number",
+      "description": "Puntos m\u00ednimos para alcanzar este rango"
+    },
+    "puntos_maximos": {
+      "type": "number",
+      "description": "Puntos m\u00e1ximos del rango (0 = sin l\u00edmite)"
+    },
+    "color": {
+      "type": "string",
+      "description": "Color HEX de la etiqueta (ej: #CD7F32)"
+    },
+    "icono": {
+      "type": "string",
+      "description": "Emoji representativo del rango"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n de los privilegios del rango"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "orden": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "nombre",
+    "puntos_minimos"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "BeneficioFidelizacion",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del beneficio"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del beneficio"
+    },
+    "icono": {
+      "type": "string",
+      "description": "Emoji o icono representativo"
+    },
+    "puntos_requeridos": {
+      "type": "number",
+      "description": "Puntos necesarios para desbloquear"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Descuento",
+        "Sesi\u00f3n gratis",
+        "Producto",
+        "Otro"
+      ],
+      "default": "Descuento"
+    },
+    "valor_descuento": {
+      "type": "number",
+      "description": "Porcentaje o valor del descuento (si aplica)"
+    },
+    "terminos": {
+      "type": "string",
+      "description": "T\u00e9rminos y condiciones espec\u00edficos de este beneficio"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "orden": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "nombre",
+    "puntos_requeridos"
+  ]
+}

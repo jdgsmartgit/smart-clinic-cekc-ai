@@ -1,0 +1,30 @@
+{
+  "name": "MetaCategoriaFidelizacion",
+  "type": "object",
+  "properties": {
+    "categoria": {
+      "type": "string",
+      "description": "Nombre o ID de la categor\u00eda de servicio"
+    },
+    "puntos_extra": {
+      "type": "number",
+      "default": 0,
+      "description": "Puntos extra por transacci\u00f3n en esta categor\u00eda"
+    },
+    "multiplicador": {
+      "type": "number",
+      "default": 1,
+      "description": "Multiplicador de puntos para esta categor\u00eda (ej: 2 = doble puntos)"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "categoria"
+  ]
+}
