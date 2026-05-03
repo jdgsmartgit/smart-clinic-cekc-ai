@@ -51,7 +51,7 @@ export default function Reportes() {
         <button onClick={() => setSeccion("general")} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "general" ? "bg-teal-50 text-teal-700" : "text-slate-500 hover:bg-slate-50"}`}>General</button>
         <button onClick={() => setSeccion("gastos")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "gastos" ? "bg-red-50 text-red-700" : "text-slate-500 hover:bg-slate-50"}`}><Receipt className="w-4 h-4" /> Gastos</button>
       </div>
-      {seccion === "gastos" && <ReporteGastos />}
+      {seccion === "gastos" && <div className="pb-6"><ReporteGastos /></div>}
       {seccion === "general" && <>
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Reportes</h1>
