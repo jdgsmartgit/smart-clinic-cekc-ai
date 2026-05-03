@@ -253,7 +253,18 @@ export default function FacturasTab({ archivadas = false }) {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h2 className="text-lg font-bold text-slate-800">{archivadas ? "📦 Facturas Archivadas" : "🧾 Facturas"}</h2>
+        <div className="flex items-center gap-4 flex-wrap">
+          <h2 className="text-lg font-bold text-slate-800">{archivadas ? "📦 Facturas Archivadas" : "🧾 Facturas"}</h2>
+          {filtradas.length > 0 && (
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <span>Facturado: <span className="font-semibold text-slate-700">{fmt(filtradas.reduce((s,f) => s+(f.total||0), 0))}</span></span>
+              <span className="text-slate-300">·</span>
+              <span>Abonado: <span className="font-semibold text-green-600">{fmt(filtradas.reduce((s,f) => s+Math.max(0,(f.total||0)-(f.saldo??0)), 0))}</span></span>
+              <span className="text-slate-300">·</span>
+              <span>Saldo: <span className="font-semibold text-orange-600">{fmt(filtradas.reduce((s,f) => s+Math.max(0,f.saldo??0), 0))}</span></span>
+            </div>
+          )}
+        </div>
         <div className="relative">
           <Button variant="outline" size="sm" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" /></Button>
           {showExportMenu && (
@@ -264,6 +275,7 @@ export default function FacturasTab({ archivadas = false }) {
           )}
         </div>
       </div>
+
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="pl-9 rounded-xl" /></div>
         <Select value={filtroEstado} onValueChange={setFiltroEstado}>
