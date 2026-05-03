@@ -1,0 +1,313 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe } from "lucide-react";
+
+const estadoColor = { Activo: "bg-green-100 text-green-700", Inactivo: "bg-slate-100 text-slate-500", Suspendido: "bg-red-100 text-red-600", Activa: "bg-green-100 text-green-700" };
+
+function FormModal({ title, fields, initial, onSave, onClose, saving }) {
+  const [form, setForm] = useState(initial || {});
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-slate-800">{title}</h3>
+          <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
+        </div>
+        <div className="space-y-3">
+          {fields.map(f => (
+            <div key={f.key}>
+              <Label className="text-xs">{f.label}{f.required && " *"}</Label>
+              {f.options ? (
+                <select
+                  className="mt-1 w-full border border-input rounded-md px-3 py-2 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-ring"
+                  value={form[f.key] || f.default || ""}
+                  onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                >
+                  {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              ) : (
+                <Input
+                  className="mt-1"
+                  value={form[f.key] || ""}
+                  placeholder={f.placeholder}
+                  onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 pt-2">
+          <Button variant="outline" onClick={onClose} className="flex-1">Cancelar</Button>
+          <Button onClick={() => onSave(form)} disabled={saving} className="flex-1 bg-teal-500 hover:bg-teal-600 text-white">
+            {saving ? "Guardando..." : "Guardar"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function SuperAdmin() {
+  const qc = useQueryClient();
+  const [selectedTenant, setSelectedTenant] = useState(null);
+  const [selectedEmpresa, setSelectedEmpresa] = useState(null);
+  const [modal, setModal] = useState(null); // { type, data }
+
+  const { data: tenants = [] } = useQuery({ queryKey: ["sa_tenants"], queryFn: () => base44.entities.Tenant.list("-created_date") });
+  const { data: empresas = [] } = useQuery({
+    queryKey: ["sa_empresas", selectedTenant?.id],
+    queryFn: () => selectedTenant ? base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }) : [],
+    enabled: !!selectedTenant,
+  });
+  const { data: sedes = [] } = useQuery({
+    queryKey: ["sa_sedes", selectedEmpresa?.id],
+    queryFn: () => selectedEmpresa ? base44.entities.Sede.filter({ empresa_id: selectedEmpresa.id }) : [],
+    enabled: !!selectedEmpresa,
+  });
+  const { data: usuarios = [] } = useQuery({
+    queryKey: ["sa_usuarios", selectedTenant?.id],
+    queryFn: () => selectedTenant ? base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }) : [],
+    enabled: !!selectedTenant,
+  });
+
+  const saveTenant = useMutation({
+    mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, d) : base44.entities.Tenant.create(d),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); toast.success("Tenant guardado"); setModal(null); },
+  });
+  const saveEmpresa = useMutation({
+    mutationFn: d => d.id ? base44.entities.Empresa.update(d.id, d) : base44.entities.Empresa.create({ ...d, tenant_id: selectedTenant.id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); toast.success("Empresa guardada"); setModal(null); },
+  });
+  const saveSede = useMutation({
+    mutationFn: d => d.id ? base44.entities.Sede.update(d.id, d) : base44.entities.Sede.create({ ...d, empresa_id: selectedEmpresa.id, tenant_id: selectedTenant.id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); toast.success("Sede guardada"); setModal(null); },
+  });
+  const saveUsuario = useMutation({
+    mutationFn: d => d.id ? base44.entities.UsuarioTenant.update(d.id, d) : base44.entities.UsuarioTenant.create({ ...d, tenant_id: selectedTenant.id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
+  });
+  const deleteTenant = useMutation({ mutationFn: id => base44.entities.Tenant.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant eliminado"); } });
+  const deleteEmpresa = useMutation({ mutationFn: id => base44.entities.Empresa.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); setSelectedEmpresa(null); } });
+  const deleteSede = useMutation({ mutationFn: id => base44.entities.Sede.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["sa_sedes"] }) });
+  const deleteUsuario = useMutation({ mutationFn: id => base44.entities.UsuarioTenant.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["sa_usuarios"] }) });
+
+  const tenantFields = [
+    { key: "nombre_clinica", label: "Nombre clínica", required: true },
+    { key: "nit", label: "NIT" },
+    { key: "ciudad", label: "Ciudad" },
+    { key: "telefono", label: "Teléfono" },
+    { key: "email_contacto", label: "Email contacto" },
+    { key: "plan", label: "Plan", options: ["Básico", "Profesional", "Empresarial"], default: "Básico" },
+    { key: "estado", label: "Estado", options: ["Activo", "Inactivo", "Suspendido"], default: "Activo" },
+  ];
+  const empresaFields = [
+    { key: "nombre", label: "Nombre empresa", required: true },
+    { key: "nit", label: "NIT" },
+    { key: "ciudad", label: "Ciudad" },
+    { key: "direccion", label: "Dirección" },
+    { key: "telefono", label: "Teléfono" },
+    { key: "email", label: "Email" },
+    { key: "estado", label: "Estado", options: ["Activa", "Inactiva"], default: "Activa" },
+  ];
+  const sedeFields = [
+    { key: "nombre", label: "Nombre sede", required: true },
+    { key: "ciudad", label: "Ciudad" },
+    { key: "direccion", label: "Dirección" },
+    { key: "telefono", label: "Teléfono" },
+    { key: "email", label: "Email" },
+    { key: "estado", label: "Estado", options: ["Activa", "Inactiva"], default: "Activa" },
+  ];
+  const usuarioFields = [
+    { key: "nombre", label: "Nombre", required: true },
+    { key: "email", label: "Email", required: true },
+    { key: "telefono", label: "Teléfono" },
+    { key: "rol", label: "Rol", options: ["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
+  ];
+
+  return (
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-100 to-teal-100 flex items-center justify-center">
+          <Globe className="w-5 h-5 text-purple-600" />
+        </div>
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">Administración Multi-Tenant</h1>
+          <p className="text-sm text-slate-500">Gestión global de clientes, empresas y sedes</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Tenants */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <span className="font-semibold text-sm text-slate-700 flex items-center gap-2"><Globe className="w-4 h-4 text-purple-500" /> Tenants ({tenants.length})</span>
+            <Button size="sm" onClick={() => setModal({ type: "tenant" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
+              <Plus className="w-3 h-3 mr-1" /> Nuevo
+            </Button>
+          </div>
+          <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+            {tenants.map(t => (
+              <div
+                key={t.id}
+                onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); }}
+                className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedTenant?.id === t.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-sm text-slate-800 truncate">{t.nombre_clinica}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${estadoColor[t.estado] || ""}`}>{t.estado}</span>
+                    <span className="text-xs text-slate-400">{t.plan}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <button onClick={e => { e.stopPropagation(); setModal({ type: "tenant", data: t }); }} className="p-1 hover:bg-white rounded-lg">
+                    <Pencil className="w-3 h-3 text-slate-400" />
+                  </button>
+                  <button onClick={e => { e.stopPropagation(); if (confirm("¿Eliminar tenant?")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                    <Trash2 className="w-3 h-3 text-red-400" />
+                  </button>
+                  <ChevronRight className="w-3 h-3 text-slate-300" />
+                </div>
+              </div>
+            ))}
+            {tenants.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin tenants</p>}
+          </div>
+        </div>
+
+        {/* Empresas */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-teal-500" />
+              {selectedTenant ? `Empresas — ${selectedTenant.nombre_clinica}` : "Empresas"}
+            </span>
+            {selectedTenant && (
+              <Button size="sm" onClick={() => setModal({ type: "empresa" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
+                <Plus className="w-3 h-3 mr-1" /> Nueva
+              </Button>
+            )}
+          </div>
+          <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+            {!selectedTenant && <p className="text-xs text-slate-400 text-center py-8">Selecciona un tenant</p>}
+            {selectedTenant && empresas.map(e => (
+              <div
+                key={e.id}
+                onClick={() => setSelectedEmpresa(e)}
+                className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedEmpresa?.id === e.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-sm text-slate-800 truncate">{e.nombre}</p>
+                  <p className="text-xs text-slate-400 truncate">{e.ciudad || "—"}</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <button onClick={ev => { ev.stopPropagation(); setModal({ type: "empresa", data: e }); }} className="p-1 hover:bg-white rounded-lg">
+                    <Pencil className="w-3 h-3 text-slate-400" />
+                  </button>
+                  <button onClick={ev => { ev.stopPropagation(); if (confirm("¿Eliminar empresa?")) deleteEmpresa.mutate(e.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                    <Trash2 className="w-3 h-3 text-red-400" />
+                  </button>
+                  <ChevronRight className="w-3 h-3 text-slate-300" />
+                </div>
+              </div>
+            ))}
+            {selectedTenant && empresas.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin empresas</p>}
+          </div>
+        </div>
+
+        {/* Sedes */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-rose-500" />
+              {selectedEmpresa ? `Sedes — ${selectedEmpresa.nombre}` : "Sedes"}
+            </span>
+            {selectedEmpresa && (
+              <Button size="sm" onClick={() => setModal({ type: "sede" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
+                <Plus className="w-3 h-3 mr-1" /> Nueva
+              </Button>
+            )}
+          </div>
+          <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+            {!selectedEmpresa && <p className="text-xs text-slate-400 text-center py-8">Selecciona una empresa</p>}
+            {selectedEmpresa && sedes.map(s => (
+              <div key={s.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm text-slate-800 truncate">{s.nombre}</p>
+                  <p className="text-xs text-slate-400 truncate">{s.direccion || s.ciudad || "—"}</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <button onClick={() => setModal({ type: "sede", data: s })} className="p-1 hover:bg-white rounded-lg">
+                    <Pencil className="w-3 h-3 text-slate-400" />
+                  </button>
+                  <button onClick={() => { if (confirm("¿Eliminar sede?")) deleteSede.mutate(s.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                    <Trash2 className="w-3 h-3 text-red-400" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {selectedEmpresa && sedes.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin sedes</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* Usuarios del tenant seleccionado */}
+      {selectedTenant && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
+              <Users className="w-4 h-4 text-blue-500" /> Usuarios de {selectedTenant.nombre_clinica}
+            </span>
+            <Button size="sm" onClick={() => setModal({ type: "usuario" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
+              <Plus className="w-3 h-3 mr-1" /> Agregar
+            </Button>
+          </div>
+          <div className="divide-y divide-slate-50">
+            {usuarios.map(u => (
+              <div key={u.id} className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">
+                    {(u.nombre || u.email || "?").charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm text-slate-800">{u.nombre || "Sin nombre"}</p>
+                    <p className="text-xs text-slate-400">{u.email}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs bg-purple-50 text-purple-600 px-2 py-0.5 rounded-lg">{u.rol}</span>
+                  <button onClick={() => setModal({ type: "usuario", data: u })} className="p-1 hover:bg-slate-100 rounded-lg">
+                    <Pencil className="w-3 h-3 text-slate-400" />
+                  </button>
+                  <button onClick={() => { if (confirm("¿Eliminar usuario?")) deleteUsuario.mutate(u.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                    <Trash2 className="w-3 h-3 text-red-400" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {usuarios.length === 0 && <p className="text-xs text-slate-400 text-center py-6">Sin usuarios asignados</p>}
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      {modal?.type === "tenant" && (
+        <FormModal title={modal.data ? "Editar Tenant" : "Nuevo Tenant"} fields={tenantFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveTenant.mutate} saving={saveTenant.isPending} />
+      )}
+      {modal?.type === "empresa" && (
+        <FormModal title={modal.data ? "Editar Empresa" : "Nueva Empresa"} fields={empresaFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveEmpresa.mutate} saving={saveEmpresa.isPending} />
+      )}
+      {modal?.type === "sede" && (
+        <FormModal title={modal.data ? "Editar Sede" : "Nueva Sede"} fields={sedeFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveSede.mutate} saving={saveSede.isPending} />
+      )}
+      {modal?.type === "usuario" && (
+        <FormModal title={modal.data ? "Editar Usuario" : "Agregar Usuario"} fields={usuarioFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveUsuario.mutate} saving={saveUsuario.isPending} />
+      )}
+    </div>
+  );
+}

@@ -20,6 +20,8 @@ import Landing from './pages/Landing';
 import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { TenantProvider } from '@/lib/TenantContext.jsx';
+import SuperAdmin from './pages/SuperAdmin';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import PatientPortalLayout from '@/components/patient-portal/PatientPortalLayout';
 import PatientDashboard from './pages/patient-portal/PatientDashboard';
@@ -91,6 +93,7 @@ const AuthenticatedApp = () => {
       <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
       <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
       <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
+      <Route path="/SuperAdmin" element={<PortalGuard><LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper></PortalGuard>} />
       <Route path="/" element={<PortalGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></PortalGuard>} />
       {Object.entries(Pages).map(([path, Page]) => (
         <Route
@@ -138,6 +141,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClientInstance}>
+      <TenantProvider>
       <PortalPatientProvider>
         <Router>
           {isPortalRoute ? (
@@ -151,6 +155,7 @@ function App() {
         </Router>
         <Toaster />
       </PortalPatientProvider>
+      </TenantProvider>
     </QueryClientProvider>
   )
 }

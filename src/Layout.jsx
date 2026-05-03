@@ -21,8 +21,10 @@ import {
   Receipt,
   ShoppingBag,
   Smartphone,
-  ShieldCheck
+  ShieldCheck,
+  Globe
 } from "lucide-react";
+import SedeSelector from "@/components/layout/SedeSelector";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -47,6 +49,7 @@ const navItems = [
   { name: "Configuración", icon: Settings, page: "Configuracion" },
   { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal" },
   { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin" },
+  { name: "Super Admin", icon: Globe, page: "SuperAdmin", externalPath: "/SuperAdmin" },
 ];
 
 export default function Layout({ children, currentPageName }) {
@@ -94,8 +97,9 @@ export default function Layout({ children, currentPageName }) {
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-200 to-teal-200 flex items-center justify-center">
               <Heart className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-slate-800 text-sm">KC Estética</span>
+            <span className="font-semibold text-slate-800 text-sm hidden sm:block">KC Estética</span>
           </div>
+          <SedeSelector />
         </div>
         
         {user && (
