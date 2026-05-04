@@ -71,7 +71,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             <div><Label>Estado</Label>
               <Select value={form.estado || "Pendiente"} onValueChange={v => setForm(p=>({...p, estado: v}))}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{["Pendiente","Confirmada","Completada","Cancelada"].map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                <SelectContent>{["Pendiente","Confirmada","Completada","Cancelada","Inasistencia","Reprogramada"].map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>

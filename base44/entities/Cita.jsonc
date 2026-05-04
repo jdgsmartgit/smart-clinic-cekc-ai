@@ -33,7 +33,9 @@
         "Pendiente",
         "Confirmada",
         "Completada",
-        "Cancelada"
+        "Cancelada",
+        "Inasistencia",
+        "Reprogramada"
       ],
       "default": "Pendiente"
     },
