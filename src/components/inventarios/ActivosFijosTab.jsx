@@ -112,7 +112,7 @@ export default function ActivosFijosTab() {
                 <td className="py-3 px-4"><p className="font-medium text-slate-800">{a.nombre}</p><p className="text-xs text-slate-400">{a.marca} {a.modelo}</p></td>
                 <td className="py-3 px-4"><Badge className="text-xs bg-slate-100 text-slate-600">{a.categoria}</Badge></td>
                 <td className="py-3 px-4"><Badge className={`text-xs ${STATE_COLORS[a.estado]||""}`}>{a.estado}</Badge></td>
-                <td className="py-3 px-4 text-right text-slate-700">{a.valor_adquisicion ? `$${Number(a.valor_adquisicion).toLocaleString("es-CO")}` : "-"}</td>
+                <td className="py-3 px-4 text-right text-slate-700">{a.valor_adquisicion ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 2 }).format(Number(a.valor_adquisicion)) : "-"}</td>
                 <td className="py-3 px-4 text-slate-600 text-sm">{a.ubicacion||"-"}</td>
                 <td className="py-3 px-4 text-right">
                   <div className="flex gap-1 justify-end">
