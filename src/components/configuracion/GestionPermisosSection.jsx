@@ -19,6 +19,16 @@ const PERMISOS_DISPONIBLES = {
     { key: "paciente:editar", label: "Editar pacientes" },
     { key: "paciente:eliminar", label: "Eliminar pacientes" },
   ],
+  "Planes de Tratamiento": [
+    { key: "tratamiento:ver", label: "Ver planes de tratamiento" },
+    { key: "tratamiento:crear", label: "Crear planes de tratamiento" },
+    { key: "tratamiento:editar", label: "Editar planes de tratamiento" },
+    { key: "tratamiento:eliminar", label: "Eliminar planes de tratamiento" },
+    { key: "tratamiento:sesion:ver", label: "Ver sesiones de tratamiento" },
+    { key: "tratamiento:sesion:crear", label: "Registrar sesiones de tratamiento" },
+    { key: "tratamiento:sesion:editar", label: "Editar sesiones de tratamiento" },
+    { key: "tratamiento:sesion:eliminar", label: "Eliminar sesiones de tratamiento" },
+  ],
   "Agenda": [
     { key: "agenda:ver", label: "Ver agenda" },
     { key: "agenda:crear", label: "Crear citas" },
