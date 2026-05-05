@@ -16,6 +16,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [selectedPaciente, setSelectedPaciente] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -134,20 +135,28 @@ export default function NuevaCitaForm({ open, onClose }) {
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
-                onChange={e => { setSearch(e.target.value); setShowList(true); setSelectedPaciente(null); setSelectedPlan(null); }}
+                onChange={e => { setSearch(e.target.value); setShowList(true); setSelectedPaciente(null); setSelectedPlan(null); setHighlightedIndex(-1); }}
                 onFocus={() => setShowList(true)}
+                onKeyDown={e => {
+                  if (!showList || filteredPacientes.length === 0) return;
+                  if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, filteredPacientes.length - 1)); }
+                  else if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
+                  else if (e.key === "Enter") { e.preventDefault(); if (highlightedIndex >= 0) handleSelectPaciente(filteredPacientes[highlightedIndex]); }
+                  else if (e.key === "Escape") { setShowList(false); }
+                }}
                 className="pl-9 rounded-xl"
                 placeholder="Buscar paciente por nombre o documento..."
                 autoComplete="off"
               />
               {showList && filteredPacientes.length > 0 && (
                 <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
-                  {filteredPacientes.map(p => (
+                  {filteredPacientes.map((p, idx) => (
                     <button
                       key={p.id}
                       type="button"
                       onMouseDown={() => handleSelectPaciente(p)}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-teal-50 text-left transition-colors"
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${highlightedIndex === idx ? "bg-teal-50" : "hover:bg-teal-50"}`}
                     >
                       <div className="w-8 h-8 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
                         <User className="w-4 h-4 text-teal-600" />
