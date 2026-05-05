@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
@@ -33,6 +33,58 @@ const fmt = (n) => n !== undefined && n !== null && !isNaN(n)
   : "-";
 
 const FALLBACK_TIPOS = ["Recurso", "Equipo", "Insumo", "Otro"];
+
+// ─── InsumoAutocomplete ────────────────────────────────────────────────────────
+function InsumoAutocomplete({ value, onChange, onSelectItem, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const ref = React.useRef(null);
+
+  const { data: inventario = [] } = useQuery({
+    queryKey: ["inventario_insumos"],
+    queryFn: () => base44.entities.Inventario.list("nombre")
+  });
+
+  const filtered = inventario.filter(i =>
+    !value || i.nombre?.toLowerCase().includes(value.toLowerCase())
+  );
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <Input
+        value={value}
+        onChange={e => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        className={className}
+        placeholder="Buscar insumo..."
+      />
+      {open && filtered.length > 0 && (
+        <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          {filtered.map(i => (
+            <button
+              key={i.id}
+              type="button"
+              className="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 hover:text-teal-700 flex items-center justify-between"
+              onMouseDown={e => {
+                e.preventDefault();
+                onSelectItem(i);
+                setOpen(false);
+              }}
+            >
+              <span className="font-medium">{i.nombre}</span>
+              {i.precio_compra ? <span className="text-slate-400 ml-2">{fmt(i.precio_compra)}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function useTiposComponente() {
   const { data: categorias = [] } = useQuery({
@@ -90,7 +142,16 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
           </Select>
         </td>
         <td className="py-1.5 px-2">
-          <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />
+          {form.tipo_componente === "Insumo" ? (
+            <InsumoAutocomplete
+              value={form.nombre_componente}
+              onChange={v => setForm(p => ({ ...p, nombre_componente: v }))}
+              onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))}
+              className="h-7 text-xs rounded-lg"
+            />
+          ) : (
+            <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />
+          )}
         </td>
         <td className="py-1.5 px-2">
           <Input type="number" step="0.01" value={form.cantidad} onChange={e => setForm(p => ({ ...p, cantidad: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-20" />
@@ -245,7 +306,16 @@ function SesionCard({ sesion, onDeleteSesion }) {
                 </div>
                 <div className="md:col-span-2">
                   <Label className="text-xs">Nombre *</Label>
-                  <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Ej: Quemador de grasa" />
+                  {form.tipo_componente === "Insumo" ? (
+                    <InsumoAutocomplete
+                      value={form.nombre_componente}
+                      onChange={v => setForm(p => ({ ...p, nombre_componente: v }))}
+                      onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))}
+                      className="mt-1 h-8 text-sm rounded-lg"
+                    />
+                  ) : (
+                    <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Ej: Quemador de grasa" />
+                  )}
                 </div>
                 <div>
                   <Label className="text-xs">Cantidad</Label>
