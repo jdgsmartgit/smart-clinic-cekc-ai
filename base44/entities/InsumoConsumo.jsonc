@@ -75,6 +75,11 @@
       "default": "Automatico",
       "description": "Origen del consumo: Automatico (desde componentes de sesi\u00f3n) o Manual"
     },
+    "pendiente_cantidad": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica que el insumo fue cargado con cantidad parcial o cero por stock insuficiente al momento de la carga"
+    },
     "fecha": {
       "type": "string",
       "format": "date",
