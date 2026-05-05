@@ -14,6 +14,9 @@
     "orden_numero": {
       "type": "string"
     },
+    "cliente_id": {
+      "type": "string"
+    },
     "cliente_nombre": {
       "type": "string"
     },
@@ -33,6 +36,10 @@
     "hora": {
       "type": "string",
       "description": "Hora del pago (HH:MM)"
+    },
+    "secuencia": {
+      "type": "number",
+      "description": "N\u00famero de secuencia del pago para esta factura (1 = primer pago, 2 = segundo, etc.)"
     }
   },
   "required": [

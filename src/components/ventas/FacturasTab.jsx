@@ -36,8 +36,15 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
   return (
     <div className="flex items-start justify-between px-3 py-2 border-t text-sm gap-2">
       <div className="space-y-0.5 flex-1">
-        <span className="font-medium text-slate-700">{t.metodo}</span>
-        {t.referencia && <span className="text-slate-400 ml-2 text-xs">· {t.referencia}</span>}
+        <div className="flex items-center gap-2">
+          {t.secuencia && (
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-teal-100 text-teal-700 text-xs font-bold shrink-0">
+              {t.secuencia}
+            </span>
+          )}
+          <span className="font-medium text-slate-700">{t.metodo}</span>
+          {t.referencia && <span className="text-slate-400 text-xs">· {t.referencia}</span>}
+        </div>
         <div className="text-xs text-slate-400 flex flex-col gap-0.5">
           {editing ? (
             <div className="flex items-center gap-2 mt-1">
@@ -134,9 +141,16 @@ function FacturaDetalle({ factura, onClose }) {
       const montoNum = parseFloat(monto);
       const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
       const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
+      const secuencia = transacciones.length + 1;
       await base44.entities.TransaccionPago.create({
-        orden_id: factura.orden_id, factura_id: factura.id,
-        metodo: metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago
+        factura_id: factura.id,
+        factura_numero: factura.numero,
+        orden_id: factura.orden_id || null,
+        orden_numero: factura.orden_numero || null,
+        cliente_id: factura.cliente_id || null,
+        cliente_nombre: factura.cliente_nombre || null,
+        metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago,
+        secuencia
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
