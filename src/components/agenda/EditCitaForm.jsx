@@ -89,6 +89,27 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </Select>
           </div>
           <div><Label>Notas</Label><Input value={form.notas || ""} onChange={e => setForm(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl" placeholder="Observaciones..." /></div>
+
+          {/* Auditoría */}
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Creado por</p>
+              <p className="text-xs font-medium text-slate-600">{cita.created_by || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha creación</p>
+              <p className="text-xs font-medium text-slate-600">{cita.created_date ? new Date(cita.created_date).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Modificado por</p>
+              <p className="text-xs font-medium text-slate-600">{cita.modified_by || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha modificación</p>
+              <p className="text-xs font-medium text-slate-600">{cita.updated_date ? new Date(cita.updated_date).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "—"}</p>
+            </div>
+          </div>
+
           <div className="flex justify-between gap-2 pt-1">
             <Button type="button" variant="destructive" size="sm" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending} className="rounded-xl">
               {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
