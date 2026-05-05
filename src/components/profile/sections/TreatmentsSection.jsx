@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   Sparkles, Save, Loader2, Plus, Calendar, User, ChevronRight, ArrowLeft,
   CalendarDays, Camera, CheckCircle, Trash2, Upload, X, Eye, Image, Pencil,
-  TrendingUp, TrendingDown, Minus, Star, FileText } from "lucide-react";
+  TrendingUp, TrendingDown, Minus, Star, FileText, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { es } from "date-fns/locale";
 import { formatBogota } from "../../../utils/timezone";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import InsumoConsumoDialog from "./InsumoConsumoDialog";
 
 const treatmentTypeColors = {
   "Facial": "bg-pink-100 text-pink-700",
@@ -140,6 +141,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [deleteSessionId, setDeleteSessionId] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
   const [viewingSession, setViewingSession] = useState(null);
+  const [insumoSession, setInsumoSession] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -609,6 +611,10 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                           <CheckCircle className="w-3 h-3 mr-1" />Firmado
                         </Badge>
                 }
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-violet-500 hover:text-violet-700 hover:bg-violet-50 rounded-lg gap-1"
+                onClick={() => setInsumoSession(session)} title="Insumos consumidos">
+                        <PackageCheck className="w-3.5 h-3.5" />Insumos
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                 onClick={() => setViewingSession(session)} title="Ver detalle">
                         <FileText className="w-3.5 h-3.5" />
@@ -909,6 +915,18 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Insumos Dialog */}
+      {insumoSession && (
+        <InsumoConsumoDialog
+          open={!!insumoSession}
+          onClose={() => setInsumoSession(null)}
+          session={insumoSession}
+          treatment={treatment}
+          patient={patient}
+          profesionalName={professionalName}
+        />
+      )}
 
       {/* Delete session confirm */}
       <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>

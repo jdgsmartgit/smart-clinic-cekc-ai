@@ -1,0 +1,87 @@
+{
+  "name": "InsumoConsumo",
+  "type": "object",
+  "properties": {
+    "inventario_id": {
+      "type": "string",
+      "description": "ID del producto en inventario"
+    },
+    "producto_nombre": {
+      "type": "string",
+      "description": "Nombre del producto/insumo"
+    },
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo del producto"
+    },
+    "cantidad": {
+      "type": "number",
+      "description": "Cantidad consumida"
+    },
+    "unidad": {
+      "type": "string",
+      "description": "Unidad de medida"
+    },
+    "costo_unitario": {
+      "type": "number",
+      "description": "Costo unitario al momento del consumo"
+    },
+    "costo_total": {
+      "type": "number",
+      "description": "Costo total al momento del consumo"
+    },
+    "stock_al_consumo": {
+      "type": "number",
+      "description": "Cantidad en stock al momento del consumo"
+    },
+    "paciente_id": {
+      "type": "string",
+      "description": "ID del paciente"
+    },
+    "paciente_nombre": {
+      "type": "string",
+      "description": "Nombre del paciente"
+    },
+    "treatment_plan_id": {
+      "type": "string",
+      "description": "ID del plan de tratamiento"
+    },
+    "treatment_nombre": {
+      "type": "string",
+      "description": "Nombre del tratamiento"
+    },
+    "session_evolution_id": {
+      "type": "string",
+      "description": "ID de la sesi\u00f3n de evoluci\u00f3n"
+    },
+    "sesion_numero": {
+      "type": "number",
+      "description": "N\u00famero de la sesi\u00f3n"
+    },
+    "colaborador_nombre": {
+      "type": "string",
+      "description": "Nombre del colaborador/esteticista"
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "Automatico",
+        "Manual"
+      ],
+      "default": "Automatico",
+      "description": "Origen del consumo: Automatico (desde componentes de sesi\u00f3n) o Manual"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del consumo"
+    }
+  },
+  "required": [
+    "inventario_id",
+    "producto_nombre",
+    "cantidad",
+    "paciente_id",
+    "treatment_plan_id"
+  ]
+}
