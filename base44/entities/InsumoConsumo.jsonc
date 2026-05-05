@@ -2,6 +2,10 @@
   "name": "InsumoConsumo",
   "type": "object",
   "properties": {
+    "orden_insumo": {
+      "type": "string",
+      "description": "Consecutivo de la Orden de Insumo (OINS-#####). Un documento por sesi\u00f3n."
+    },
     "inventario_id": {
       "type": "string",
       "description": "ID del producto en inventario"
@@ -75,6 +79,22 @@
       "type": "string",
       "format": "date",
       "description": "Fecha del consumo"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que registr\u00f3 el consumo"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n del registro"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el registro"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n"
     }
   },
   "required": [

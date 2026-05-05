@@ -8,7 +8,9 @@ Deno.serve(async (req) => {
       documento, 
       documento_id, 
       lineas,
-      usuario 
+      usuario,
+      tipo_forzado,
+      fecha_override
     } = await req.json();
 
     if (!tipo_movimiento || !documento || !lineas || lineas.length === 0) {
@@ -16,19 +18,28 @@ Deno.serve(async (req) => {
     }
 
     const transacciones = [];
-    const tipo = ['Orden de Compra', 'Transferencia Recibo', 'Devolución de OC'].includes(tipo_movimiento) ? 'Ingreso' : 'Salida';
+    // tipo_forzado permite pasar explícitamente "Ingreso" o "Salida" (usado en Orden Insumo)
+    const tipo = tipo_forzado || (['Orden de Compra', 'Transferencia Recibo', 'Devolución de OC'].includes(tipo_movimiento) ? 'Ingreso' : 'Salida');
+    const fechaTx = fecha_override || new Date().toISOString();
 
     for (const linea of lineas) {
       if (!linea.inventario_id || !linea.cantidad) continue;
 
       const inventario = await base44.entities.Inventario.get(linea.inventario_id);
-      const stock_actual = inventario?.stock_actual || 0;
-      const nuevo_stock = tipo === 'Ingreso' 
-        ? stock_actual + Number(linea.cantidad) 
-        : stock_actual - Number(linea.cantidad);
+
+      // Si la línea ya trae nuevo_stock calculado (Orden Insumo), usarlo directamente
+      let nuevo_stock;
+      if (linea.nuevo_stock !== undefined && linea.nuevo_stock !== null) {
+        nuevo_stock = linea.nuevo_stock;
+      } else {
+        const stock_actual = inventario?.stock_actual || 0;
+        nuevo_stock = tipo === 'Ingreso'
+          ? stock_actual + Number(linea.cantidad)
+          : stock_actual - Number(linea.cantidad);
+      }
 
       const tx = {
-        fecha: new Date().toISOString(),
+        fecha: fechaTx,
         tipo_movimiento,
         tipo,
         documento,

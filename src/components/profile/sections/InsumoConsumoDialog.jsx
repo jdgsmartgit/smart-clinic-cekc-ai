@@ -1,16 +1,40 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Trash2, Loader2, PackageCheck, Info, Search, X } from "lucide-react";
 import { formatBogota } from "../../../utils/timezone";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+
+// ─── Genera el siguiente consecutivo OINS-##### ───────────────────────────────
+async function generarOrdenInsumo() {
+  const todos = await base44.entities.InsumoConsumo.list("-created_date", 200);
+  const usados = todos
+    .map(i => i.orden_insumo)
+    .filter(Boolean)
+    .map(o => parseInt(o.replace("OINS-", ""), 10))
+    .filter(n => !isNaN(n));
+  const siguiente = usados.length > 0 ? Math.max(...usados) + 1 : 1;
+  return `OINS-${String(siguiente).padStart(5, "0")}`;
+}
+
+// ─── Registra transacciones via función backend ───────────────────────────────
+async function registrarTransaccionesInsumos({ documento, documento_id, lineas, tipo, usuario, fecha }) {
+  await base44.functions.invoke("registrarTransaccion", {
+    tipo_movimiento: "Orden Insumo",
+    documento,
+    documento_id,
+    lineas,
+    tipo_forzado: tipo, // Salida o Ingreso
+    usuario,
+    fecha_override: fecha
+  });
+}
 
 // ─── Fila de insumo cargado ───────────────────────────────────────────────────
 function InsumoRow({ insumo, onDelete, deleting }) {
@@ -20,6 +44,9 @@ function InsumoRow({ insumo, onDelete, deleting }) {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium text-slate-800 truncate">{insumo.producto_nombre}</span>
           {insumo.codigo && <span className="text-xs text-slate-400">{insumo.codigo}</span>}
+          {insumo.orden_insumo && (
+            <span className="text-xs font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{insumo.orden_insumo}</span>
+          )}
           <Badge className={insumo.origen === "Automatico" ? "bg-teal-100 text-teal-700 text-xs" : "bg-violet-100 text-violet-700 text-xs"}>
             {insumo.origen === "Automatico" ? "⚙️ Auto" : "✍️ Manual"}
           </Badge>
@@ -29,7 +56,7 @@ function InsumoRow({ insumo, onDelete, deleting }) {
         </div>
       </div>
       <button
-        onClick={() => onDelete(insumo.id)}
+        onClick={() => onDelete(insumo)}
         disabled={deleting}
         className="ml-3 p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
       >
@@ -161,6 +188,13 @@ function AgregarInsumoForm({ onAdd, isPending }) {
 // ─── Dialog principal ─────────────────────────────────────────────────────────
 export default function InsumoConsumoDialog({ open, onClose, session, treatment, patient, profesionalName }) {
   const queryClient = useQueryClient();
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
+
+  const usuarioEmail = currentUser?.email || profesionalName || "";
 
   // Insumos ya registrados para esta sesión
   const { data: insumos = [], isLoading } = useQuery({
@@ -169,8 +203,12 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
     enabled: !!session?.id
   });
 
-  // Componentes tipo "Insumo" configurados para el servicio (via SesionServicio)
-  // Buscaremos por nombre del tratamiento → servicio → sesiones configuradas
+  // Orden de insumo existente para esta sesión (si ya hay insumos cargados)
+  const ordenInsumoExistente = useMemo(() => {
+    return insumos.find(i => i.orden_insumo)?.orden_insumo || null;
+  }, [insumos]);
+
+  // Componentes tipo "Insumo" configurados para el servicio
   const { data: todasSesionesServicio = [] } = useQuery({
     queryKey: ["sesiones_servicio_para_tratamiento", treatment?.treatment_name],
     queryFn: async () => {
@@ -193,28 +231,37 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
     enabled: todasSesionesServicio.length > 0
   });
 
-  // Componentes de la sesión con número coincidente al session.session_number
   const componentesAutoSesion = useMemo(() => {
     if (!session?.session_number || !todasSesionesServicio.length) return [];
     const sesionConf = todasSesionesServicio.find(s => s.numero_sesion === session.session_number);
-    if (!sesionConf) return componentesAutoAll; // si no hay sesión específica, usa todos
+    if (!sesionConf) return componentesAutoAll;
     return componentesAutoAll.filter(c => c.sesion_id === sesionConf.id);
   }, [componentesAutoAll, todasSesionesServicio, session]);
 
   const hayComponentesAuto = componentesAutoSesion.length > 0;
 
-  // Carga automática de insumos desde componentes
+  // ─── Carga automática ────────────────────────────────────────────────────────
   const cargaAutoMutation = useMutation({
     mutationFn: async () => {
-      // Obtener inventario para buscar por nombre
       const inventarioAll = await base44.entities.Inventario.list();
       const hoy = formatBogota(new Date(), "yyyy-MM-dd");
+      const ahora = new Date().toISOString();
+
+      // Generar o reutilizar OINS para esta sesión
+      const ordenInsumo = ordenInsumoExistente || await generarOrdenInsumo();
+
       const creados = [];
+      const lineasTx = [];
+
       for (const comp of componentesAutoSesion) {
         const inv = inventarioAll.find(i => i.nombre.toLowerCase() === comp.nombre_componente.toLowerCase());
         if (!inv) continue;
         const cant = comp.cantidad || 1;
+        const stockAntes = inv.stock_actual || 0;
+        const nuevoStock = Math.max(0, stockAntes - cant);
+
         await base44.entities.InsumoConsumo.create({
+          orden_insumo: ordenInsumo,
           inventario_id: inv.id,
           producto_nombre: inv.nombre,
           codigo: inv.codigo || "",
@@ -222,7 +269,7 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
           unidad: inv.unidad || "",
           costo_unitario: inv.precio_compra || 0,
           costo_total: cant * (inv.precio_compra || 0),
-          stock_al_consumo: inv.stock_actual || 0,
+          stock_al_consumo: stockAntes,
           paciente_id: patient.id,
           paciente_nombre: `${patient.first_name} ${patient.last_name}`,
           treatment_plan_id: treatment.id,
@@ -231,14 +278,39 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
           sesion_numero: session.session_number,
           colaborador_nombre: profesionalName || "",
           origen: "Automatico",
-          fecha: hoy
+          fecha: hoy,
+          creado_por: usuarioEmail,
+          fecha_creacion: ahora,
+          modificado_por: usuarioEmail,
+          fecha_modificacion: ahora
         });
+
         // Actualizar inventario
-        await base44.entities.Inventario.update(inv.id, {
-          stock_actual: Math.max(0, (inv.stock_actual || 0) - cant)
+        await base44.entities.Inventario.update(inv.id, { stock_actual: nuevoStock });
+
+        lineasTx.push({
+          inventario_id: inv.id,
+          cantidad: cant,
+          precio_unitario: inv.precio_compra || 0,
+          nuevo_stock: nuevoStock
         });
+
         creados.push(inv.nombre);
       }
+
+      // Registrar transacciones (Salida)
+      if (lineasTx.length > 0) {
+        await base44.functions.invoke("registrarTransaccion", {
+          tipo_movimiento: "Orden Insumo",
+          documento: ordenInsumo,
+          documento_id: session.id,
+          lineas: lineasTx,
+          tipo_forzado: "Salida",
+          usuario: usuarioEmail,
+          fecha_override: ahora
+        });
+      }
+
       return creados;
     },
     onSuccess: (creados) => {
@@ -250,12 +322,24 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
     onError: (e) => toast.error("Error al cargar insumos: " + e.message)
   });
 
-  // Agregar insumo manual
+  // ─── Agregar insumo manual ───────────────────────────────────────────────────
   const addMutation = useMutation({
     mutationFn: async (data) => {
       const hoy = formatBogota(new Date(), "yyyy-MM-dd");
+      const ahora = new Date().toISOString();
+
+      // Generar o reutilizar OINS para esta sesión
+      const ordenInsumo = ordenInsumoExistente || await generarOrdenInsumo();
+
+      // Stock actualizado
+      const invArr = await base44.entities.Inventario.filter({ id: data.inventario_id });
+      const inv = invArr[0];
+      const stockAntes = inv?.stock_actual || 0;
+      const nuevoStock = Math.max(0, stockAntes - data.cantidad);
+
       await base44.entities.InsumoConsumo.create({
         ...data,
+        orden_insumo: ordenInsumo,
         paciente_id: patient.id,
         paciente_nombre: `${patient.first_name} ${patient.last_name}`,
         treatment_plan_id: treatment.id,
@@ -263,15 +347,32 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
         session_evolution_id: session.id,
         sesion_numero: session.session_number,
         colaborador_nombre: profesionalName || "",
-        fecha: hoy
+        fecha: hoy,
+        creado_por: usuarioEmail,
+        fecha_creacion: ahora,
+        modificado_por: usuarioEmail,
+        fecha_modificacion: ahora
       });
-      // Descontar del inventario
-      const inv = await base44.entities.Inventario.filter({ id: data.inventario_id });
-      if (inv.length) {
-        await base44.entities.Inventario.update(data.inventario_id, {
-          stock_actual: Math.max(0, (inv[0].stock_actual || 0) - data.cantidad)
-        });
+
+      if (inv) {
+        await base44.entities.Inventario.update(data.inventario_id, { stock_actual: nuevoStock });
       }
+
+      // Registrar transacción (Salida)
+      await base44.functions.invoke("registrarTransaccion", {
+        tipo_movimiento: "Orden Insumo",
+        documento: ordenInsumo,
+        documento_id: session.id,
+        lineas: [{
+          inventario_id: data.inventario_id,
+          cantidad: data.cantidad,
+          precio_unitario: data.costo_unitario || 0,
+          nuevo_stock: nuevoStock
+        }],
+        tipo_forzado: "Salida",
+        usuario: usuarioEmail,
+        fecha_override: ahora
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
@@ -282,16 +383,38 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
     onError: (e) => toast.error("Error: " + e.message)
   });
 
-  // Eliminar insumo (y devolver stock)
+  // ─── Eliminar insumo (devolver stock + registrar Ingreso) ────────────────────
   const [deletingId, setDeletingId] = useState(null);
   const deleteMutation = useMutation({
     mutationFn: async (insumo) => {
+      const ahora = new Date().toISOString();
+
       await base44.entities.InsumoConsumo.delete(insumo.id);
+
       // Devolver stock
-      const inv = await base44.entities.Inventario.filter({ id: insumo.inventario_id });
-      if (inv.length) {
-        await base44.entities.Inventario.update(insumo.inventario_id, {
-          stock_actual: (inv[0].stock_actual || 0) + insumo.cantidad
+      const invArr = await base44.entities.Inventario.filter({ id: insumo.inventario_id });
+      const inv = invArr[0];
+      const nuevoStock = (inv?.stock_actual || 0) + insumo.cantidad;
+
+      if (inv) {
+        await base44.entities.Inventario.update(insumo.inventario_id, { stock_actual: nuevoStock });
+      }
+
+      // Registrar transacción de reversa (Ingreso)
+      if (insumo.orden_insumo) {
+        await base44.functions.invoke("registrarTransaccion", {
+          tipo_movimiento: "Orden Insumo",
+          documento: insumo.orden_insumo,
+          documento_id: session.id,
+          lineas: [{
+            inventario_id: insumo.inventario_id,
+            cantidad: insumo.cantidad,
+            precio_unitario: insumo.costo_unitario || 0,
+            nuevo_stock: nuevoStock
+          }],
+          tipo_forzado: "Ingreso",
+          usuario: usuarioEmail,
+          fecha_override: ahora
         });
       }
     },
@@ -315,6 +438,11 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
           <DialogTitle className="flex items-center gap-2 text-teal-700">
             <PackageCheck className="w-5 h-5" />
             Insumos — Sesión #{session?.session_number}
+            {ordenInsumoExistente && (
+              <span className="text-xs font-mono bg-teal-50 text-teal-600 border border-teal-200 px-2 py-0.5 rounded-lg ml-1">
+                {ordenInsumoExistente}
+              </span>
+            )}
           </DialogTitle>
           <p className="text-xs text-slate-500 mt-0.5">{treatment?.treatment_name} · {patient?.first_name} {patient?.last_name}</p>
         </DialogHeader>
@@ -369,9 +497,9 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
                 <InsumoRow
                   key={ins.id}
                   insumo={ins}
-                  onDelete={(id) => {
-                    setDeletingId(id);
-                    deleteMutation.mutate(ins);
+                  onDelete={(insumo) => {
+                    setDeletingId(insumo.id);
+                    deleteMutation.mutate(insumo);
                   }}
                   deleting={deletingId === ins.id && deleteMutation.isPending}
                 />

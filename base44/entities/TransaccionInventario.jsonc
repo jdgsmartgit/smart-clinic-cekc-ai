@@ -15,7 +15,8 @@
         "Transferencia Env\u00edo",
         "Devoluci\u00f3n de OV",
         "Devoluci\u00f3n de OC",
-        "Ajuste de Inventario"
+        "Ajuste de Inventario",
+        "Orden Insumo"
       ]
     },
     "tipo": {
