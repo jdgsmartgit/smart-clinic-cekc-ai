@@ -37,7 +37,9 @@ const FALLBACK_TIPOS = ["Recurso", "Equipo", "Insumo", "Otro"];
 // ─── InsumoAutocomplete ────────────────────────────────────────────────────────
 function InsumoAutocomplete({ value, onChange, onSelectItem, className = "" }) {
   const [open, setOpen] = useState(false);
-  const ref = React.useRef(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const ref = useRef(null);
+  const listRef = useRef(null);
 
   const { data: inventario = [] } = useQuery({
     queryKey: ["inventario_insumos"],
@@ -54,22 +56,56 @@ function InsumoAutocomplete({ value, onChange, onSelectItem, className = "" }) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  // Reset active index when filtered list changes
+  useEffect(() => { setActiveIndex(-1); }, [value]);
+
+  // Scroll active item into view
+  useEffect(() => {
+    if (activeIndex >= 0 && listRef.current) {
+      const items = listRef.current.querySelectorAll("button");
+      items[activeIndex]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeIndex]);
+
+  const handleKeyDown = (e) => {
+    if (!open || filtered.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex(i => Math.min(i + 1, filtered.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex(i => Math.max(i - 1, 0));
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      onSelectItem(filtered[activeIndex]);
+      setOpen(false);
+    } else if (e.key === "Tab" && activeIndex >= 0) {
+      onSelectItem(filtered[activeIndex]);
+      setOpen(false);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
   return (
     <div className="relative" ref={ref}>
       <Input
         value={value}
         onChange={e => { onChange(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
+        onKeyDown={handleKeyDown}
         className={className}
         placeholder="Buscar insumo..."
+        autoComplete="off"
       />
       {open && filtered.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-          {filtered.map(i => (
+        <div ref={listRef} className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          {filtered.map((i, idx) => (
             <button
               key={i.id}
               type="button"
-              className="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 hover:text-teal-700 flex items-center justify-between"
+              className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between transition-colors ${idx === activeIndex ? "bg-teal-100 text-teal-800" : "hover:bg-teal-50 hover:text-teal-700"}`}
+              onMouseEnter={() => setActiveIndex(idx)}
               onMouseDown={e => {
                 e.preventDefault();
                 onSelectItem(i);
