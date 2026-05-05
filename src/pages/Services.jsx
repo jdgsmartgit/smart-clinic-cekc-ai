@@ -643,6 +643,13 @@ function ServiceDetail({ servicio, onBack }) {
   const costoProductos = productosServicio.reduce((s, c) => s + (c.costo_total || 0), 0);
   const costoTotal = costoSesiones + costoProductos;
 
+  // Totales por categoría (tipo_componente dentro de sesiones)
+  const totalesPorCategoria = allComponentes.reduce((acc, c) => {
+    const cat = c.tipo_componente || "Sin categoría";
+    acc[cat] = (acc[cat] || 0) + (c.costo_total || 0);
+    return acc;
+  }, {});
+
   const addSesionMutation = useMutation({
     mutationFn: (data) => base44.entities.SesionServicio.create(data),
     onSuccess: () => {
@@ -687,15 +694,34 @@ function ServiceDetail({ servicio, onBack }) {
       </div>
 
       {costoTotal > 0 && (
-        <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-teal-700 font-medium block">Costo total del servicio</span>
-            <div className="flex gap-4 text-xs text-teal-600">
-              {costoSesiones > 0 && <span>Sesiones: {fmt(costoSesiones)}</span>}
-              {costoProductos > 0 && <span>Productos: {fmt(costoProductos)}</span>}
-            </div>
+        <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-teal-700 font-semibold">Costo total del servicio</span>
+            <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
           </div>
-          <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
+          <div className="border-t border-teal-200/60 pt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {/* Subtotal sesiones */}
+            {costoSesiones > 0 && (
+              <div className="bg-white/60 rounded-xl px-3 py-2 flex flex-col">
+                <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">Sesiones (total)</span>
+                <span className="text-sm font-bold text-teal-800">{fmt(costoSesiones)}</span>
+              </div>
+            )}
+            {/* Por categoría (tipo_componente) */}
+            {Object.entries(totalesPorCategoria).map(([cat, val]) => val > 0 && (
+              <div key={cat} className="bg-white/60 rounded-xl px-3 py-2 flex flex-col">
+                <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">{cat}</span>
+                <span className="text-sm font-bold text-teal-800">{fmt(val)}</span>
+              </div>
+            ))}
+            {/* Productos del servicio */}
+            {costoProductos > 0 && (
+              <div className="bg-violet-50 border border-violet-100 rounded-xl px-3 py-2 flex flex-col">
+                <span className="text-xs text-violet-500 font-medium uppercase tracking-wide">Productos</span>
+                <span className="text-sm font-bold text-violet-800">{fmt(costoProductos)}</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
