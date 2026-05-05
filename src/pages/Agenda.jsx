@@ -90,7 +90,7 @@ function VistaMes({ base, citas, onEdit, onDrop }) {
   const today = toDateStr(new Date());
   return (
     <div>
-      <div className="grid grid-cols-7 border-b border-slate-100">
+      <div className="grid grid-cols-7 border-b border-slate-100 sticky top-0 z-10 bg-white">
         {DAYS.map(d => <div key={d} className="text-center py-2 text-xs font-semibold text-slate-500">{d}</div>)}
       </div>
       <div className="grid grid-cols-7">
@@ -124,12 +124,12 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
     <div className="overflow-x-auto">
       <div className="grid grid-cols-8 min-w-[700px]">
         {/* Header */}
-        <div className="border-b border-slate-100" />
+        <div className="border-b border-slate-100 sticky top-0 z-10 bg-white" />
         {week.map((d, i) => {
           const ds = toDateStr(d);
           const isToday = ds === today;
           return (
-            <div key={i} className={`text-center py-3 border-b border-slate-100 ${isToday ? "bg-teal-50" : ""}`}>
+            <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 z-10 ${isToday ? "bg-teal-50" : "bg-white"}`}>
               <div className="text-xs text-slate-500">{DAYS[d.getDay()]}</div>
               <div className={`text-lg font-bold ${isToday ? "text-teal-600" : "text-slate-800"}`}>{d.getDate()}</div>
             </div>
@@ -166,7 +166,7 @@ function VistaDia({ base, citas, onEdit, onDrop }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[400px]">
-        <div className="text-center py-3 border-b border-slate-100 bg-teal-50">
+        <div className="text-center py-3 border-b border-slate-100 bg-teal-50 sticky top-0 z-10">
           <span className="font-bold text-teal-700">{DAYS[base.getDay()]} {base.getDate()} de {MONTHS[base.getMonth()]} {base.getFullYear()}</span>
           <span className="ml-3 text-sm text-teal-500">{dayCitas.length} cita(s)</span>
         </div>
@@ -286,7 +286,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className="overflow-auto max-h-[600px]">
+        <div className="overflow-auto max-h-[600px] relative">
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "dia" && <VistaDia base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
