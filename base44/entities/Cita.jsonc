@@ -45,6 +45,11 @@
     "notas": {
       "type": "string"
     },
+    "cita_realizada": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si la cita fue efectivamente realizada (cuenta para el contador de sesiones del plan)"
+    },
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"

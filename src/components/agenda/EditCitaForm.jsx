@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Trash2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 
 export default function EditCitaForm({ cita, open, onClose }) {
@@ -89,6 +90,32 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </Select>
           </div>
           <div><Label>Notas</Label><Input value={form.notas || ""} onChange={e => setForm(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl" placeholder="Observaciones..." /></div>
+
+          {/* Cita realizada */}
+          {(() => {
+            const estadosNoRealizados = ["Cancelada", "Inasistencia", "Reprogramada"];
+            const habilitado = estadosNoRealizados.includes(form.estado);
+            return (
+              <div className={`flex items-center gap-3 p-3 rounded-xl border ${habilitado ? "bg-blue-50 border-blue-200" : "bg-slate-50 border-slate-100 opacity-50"}`}>
+                <Checkbox
+                  id="cita_realizada"
+                  checked={!!form.cita_realizada}
+                  onCheckedChange={v => habilitado && setForm(p => ({ ...p, cita_realizada: v }))}
+                  disabled={!habilitado}
+                />
+                <div>
+                  <Label htmlFor="cita_realizada" className={`cursor-pointer font-medium ${habilitado ? "text-blue-800" : "text-slate-500"}`}>
+                    Cita realizada
+                  </Label>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {habilitado
+                      ? "Marcar si la sesión fue efectivamente realizada (contará en el plan de tratamiento)"
+                      : "Solo disponible cuando el estado es Cancelada, Inasistencia o Reprogramada"}
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Auditoría */}
           <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
