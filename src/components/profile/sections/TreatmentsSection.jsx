@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { es } from "date-fns/locale";
 import { formatBogota } from "../../../utils/timezone";
@@ -148,6 +149,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [deletePhotoId, setDeletePhotoId] = useState(null);
   const [activeTab, setActiveTab] = useState("sessions");
+  const [sessionTabActive, setSessionTabActive] = useState("general");
+  const [sessionSaved, setSessionSaved] = useState(null);
 
   const EMPTY_SESSION_FORM = {
     session_date: formatBogota(new Date(), "yyyy-MM-dd"),
@@ -294,12 +297,21 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       }
       return session;
     },
-    onSuccess: () => {
+    onSuccess: (session) => {
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
       queryClient.invalidateQueries({ queryKey: ["measurements", patientId] });
       toast.success(editingSession ? "Sesión actualizada" : "Sesión registrada");
-      setSessionDialogOpen(false);
-      setEditingSession(null);
+      if (editingSession) {
+        // En edición, sólo cerrar
+        setSessionDialogOpen(false);
+        setEditingSession(null);
+        setSessionTabActive("general");
+        setSessionSaved(null);
+      } else {
+        // En nueva sesión, pasar a pestaña insumos
+        setSessionSaved(session);
+        setSessionTabActive("insumos");
+      }
       setSessionForm((p) => ({ ...p, session_number: sessions.length + 2, treated_area: "", procedure_performed: "", equipment_params: "", patient_reaction: "", observed_changes: "", post_session_recommendations: "", professional_signature: false, m_weight: "", m_height: "", m_neck: "", m_busto: "", m_perimetro_muneca: "", m_arm_right: "", m_arm_left: "", m_abdomen_high: "", m_abdomen_mid: "", m_abdomen_low: "", m_hip: "", m_thigh_right: "", m_thigh_left: "", m_observations: "" }));
       onSessionsUpdate?.();
       onTreatmentUpdate?.();
@@ -451,123 +463,170 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       </div>
 
       {/* Sessions Tab */}
-      <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null);}setSessionDialogOpen(o);}}>
+      <Dialog open={sessionDialogOpen} onOpenChange={(o) => {if (!o) {setEditingSession(null); setSessionTabActive("general");}setSessionDialogOpen(o);}}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editingSession ? `Editar Sesión #${editingSession.session.session_number}` : `Registrar Sesión - ${treatment.treatment_name}`}</DialogTitle></DialogHeader>
-          <form onSubmit={(e) => {
-              e.preventDefault();
-              // Validar límite de sesiones (solo para sesiones nuevas)
-              if (!editingSession && treatment.total_sessions && sessions.length >= treatment.total_sessions) {
-                toast.error(`Este tratamiento tiene un límite de ${treatment.total_sessions} sesiones. Ya se registraron ${sessions.length}.`);
-                return;
-              }
-              sessionMutation.mutate(sessionForm);
-            }} className="space-y-4 mt-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Fecha de sesión</Label>
-                    <Input type="date" value={sessionForm.session_date}
-                    onChange={(e) => setSessionForm((p) => ({ ...p, session_date: e.target.value }))}
-                    className="mt-1 rounded-xl" />
-                  </div>
-                  <div>
-                    <Label>N° de sesión</Label>
-                    <Input type="number" min="1" value={sessionForm.session_number}
-                    onChange={(e) => setSessionForm((p) => ({ ...p, session_number: e.target.value }))}
-                    className="mt-1 rounded-xl" />
-                  </div>
-                </div>
-                <div>
-                  <Label>Área tratada</Label>
-                  <Input value={sessionForm.treated_area}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, treated_area: e.target.value }))}
-                  placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
-                </div>
-                <div>
-                  <Label>Procedimiento realizado</Label>
-                  <Textarea value={sessionForm.procedure_performed}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, procedure_performed: e.target.value }))}
-                  placeholder="Describe el procedimiento..." className="mt-1 rounded-xl" rows={2} />
-                </div>
-                <div>
-                  <Label>Parámetros del equipo</Label>
-                  <Input value={sessionForm.equipment_params}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, equipment_params: e.target.value }))}
-                  placeholder="Ej: Radiofrecuencia 40W, 10min..." className="mt-1 rounded-xl" />
-                </div>
-                <div>
-                  <Label>Reacción del paciente</Label>
-                  <Textarea value={sessionForm.patient_reaction}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, patient_reaction: e.target.value }))}
-                  className="mt-1 rounded-xl" rows={2} />
-                </div>
-                <div>
-                  <Label>Cambios observados</Label>
-                  <Textarea value={sessionForm.observed_changes}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, observed_changes: e.target.value }))}
-                  className="mt-1 rounded-xl" rows={2} />
-                </div>
-                <div>
-                  <Label>Recomendaciones post sesión</Label>
-                  <Textarea value={sessionForm.post_session_recommendations}
-                  onChange={(e) => setSessionForm((p) => ({ ...p, post_session_recommendations: e.target.value }))}
-                  className="mt-1 rounded-xl" rows={2} />
-                </div>
 
-                {/* Mediciones Antropométricas */}
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="text-sm font-semibold text-slate-700 mb-3">Mediciones Antropométricas <span className="text-xs font-normal text-slate-400">(opcional)</span></p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><Label className="text-xs">Peso (kg)</Label><Input type="number" step="0.1" value={sessionForm.m_weight} onChange={(e) => setSessionForm((p) => ({ ...p, m_weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Talla (cm)</Label><Input type="number" step="1" value={sessionForm.m_height} onChange={(e) => setSessionForm((p) => ({ ...p, m_height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Superior</p>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Cuello</Label><Input type="number" step="0.1" value={sessionForm.m_neck} onChange={(e) => setSessionForm((p) => ({ ...p, m_neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Busto</Label><Input type="number" step="0.1" value={sessionForm.m_busto} onChange={(e) => setSessionForm((p) => ({ ...p, m_busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muñeca</Label><Input type="number" step="0.1" value={sessionForm.m_perimetro_muneca} onChange={(e) => setSessionForm((p) => ({ ...p, m_perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Brazo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Brazo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Abdomen</p>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Alto</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_high} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Medio</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_mid} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Bajo</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_low} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-3 mb-2">Tren Inferior</p>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div><Label className="text-xs">Cadera</Label><Input type="number" step="0.1" value={sessionForm.m_hip} onChange={(e) => setSessionForm((p) => ({ ...p, m_hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muslo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                    <div><Label className="text-xs">Muslo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                  </div>
-                  <div className="mt-3">
-                    <Label className="text-xs">Observaciones de medición</Label>
-                    <Textarea value={sessionForm.m_observations} onChange={(e) => setSessionForm((p) => ({ ...p, m_observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
-                  </div>
-                </div>
+          <Tabs value={sessionTabActive} onValueChange={setSessionTabActive} className="mt-2">
+            <TabsList className="grid grid-cols-3 w-full rounded-xl">
+              <TabsTrigger value="general">General</TabsTrigger>
+              <TabsTrigger value="medidas">Medidas Antrop.</TabsTrigger>
+              <TabsTrigger value="insumos" disabled={!editingSession && !sessionSaved}>Insumos</TabsTrigger>
+            </TabsList>
 
-                <div className="flex items-center gap-4 pt-2">
-                  <div className="flex-1">
-                    <Label>Profesional</Label>
-                    <Input value={sessionForm.professional_name}
-                    onChange={(e) => setSessionForm((p) => ({ ...p, professional_name: e.target.value }))}
-                    className="mt-1 rounded-xl" />
+            {/* ── Pestaña 1: General ── */}
+            <TabsContent value="general">
+              <form onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!editingSession && treatment.total_sessions && sessions.length >= treatment.total_sessions) {
+                    toast.error(`Este tratamiento tiene un límite de ${treatment.total_sessions} sesiones. Ya se registraron ${sessions.length}.`);
+                    return;
+                  }
+                  sessionMutation.mutate(sessionForm);
+                }} className="space-y-4 mt-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Fecha de sesión</Label>
+                      <Input type="date" value={sessionForm.session_date}
+                      onChange={(e) => setSessionForm((p) => ({ ...p, session_date: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                    </div>
+                    <div>
+                      <Label>N° de sesión</Label>
+                      <Input type="number" min="1" value={sessionForm.session_number}
+                      onChange={(e) => setSessionForm((p) => ({ ...p, session_number: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-6">
-                    <Checkbox id="sig" checked={sessionForm.professional_signature}
-                    onCheckedChange={(v) => setSessionForm((p) => ({ ...p, professional_signature: v }))} />
-                    <label htmlFor="sig" className="text-sm cursor-pointer">Firmar</label>
+                  <div>
+                    <Label>Área tratada</Label>
+                    <Input value={sessionForm.treated_area}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, treated_area: e.target.value }))}
+                    placeholder="Ej: Abdomen, Rostro..." className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Procedimiento realizado</Label>
+                    <Textarea value={sessionForm.procedure_performed}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, procedure_performed: e.target.value }))}
+                    placeholder="Describe el procedimiento..." className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Parámetros del equipo</Label>
+                    <Input value={sessionForm.equipment_params}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, equipment_params: e.target.value }))}
+                    placeholder="Ej: Radiofrecuencia 40W, 10min..." className="mt-1 rounded-xl" />
+                  </div>
+                  <div>
+                    <Label>Reacción del paciente</Label>
+                    <Textarea value={sessionForm.patient_reaction}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, patient_reaction: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Cambios observados</Label>
+                    <Textarea value={sessionForm.observed_changes}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, observed_changes: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div>
+                    <Label>Recomendaciones post sesión</Label>
+                    <Textarea value={sessionForm.post_session_recommendations}
+                    onChange={(e) => setSessionForm((p) => ({ ...p, post_session_recommendations: e.target.value }))}
+                    className="mt-1 rounded-xl" rows={2} />
+                  </div>
+                  <div className="flex items-center gap-4 pt-2">
+                    <div className="flex-1">
+                      <Label>Profesional</Label>
+                      <Input value={sessionForm.professional_name}
+                      onChange={(e) => setSessionForm((p) => ({ ...p, professional_name: e.target.value }))}
+                      className="mt-1 rounded-xl" />
+                    </div>
+                    <div className="flex items-center gap-2 mt-6">
+                      <Checkbox id="sig" checked={sessionForm.professional_signature}
+                      onCheckedChange={(v) => setSessionForm((p) => ({ ...p, professional_signature: v }))} />
+                      <label htmlFor="sig" className="text-sm cursor-pointer">Firmar</label>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-3 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setSessionDialogOpen(false)} className="rounded-xl">Cancelar</Button>
+                    <Button type="submit" disabled={sessionMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                      {sessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                      {editingSession ? "Actualizar Sesión" : "Guardar Sesión"}
+                    </Button>
+                  </div>
+              </form>
+            </TabsContent>
+
+            {/* ── Pestaña 2: Medidas Antropométricas ── */}
+            <TabsContent value="medidas">
+              <div className="space-y-4 mt-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label className="text-xs">Peso (kg)</Label><Input type="number" step="0.1" value={sessionForm.m_weight} onChange={(e) => setSessionForm((p) => ({ ...p, m_weight: e.target.value }))} placeholder="Ej: 65.5" className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Talla (cm)</Label><Input type="number" step="1" value={sessionForm.m_height} onChange={(e) => setSessionForm((p) => ({ ...p, m_height: e.target.value }))} placeholder="Ej: 165" className="mt-1 rounded-xl" /></div>
+                </div>
+                <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Tren Superior</p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label className="text-xs">Cuello</Label><Input type="number" step="0.1" value={sessionForm.m_neck} onChange={(e) => setSessionForm((p) => ({ ...p, m_neck: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Busto</Label><Input type="number" step="0.1" value={sessionForm.m_busto} onChange={(e) => setSessionForm((p) => ({ ...p, m_busto: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Muñeca</Label><Input type="number" step="0.1" value={sessionForm.m_perimetro_muneca} onChange={(e) => setSessionForm((p) => ({ ...p, m_perimetro_muneca: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Brazo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Brazo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_arm_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_arm_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                </div>
+                <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Abdomen</p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label className="text-xs">Alto</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_high} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_high: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Medio</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_mid} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_mid: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Bajo</Label><Input type="number" step="0.1" value={sessionForm.m_abdomen_low} onChange={(e) => setSessionForm((p) => ({ ...p, m_abdomen_low: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                </div>
+                <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Tren Inferior</p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label className="text-xs">Cadera</Label><Input type="number" step="0.1" value={sessionForm.m_hip} onChange={(e) => setSessionForm((p) => ({ ...p, m_hip: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Muslo Der.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_right} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_right: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                  <div><Label className="text-xs">Muslo Izq.</Label><Input type="number" step="0.1" value={sessionForm.m_thigh_left} onChange={(e) => setSessionForm((p) => ({ ...p, m_thigh_left: e.target.value }))} className="mt-1 rounded-xl" /></div>
+                </div>
+                <div>
+                  <Label className="text-xs">Observaciones de medición</Label>
+                  <Textarea value={sessionForm.m_observations} onChange={(e) => setSessionForm((p) => ({ ...p, m_observations: e.target.value }))} className="mt-1 rounded-xl" rows={2} />
+                </div>
+                <p className="text-xs text-slate-400 italic">Las medidas se guardan al hacer clic en "Guardar Sesión" desde la pestaña General.</p>
+              </div>
+            </TabsContent>
+
+            {/* ── Pestaña 3: Insumos ── */}
+            <TabsContent value="insumos">
+              {(editingSession || sessionSaved) ? (
+                <div className="mt-4 space-y-4">
+                  <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-sm text-green-700">
+                    <CheckCircle className="w-4 h-4 shrink-0" />
+                    Sesión #{(editingSession?.session || sessionSaved)?.session_number} guardada. Usa el botón de Insumos para gestionar el consumo.
+                  </div>
+                  <div className="flex gap-3">
+                    <Button
+                      onClick={() => {
+                        setInsumoSession(editingSession?.session || sessionSaved);
+                        setSessionDialogOpen(false);
+                        setSessionTabActive("general");
+                        setSessionSaved(null);
+                        setEditingSession(null);
+                      }}
+                      className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl gap-2"
+                    >
+                      <PackageCheck className="w-4 h-4" />
+                      Abrir gestión de insumos
+                    </Button>
+                    <Button variant="outline" onClick={() => { setSessionDialogOpen(false); setSessionTabActive("general"); setSessionSaved(null); setEditingSession(null); }} className="rounded-xl">
+                      Finalizar sin insumos
+                    </Button>
                   </div>
                 </div>
-                <div className="flex justify-end gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={() => setSessionDialogOpen(false)} className="rounded-xl">Cancelar</Button>
-                  <Button type="submit" disabled={sessionMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
-                    {sessionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    {editingSession ? "Actualizar Sesión" : "Guardar Sesión"}
-                  </Button>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                  <PackageCheck className="w-10 h-10 mb-3 text-slate-200" />
+                  <p className="text-sm">Primero guarda la sesión para gestionar insumos.</p>
                 </div>
-          </form>
+              )}
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
