@@ -4,7 +4,7 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -389,6 +389,160 @@ function SesionCard({ sesion, onDeleteSesion }) {
   );
 }
 
+// ─── ProductosServicio ────────────────────────────────────────────────────────
+// Uses a virtual sesion_id = "prod_<servicio_id>" to store products independently
+function ProductosServicio({ servicioId }) {
+  const tiposComponente = useTiposComponente();
+  const queryClient = useQueryClient();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ tipo_componente: "Insumo", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+
+  const virtualSesionId = `prod_${servicioId}`;
+
+  const { data: productos = [] } = useQuery({
+    queryKey: ["productos_servicio", servicioId],
+    queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: virtualSesionId })
+  });
+
+  const addMutation = useMutation({
+    mutationFn: (data) => base44.entities.ComponenteSesion.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["productos_servicio", servicioId] });
+      setShowForm(false);
+      setForm({ tipo_componente: "Insumo", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+      toast.success("Producto agregado");
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.ComponenteSesion.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["productos_servicio", servicioId] })
+  });
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    const cant = parseFloat(form.cantidad) || 0;
+    const val = parseFloat(form.valor_unitario) || 0;
+    addMutation.mutate({
+      sesion_id: virtualSesionId,
+      tipo_componente: form.tipo_componente,
+      nombre_componente: form.nombre_componente,
+      cantidad: cant,
+      valor_unitario: val,
+      costo_total: cant * val,
+      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined
+    });
+  };
+
+  const costoProductos = productos.reduce((s, p) => s + (p.costo_total || 0), 0);
+
+  return (
+    <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <ShoppingBag className="w-5 h-5 text-violet-500" />
+          <h3 className="text-lg font-semibold text-slate-800">Productos del Servicio</h3>
+          {costoProductos > 0 && (
+            <span className="ml-2 text-sm font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-lg">{fmt(costoProductos)}</span>
+          )}
+        </div>
+        {!showForm && (
+          <Button size="sm" onClick={() => setShowForm(true)} className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl">
+            <Plus className="w-4 h-4 mr-1" /> Agregar Producto
+          </Button>
+        )}
+      </div>
+
+      {productos.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs text-slate-500 uppercase">
+                <th className="text-left py-2 px-3">Tipo</th>
+                <th className="text-left py-2 px-3">Nombre</th>
+                <th className="text-right py-2 px-3">Cantidad</th>
+                <th className="text-right py-2 px-3">Valor unit.</th>
+                <th className="text-right py-2 px-3">Costo total</th>
+                <th className="py-2 px-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {productos.map(p => (
+                <tr key={p.id} className="border-b border-slate-50 hover:bg-slate-50">
+                  <td className="py-2 px-3"><Badge className={`text-xs ${TIPO_COLORS[p.tipo_componente] || "bg-slate-100 text-slate-700"}`}>{p.tipo_componente}</Badge></td>
+                  <td className="py-2 px-3 font-medium text-slate-700">{p.nombre_componente}</td>
+                  <td className="py-2 px-3 text-right">{p.cantidad}</td>
+                  <td className="py-2 px-3 text-right">{fmt(p.valor_unitario)}</td>
+                  <td className="py-2 px-3 text-right font-semibold text-violet-700">{fmt(p.costo_total)}</td>
+                  <td className="py-2 px-3 text-right">
+                    <button onClick={() => deleteMutation.mutate(p.id)} className="p-1 hover:bg-red-50 rounded text-slate-300 hover:text-red-500">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showForm ? (
+        <form onSubmit={handleAdd} className="bg-violet-50 border border-violet-100 rounded-xl p-4 space-y-3">
+          <p className="text-sm font-medium text-violet-700">Nuevo producto</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div>
+              <Label className="text-xs">Tipo</Label>
+              <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
+                <SelectTrigger className="mt-1 h-8 text-sm rounded-lg"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {tiposComponente.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="md:col-span-2">
+              <Label className="text-xs">Nombre *</Label>
+              {form.tipo_componente === "Insumo" ? (
+                <InsumoAutocomplete
+                  value={form.nombre_componente}
+                  onChange={v => setForm(p => ({ ...p, nombre_componente: v }))}
+                  onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))}
+                  className="mt-1 h-8 text-sm rounded-lg"
+                />
+              ) : (
+                <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Nombre del producto" />
+              )}
+            </div>
+            <div>
+              <Label className="text-xs">Cantidad</Label>
+              <Input type="number" step="0.01" value={form.cantidad} onChange={e => setForm(p => ({ ...p, cantidad: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="1" />
+            </div>
+            <div>
+              <Label className="text-xs">Valor unitario</Label>
+              <Input type="number" value={form.valor_unitario} onChange={e => setForm(p => ({ ...p, valor_unitario: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="0" />
+            </div>
+          </div>
+          {form.cantidad && form.valor_unitario && (
+            <p className="text-sm text-violet-700 font-semibold">
+              Costo total: {fmt(parseFloat(form.cantidad) * parseFloat(form.valor_unitario))}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={addMutation.isPending} className="bg-violet-500 hover:bg-violet-600 text-white rounded-lg h-8">
+              {addMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1" />} Guardar
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setShowForm(false)} className="rounded-lg h-8">Cancelar</Button>
+          </div>
+        </form>
+      ) : productos.length === 0 && (
+        <div className="text-center py-6 text-slate-400 text-sm">
+          <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-slate-200" />
+          No hay productos registrados para este servicio
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── ServiceDetail ────────────────────────────────────────────────────────────
 function ServiceDetail({ servicio, onBack }) {
   const queryClient = useQueryClient();
@@ -411,7 +565,14 @@ function ServiceDetail({ servicio, onBack }) {
     enabled: sesiones.length > 0
   });
 
-  const costoTotal = allComponentes.reduce((s, c) => s + (c.costo_total || 0), 0);
+  const { data: productosServicio = [] } = useQuery({
+    queryKey: ["productos_servicio", servicio.id],
+    queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: `prod_${servicio.id}` })
+  });
+
+  const costoSesiones = allComponentes.reduce((s, c) => s + (c.costo_total || 0), 0);
+  const costoProductos = productosServicio.reduce((s, c) => s + (c.costo_total || 0), 0);
+  const costoTotal = costoSesiones + costoProductos;
 
   const addSesionMutation = useMutation({
     mutationFn: (data) => base44.entities.SesionServicio.create(data),
@@ -458,7 +619,13 @@ function ServiceDetail({ servicio, onBack }) {
 
       {costoTotal > 0 && (
         <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 flex items-center justify-between">
-          <span className="text-teal-700 font-medium">Costo total del servicio</span>
+          <div className="space-y-1">
+            <span className="text-teal-700 font-medium block">Costo total del servicio</span>
+            <div className="flex gap-4 text-xs text-teal-600">
+              {costoSesiones > 0 && <span>Sesiones: {fmt(costoSesiones)}</span>}
+              {costoProductos > 0 && <span>Productos: {fmt(costoProductos)}</span>}
+            </div>
+          </div>
           <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
         </div>
       )}
@@ -506,6 +673,8 @@ function ServiceDetail({ servicio, onBack }) {
           </div>
         )}
       </div>
+
+      <ProductosServicio servicioId={servicio.id} />
     </motion.div>
   );
 }
