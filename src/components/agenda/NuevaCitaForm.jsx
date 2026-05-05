@@ -177,15 +177,17 @@ export default function NuevaCitaForm({ open, onClose }) {
               <p className="mt-1 text-xs text-slate-400 italic">Selecciona primero un paciente</p>
             ) : loadingTrat ? (
               <div className="flex items-center gap-2 mt-1 text-sm text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Cargando tratamientos...</div>
-            ) : tratamientos.length === 0 ? (
-              <div className="mt-1 flex items-center gap-2 p-3 bg-amber-50 rounded-xl">
-                <Info className="w-4 h-4 text-amber-500 shrink-0" />
-                <p className="text-xs text-amber-700">Este paciente no tiene planes de tratamiento activos registrados.</p>
-              </div>
             ) : (
+              <>{tratamientos.length === 0 && (
+                <div className="mt-1 mb-2 flex items-center gap-2 p-2.5 bg-amber-50 rounded-xl">
+                  <Info className="w-4 h-4 text-amber-500 shrink-0" />
+                  <p className="text-xs text-amber-700">Sin tratamientos activos. Puedes agendar una valoración.</p>
+                </div>
+              )}
               <Select value={selectedPlan?.id || ""} onValueChange={handleSelectPlan}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar tratamiento..." /></SelectTrigger>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar servicio..." /></SelectTrigger>
                 <SelectContent>
+                  <div className="px-2 py-1.5 text-xs font-semibold text-slate-400">Valoraciones</div>
                   <SelectItem value="valoracion_corporal">
                     <span className="font-medium">Valoración Corporal</span>
                     <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
@@ -207,7 +209,7 @@ export default function NuevaCitaForm({ open, onClose }) {
                   )}
                 </SelectContent>
               </Select>
-            )}
+            </>)}
           </div>
 
           {/* Número de sesión automático */}
