@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+
+const FALLBACK_TIPOS = ["Recurso", "Equipo", "Insumo", "Otro"];
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +15,13 @@ export default function ComponentesTable({ sesionId, componentes = [] }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
+
+  const { data: categoriasComp = [] } = useQuery({
+    queryKey: ["categorias_componente"],
+    queryFn: () => base44.entities.CategoriaComponente.list("nombre")
+  });
+  const tiposComponente = categoriasComp.filter(c => c.activo !== false).map(c => c.nombre);
+  const tipos = tiposComponente.length > 0 ? tiposComponente : FALLBACK_TIPOS;
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, sesion_id: sesionId }),
@@ -87,7 +96,7 @@ export default function ComponentesTable({ sesionId, componentes = [] }) {
                   <Select value={form.tipo_componente} onValueChange={(v) => setForm(p => ({ ...p, tipo_componente: v }))}>
                     <SelectTrigger className="h-7 text-xs rounded-lg"><SelectValue placeholder="Tipo" /></SelectTrigger>
                     <SelectContent>
-                      {["Recurso","Equipo","Insumo","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                      {tipos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </td>

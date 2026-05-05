@@ -26,7 +26,8 @@ const TABS = [
 { id: "integraciones", label: "Integraciones", icon: Plug },
 { id: "config_colaborador", label: "Config. Colaborador", icon: Users },
 { id: "permisos", label: "Permisos y Roles", icon: Lock },
-{ id: "fidelizacion", label: "Fidelización", icon: Star }];
+{ id: "fidelizacion", label: "Fidelización", icon: Star },
+{ id: "categorias_componente", label: "Cat. Componentes", icon: Package }];
 
 
 export default function Configuracion() {
@@ -180,6 +181,7 @@ export default function Configuracion() {
           {activeTab === "config_colaborador" && <ConfigColaboradorSection />}
           {activeTab === "permisos" && <GestionPermisosSection />}
           {activeTab === "fidelizacion" && <FidelizacionSection />}
+          {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
 
           {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
@@ -710,6 +712,73 @@ function CollapsibleSection({ title, children }) {
           {children}
         </div>
       )}
+    </div>
+  );
+}
+
+function CategoriasComponenteSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "", activo: true });
+
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_componente"], queryFn: () => base44.entities.CategoriaComponente.list("nombre") });
+  const createC = useMutation({ mutationFn: (d) => base44.entities.CategoriaComponente.create(d), onSuccess: () => { qc.invalidateQueries(["categorias_componente"]); setEditing(null); toast.success("Categoría creada"); } });
+  const updateC = useMutation({ mutationFn: ({ id, d }) => base44.entities.CategoriaComponente.update(id, d), onSuccess: () => { qc.invalidateQueries(["categorias_componente"]); setEditing(null); toast.success("Categoría actualizada"); } });
+  const deleteC = useMutation({ mutationFn: (id) => base44.entities.CategoriaComponente.delete(id), onSuccess: () => { qc.invalidateQueries(["categorias_componente"]); toast.success("Categoría eliminada"); } });
+
+  const openNew = () => { setForm({ nombre: "", descripcion: "", activo: true }); setEditing("new"); };
+  const openEdit = (c) => { setForm({ nombre: c.nombre, descripcion: c.descripcion || "", activo: c.activo !== false }); setEditing(c); };
+  const save = () => editing === "new" ? createC.mutate(form) : updateC.mutate({ id: editing.id, d: form });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">Categorías de Componentes</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Define los tipos de componente disponibles al configurar sesiones de servicios.</p>
+        </div>
+        <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva categoría" : "Editar categoría"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Insumo, Equipo, Recurso..." /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+          </div>
+          <div className="flex items-center justify-between">
+            <Label className="text-xs text-slate-600">Activo</Label>
+            <Toggle checked={form.activo} onChange={(v) => setForm((p) => ({ ...p, activo: v }))} />
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {categorias.map((c) => (
+          <div key={c.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className={`w-2 h-2 rounded-full ${c.activo !== false ? "bg-green-400" : "bg-slate-300"}`} />
+              <div>
+                <p className="font-medium text-slate-800 text-sm">{c.nombre}</p>
+                {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+              <button onClick={() => deleteC.mutate(c.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+            </div>
+          </div>
+        ))}
+        {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas. Crea las primeras (ej: Recurso, Equipo, Insumo, Otro)</p>}
+      </div>
     </div>
   );
 }

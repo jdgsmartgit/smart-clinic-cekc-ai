@@ -1,0 +1,29 @@
+{
+  "name": "CategoriaComponente",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre de la categor\u00eda de componente (ej: Recurso, Equipo, Insumo)"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n de la categor\u00eda"
+    },
+    "color": {
+      "type": "string",
+      "description": "Color de la etiqueta (ej: bg-blue-100 text-blue-700)"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "orden": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

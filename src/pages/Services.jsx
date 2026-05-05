@@ -32,8 +32,20 @@ const fmt = (n) => n !== undefined && n !== null && !isNaN(n)
   ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n)
   : "-";
 
+const FALLBACK_TIPOS = ["Recurso", "Equipo", "Insumo", "Otro"];
+
+function useTiposComponente() {
+  const { data: categorias = [] } = useQuery({
+    queryKey: ["categorias_componente"],
+    queryFn: () => base44.entities.CategoriaComponente.list("nombre")
+  });
+  const activas = categorias.filter(c => c.activo !== false).map(c => c.nombre);
+  return activas.length > 0 ? activas : FALLBACK_TIPOS;
+}
+
 // ─── ComponenteSesionRow ───────────────────────────────────────────────────────
 function ComponenteRow({ comp, onDelete, onSaved }) {
+  const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
@@ -74,7 +86,7 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
         <td className="py-1.5 px-2">
           <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
             <SelectTrigger className="h-7 text-xs rounded-lg w-28"><SelectValue /></SelectTrigger>
-            <SelectContent>{["Recurso","Equipo","Insumo","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+            <SelectContent>{tiposComponente.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
           </Select>
         </td>
         <td className="py-1.5 px-2">
@@ -128,6 +140,7 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
 
 // ─── SesionCard ───────────────────────────────────────────────────────────────
 function SesionCard({ sesion, onDeleteSesion }) {
+  const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -226,7 +239,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
                   <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
                     <SelectTrigger className="mt-1 h-8 text-sm rounded-lg"><SelectValue placeholder="Tipo" /></SelectTrigger>
                     <SelectContent>
-                      {["Recurso","Equipo","Insumo","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                      {tiposComponente.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
