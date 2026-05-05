@@ -707,9 +707,18 @@ function ServiceDetail({ servicio, onBack }) {
         </Button>
         <div>
           <h2 className="text-xl font-bold text-slate-800">{servicio.nombre}</h2>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex items-center gap-2 mt-1 flex-wrap">
             <Badge className={`text-xs ${TIPO_COLORS[servicio.tipo_servicio] || ""}`}>{servicio.tipo_servicio}</Badge>
             {servicio.precio && <span className="text-sm text-slate-600">{fmt(servicio.precio)}</span>}
+            {servicio.precio && costoTotal > 0 && (() => {
+              const margen = ((servicio.precio - costoTotal) / servicio.precio) * 100;
+              const color = margen >= 40 ? "text-green-600 bg-green-50" : margen >= 20 ? "text-amber-600 bg-amber-50" : "text-red-600 bg-red-50";
+              return (
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${color}`}>
+                  {margen >= 0 ? "+" : ""}{margen.toFixed(1)}% margen
+                </span>
+              );
+            })()}
             {servicio.numero_sesiones && <span className="text-sm text-slate-500">{servicio.numero_sesiones} sesiones</span>}
           </div>
         </div>
