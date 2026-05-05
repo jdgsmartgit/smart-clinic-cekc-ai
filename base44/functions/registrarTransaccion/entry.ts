@@ -23,9 +23,11 @@ Deno.serve(async (req) => {
     const fechaTx = fecha_override || new Date().toISOString();
 
     for (const linea of lineas) {
-      if (!linea.inventario_id || !linea.cantidad) continue;
+      if (!linea.inventario_id || linea.cantidad == null || linea.cantidad === undefined) continue;
+      if (Number(linea.cantidad) <= 0) continue;
 
-      const inventario = await base44.entities.Inventario.get(linea.inventario_id);
+      let inventario = null;
+      try { inventario = await base44.entities.Inventario.get(linea.inventario_id); } catch(_) {}
 
       // Si la línea ya trae nuevo_stock calculado (Orden Insumo), usarlo directamente
       let nuevo_stock;
