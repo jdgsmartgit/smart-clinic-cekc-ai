@@ -4,7 +4,7 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -650,6 +650,28 @@ function ServiceDetail({ servicio, onBack }) {
     return acc;
   }, {});
 
+  // Orden personalizable de tarjetas de categoría
+  const categoriaKeys = Object.keys(totalesPorCategoria).filter(k => totalesPorCategoria[k] > 0);
+  const defaultOrder = ["__sesiones__", ...categoriaKeys, ...(costoProductos > 0 ? ["__productos__"] : [])];
+  const [cardOrder, setCardOrder] = useState(null);
+
+  // Recalculate when categories change
+  const effectiveOrder = (() => {
+    if (!cardOrder) return defaultOrder;
+    // Add any new keys not yet in the saved order, remove keys that no longer exist
+    const valid = cardOrder.filter(k => defaultOrder.includes(k));
+    const missing = defaultOrder.filter(k => !valid.includes(k));
+    return [...valid, ...missing];
+  })();
+
+  const moveCard = (idx, dir) => {
+    const order = [...effectiveOrder];
+    const target = idx + dir;
+    if (target < 0 || target >= order.length) return;
+    [order[idx], order[target]] = [order[target], order[idx]];
+    setCardOrder(order);
+  };
+
   const addSesionMutation = useMutation({
     mutationFn: (data) => base44.entities.SesionServicio.create(data),
     onSuccess: () => {
@@ -699,28 +721,44 @@ function ServiceDetail({ servicio, onBack }) {
             <span className="text-teal-700 font-semibold">Costo total del servicio</span>
             <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
           </div>
-          <div className="border-t border-teal-200/60 pt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {/* Subtotal sesiones */}
-            {costoSesiones > 0 && (
-              <div className="bg-white/60 rounded-xl px-3 py-2 flex flex-col">
-                <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">Sesiones (total)</span>
-                <span className="text-sm font-bold text-teal-800">{fmt(costoSesiones)}</span>
-              </div>
-            )}
-            {/* Por categoría (tipo_componente) */}
-            {Object.entries(totalesPorCategoria).map(([cat, val]) => val > 0 && (
-              <div key={cat} className="bg-white/60 rounded-xl px-3 py-2 flex flex-col">
-                <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">{cat}</span>
-                <span className="text-sm font-bold text-teal-800">{fmt(val)}</span>
-              </div>
-            ))}
-            {/* Productos del servicio */}
-            {costoProductos > 0 && (
-              <div className="bg-violet-50 border border-violet-100 rounded-xl px-3 py-2 flex flex-col">
-                <span className="text-xs text-violet-500 font-medium uppercase tracking-wide">Productos</span>
-                <span className="text-sm font-bold text-violet-800">{fmt(costoProductos)}</span>
-              </div>
-            )}
+          <div className="border-t border-teal-200/60 pt-3 flex flex-wrap gap-2">
+            {effectiveOrder.map((key, idx) => {
+              const isFirst = idx === 0;
+              const isLast = idx === effectiveOrder.length - 1;
+              const controls = (
+                <div className="flex gap-0.5 ml-auto">
+                  <button disabled={isFirst} onClick={() => moveCard(idx, -1)} className="p-0.5 rounded hover:bg-black/10 disabled:opacity-20 disabled:cursor-not-allowed">
+                    <ChevronLeft className="w-3 h-3" />
+                  </button>
+                  <button disabled={isLast} onClick={() => moveCard(idx, 1)} className="p-0.5 rounded hover:bg-black/10 disabled:opacity-20 disabled:cursor-not-allowed">
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
+              );
+              if (key === "__sesiones__" && costoSesiones > 0) return (
+                <div key="__sesiones__" className="bg-white/60 rounded-xl px-3 py-2 flex flex-col min-w-[130px]">
+                  <div className="flex items-center gap-1 text-teal-500">{controls}</div>
+                  <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">Sesiones (total)</span>
+                  <span className="text-sm font-bold text-teal-800">{fmt(costoSesiones)}</span>
+                </div>
+              );
+              if (key === "__productos__" && costoProductos > 0) return (
+                <div key="__productos__" className="bg-violet-50 border border-violet-100 rounded-xl px-3 py-2 flex flex-col min-w-[130px]">
+                  <div className="flex items-center gap-1 text-violet-400">{controls}</div>
+                  <span className="text-xs text-violet-500 font-medium uppercase tracking-wide">Productos</span>
+                  <span className="text-sm font-bold text-violet-800">{fmt(costoProductos)}</span>
+                </div>
+              );
+              const val = totalesPorCategoria[key];
+              if (!val) return null;
+              return (
+                <div key={key} className="bg-white/60 rounded-xl px-3 py-2 flex flex-col min-w-[130px]">
+                  <div className="flex items-center gap-1 text-teal-500">{controls}</div>
+                  <span className="text-xs text-teal-500 font-medium uppercase tracking-wide">{key}</span>
+                  <span className="text-sm font-bold text-teal-800">{fmt(val)}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
