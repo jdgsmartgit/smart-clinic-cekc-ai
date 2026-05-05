@@ -20,7 +20,12 @@ const STATUS_COLORS = {
   Completada: "bg-blue-100 text-blue-700 border-blue-200",
 };
 
-function toDateStr(d) { return d.toISOString().split("T")[0]; }
+function toDateStr(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 function getWeekDates(base) {
   const d = new Date(base);
