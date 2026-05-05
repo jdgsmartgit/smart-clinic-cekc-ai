@@ -20,7 +20,11 @@ function FacturaDetalle({ factura, onClose }) {
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
-  const [fechaHora, setFechaHora] = useState(() => new Date().toISOString().slice(0, 16));
+  const [fechaHora, setFechaHora] = useState(() => {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  });
 
   const { data: lineasOrden = [] } = useQuery({
     queryKey: ["lineas_factura", factura.orden_id],
@@ -54,7 +58,9 @@ function FacturaDetalle({ factura, onClose }) {
 
   const abonoMutation = useMutation({
     mutationFn: async () => {
-      const hoy = new Date().toISOString().split("T")[0];
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const hoy = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
       const montoNum = parseFloat(monto);
       const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
       const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
