@@ -135,6 +135,91 @@ function ClassIcon({ cat }) {
   return <span className={`text-xs font-medium ${cat.color}`}>{cat.label}</span>;
 }
 
+// ─── Pestaña Insumos (modo consulta + acceso a gestión) ──────────────────────
+function InsumosTabContent({ session, onAbrirGestion, onFinalizar, isNewSession }) {
+  const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+
+  const { data: insumos = [], isLoading } = useQuery({
+    queryKey: ["insumos_sesion", session?.id],
+    queryFn: () => base44.entities.InsumoConsumo.filter({ session_evolution_id: session.id }),
+    enabled: !!session?.id
+  });
+
+  const totalCosto = insumos.reduce((s, i) => s + (i.costo_total || 0), 0);
+
+  return (
+    <div className="mt-4 space-y-4">
+      {/* Botones de acción */}
+      <div className="flex gap-3 flex-wrap">
+        <Button
+          onClick={onAbrirGestion}
+          className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl gap-2"
+        >
+          <PackageCheck className="w-4 h-4" />
+          {insumos.length > 0 ? "Gestionar insumos" : "Agregar insumos"}
+        </Button>
+        {isNewSession && (
+          <Button variant="outline" onClick={onFinalizar} className="rounded-xl">
+            Finalizar sin insumos
+          </Button>
+        )}
+      </div>
+
+      {/* Lista en modo consulta */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-6 text-slate-400">
+          <Loader2 className="w-4 h-4 animate-spin mr-2" /> Cargando insumos...
+        </div>
+      ) : insumos.length > 0 ? (
+        <div className="border border-slate-100 rounded-xl overflow-hidden">
+          <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+            Insumos registrados ({insumos.length})
+          </div>
+          {insumos.map(ins => {
+            const pendiente = ins.cantidad === 0 || ins.pendiente_cantidad;
+            return (
+              <div key={ins.id} className={`flex items-center justify-between px-3 py-2 border-b text-sm ${pendiente ? "bg-amber-50 border-amber-100" : "border-slate-50"}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`font-medium truncate ${pendiente ? "text-amber-800" : "text-slate-800"}`}>{ins.producto_nombre}</span>
+                    {ins.codigo && <span className="text-xs text-slate-400">{ins.codigo}</span>}
+                    {ins.orden_insumo && (
+                      <span className="text-xs font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{ins.orden_insumo}</span>
+                    )}
+                    <Badge className={ins.origen === "Automatico" ? "bg-teal-100 text-teal-700 text-xs" : "bg-violet-100 text-violet-700 text-xs"}>
+                      {ins.origen === "Automatico" ? "⚙️ Auto" : "✍️ Manual"}
+                    </Badge>
+                    {pendiente && (
+                      <Badge className="bg-amber-100 text-amber-700 text-xs border border-amber-300">
+                        ⚠️ Pendiente
+                      </Badge>
+                    )}
+                  </div>
+                  <div className={`text-xs mt-0.5 ${pendiente ? "text-amber-600 font-medium" : "text-slate-400"}`}>
+                    {pendiente
+                      ? `Cargado: ${ins.cantidad} ${ins.unidad || "ud"} (stock insuficiente)`
+                      : `${ins.cantidad} ${ins.unidad || "ud"} · ${fmt(ins.costo_unitario)}/ud · Total: ${fmt(ins.costo_total)}`
+                    }
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex justify-between items-center px-3 py-2 bg-slate-50 border-t border-slate-100">
+            <span className="text-xs text-slate-500 font-medium">Costo total insumos</span>
+            <span className="text-sm font-bold text-teal-700">{fmt(totalCosto)}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="text-center py-6 text-slate-400">
+          <PackageCheck className="w-8 h-8 mx-auto mb-2 text-slate-200" />
+          <p className="text-sm">No hay insumos registrados en esta sesión.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
   const queryClient = useQueryClient();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
@@ -595,30 +680,18 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             {/* ── Pestaña 3: Insumos ── */}
             <TabsContent value="insumos">
               {(editingSession || sessionSaved) ? (
-                <div className="mt-4 space-y-4">
-                  <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-sm text-green-700">
-                    <CheckCircle className="w-4 h-4 shrink-0" />
-                    Sesión #{(editingSession?.session || sessionSaved)?.session_number} guardada. Usa el botón de Insumos para gestionar el consumo.
-                  </div>
-                  <div className="flex gap-3">
-                    <Button
-                      onClick={() => {
-                        setInsumoSession(editingSession?.session || sessionSaved);
-                        setSessionDialogOpen(false);
-                        setSessionTabActive("general");
-                        setSessionSaved(null);
-                        setEditingSession(null);
-                      }}
-                      className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl gap-2"
-                    >
-                      <PackageCheck className="w-4 h-4" />
-                      Abrir gestión de insumos
-                    </Button>
-                    <Button variant="outline" onClick={() => { setSessionDialogOpen(false); setSessionTabActive("general"); setSessionSaved(null); setEditingSession(null); }} className="rounded-xl">
-                      Finalizar sin insumos
-                    </Button>
-                  </div>
-                </div>
+                <InsumosTabContent
+                  session={editingSession?.session || sessionSaved}
+                  onAbrirGestion={() => {
+                    setInsumoSession(editingSession?.session || sessionSaved);
+                    setSessionDialogOpen(false);
+                    setSessionTabActive("general");
+                    setSessionSaved(null);
+                    setEditingSession(null);
+                  }}
+                  onFinalizar={() => { setSessionDialogOpen(false); setSessionTabActive("general"); setSessionSaved(null); setEditingSession(null); }}
+                  isNewSession={!editingSession}
+                />
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-slate-400">
                   <PackageCheck className="w-10 h-10 mb-3 text-slate-200" />
