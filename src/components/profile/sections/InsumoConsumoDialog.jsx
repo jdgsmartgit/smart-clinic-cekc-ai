@@ -449,7 +449,7 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
 
         <div className="space-y-4 mt-2">
           {/* Carga automática */}
-          {hayComponentesAuto && !yaCargoAuto && (
+          {hayComponentesAuto && !yaCargoAuto && !cargaAutoMutation.isSuccess && (
             <div className="flex items-start gap-3 p-3 bg-teal-50 border border-teal-200 rounded-xl">
               <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
