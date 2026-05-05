@@ -29,6 +29,24 @@ const PERMISOS_DISPONIBLES = {
     { key: "tratamiento:sesion:editar", label: "Editar sesiones de tratamiento" },
     { key: "tratamiento:sesion:eliminar", label: "Eliminar sesiones de tratamiento" },
   ],
+  "Sesiones de Tratamiento · Costos": [
+    { key: "tratamiento:sesion:costos:ver", label: "Ver costos en sesiones (val. unit. y total de insumos, recursos, técnicas, etc.)" },
+    { key: "tratamiento:sesion:costos:crear", label: "Registrar costos en sesiones" },
+    { key: "tratamiento:sesion:costos:editar", label: "Editar costos en sesiones" },
+    { key: "tratamiento:sesion:costos:eliminar", label: "Eliminar costos en sesiones" },
+  ],
+  "Sesiones de Tratamiento · Precios de Venta": [
+    { key: "tratamiento:sesion:precios:ver", label: "Ver precios de venta al público en sesiones" },
+    { key: "tratamiento:sesion:precios:crear", label: "Registrar precios de venta en sesiones" },
+    { key: "tratamiento:sesion:precios:editar", label: "Editar precios de venta en sesiones" },
+    { key: "tratamiento:sesion:precios:eliminar", label: "Eliminar precios de venta en sesiones" },
+  ],
+  "Sesiones de Tratamiento · Cantidades": [
+    { key: "tratamiento:sesion:cantidades:ver", label: "Ver cantidades de insumos/recursos en sesiones" },
+    { key: "tratamiento:sesion:cantidades:crear", label: "Registrar cantidades en sesiones" },
+    { key: "tratamiento:sesion:cantidades:editar", label: "Editar cantidades en sesiones" },
+    { key: "tratamiento:sesion:cantidades:eliminar", label: "Eliminar cantidades en sesiones" },
+  ],
   "Agenda": [
     { key: "agenda:ver", label: "Ver agenda" },
     { key: "agenda:crear", label: "Crear citas" },
@@ -48,6 +66,24 @@ const PERMISOS_DISPONIBLES = {
     { key: "servicios:crear", label: "Crear servicios" },
     { key: "servicios:editar", label: "Editar servicios" },
     { key: "servicios:eliminar", label: "Eliminar servicios" },
+  ],
+  "Servicios · Costos": [
+    { key: "servicios:costos:ver", label: "Ver costos (valor unit. y total de insumos, recursos, técnicas, etc.)" },
+    { key: "servicios:costos:crear", label: "Registrar costos en servicios" },
+    { key: "servicios:costos:editar", label: "Editar costos en servicios" },
+    { key: "servicios:costos:eliminar", label: "Eliminar costos en servicios" },
+  ],
+  "Servicios · Precios de Venta": [
+    { key: "servicios:precios:ver", label: "Ver precios de venta al público" },
+    { key: "servicios:precios:crear", label: "Registrar precios de venta" },
+    { key: "servicios:precios:editar", label: "Editar precios de venta" },
+    { key: "servicios:precios:eliminar", label: "Eliminar precios de venta" },
+  ],
+  "Servicios · Cantidades": [
+    { key: "servicios:cantidades:ver", label: "Ver cantidades de insumos/recursos en servicios" },
+    { key: "servicios:cantidades:crear", label: "Registrar cantidades en servicios" },
+    { key: "servicios:cantidades:editar", label: "Editar cantidades en servicios" },
+    { key: "servicios:cantidades:eliminar", label: "Eliminar cantidades en servicios" },
   ],
   "Inventarios": [
     { key: "inventarios:ver", label: "Ver inventarios" },
