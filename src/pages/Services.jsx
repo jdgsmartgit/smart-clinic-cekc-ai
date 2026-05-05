@@ -391,11 +391,15 @@ function SesionCard({ sesion, onDeleteSesion }) {
 
 // ─── ProductosServicio ────────────────────────────────────────────────────────
 // Uses a virtual sesion_id = "prod_<servicio_id>" to store products independently
+const EMPTY_FORM = { tipo_componente: "Insumo", nombre_componente: "", cantidad: "", valor_unitario: "" };
+
 function ProductosServicio({ servicioId }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ tipo_componente: "Insumo", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState(EMPTY_FORM);
 
   const virtualSesionId = `prod_${servicioId}`;
 
@@ -409,8 +413,17 @@ function ProductosServicio({ servicioId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["productos_servicio", servicioId] });
       setShowForm(false);
-      setForm({ tipo_componente: "Insumo", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+      setForm(EMPTY_FORM);
       toast.success("Producto agregado");
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.ComponenteSesion.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["productos_servicio", servicioId] });
+      setEditingId(null);
+      toast.success("Producto actualizado");
     }
   });
 
@@ -430,8 +443,19 @@ function ProductosServicio({ servicioId }) {
       cantidad: cant,
       valor_unitario: val,
       costo_total: cant * val,
-      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined
     });
+  };
+
+  const startEdit = (p) => {
+    setEditingId(p.id);
+    setEditForm({ tipo_componente: p.tipo_componente || "Insumo", nombre_componente: p.nombre_componente || "", cantidad: String(p.cantidad ?? ""), valor_unitario: String(p.valor_unitario ?? "") });
+  };
+
+  const handleUpdate = (e) => {
+    e.preventDefault();
+    const cant = parseFloat(editForm.cantidad) || 0;
+    const val = parseFloat(editForm.valor_unitario) || 0;
+    updateMutation.mutate({ id: editingId, data: { tipo_componente: editForm.tipo_componente, nombre_componente: editForm.nombre_componente, cantidad: cant, valor_unitario: val, costo_total: cant * val } });
   };
 
   const costoProductos = productos.reduce((s, p) => s + (p.costo_total || 0), 0);
@@ -447,7 +471,7 @@ function ProductosServicio({ servicioId }) {
           )}
         </div>
         {!showForm && (
-          <Button size="sm" onClick={() => setShowForm(true)} className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl">
+          <Button size="sm" onClick={() => { setShowForm(true); setEditingId(null); }} className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl">
             <Plus className="w-4 h-4 mr-1" /> Agregar Producto
           </Button>
         )}
@@ -467,17 +491,62 @@ function ProductosServicio({ servicioId }) {
               </tr>
             </thead>
             <tbody>
-              {productos.map(p => (
-                <tr key={p.id} className="border-b border-slate-50 hover:bg-slate-50">
+              {productos.map(p => editingId === p.id ? (
+                <tr key={p.id} className="border-b border-violet-100 bg-violet-50">
+                  <td className="py-2 px-2">
+                    <Select value={editForm.tipo_componente} onValueChange={v => setEditForm(f => ({ ...f, tipo_componente: v }))}>
+                      <SelectTrigger className="h-7 text-xs rounded-lg w-28"><SelectValue /></SelectTrigger>
+                      <SelectContent>{tiposComponente.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </td>
+                  <td className="py-2 px-2">
+                    {editForm.tipo_componente === "Insumo" ? (
+                      <InsumoAutocomplete
+                        value={editForm.nombre_componente}
+                        onChange={v => setEditForm(f => ({ ...f, nombre_componente: v }))}
+                        onSelectItem={i => setEditForm(f => ({ ...f, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : f.valor_unitario }))}
+                        className="h-7 text-xs rounded-lg"
+                      />
+                    ) : (
+                      <Input value={editForm.nombre_componente} onChange={e => setEditForm(f => ({ ...f, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />
+                    )}
+                  </td>
+                  <td className="py-2 px-2">
+                    <Input type="number" step="0.01" value={editForm.cantidad} onChange={e => setEditForm(f => ({ ...f, cantidad: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-20 ml-auto" />
+                  </td>
+                  <td className="py-2 px-2">
+                    <Input type="number" value={editForm.valor_unitario} onChange={e => setEditForm(f => ({ ...f, valor_unitario: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-24 ml-auto" />
+                  </td>
+                  <td className="py-2 px-3 text-right text-xs font-semibold text-violet-700">
+                    {editForm.cantidad && editForm.valor_unitario ? fmt(parseFloat(editForm.cantidad) * parseFloat(editForm.valor_unitario)) : "-"}
+                  </td>
+                  <td className="py-2 px-2 text-right">
+                    <div className="flex gap-1 justify-end">
+                      <button onClick={handleUpdate} disabled={updateMutation.isPending} className="p-1 hover:bg-violet-100 rounded text-violet-500">
+                        {updateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                      </button>
+                      <button onClick={() => setEditingId(null)} className="p-1 hover:bg-slate-100 rounded text-slate-400">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={p.id} className="border-b border-slate-50 hover:bg-slate-50 group">
                   <td className="py-2 px-3"><Badge className={`text-xs ${TIPO_COLORS[p.tipo_componente] || "bg-slate-100 text-slate-700"}`}>{p.tipo_componente}</Badge></td>
                   <td className="py-2 px-3 font-medium text-slate-700">{p.nombre_componente}</td>
                   <td className="py-2 px-3 text-right">{p.cantidad}</td>
                   <td className="py-2 px-3 text-right">{fmt(p.valor_unitario)}</td>
                   <td className="py-2 px-3 text-right font-semibold text-violet-700">{fmt(p.costo_total)}</td>
                   <td className="py-2 px-3 text-right">
-                    <button onClick={() => deleteMutation.mutate(p.id)} className="p-1 hover:bg-red-50 rounded text-slate-300 hover:text-red-500">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button onClick={() => startEdit(p)} className="p-1 hover:bg-violet-50 rounded text-slate-300 hover:text-violet-600">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => deleteMutation.mutate(p.id)} className="p-1 hover:bg-red-50 rounded text-slate-300 hover:text-red-500">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
