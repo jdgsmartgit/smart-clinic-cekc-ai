@@ -336,6 +336,7 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
       queryClient.invalidateQueries({ queryKey: ["inventario_insumos"] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
       toast.success(`${creados.length} insumo(s) cargados automáticamente`);
+      setTimeout(() => onClose(), 800);
     },
     onError: (e) => toast.error("Error al cargar insumos: " + e.message)
   });
