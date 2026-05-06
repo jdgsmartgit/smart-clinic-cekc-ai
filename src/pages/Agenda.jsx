@@ -130,55 +130,68 @@ const PROF_COLORS = [
 
 function getProfColor(idx) { return PROF_COLORS[idx % PROF_COLORS.length]; }
 
+const LANE_W = 120; // ancho fijo por carril de profesional (px)
+const ROW_H = 64;   // altura fija de cada franja horaria (px)
+
+// Borde separador sutil entre carriles — usa el color del header pero muy opaco
+const LANE_BORDERS = [
+  "border-r-2 border-teal-200",
+  "border-r-2 border-violet-200",
+  "border-r-2 border-rose-200",
+  "border-r-2 border-amber-200",
+  "border-r-2 border-blue-200",
+  "border-r-2 border-emerald-200",
+  "border-r-2 border-pink-200",
+  "border-r-2 border-indigo-200",
+];
+
 // ── Vista Semana ───────────────────────────────────────────────────────────
 function VistaSemana({ base, citas, onEdit, onDrop, empleados }) {
   const week = getWeekDates(base);
   const today = toDateStr(new Date());
 
-  // Profesionales con citas en la semana (o todas si no hay filtro)
   const profNames = empleados.length > 0
     ? empleados.map(e => `${e.nombre} ${e.apellido}`)
     : [...new Set(citas.map(c => c.profesional).filter(Boolean))];
-
-  // Citas sin profesional asignada
-  const sinProf = citas.filter(c => !c.profesional);
   const profList = profNames.length > 0 ? profNames : ["Sin asignar"];
 
-  const totalCols = 1 + week.length * profList.length; // hora + (7 días × N profesionales)
+  const totalW = 64 + week.length * profList.length * LANE_W;
 
   return (
     <div className="overflow-x-auto">
-      <div style={{ minWidth: `${Math.max(700, 64 + week.length * profList.length * 110)}px` }}>
-        {/* Sticky header: row 1 — días, row 2 — profesionales */}
-        <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
-          {/* Fila días */}
-          <div className="flex">
-            <div className="w-16 shrink-0 border-r border-slate-100" />
+      <div style={{ minWidth: `${Math.max(700, totalW)}px` }}>
+        {/* ── Sticky header ─────────────────────────────────────────────── */}
+        <div className="sticky top-0 z-20 bg-white shadow-sm">
+          {/* Fila: días */}
+          <div className="flex border-b border-slate-200">
+            <div className="shrink-0 border-r border-slate-200 bg-white" style={{ width: 64 }} />
             {week.map((d, di) => {
               const ds = toDateStr(d);
               const isToday = ds === today;
               return (
-                <div key={di} className={`flex-1 text-center py-2 border-r border-slate-100 ${isToday ? "bg-teal-50" : ""}`}
-                  style={{ minWidth: `${profList.length * 110}px` }}>
+                <div key={di}
+                  className={`text-center py-2 border-r border-slate-200 ${isToday ? "bg-teal-50" : "bg-white"}`}
+                  style={{ width: profList.length * LANE_W }}>
                   <div className="text-xs text-slate-500">{DAYS[d.getDay()]}</div>
                   <div className={`text-base font-bold ${isToday ? "text-teal-600" : "text-slate-800"}`}>{d.getDate()}</div>
                 </div>
               );
             })}
           </div>
-          {/* Fila profesionales */}
-          <div className="flex border-t border-slate-100">
-            <div className="w-16 shrink-0 border-r border-slate-100" />
+          {/* Fila: profesionales */}
+          <div className="flex border-b border-slate-200">
+            <div className="shrink-0 border-r border-slate-200 bg-white" style={{ width: 64 }} />
             {week.map((d, di) => {
               const ds = toDateStr(d);
               const isToday = ds === today;
               return profList.map((prof, pi) => {
                 const color = getProfColor(pi);
+                const borderClass = LANE_BORDERS[pi % LANE_BORDERS.length];
                 return (
                   <div key={`${di}-${pi}`}
-                    className={`flex-none text-center py-1.5 px-1 border-r border-slate-100 ${isToday ? "bg-teal-50/40" : ""}`}
-                    style={{ width: "110px", minWidth: "110px" }}>
-                    <div className={`rounded-md px-1 py-0.5 ${color.header} text-white text-xs font-semibold truncate`} title={prof}>
+                    className={`flex items-center justify-center py-1.5 px-1 ${borderClass} ${isToday ? "bg-teal-50/30" : "bg-white"}`}
+                    style={{ width: LANE_W, minWidth: LANE_W }}>
+                    <div className={`w-full rounded-md px-1 py-0.5 text-center ${color.header} text-white text-xs font-semibold truncate`} title={prof}>
                       {prof.split(" ")[0]}
                     </div>
                   </div>
@@ -188,38 +201,47 @@ function VistaSemana({ base, citas, onEdit, onDrop, empleados }) {
           </div>
         </div>
 
-        {/* Hour rows */}
+        {/* ── Filas de horas ────────────────────────────────────────────── */}
         {HOURS.map(h => (
-          <div key={h} className="flex border-b border-slate-50">
-            <div className="w-16 shrink-0 text-right pr-2 py-2 text-xs text-slate-400 border-r border-slate-100">
+          <div key={h} className="flex border-b border-slate-100" style={{ height: ROW_H }}>
+            {/* Columna hora */}
+            <div className="shrink-0 text-right pr-2 text-xs text-slate-400 border-r border-slate-200 flex items-start pt-1.5" style={{ width: 64 }}>
               {h}:00
             </div>
+            {/* Carriles */}
             {week.map((d, di) => {
               const ds = toDateStr(d);
               const horaStr = `${String(h).padStart(2,"0")}:00`;
               return profList.map((prof, pi) => {
                 const color = getProfColor(pi);
+                const borderClass = LANE_BORDERS[pi % LANE_BORDERS.length];
                 const slotCitas = citas.filter(c =>
                   c.fecha === ds &&
                   c.hora?.startsWith(String(h).padStart(2,"0")) &&
                   (prof === "Sin asignar" ? !c.profesional : c.profesional === prof)
                 );
                 return (
-                  <DropCell key={`${h}-${di}-${pi}`} dateStr={ds} hora={horaStr} onDrop={onDrop}
-                    className={`flex-none p-0.5 border-r border-slate-50 min-h-[48px] space-y-0.5 ${color.lane}`}
-                    style={{ width: "110px", minWidth: "110px" }}>
-                    {slotCitas.map(c => (
+                  <DropCell
+                    key={`${h}-${di}-${pi}`}
+                    dateStr={ds} hora={horaStr} onDrop={onDrop}
+                    className={`relative overflow-hidden p-0.5 ${borderClass} ${color.lane}`}
+                    style={{ width: LANE_W, minWidth: LANE_W, height: ROW_H }}>
+                    {slotCitas.length > 0 && (
                       <div
-                        key={c.id}
-                        onClick={(e) => { e.stopPropagation(); onEdit(c); }}
+                        onClick={(e) => { e.stopPropagation(); onEdit(slotCitas[0]); }}
                         draggable
-                        onDragStart={e => { e.dataTransfer.setData("citaId", c.id); }}
-                        className={`rounded-md px-1.5 py-1 text-xs border cursor-pointer select-none hover:shadow-md transition-shadow ${color.card}`}
+                        onDragStart={e => { e.dataTransfer.setData("citaId", slotCitas[0].id); }}
+                        className={`absolute inset-0.5 rounded-md border cursor-pointer overflow-hidden ${color.card} hover:brightness-95 transition-all`}
                       >
-                        <div className="font-semibold truncate">{c.hora} {c.paciente_nombre}</div>
-                        <div className="truncate opacity-75">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
+                        <div className="p-1 h-full flex flex-col justify-start overflow-hidden">
+                          <div className="font-semibold text-xs truncate leading-tight">{slotCitas[0].hora} {slotCitas[0].paciente_nombre}</div>
+                          <div className="text-xs opacity-75 truncate leading-tight">{slotCitas[0].servicio}</div>
+                          {slotCitas.length > 1 && (
+                            <div className="text-[10px] opacity-60 mt-auto">+{slotCitas.length - 1} más</div>
+                          )}
+                        </div>
                       </div>
-                    ))}
+                    )}
                   </DropCell>
                 );
               });
@@ -230,6 +252,8 @@ function VistaSemana({ base, citas, onEdit, onDrop, empleados }) {
     </div>
   );
 }
+
+const DAY_LANE_W = 180; // carril más ancho en vista día
 
 // ── Vista Día ──────────────────────────────────────────────────────────────
 function VistaDia({ base, citas, onEdit, onDrop, empleados }) {
@@ -243,26 +267,28 @@ function VistaDia({ base, citas, onEdit, onDrop, empleados }) {
 
   return (
     <div className="overflow-x-auto">
-      <div style={{ minWidth: `${Math.max(400, 64 + profList.length * 160)}px` }}>
-        {/* Sticky header — fecha + carril por profesional */}
-        <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
+      <div style={{ minWidth: `${Math.max(400, 64 + profList.length * DAY_LANE_W)}px` }}>
+        {/* ── Sticky header ─────────────────────────────────────────────── */}
+        <div className="sticky top-0 z-20 bg-white shadow-sm">
           {/* Fila fecha */}
-          <div className="flex">
-            <div className="w-16 shrink-0 border-r border-slate-100" />
+          <div className="flex border-b border-slate-200">
+            <div className="shrink-0 border-r border-slate-200 bg-white" style={{ width: 64 }} />
             <div className="flex-1 text-center py-2 bg-teal-50">
               <span className="font-bold text-teal-700">{DAYS[base.getDay()]} {base.getDate()} de {MONTHS[base.getMonth()]} {base.getFullYear()}</span>
               <span className="ml-2 text-sm text-teal-500">{dayCitas.length} cita(s)</span>
             </div>
           </div>
           {/* Fila profesionales */}
-          <div className="flex border-t border-slate-100">
-            <div className="w-16 shrink-0 border-r border-slate-100" />
+          <div className="flex border-b border-slate-200">
+            <div className="shrink-0 border-r border-slate-200 bg-white" style={{ width: 64 }} />
             {profList.map((prof, pi) => {
               const color = getProfColor(pi);
+              const borderClass = LANE_BORDERS[pi % LANE_BORDERS.length];
               return (
-                <div key={pi} className="flex-1 text-center py-1.5 px-2 border-r border-slate-100"
-                  style={{ minWidth: "160px" }}>
-                  <div className={`rounded-md px-2 py-1 ${color.header} text-white text-xs font-semibold truncate`}>
+                <div key={pi}
+                  className={`flex items-center justify-center py-1.5 px-2 ${borderClass} bg-white`}
+                  style={{ width: DAY_LANE_W, minWidth: DAY_LANE_W }}>
+                  <div className={`w-full rounded-md px-2 py-1 text-center ${color.header} text-white text-xs font-semibold truncate`} title={prof}>
                     {prof}
                   </div>
                 </div>
@@ -271,35 +297,41 @@ function VistaDia({ base, citas, onEdit, onDrop, empleados }) {
           </div>
         </div>
 
-        {/* Hour rows */}
+        {/* ── Filas de horas ────────────────────────────────────────────── */}
         {HOURS.map(h => {
           const horaStr = `${String(h).padStart(2,"0")}:00`;
           return (
-            <div key={h} className="flex border-b border-slate-50 min-h-[56px]">
-              <div className="w-16 shrink-0 text-xs text-slate-400 pt-2 px-3 border-r border-slate-100">{h}:00</div>
+            <div key={h} className="flex border-b border-slate-100" style={{ height: ROW_H }}>
+              <div className="shrink-0 text-right pr-2 text-xs text-slate-400 border-r border-slate-200 flex items-start pt-1.5" style={{ width: 64 }}>
+                {h}:00
+              </div>
               {profList.map((prof, pi) => {
                 const color = getProfColor(pi);
+                const borderClass = LANE_BORDERS[pi % LANE_BORDERS.length];
                 const slotCitas = dayCitas.filter(c =>
                   c.hora?.startsWith(String(h).padStart(2,"0")) &&
                   (prof === "Sin asignar" ? !c.profesional : c.profesional === prof)
                 );
                 return (
-                  <DropCell key={pi} dateStr={ds} hora={horaStr} onDrop={onDrop}
-                    className={`flex-1 p-1 space-y-1 border-r border-slate-50 ${color.lane}`}
-                    style={{ minWidth: "160px" }}>
-                    {slotCitas.map(c => (
+                  <DropCell
+                    key={pi} dateStr={ds} hora={horaStr} onDrop={onDrop}
+                    className={`relative overflow-hidden ${borderClass} ${color.lane}`}
+                    style={{ width: DAY_LANE_W, minWidth: DAY_LANE_W, height: ROW_H }}>
+                    {slotCitas.length > 0 && (
                       <div
-                        key={c.id}
-                        onClick={(e) => { e.stopPropagation(); onEdit(c); }}
+                        onClick={(e) => { e.stopPropagation(); onEdit(slotCitas[0]); }}
                         draggable
-                        onDragStart={e => { e.dataTransfer.setData("citaId", c.id); }}
-                        className={`rounded-lg px-2 py-1.5 text-xs border cursor-pointer select-none hover:shadow-md transition-shadow ${color.card}`}
+                        onDragStart={e => { e.dataTransfer.setData("citaId", slotCitas[0].id); }}
+                        className={`absolute inset-0.5 rounded-lg border cursor-pointer overflow-hidden ${color.card} hover:brightness-95 transition-all`}
                       >
-                        <div className="font-semibold">{c.hora} · {c.paciente_nombre}</div>
-                        <div className="opacity-75 truncate">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
-                        {c.duracion && <div className="opacity-60">{c.duracion} min · {c.estado}</div>}
+                        <div className="p-2 h-full flex flex-col justify-start overflow-hidden">
+                          <div className="font-semibold text-xs truncate leading-tight">{slotCitas[0].hora} · {slotCitas[0].paciente_nombre}</div>
+                          <div className="text-xs opacity-75 truncate leading-tight">{slotCitas[0].servicio}{slotCitas[0].numero_sesion ? ` · S${slotCitas[0].numero_sesion}` : ""}</div>
+                          {slotCitas[0].duracion && <div className="text-xs opacity-60 truncate">{slotCitas[0].duracion} min · {slotCitas[0].estado}</div>}
+                          {slotCitas.length > 1 && <div className="text-[10px] opacity-60 mt-auto">+{slotCitas.length - 1} más</div>}
+                        </div>
                       </div>
-                    ))}
+                    )}
                   </DropCell>
                 );
               })}
