@@ -4,6 +4,7 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
   Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical
 } from "lucide-react";
@@ -777,12 +778,57 @@ function ServiceDetail({ servicio, onBack }) {
         </div>
       </div>
 
-      {costoTotal > 0 && (
-        <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 space-y-3">
+      {costoTotal > 0 && (() => {
+        const PIE_COLORS = ["#14b8a6","#8b5cf6","#f59e0b","#3b82f6","#ef4444","#10b981","#f97316","#6366f1"];
+        const pieData = Object.entries(totalesPorCategoria)
+          .filter(([, v]) => v > 0)
+          .map(([name, value]) => ({ name, value }));
+        if (costoProductos > 0) pieData.push({ name: "Productos", value: costoProductos });
+
+        return (
+        <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-teal-700 font-semibold">Costo total del servicio</span>
             <span className="text-2xl font-bold text-teal-800">{fmt(costoTotal)}</span>
           </div>
+
+          {pieData.length > 1 && (
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/60 rounded-xl p-4">
+              <ResponsiveContainer width={160} height={160}>
+                <PieChart>
+                  <Pie
+                    data={pieData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={45}
+                    outerRadius={70}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {pieData.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v) => fmt(v)} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="flex flex-col gap-1.5 flex-1">
+                {pieData.map((d, i) => (
+                  <div key={d.name} className="flex items-center justify-between text-xs gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                      <span className="text-slate-700 font-medium">{d.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-slate-800">{fmt(d.value)}</span>
+                      <span className="text-slate-400">{((d.value / costoTotal) * 100).toFixed(1)}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="border-t border-teal-200/60 pt-3 flex flex-wrap gap-2">
             {effectiveOrder.map((key, idx) => {
               const isFirst = idx === 0;
@@ -823,7 +869,8 @@ function ServiceDetail({ servicio, onBack }) {
             })}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
         <div className="flex items-center justify-between">
