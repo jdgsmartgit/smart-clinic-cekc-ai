@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -132,7 +133,7 @@ function useTiposComponente() {
 }
 
 // ─── ComponenteSesionRow ───────────────────────────────────────────────────────
-function ComponenteRow({ comp, onDelete, onSaved }) {
+function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, dragProps, isDragging }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -170,7 +171,8 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
 
   if (editing) {
     return (
-      <tr className="border-b border-teal-100 bg-teal-50/20 text-sm">
+      <tr ref={dragRef} {...dragProps} className="border-b border-teal-100 bg-teal-50/20 text-sm">
+        <td className="py-1.5 px-2"></td>
         <td className="py-1.5 px-2">
           <Select value={form.tipo_componente} onValueChange={v => setForm(p => ({ ...p, tipo_componente: v }))}>
             <SelectTrigger className="h-7 text-xs rounded-lg w-28"><SelectValue /></SelectTrigger>
@@ -214,7 +216,16 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
   }
 
   return (
-    <tr className="border-b border-slate-50 hover:bg-slate-50 text-sm">
+    <tr
+      ref={dragRef}
+      {...dragProps}
+      className={`border-b border-slate-50 text-sm group ${isDragging ? "bg-teal-50 shadow-md" : "hover:bg-slate-50"}`}
+    >
+      <td className="py-2 px-2 w-6">
+        <span {...dragHandleProps} className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 flex items-center justify-center">
+          <GripVertical className="w-3.5 h-3.5" />
+        </span>
+      </td>
       <td className="py-2 px-3"><Badge className={`text-xs ${TIPO_COLORS[comp.tipo_componente] || "bg-slate-100 text-slate-700"}`}>{comp.tipo_componente}</Badge></td>
       <td className="py-2 px-3 font-medium text-slate-700">{comp.nombre_componente}</td>
       <td className="py-2 px-3 text-right">{comp.cantidad}</td>
@@ -222,7 +233,7 @@ function ComponenteRow({ comp, onDelete, onSaved }) {
       <td className="py-2 px-3 text-right font-semibold text-teal-700">{fmt(comp.costo_total)}</td>
       <td className="py-2 px-3 text-right">{comp.tiempo_minutos ? `${comp.tiempo_minutos} min` : "-"}</td>
       <td className="py-2 px-3 text-right">
-        <div className="flex gap-1 justify-end">
+        <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
           <button onClick={() => setEditing(true)} className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-teal-600">
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -242,11 +253,31 @@ function SesionCard({ sesion, onDeleteSesion }) {
   const [expanded, setExpanded] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+  const [orderedIds, setOrderedIds] = useState(null);
 
   const { data: componentes = [] } = useQuery({
     queryKey: ["componentes", sesion.id],
     queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: sesion.id })
   });
+
+  // Ordered list: use local order if set, otherwise original
+  const orderedComponentes = orderedIds
+    ? [...componentes].sort((a, b) => {
+        const ia = orderedIds.indexOf(a.id);
+        const ib = orderedIds.indexOf(b.id);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      })
+    : componentes;
+
+  const handleDragEnd = (result) => {
+    if (!result.destination || result.destination.index === result.source.index) return;
+    const items = Array.from(orderedComponentes);
+    const [moved] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, moved);
+    setOrderedIds(items.map(i => i.id));
+  };
 
   const addMutation = useMutation({
     mutationFn: (data) => base44.entities.ComponenteSesion.create(data),
@@ -306,11 +337,12 @@ function SesionCard({ sesion, onDeleteSesion }) {
 
       {expanded && (
         <div className="p-4 space-y-4">
-          {componentes.length > 0 && (
+          {orderedComponentes.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-xs text-slate-500 uppercase">
+                    <th className="py-2 px-2 w-6"></th>
                     <th className="text-left py-2 px-3">Tipo</th>
                     <th className="text-left py-2 px-3">Nombre</th>
                     <th className="text-right py-2 px-3">Cantidad</th>
@@ -320,9 +352,30 @@ function SesionCard({ sesion, onDeleteSesion }) {
                     <th className="py-2 px-3"></th>
                   </tr>
                 </thead>
-                <tbody>
-                  {componentes.map(c => <ComponenteRow key={c.id} comp={c} onDelete={(id) => deleteMutation.mutate(id)} onSaved={() => queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] })} />)}
-                </tbody>
+                <DragDropContext onDragEnd={handleDragEnd}>
+                  <Droppable droppableId={`componentes-${sesion.id}`}>
+                    {(provided) => (
+                      <tbody ref={provided.innerRef} {...provided.droppableProps}>
+                        {orderedComponentes.map((c, idx) => (
+                          <Draggable key={c.id} draggableId={c.id} index={idx}>
+                            {(drag, snapshot) => (
+                              <ComponenteRow
+                                comp={c}
+                                dragHandleProps={drag.dragHandleProps}
+                                dragRef={drag.innerRef}
+                                dragProps={drag.draggableProps}
+                                isDragging={snapshot.isDragging}
+                                onDelete={(id) => deleteMutation.mutate(id)}
+                                onSaved={() => queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] })}
+                              />
+                            )}
+                          </Draggable>
+                        ))}
+                        {provided.placeholder}
+                      </tbody>
+                    )}
+                  </Droppable>
+                </DragDropContext>
               </table>
             </div>
           )}
