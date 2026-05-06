@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Plus, ChevronLeft, ChevronRight, User } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -70,11 +71,12 @@ function CitaCard({ cita, onEdit, compact }) {
 }
 
 // ── Drop Cell ─────────────────────────────────────────────────────────────
-function DropCell({ dateStr, hora, onDrop, children, className }) {
+function DropCell({ dateStr, hora, onDrop, children, className, style }) {
   const [over, setOver] = useState(false);
   return (
     <div
-      className={`${className} ${over ? "bg-teal-50 ring-1 ring-teal-300" : ""} transition-colors`}
+      className={`${className} ${over ? "ring-1 ring-inset ring-slate-400" : ""} transition-colors`}
+      style={style}
       onDragOver={e => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); const id = e.dataTransfer.getData("citaId"); if (id) onDrop(id, dateStr, hora); }}
@@ -159,96 +161,96 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
   );
 }
 
-// Colores para profesionales en vista día
+// Paleta suave y sutil para profesionales
 const PROF_COLORS = [
-  { bg: "bg-teal-500",   light: "bg-teal-50",   border: "border-teal-200",   text: "text-teal-700",   cardBg: "bg-teal-100",   cardBorder: "border-teal-300",   cardText: "text-teal-800"   },
-  { bg: "bg-violet-500", light: "bg-violet-50",  border: "border-violet-200", text: "text-violet-700", cardBg: "bg-violet-100", cardBorder: "border-violet-300", cardText: "text-violet-800" },
-  { bg: "bg-rose-500",   light: "bg-rose-50",    border: "border-rose-200",   text: "text-rose-700",   cardBg: "bg-rose-100",   cardBorder: "border-rose-300",   cardText: "text-rose-800"   },
-  { bg: "bg-amber-500",  light: "bg-amber-50",   border: "border-amber-200",  text: "text-amber-700",  cardBg: "bg-amber-100",  cardBorder: "border-amber-300",  cardText: "text-amber-800"  },
-  { bg: "bg-blue-500",   light: "bg-blue-50",    border: "border-blue-200",   text: "text-blue-700",   cardBg: "bg-blue-100",   cardBorder: "border-blue-300",   cardText: "text-blue-800"   },
-  { bg: "bg-emerald-500",light: "bg-emerald-50", border: "border-emerald-200",text: "text-emerald-700",cardBg: "bg-emerald-100",cardBorder: "border-emerald-300",cardText: "text-emerald-800"},
-  { bg: "bg-pink-500",   light: "bg-pink-50",    border: "border-pink-200",   text: "text-pink-700",   cardBg: "bg-pink-100",   cardBorder: "border-pink-300",   cardText: "text-pink-800"   },
-  { bg: "bg-indigo-500", light: "bg-indigo-50",  border: "border-indigo-200", text: "text-indigo-700", cardBg: "bg-indigo-100", cardBorder: "border-indigo-300", cardText: "text-indigo-800" },
+  { dot: "#a3c4bc", headerBg: "#f0f7f5", headerText: "#3d6e65", laneBg: "#f7fbfa", cardBg: "#e8f4f1", cardBorder: "#bdddd6", cardText: "#2e5e57" },
+  { dot: "#b5a8d4", headerBg: "#f4f2f9", headerText: "#5a4e82", laneBg: "#f9f8fc", cardBg: "#ede9f6", cardBorder: "#c9bfe8", cardText: "#3f3561" },
+  { dot: "#e0a8a8", headerBg: "#fdf3f3", headerText: "#8a4a4a", laneBg: "#fef8f8", cardBg: "#f9e8e8", cardBorder: "#e8c0c0", cardText: "#6b3535" },
+  { dot: "#d4bf9a", headerBg: "#fdf8ef", headerText: "#7a6030", laneBg: "#fefcf7", cardBg: "#f6ecd8", cardBorder: "#e0ceaa", cardText: "#5c4820" },
+  { dot: "#a8c4e0", headerBg: "#f0f5fb", headerText: "#3a5c7a", laneBg: "#f7fafd", cardBg: "#ddedf7", cardBorder: "#b8d3e8", cardText: "#2b4a60" },
+  { dot: "#aad4b8", headerBg: "#f0f8f3", headerText: "#3a6b4e", laneBg: "#f7fbf8", cardBg: "#d8f0e2", cardBorder: "#aadac0", cardText: "#285438" },
+  { dot: "#d4a8c8", headerBg: "#faf2f7", headerText: "#7a4068", laneBg: "#fdf8fb", cardBg: "#f6e0ef", cardBorder: "#e0bcd5", cardText: "#602e52" },
+  { dot: "#b8c8d8", headerBg: "#f2f5f8", headerText: "#4a5e70", laneBg: "#f8fafc", cardBg: "#dde8f2", cardBorder: "#b8cede", cardText: "#354858" },
 ];
 
 // ── Vista Día ──────────────────────────────────────────────────────────────
-function VistaDia({ base, citas, onEdit, onDrop }) {
+function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfesionales }) {
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
 
-  // Obtener profesionales únicas con citas ese día + las sin profesional
-  const profesionalesSet = [...new Set(dayCitas.map(c => c.profesional || "__sin_asignar__"))];
-  const profesionales = profesionalesSet.length > 0 ? profesionalesSet : ["__sin_asignar__"];
-
-  const colorFor = (idx) => PROF_COLORS[idx % PROF_COLORS.length];
-
-  const TIME_COL_W = "w-16";
+  // Profesionales a mostrar: las seleccionadas (con su índice global para color consistente)
+  const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
 
   return (
-    <div className="overflow-x-auto">
-      <div style={{ minWidth: `${64 + profesionales.length * 180}px` }}>
-        {/* Encabezado fijo con carriles por profesional */}
-        <div className="flex sticky top-0 z-20 bg-white border-b-2 border-slate-200 shadow-sm">
-          {/* Espacio para la columna de horas */}
-          <div className={`${TIME_COL_W} shrink-0 bg-white border-r border-slate-100`} />
-          {profesionales.map((prof, idx) => {
-            const col = colorFor(idx);
+    <div className="flex flex-col h-full">
+      {/* Contenedor con scroll solo vertical */}
+      <div className="overflow-x-auto overflow-y-auto flex-1">
+        <div style={{ minWidth: `${64 + columnas.length * 200}px` }}>
+          {/* Encabezado sticky — nombre de profesionales */}
+          <div className="flex sticky top-0 z-20 border-b border-slate-200 shadow-sm">
+            <div className="w-16 shrink-0 bg-white border-r border-slate-100" />
+            {columnas.map(({ nombre, idx }) => {
+              const col = PROF_COLORS[idx % PROF_COLORS.length];
+              return (
+                <div
+                  key={nombre}
+                  style={{ backgroundColor: col.headerBg, color: col.headerText }}
+                  className="flex-1 min-w-[200px] flex items-center justify-center gap-2 py-3 px-3 border-r border-slate-100"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
+                  <span className="font-semibold text-sm truncate">
+                    {nombre === "__sin_asignar__" ? "Sin asignar" : nombre}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Filas por hora */}
+          {HOURS.map(h => {
+            const horaStr = `${String(h).padStart(2,"0")}:00`;
+            const isNow = new Date().getHours() === h && toDateStr(new Date()) === ds;
             return (
-              <div
-                key={prof}
-                className={`flex-1 min-w-[180px] flex items-center justify-center gap-2 py-3 px-2 ${col.light} border-r border-slate-100`}
-              >
-                <span className={`w-2.5 h-2.5 rounded-full ${col.bg} shrink-0`} />
-                <span className={`font-semibold text-sm truncate ${col.text}`}>
-                  {prof === "__sin_asignar__" ? "Sin asignar" : prof}
-                </span>
+              <div key={h} className={`flex border-b border-slate-100 min-h-[64px] ${isNow ? "bg-amber-50/40" : ""}`}>
+                <div className={`w-16 shrink-0 text-xs pt-2.5 px-3 border-r border-slate-100 ${isNow ? "text-amber-600 font-semibold" : "text-slate-400"}`}>
+                  {horaStr}
+                </div>
+                {columnas.map(({ nombre, idx }) => {
+                  const col = PROF_COLORS[idx % PROF_COLORS.length];
+                  const slotCitas = dayCitas.filter(c =>
+                    c.hora?.startsWith(String(h).padStart(2,"0")) &&
+                    (c.profesional || "__sin_asignar__") === nombre
+                  );
+                  return (
+                    <DropCell
+                      key={nombre}
+                      dateStr={ds}
+                      hora={horaStr}
+                      onDrop={onDrop}
+                      className="flex-1 min-w-[200px] p-1.5 border-r border-slate-100 space-y-1"
+                      style={{ backgroundColor: col.laneBg }}
+                    >
+                      {slotCitas.map(c => (
+                        <div
+                          key={c.id}
+                          draggable
+                          onDragStart={e => { e.dataTransfer.setData("citaId", c.id); e.dataTransfer.effectAllowed = "move"; }}
+                          onClick={e => { e.stopPropagation(); onEdit(c); }}
+                          style={{ backgroundColor: col.cardBg, borderColor: col.cardBorder, color: col.cardText }}
+                          className="rounded-lg px-2 py-1.5 text-xs border cursor-grab active:cursor-grabbing select-none hover:brightness-95 transition-all"
+                        >
+                          <div className="font-semibold truncate">{c.hora} · {c.paciente_nombre}</div>
+                          <div className="truncate opacity-75">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
+                          {c.duracion && <div className="opacity-60">{c.duracion} min · {c.estado}</div>}
+                        </div>
+                      ))}
+                    </DropCell>
+                  );
+                })}
               </div>
             );
           })}
         </div>
-
-        {/* Filas por hora */}
-        {HOURS.map(h => {
-          const horaStr = `${String(h).padStart(2,"0")}:00`;
-          const isNow = new Date().getHours() === h && toDateStr(new Date()) === ds;
-          return (
-            <div key={h} className={`flex border-b border-slate-100 min-h-[60px] ${isNow ? "bg-teal-50/30" : ""}`}>
-              <div className={`${TIME_COL_W} shrink-0 text-xs pt-2 px-3 border-r border-slate-100 ${isNow ? "text-teal-600 font-semibold" : "text-slate-400"}`}>
-                {horaStr}
-              </div>
-              {profesionales.map((prof, idx) => {
-                const col = colorFor(idx);
-                const slotCitas = dayCitas.filter(c =>
-                  c.hora?.startsWith(String(h).padStart(2,"0")) &&
-                  (c.profesional || "__sin_asignar__") === prof
-                );
-                return (
-                  <DropCell
-                    key={prof}
-                    dateStr={ds}
-                    hora={horaStr}
-                    onDrop={(id, d, hr) => onDrop(id, d, hr)}
-                    className={`flex-1 min-w-[180px] p-1.5 border-r border-slate-100 space-y-1 ${col.light}/30`}
-                  >
-                    {slotCitas.map(c => (
-                      <div
-                        key={c.id}
-                        draggable
-                        onDragStart={e => { e.dataTransfer.setData("citaId", c.id); e.dataTransfer.effectAllowed = "move"; }}
-                        onClick={e => { e.stopPropagation(); onEdit(c); }}
-                        className={`rounded-lg px-2 py-1.5 text-xs border cursor-grab active:cursor-grabbing select-none ${col.cardBg} ${col.cardBorder} ${col.cardText}`}
-                      >
-                        <div className="font-semibold truncate">{c.hora} · {c.paciente_nombre}</div>
-                        <div className="truncate opacity-75">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
-                        {c.duracion && <div className="opacity-60">{c.duracion} min</div>}
-                      </div>
-                    ))}
-                  </DropCell>
-                );
-              })}
-            </div>
-          );
-        })}
       </div>
     </div>
   );
@@ -262,6 +264,9 @@ export default function Agenda() {
   const [showNueva, setShowNueva] = useState(false);
   const [editCita, setEditCita] = useState(null);
   const [filtroProfesional, setFiltroProfesional] = useState("todos");
+  // Para vista día: set de nombres de profesionales seleccionadas (null = todas)
+  const [profSeleccionadas, setProfSeleccionadas] = useState(null);
+  const [showProfPicker, setShowProfPicker] = useState(false);
 
   const { data: citas = [] } = useQuery({
     queryKey: ["citas"],
@@ -308,14 +313,41 @@ export default function Agenda() {
 
   useEffect(() => {
     const handler = (e) => {
-      if (e.altKey && e.key === "n") {
-        e.preventDefault();
-        setShowNueva(true);
-      }
+      if (e.altKey && e.key === "n") { e.preventDefault(); setShowNueva(true); }
+      if (e.key === "Escape") setShowProfPicker(false);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  useEffect(() => {
+    if (!showProfPicker) return;
+    const handler = (e) => {
+      if (!e.target.closest("[data-prof-picker]")) setShowProfPicker(false);
+    };
+    // pequeño delay para no cerrar inmediatamente al abrir
+    const t = setTimeout(() => document.addEventListener("mousedown", handler), 100);
+    return () => { clearTimeout(t); document.removeEventListener("mousedown", handler); };
+  }, [showProfPicker]);
+
+  // Lista de todas las profesionales con índice estable para color
+  const todasProfesionales = empleados.map((e, idx) => ({
+    nombre: `${e.nombre} ${e.apellido}`,
+    idx
+  }));
+
+  // Profesionales visibles en vista día
+  const profVisibles = profSeleccionadas === null
+    ? todasProfesionales
+    : todasProfesionales.filter(p => profSeleccionadas.has(p.nombre));
+
+  const toggleProf = (nombre) => {
+    setProfSeleccionadas(prev => {
+      const next = new Set(prev === null ? todasProfesionales.map(p => p.nombre) : prev);
+      if (next.has(nombre)) { next.delete(nombre); } else { next.add(nombre); }
+      return next;
+    });
+  };
 
   const todayCitas = citas.filter(c => c.fecha === toDateStr(new Date()));
 
@@ -327,46 +359,104 @@ export default function Agenda() {
         <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)"><Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span></Button>
       </div>
 
-
       {/* Calendar Panel */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 px-5 py-4 border-b border-slate-100">
-          {/* Nav */}
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={() => navigate(-1)} className="rounded-xl h-8 w-8"><ChevronLeft className="w-4 h-4" /></Button>
-            <span className="font-semibold text-slate-700 text-sm min-w-[200px] text-center">{titleLabel()}</span>
-            <Button variant="outline" size="icon" onClick={() => navigate(1)} className="rounded-xl h-8 w-8"><ChevronRight className="w-4 h-4" /></Button>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs">Hoy</Button>
+        {/* Toolbar — sticky */}
+        <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
+          <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+            {/* Nav */}
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={() => navigate(-1)} className="rounded-xl h-8 w-8"><ChevronLeft className="w-4 h-4" /></Button>
+              <span className="font-semibold text-slate-700 text-sm min-w-[200px] text-center">{titleLabel()}</span>
+              <Button variant="outline" size="icon" onClick={() => navigate(1)} className="rounded-xl h-8 w-8"><ChevronRight className="w-4 h-4" /></Button>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs">Hoy</Button>
 
-          {/* View switcher */}
-          <div className="flex items-center gap-1 ml-auto bg-slate-100 rounded-xl p-1">
-            {["mes","semana","dia"].map(v => (
-              <button key={v} onClick={() => setView(v)}
-                className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-colors ${view === v ? "bg-white shadow text-teal-700" : "text-slate-500 hover:text-slate-700"}`}>
-                {v.charAt(0).toUpperCase() + v.slice(1)}
-              </button>
-            ))}
-          </div>
-
-          {/* Filtro profesional */}
-          <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
-            <SelectTrigger className="w-44 h-8 text-xs rounded-xl border-slate-200"><SelectValue placeholder="Profesional" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todas las profesionales</SelectItem>
-              {empleados.map(e => (
-                <SelectItem key={e.id} value={`${e.nombre} ${e.apellido}`}>{e.nombre} {e.apellido}</SelectItem>
+            {/* View switcher */}
+            <div className="flex items-center gap-1 ml-auto bg-slate-100 rounded-xl p-1">
+              {["mes","semana","dia"].map(v => (
+                <button key={v} onClick={() => setView(v)}
+                  className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-colors ${view === v ? "bg-white shadow text-teal-700" : "text-slate-500 hover:text-slate-700"}`}>
+                  {v.charAt(0).toUpperCase() + v.slice(1)}
+                </button>
               ))}
-            </SelectContent>
-          </Select>
+            </div>
+
+            {/* Filtro profesional (vistas mes/semana) */}
+            {view !== "dia" && (
+              <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
+                <SelectTrigger className="w-44 h-8 text-xs rounded-xl border-slate-200"><SelectValue placeholder="Profesional" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todas las profesionales</SelectItem>
+                  {empleados.map(e => (
+                    <SelectItem key={e.id} value={`${e.nombre} ${e.apellido}`}>{e.nombre} {e.apellido}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {/* Selector multi-profesional (solo vista día) */}
+            {view === "dia" && (
+              <div className="relative" data-prof-picker>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowProfPicker(v => !v)}
+                  className="rounded-xl text-xs h-8 gap-1.5"
+                >
+                  <span className="flex gap-1 items-center">
+                    {profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length
+                      ? "Todas las profesionales"
+                      : `${profSeleccionadas.size} profesional${profSeleccionadas.size !== 1 ? "es" : ""}`}
+                  </span>
+                  <ChevronRight className={`w-3 h-3 transition-transform ${showProfPicker ? "rotate-90" : ""}`} />
+                </Button>
+                {showProfPicker && (
+                  <div data-prof-picker className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
+                    <button
+                      className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 rounded-lg mb-1"
+                      onClick={() => { setProfSeleccionadas(null); setShowProfPicker(false); }}
+                    >
+                      Seleccionar todas
+                    </button>
+                    <div className="border-t border-slate-100 pt-1 space-y-0.5">
+                      {todasProfesionales.map(({ nombre, idx }) => {
+                        const col = PROF_COLORS[idx % PROF_COLORS.length];
+                        const checked = profSeleccionadas === null || profSeleccionadas.has(nombre);
+                        return (
+                          <label key={nombre} className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-slate-50 select-none">
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={() => toggleProf(nombre)}
+                              className="w-4 h-4"
+                            />
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
+                            <span className="text-xs text-slate-700 truncate">{nombre}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Calendar View */}
-        <div className="overflow-auto max-h-[600px] relative">
+        <div className="overflow-auto max-h-[620px]">
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
-          {view === "dia" && <VistaDia base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
+          {view === "dia" && (
+            <VistaDia
+              base={currentDate}
+              citas={citas}
+              onEdit={setEditCita}
+              onDrop={handleDrop}
+              profesionalesVisibles={profVisibles}
+              allProfesionales={todasProfesionales}
+            />
+          )}
         </div>
       </div>
 
