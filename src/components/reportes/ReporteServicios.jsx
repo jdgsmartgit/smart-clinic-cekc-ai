@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
@@ -32,20 +32,25 @@ function SortIcon({ col, sortKey, sortDir }) {
 }
 
 function ColumnFilterPopover({ colKey, label, values, activeFilters, onFilterChange }) {
+  const [colSearch, setColSearch] = useState("");
   const active = activeFilters[colKey] || [];
   const allSelected = active.length === 0;
+
+  const filtered = useMemo(() => {
+    if (!colSearch.trim()) return values;
+    return values.filter(v => v.toLowerCase().includes(colSearch.toLowerCase()));
+  }, [values, colSearch]);
 
   const toggle = (val) => {
     const cur = activeFilters[colKey] || [];
     if (cur.includes(val)) {
-      const next = cur.filter(v => v !== val);
-      onFilterChange(colKey, next);
+      onFilterChange(colKey, cur.filter(v => v !== val));
     } else {
       onFilterChange(colKey, [...cur, val]);
     }
   };
 
-  const clearCol = () => onFilterChange(colKey, []);
+  const clearCol = () => { onFilterChange(colKey, []); setColSearch(""); };
 
   return (
     <Popover>
@@ -54,7 +59,7 @@ function ColumnFilterPopover({ colKey, label, values, activeFilters, onFilterCha
           <Filter className="w-3 h-3" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-52 p-2 z-50" align="start">
+      <PopoverContent className="w-56 p-2 z-50" align="start">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-600">{label}</span>
           {active.length > 0 && (
@@ -63,8 +68,24 @@ function ColumnFilterPopover({ colKey, label, values, activeFilters, onFilterCha
             </button>
           )}
         </div>
-        <div className="max-h-48 overflow-y-auto space-y-1">
-          {values.map(v => (
+        <div className="relative mb-2">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" />
+          <input
+            value={colSearch}
+            onChange={e => setColSearch(e.target.value)}
+            placeholder="Buscar..."
+            className="w-full pl-6 pr-2 py-1 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-400"
+          />
+          {colSearch && (
+            <button onClick={() => setColSearch("")} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <X className="w-2.5 h-2.5" />
+            </button>
+          )}
+        </div>
+        <div className="max-h-44 overflow-y-auto space-y-0.5">
+          {filtered.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-2">Sin resultados</p>
+          ) : filtered.map(v => (
             <label key={v} className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-xs text-slate-700">
               <Checkbox
                 checked={allSelected || active.includes(v)}
