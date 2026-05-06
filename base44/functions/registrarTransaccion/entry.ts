@@ -27,7 +27,10 @@ Deno.serve(async (req) => {
       if (Number(linea.cantidad) <= 0) continue;
 
       let inventario = null;
-      try { inventario = await base44.entities.Inventario.get(linea.inventario_id); } catch(_) {}
+      try {
+        const invArr = await base44.asServiceRole.entities.Inventario.filter({ id: linea.inventario_id });
+        inventario = invArr?.[0] || null;
+      } catch(_) {}
 
       // Si la línea ya trae nuevo_stock calculado (Orden Insumo), usarlo directamente
       let nuevo_stock;
@@ -61,7 +64,7 @@ Deno.serve(async (req) => {
     }
 
     if (transacciones.length > 0) {
-      await base44.entities.TransaccionInventario.bulkCreate(transacciones);
+      await base44.asServiceRole.entities.TransaccionInventario.bulkCreate(transacciones);
     }
 
     return Response.json({ 
