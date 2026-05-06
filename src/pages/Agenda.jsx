@@ -159,28 +159,94 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
   );
 }
 
+// Colores para profesionales en vista día
+const PROF_COLORS = [
+  { bg: "bg-teal-500",   light: "bg-teal-50",   border: "border-teal-200",   text: "text-teal-700",   cardBg: "bg-teal-100",   cardBorder: "border-teal-300",   cardText: "text-teal-800"   },
+  { bg: "bg-violet-500", light: "bg-violet-50",  border: "border-violet-200", text: "text-violet-700", cardBg: "bg-violet-100", cardBorder: "border-violet-300", cardText: "text-violet-800" },
+  { bg: "bg-rose-500",   light: "bg-rose-50",    border: "border-rose-200",   text: "text-rose-700",   cardBg: "bg-rose-100",   cardBorder: "border-rose-300",   cardText: "text-rose-800"   },
+  { bg: "bg-amber-500",  light: "bg-amber-50",   border: "border-amber-200",  text: "text-amber-700",  cardBg: "bg-amber-100",  cardBorder: "border-amber-300",  cardText: "text-amber-800"  },
+  { bg: "bg-blue-500",   light: "bg-blue-50",    border: "border-blue-200",   text: "text-blue-700",   cardBg: "bg-blue-100",   cardBorder: "border-blue-300",   cardText: "text-blue-800"   },
+  { bg: "bg-emerald-500",light: "bg-emerald-50", border: "border-emerald-200",text: "text-emerald-700",cardBg: "bg-emerald-100",cardBorder: "border-emerald-300",cardText: "text-emerald-800"},
+  { bg: "bg-pink-500",   light: "bg-pink-50",    border: "border-pink-200",   text: "text-pink-700",   cardBg: "bg-pink-100",   cardBorder: "border-pink-300",   cardText: "text-pink-800"   },
+  { bg: "bg-indigo-500", light: "bg-indigo-50",  border: "border-indigo-200", text: "text-indigo-700", cardBg: "bg-indigo-100", cardBorder: "border-indigo-300", cardText: "text-indigo-800" },
+];
+
 // ── Vista Día ──────────────────────────────────────────────────────────────
 function VistaDia({ base, citas, onEdit, onDrop }) {
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
+
+  // Obtener profesionales únicas con citas ese día + las sin profesional
+  const profesionalesSet = [...new Set(dayCitas.map(c => c.profesional || "__sin_asignar__"))];
+  const profesionales = profesionalesSet.length > 0 ? profesionalesSet : ["__sin_asignar__"];
+
+  const colorFor = (idx) => PROF_COLORS[idx % PROF_COLORS.length];
+
+  const TIME_COL_W = "w-16";
+
   return (
     <div className="overflow-x-auto">
-      <div className="min-w-[400px]">
-        <div className="text-center py-3 border-b border-slate-100 bg-teal-50 sticky top-0 z-10">
-          <span className="font-bold text-teal-700">{DAYS[base.getDay()]} {base.getDate()} de {MONTHS[base.getMonth()]} {base.getFullYear()}</span>
-          <span className="ml-3 text-sm text-teal-500">{dayCitas.length} cita(s)</span>
+      <div style={{ minWidth: `${64 + profesionales.length * 180}px` }}>
+        {/* Encabezado fijo con carriles por profesional */}
+        <div className="flex sticky top-0 z-20 bg-white border-b-2 border-slate-200 shadow-sm">
+          {/* Espacio para la columna de horas */}
+          <div className={`${TIME_COL_W} shrink-0 bg-white border-r border-slate-100`} />
+          {profesionales.map((prof, idx) => {
+            const col = colorFor(idx);
+            return (
+              <div
+                key={prof}
+                className={`flex-1 min-w-[180px] flex items-center justify-center gap-2 py-3 px-2 ${col.light} border-r border-slate-100`}
+              >
+                <span className={`w-2.5 h-2.5 rounded-full ${col.bg} shrink-0`} />
+                <span className={`font-semibold text-sm truncate ${col.text}`}>
+                  {prof === "__sin_asignar__" ? "Sin asignar" : prof}
+                </span>
+              </div>
+            );
+          })}
         </div>
+
+        {/* Filas por hora */}
         {HOURS.map(h => {
           const horaStr = `${String(h).padStart(2,"0")}:00`;
-          const slotCitas = dayCitas.filter(c => c.hora?.startsWith(String(h).padStart(2,"0")));
+          const isNow = new Date().getHours() === h && toDateStr(new Date()) === ds;
           return (
-            <DropCell key={h} dateStr={ds} hora={horaStr} onDrop={onDrop}
-              className="flex border-b border-slate-50 min-h-[56px]">
-              <div className="w-16 shrink-0 text-xs text-slate-400 pt-2 px-3">{h}:00</div>
-              <div className="flex-1 p-1 space-y-1">
-                {slotCitas.map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
+            <div key={h} className={`flex border-b border-slate-100 min-h-[60px] ${isNow ? "bg-teal-50/30" : ""}`}>
+              <div className={`${TIME_COL_W} shrink-0 text-xs pt-2 px-3 border-r border-slate-100 ${isNow ? "text-teal-600 font-semibold" : "text-slate-400"}`}>
+                {horaStr}
               </div>
-            </DropCell>
+              {profesionales.map((prof, idx) => {
+                const col = colorFor(idx);
+                const slotCitas = dayCitas.filter(c =>
+                  c.hora?.startsWith(String(h).padStart(2,"0")) &&
+                  (c.profesional || "__sin_asignar__") === prof
+                );
+                return (
+                  <DropCell
+                    key={prof}
+                    dateStr={ds}
+                    hora={horaStr}
+                    onDrop={(id, d, hr) => onDrop(id, d, hr)}
+                    className={`flex-1 min-w-[180px] p-1.5 border-r border-slate-100 space-y-1 ${col.light}/30`}
+                  >
+                    {slotCitas.map(c => (
+                      <div
+                        key={c.id}
+                        draggable
+                        onDragStart={e => { e.dataTransfer.setData("citaId", c.id); e.dataTransfer.effectAllowed = "move"; }}
+                        onClick={e => { e.stopPropagation(); onEdit(c); }}
+                        className={`rounded-lg px-2 py-1.5 text-xs border cursor-grab active:cursor-grabbing select-none ${col.cardBg} ${col.cardBorder} ${col.cardText}`}
+                      >
+                        <div className="font-semibold truncate">{c.hora} · {c.paciente_nombre}</div>
+                        <div className="truncate opacity-75">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
+                        {c.duracion && <div className="opacity-60">{c.duracion} min</div>}
+                      </div>
+                    ))}
+                  </DropCell>
+                );
+              })}
+            </div>
           );
         })}
       </div>
