@@ -36,6 +36,8 @@ export default function ConteoFisicoTab() {
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [historialProduct, setHistorialProduct] = useState(null);
   const [searchHistorial, setSearchHistorial] = useState("");
+  const [searchLines, setSearchLines] = useState("");
+  const [filterCategoria, setFilterCategoria] = useState("all");
 
   // --- Queries ---
   const { data: counts = [], isLoading } = useQuery({
@@ -196,6 +198,31 @@ export default function ConteoFisicoTab() {
     if (lineasAjustar.length === 0) { toast.error("Seleccione al menos un producto para ajustar"); return; }
     applyAdjustments.mutate(lineasAjustar.map(l => l.id));
   };
+
+  // Categorías presentes en las líneas actuales (para el filtro)
+  const categoriasEnLineas = useMemo(() => {
+    const cats = new Set();
+    lines.forEach(l => {
+      const inv = inventario.find(i => i.id === l.product_id);
+      if (inv?.categoria) cats.add(inv.categoria);
+    });
+    return Array.from(cats).sort();
+  }, [lines, inventario]);
+
+  // Líneas filtradas por búsqueda + categoría
+  const filteredLines = useMemo(() => {
+    return lines.filter(l => {
+      const matchSearch = !searchLines ||
+        l.product_nombre?.toLowerCase().includes(searchLines.toLowerCase()) ||
+        l.product_codigo?.toLowerCase().includes(searchLines.toLowerCase());
+      if (!matchSearch) return false;
+      if (filterCategoria !== "all") {
+        const inv = inventario.find(i => i.id === l.product_id);
+        if ((inv?.categoria || "") !== filterCategoria) return false;
+      }
+      return true;
+    });
+  }, [lines, searchLines, filterCategoria, inventario]);
 
   const discrepantes = lines.filter(l => l.discrepancy_flag);
   const ajustePendiente = lines.filter(l => l.adjustment_required && !l.adjustment_applied);
@@ -361,6 +388,39 @@ export default function ConteoFisicoTab() {
         </div>
       )}
 
+      {/* Search + category filter */}
+      {lines.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={searchLines}
+              onChange={e => setSearchLines(e.target.value)}
+              placeholder="Buscar por nombre o código..."
+              className="pl-9 rounded-xl h-9 text-sm"
+            />
+            {searchLines && (
+              <button onClick={() => setSearchLines("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {categoriasEnLineas.length > 0 && (
+            <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+              <SelectTrigger className="w-48 h-9 rounded-xl text-sm">
+                <SelectValue placeholder="Todas las categorías" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las categorías</SelectItem>
+                {categoriasEnLineas.map(c => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      )}
+
       {/* Lines table */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         {lines.length === 0 ? (
@@ -395,7 +455,10 @@ export default function ConteoFisicoTab() {
               </tr>
             </thead>
             <tbody>
-              {lines.map(line => {
+              {filteredLines.length === 0 && (
+                <tr><td colSpan={10} className="text-center py-8 text-slate-400 text-sm">Sin resultados para la búsqueda aplicada</td></tr>
+              )}
+              {filteredLines.map(line => {
                 const isDiscrepant = line.discrepancy_flag;
                 const isAdjusted = line.adjustment_applied;
                 return (
