@@ -224,6 +224,7 @@ export default function ConteoFisicoTab() {
     });
   }, [lines, searchLines, filterCategoria, inventario]);
 
+  const contadosCount = lines.filter(l => l.physical_quantity !== null && l.physical_quantity !== undefined).length;
   const discrepantes = lines.filter(l => l.discrepancy_flag);
   const ajustePendiente = lines.filter(l => l.adjustment_required && !l.adjustment_applied);
   const status = currentCount?.status || "borrador";
@@ -368,10 +369,14 @@ export default function ConteoFisicoTab() {
 
       {/* Summary cards */}
       {lines.length > 0 && (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-2">
           <div className="bg-white rounded-xl p-3 border border-slate-100 text-center">
             <p className="text-xl font-bold text-slate-700">{lines.length}</p>
             <p className="text-xs text-slate-400">Productos</p>
+          </div>
+          <div className="bg-white rounded-xl p-3 border border-teal-100 text-center">
+            <p className="text-xl font-bold text-teal-600">{contadosCount}</p>
+            <p className="text-xs text-slate-400">Contados</p>
           </div>
           <div className="bg-white rounded-xl p-3 border border-slate-100 text-center">
             <p className="text-xl font-bold text-blue-600">{discrepantes.length}</p>
