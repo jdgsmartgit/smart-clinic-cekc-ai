@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, CreditCard, ChevronDown, FileText } from "lucide-react";
+import { fmtFechaHora } from "@/utils/formatDate";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,7 +37,7 @@ function TransaccionDetalle({ trans, onClose }) {
         <div className="text-xs text-slate-400">
           Orden: <span className="font-mono text-teal-600">{trans.orden_numero || "—"}</span>
           <span className="mx-2">·</span>
-          Fecha: {trans.created_date?.slice(0,16)}
+          Fecha: {fmtFechaHora(trans.fecha || trans.created_date)}
         </div>
       </div>
     </DialogContent>
@@ -107,7 +108,7 @@ export default function TransaccionesTab() {
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>
                 <td className="px-4 py-3 font-bold text-teal-700">{fmt(t.monto)}</td>
                 <td className="px-4 py-3 text-slate-500">{t.referencia || "—"}</td>
-                <td className="px-4 py-3 text-slate-500">{t.created_date?.slice(0,16)}</td>
+                <td className="px-4 py-3 text-slate-500">{fmtFechaHora(t.fecha || t.created_date)}</td>
               </tr>
             ))}
           </tbody>
