@@ -7,8 +7,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, Receipt, TrendingUp, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 import PatientSidebar from "../components/profile/PatientSidebar";
 import MobileSectionNav from "../components/profile/MobileSectionNav";
@@ -31,6 +31,8 @@ import CitasSection from "../components/profile/sections/CitasSection";
 import FidelizacionSection from "../components/profile/sections/FidelizacionSection";
 
 export default function PatientProfile() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const navigate = useNavigate();
   const urlParams = new URLSearchParams(window.location.search);
   const patientId = urlParams.get("id");

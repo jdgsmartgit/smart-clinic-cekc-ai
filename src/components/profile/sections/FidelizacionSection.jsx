@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-
-const fmt = (n) =>
-  new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 export default function FidelizacionSection({ patientId }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const { data: facturas = [] } = useQuery({
     queryKey: ["facturas_fidelizacion", patientId],
     queryFn: () => base44.entities.Factura.filter({ cliente_id: patientId }),
@@ -24,7 +25,7 @@ export default function FidelizacionSection({ patientId }) {
   const config = configs[0];
   const montoPorPunto = config?.monto_por_punto || 1000;
   const puntosPorMonto = config?.puntos_por_monto || 1;
-  const mensajeAcumulacion = config?.mensaje_acumulacion || `Ganas ${puntosPorMonto} punto${puntosPorMonto !== 1 ? "s" : ""} por cada $${new Intl.NumberFormat("es-CO").format(montoPorPunto)} COP pagados.`;
+  const mensajeAcumulacion = config?.mensaje_acumulacion || `Ganas ${puntosPorMonto} punto${puntosPorMonto !== 1 ? "s" : ""} por cada ${fmt(montoPorPunto)} pagados.`;
 
   // Cálculo de puntos dinámico
   const totalPagado = facturas.reduce((s, f) => s + Math.max(0, (f.total || 0) - (f.saldo || 0)), 0);

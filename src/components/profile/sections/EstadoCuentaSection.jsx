@@ -4,11 +4,17 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Loader2, Receipt } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+function useFmt() {
+  const { config } = useRegional();
+  return (n) => fmtMonto(n, config);
+}
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
 
 function AbonoRow({ factura, patientId }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [monto, setMonto] = useState("");
@@ -135,6 +141,7 @@ function AbonoRow({ factura, patientId }) {
 }
 
 export default function EstadoCuentaSection({ patientId }) {
+  const fmt = useFmt();
   const { data: rawFacturas = [], isLoading } = useQuery({
     queryKey: ["facturas_paciente", patientId],
     queryFn: () => base44.entities.Factura.filter({ cliente_id: patientId }, "-created_date"),
