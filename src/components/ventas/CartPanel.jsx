@@ -95,14 +95,15 @@ export default function CartPanel({
   };
 
   const crearCotizacion = async () => {
-    const today = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const fechaHoraLocal = now.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + now.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
     const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
     // 1. Crear encabezado de cotización
     const cot = await base44.entities.Cotizacion.create({
       numero_cotizacion: cotNumero,
       cliente_id: cliente?.id || null,
       cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso",
-      fecha: today,
+      fecha: fechaHoraLocal,
       estado: "Cotizado",
       subtotal,
       total,

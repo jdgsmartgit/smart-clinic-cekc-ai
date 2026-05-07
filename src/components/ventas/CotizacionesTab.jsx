@@ -212,7 +212,7 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
             {canEdit ? (
               <div className="flex gap-2 mt-1 flex-wrap">
                 <input value={campos.cliente_nombre} onChange={e => setCampos(p => ({ ...p, cliente_nombre: e.target.value }))} placeholder="Cliente" className="text-sm border border-slate-200 rounded-lg px-2 py-1 w-40" />
-                <input type="date" value={campos.fecha} onChange={e => setCampos(p => ({ ...p, fecha: e.target.value }))} className="text-sm border border-slate-200 rounded-lg px-2 py-1" />
+                <input value={campos.fecha} onChange={e => setCampos(p => ({ ...p, fecha: e.target.value }))} placeholder="YYYY-MM-DD HH:MM" className="text-sm border border-slate-200 rounded-lg px-2 py-1 w-40" />
               </div>
             ) : (
               <p className="text-sm text-slate-500">{cotizacion.cliente_nombre || "Sin cliente"} · {cotizacion.fecha}</p>
@@ -475,14 +475,15 @@ export default function CotizacionesTab() {
   const saveCot = useMutation({
     mutationFn: async ({ id, campos, lineas, total }) => {
       const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
-      const hoy = new Date().toISOString().split("T")[0];
+      const now = new Date();
+      const fechaHoraLocal = now.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + now.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       // Actualizar encabezado
       await base44.entities.Cotizacion.update(id, {
         cliente_nombre: campos.cliente_nombre,
         fecha: campos.fecha,
         notas: campos.notas,
         total,
-        fecha_modificacion: hoy,
+        fecha_modificacion: fechaHoraLocal,
         modificado_por: usuarioActual
       });
       // Sincronizar líneas: borrar las existentes y recrear

@@ -16,13 +16,11 @@
     },
     "fecha": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha de creaci\u00f3n de la cotizaci\u00f3n"
+      "description": "Fecha y hora local de creaci\u00f3n de la cotizaci\u00f3n (YYYY-MM-DD HH:MM)"
     },
     "fecha_modificacion": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha de \u00faltima modificaci\u00f3n"
+      "description": "Fecha y hora local de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
     },
     "estado": {
       "type": "string",
