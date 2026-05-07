@@ -628,7 +628,7 @@ export default function ConteoFisicoTab() {
                       !searchHistorial || t.tipo_movimiento?.toLowerCase().includes(searchHistorial.toLowerCase()) || t.documento?.toLowerCase().includes(searchHistorial.toLowerCase())
                     ).map(t => (
                       <tr key={t.id} className="border-b border-slate-50 hover:bg-slate-50">
-                        <td className="py-2 px-3 text-xs text-slate-400 whitespace-nowrap">{t.fecha ? new Date(t.fecha).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
+                        <td className="py-2 px-3 text-xs text-slate-400 whitespace-nowrap">{t.fecha ? new Date(t.fecha).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
                         <td className="py-2 px-3 font-mono text-xs text-slate-500">{t.documento || "—"}</td>
                         <td className="py-2 px-3 text-xs text-slate-700">{t.tipo_movimiento}</td>
                         <td className="py-2 px-3 text-center">

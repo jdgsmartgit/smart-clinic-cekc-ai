@@ -10,10 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, onBack }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [ocId, setOcId] = useState("");
   const [oc, setOc] = useState(null);
@@ -226,6 +228,8 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
 }
 
 function DetalleDevolucion({ devId, onBack }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [dev, setDev] = useState(null);
   const [lineas, setLineas] = useState([]);
 
@@ -303,6 +307,8 @@ const ALL_COLUMNS = [
 ];
 
 export default function DevolucionesTab({ userRole }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState(null);

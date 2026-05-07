@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import OrdenCompraDetalle from "./OrdenCompraDetalle";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const ESTADO_STYLE = {
   BORRADOR: "bg-slate-100 text-slate-600",
@@ -34,6 +34,8 @@ const DEFAULT_COLS_OC = [
 ];
 
 export default function OrdenesCompraTab({ userRole }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);

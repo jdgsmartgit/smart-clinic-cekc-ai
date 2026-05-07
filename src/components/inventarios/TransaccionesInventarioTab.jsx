@@ -5,8 +5,8 @@ import { Search, ArrowDownCircle, ArrowUpCircle, ExternalLink } from "lucide-rea
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-
-const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "—";
+import { fmtMonto, fmtFechaHora } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const TIPO_MOV_LINKS = {
   "Orden de Compra": "/Compras",
@@ -29,6 +29,8 @@ const TIPO_MOV_COLORS = {
 };
 
 export default function TransaccionesInventarioTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => n != null && n !== "" ? fmtMonto(Number(n), regionalConfig) : "—";
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("Todos");
   const [filtroMovimiento, setFiltroMovimiento] = useState("Todos");
@@ -48,11 +50,7 @@ export default function TransaccionesInventarioTab() {
     return matchSearch && matchTipo && matchMov;
   });
 
-  const formatFecha = (iso) => {
-    if (!iso) return "—";
-    const d = new Date(iso);
-    return d.toLocaleDateString("es-CO") + " " + d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
-  };
+  const formatFecha = (iso) => fmtFechaHora(iso, regionalConfig);
 
   return (
     <div className="space-y-4">

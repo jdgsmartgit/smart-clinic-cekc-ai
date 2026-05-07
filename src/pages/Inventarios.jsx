@@ -1,4 +1,6 @@
 import { useState, useRef } from "react";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List, Cpu } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -20,7 +22,7 @@ import { toast } from "sonner";
 const ORIGENES_DEFAULT = ["Compra", "Transferencia", "Gasto", "Otro"];
 const ORIGENES = ["Compra", "Transferencia", "Gasto", "Otro"]; // kept for compatibility
 
-const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(Number(n)) : "-";
+
 
 const empty = {
   nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
@@ -77,6 +79,8 @@ function importCSV(text, items, createFn) {
 }
 
 export default function Inventarios() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => n != null && n !== "" ? fmtMonto(Number(n), regionalConfig) : "-";
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);

@@ -12,9 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import NuevoProductoModal from "./NuevoProductoModal";
 import GastoForm from "@/components/gastos/GastoForm";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-const fmtDate = (d) => d ? new Date(d).toLocaleDateString("es-CO") : "—";
+import { fmtMonto, fmtFecha } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const ESTADO_STYLE = {
   BORRADOR: "bg-slate-100 text-slate-600",
@@ -27,6 +26,8 @@ const ESTADO_STYLE = {
 const DEV_STYLE = { PARCIAL: "bg-orange-100 text-orange-700", TOTAL: "bg-red-100 text-red-700" };
 
 export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores, inventario: inventarioProp, nextNumero, onBack }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [oc, setOc] = useState(null);
   const [lineas, setLineas] = useState([]);
@@ -240,8 +241,6 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const canEdit = (userRole === "admin" || userRole === "user") && estado === "BORRADOR";
   const canReceive = !isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(estado) && (userRole === "admin" || userRole === "user");
 
-  const fmt2 = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       <NuevoProductoModal open={showNuevoProd} onClose={() => setShowNuevoProd(false)} onCreated={(p) => { refreshInventario(); setSelectedProductoId(p.id); }} />
@@ -450,7 +449,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
               <span className="font-semibold text-sm text-orange-800">Gastos asociados a esta OC</span>
             </div>
             <span className="text-xs text-orange-700 font-medium">
-              Total: {fmt2(gastosOC.reduce((s, g) => s + (g.valor || 0), 0))}
+              Total: {fmt(gastosOC.reduce((s, g) => s + (g.valor || 0), 0))}
             </span>
           </div>
           <table className="w-full text-sm">
@@ -476,7 +475,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
                   <td className="px-3 py-2 text-center">
                     <span className={`text-xs px-2 py-0.5 rounded-full ${g.estado === "Pagado" ? "bg-green-100 text-green-700" : g.estado === "Pendiente" ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}`}>{g.estado}</span>
                   </td>
-                  <td className="px-4 py-2 text-right font-semibold text-orange-700">{fmt2(g.valor)}</td>
+                  <td className="px-4 py-2 text-right font-semibold text-orange-700">{fmt(g.valor)}</td>
                 </tr>
               ))}
             </tbody>

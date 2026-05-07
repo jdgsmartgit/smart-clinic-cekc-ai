@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { Cpu, Plus, Pencil, Trash2, Search, Loader2 } from "lucide-react";
 import ImportExportButtons from "../ImportExportButtons";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ const STATE_COLORS = { "Operativo": "bg-green-100 text-green-700", "En mantenimi
 const empty = { nombre: "", categoria: "", marca: "", modelo: "", serial: "", fecha_adquisicion: "", valor_adquisicion: "", vida_util_años: "", estado: "Operativo", ubicacion: "", notas: "" };
 
 export default function ActivosFijosTab() {
+  const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -112,7 +115,7 @@ export default function ActivosFijosTab() {
                 <td className="py-3 px-4"><p className="font-medium text-slate-800">{a.nombre}</p><p className="text-xs text-slate-400">{a.marca} {a.modelo}</p></td>
                 <td className="py-3 px-4"><Badge className="text-xs bg-slate-100 text-slate-600">{a.categoria}</Badge></td>
                 <td className="py-3 px-4"><Badge className={`text-xs ${STATE_COLORS[a.estado]||""}`}>{a.estado}</Badge></td>
-                <td className="py-3 px-4 text-right text-slate-700">{a.valor_adquisicion ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 2 }).format(Number(a.valor_adquisicion)) : "-"}</td>
+                <td className="py-3 px-4 text-right text-slate-700">{a.valor_adquisicion ? fmtMonto(Number(a.valor_adquisicion), regionalConfig) : "-"}</td>
                 <td className="py-3 px-4 text-slate-600 text-sm">{a.ubicacion||"-"}</td>
                 <td className="py-3 px-4 text-right">
                   <div className="flex gap-1 justify-end">
