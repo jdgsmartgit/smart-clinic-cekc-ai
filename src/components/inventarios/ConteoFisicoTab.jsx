@@ -38,6 +38,8 @@ export default function ConteoFisicoTab() {
   const [searchHistorial, setSearchHistorial] = useState("");
   const [searchLines, setSearchLines] = useState("");
   const [filterCategoria, setFilterCategoria] = useState("all");
+  const [filterContado, setFilterContado] = useState("all"); // all | contado | sin_contar
+  const [filterDiff, setFilterDiff] = useState("all"); // all | correcto | discrepante
 
   // --- Queries ---
   const { data: counts = [], isLoading } = useQuery({
@@ -220,9 +222,13 @@ export default function ConteoFisicoTab() {
         const inv = inventario.find(i => i.id === l.product_id);
         if ((inv?.categoria || "") !== filterCategoria) return false;
       }
+      if (filterContado === "contado" && (l.physical_quantity === null || l.physical_quantity === undefined)) return false;
+      if (filterContado === "sin_contar" && l.physical_quantity !== null && l.physical_quantity !== undefined) return false;
+      if (filterDiff === "correcto" && l.discrepancy_flag) return false;
+      if (filterDiff === "discrepante" && !l.discrepancy_flag) return false;
       return true;
     });
-  }, [lines, searchLines, filterCategoria, inventario]);
+  }, [lines, searchLines, filterCategoria, filterContado, filterDiff, inventario]);
 
   const contadosCount = lines.filter(l => l.physical_quantity !== null && l.physical_quantity !== undefined).length;
   const discrepantes = lines.filter(l => l.discrepancy_flag);
@@ -423,6 +429,26 @@ export default function ConteoFisicoTab() {
               </SelectContent>
             </Select>
           )}
+          <Select value={filterContado} onValueChange={setFilterContado}>
+            <SelectTrigger className="w-44 h-9 rounded-xl text-sm">
+              <SelectValue placeholder="Estado conteo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="contado">Contados</SelectItem>
+              <SelectItem value="sin_contar">Sin contar</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterDiff} onValueChange={setFilterDiff}>
+            <SelectTrigger className="w-44 h-9 rounded-xl text-sm">
+              <SelectValue placeholder="Diferencia" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las diferencias</SelectItem>
+              <SelectItem value="correcto">Correctos</SelectItem>
+              <SelectItem value="discrepante">Discrepantes</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       )}
 
