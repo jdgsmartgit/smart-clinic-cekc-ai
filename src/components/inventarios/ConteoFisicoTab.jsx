@@ -71,12 +71,7 @@ function ColFilter({ values, active, onChange }) {
           />
           <div className="max-h-44 overflow-y-auto space-y-0.5">
             <label className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-600">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                onChange={() => allSelected ? onChange(values) : onChange([])}
-                className="accent-teal-600 w-3.5 h-3.5"
-              />
+              <input type="checkbox" checked={allSelected} onChange={() => onChange([])} className="accent-teal-600 w-3.5 h-3.5" />
               <span className="font-medium">(Todos)</span>
             </label>
             {filtered.map(v => (
