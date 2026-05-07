@@ -18,6 +18,7 @@ const STATUS_LABELS = {
   finalizado: { label: "Finalizado", color: "bg-green-100 text-green-700" },
 };
 
+// active=[] → all; active=null → none; active=[...] → specific values
 // Excel-style column filter dropdown
 function ColFilter({ values, active, onChange }) {
   const [open, setOpen] = useState(false);
@@ -31,21 +32,26 @@ function ColFilter({ values, active, onChange }) {
   }, []);
 
   const filtered = values.filter(v => v.toLowerCase().includes(search.toLowerCase()));
-  // active=[] means "all selected"; explicit list means only those are selected
-  const allSelected = active.length === 0;
+  const allSelected = active === null ? false : active.length === 0;
+  const noneSelected = active === null;
+
+  const isChecked = (v) => allSelected || (Array.isArray(active) && active.includes(v));
 
   const toggle = (val) => {
+    if (noneSelected) {
+      // From none: select just this one
+      onChange([val]);
+      return;
+    }
     if (allSelected) {
-      // Start from all selected, remove this one
+      // From all: deselect just this one
       onChange(values.filter(v => v !== val));
     } else if (active.includes(val)) {
       const next = active.filter(v => v !== val);
-      // If nothing left selected, revert to "all"
-      onChange(next.length === 0 ? [] : next);
+      onChange(next.length === 0 ? null : next); // if nothing left → none
     } else {
       const next = [...active, val];
-      // If all values are now selected, revert to "all" (empty = all)
-      onChange(next.length === values.length ? [] : next);
+      onChange(next.length === values.length ? [] : next); // if all selected → all
     }
   };
 
@@ -53,7 +59,7 @@ function ColFilter({ values, active, onChange }) {
     <div ref={ref} className="relative inline-block ml-1">
       <button
         onClick={() => setOpen(o => !o)}
-        className={`p-0.5 rounded hover:bg-slate-200 transition-colors ${active.length > 0 ? "text-teal-600" : "text-slate-300 hover:text-slate-500"}`}
+        className={`p-0.5 rounded hover:bg-slate-200 transition-colors ${(active === null || active.length > 0) ? "text-teal-600" : "text-slate-300 hover:text-slate-500"}`}
         title="Filtrar columna"
       >
         <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 20 20" fill="currentColor">
@@ -74,11 +80,15 @@ function ColFilter({ values, active, onChange }) {
               <input type="checkbox" checked={allSelected} onChange={() => onChange([])} className="accent-teal-600 w-3.5 h-3.5" />
               <span className="font-medium">(Todos)</span>
             </label>
+            <label className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-500 border-b border-slate-100 pb-1 mb-0.5">
+              <input type="checkbox" checked={noneSelected} onChange={() => onChange(null)} className="accent-teal-600 w-3.5 h-3.5" />
+              <span className="font-medium italic">(Ninguno)</span>
+            </label>
             {filtered.map(v => (
               <label key={v} className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-700">
                 <input
                   type="checkbox"
-                  checked={allSelected || active.includes(v)}
+                  checked={isChecked(v)}
                   onChange={() => toggle(v)}
                   className="accent-teal-600 w-3.5 h-3.5"
                 />
@@ -87,7 +97,7 @@ function ColFilter({ values, active, onChange }) {
             ))}
             {filtered.length === 0 && <p className="text-slate-400 text-center py-2">Sin resultados</p>}
           </div>
-          {active.length > 0 && (
+          {(active !== null && active.length > 0 || noneSelected) && (
             <button onClick={() => { onChange([]); setSearch(""); }} className="mt-2 w-full text-xs text-red-500 hover:underline">Limpiar filtro</button>
           )}
         </div>
@@ -323,17 +333,23 @@ export default function ConteoFisicoTab() {
       if (filterContado === "sin_contar" && l.physical_quantity !== null && l.physical_quantity !== undefined) return false;
       if (filterDiff === "correcto" && l.discrepancy_flag) return false;
       if (filterDiff === "discrepante" && !l.discrepancy_flag) return false;
-      // Column filters
-      if (colFilters.codigo?.length && !colFilters.codigo.includes(l.product_codigo || "(sin código)")) return false;
-      if (colFilters.nombre?.length && !colFilters.nombre.includes(l.product_nombre || "(sin nombre)")) return false;
-      if (colFilters.stock?.length && !colFilters.stock.includes(String(l.system_quantity ?? ""))) return false;
-      if (colFilters.fisica?.length) {
+      // Column filters (null = ninguno seleccionado = no mostrar nada; [] = todos; [...] = específicos)
+      const cf = colFilters;
+      if (cf.codigo === null) return false;
+      if (cf.codigo?.length && !cf.codigo.includes(l.product_codigo || "(sin código)")) return false;
+      if (cf.nombre === null) return false;
+      if (cf.nombre?.length && !cf.nombre.includes(l.product_nombre || "(sin nombre)")) return false;
+      if (cf.stock === null) return false;
+      if (cf.stock?.length && !cf.stock.includes(String(l.system_quantity ?? ""))) return false;
+      if (cf.fisica === null) return false;
+      if (cf.fisica?.length) {
         const fv = l.physical_quantity != null ? String(l.physical_quantity) : "(sin contar)";
-        if (!colFilters.fisica.includes(fv)) return false;
+        if (!cf.fisica.includes(fv)) return false;
       }
-      if (colFilters.diff?.length) {
+      if (cf.diff === null) return false;
+      if (cf.diff?.length) {
         const dv = l.discrepancy_flag ? "Discrepante" : "Correcto";
-        if (!colFilters.diff.includes(dv)) return false;
+        if (!cf.diff.includes(dv)) return false;
       }
       return true;
     });
