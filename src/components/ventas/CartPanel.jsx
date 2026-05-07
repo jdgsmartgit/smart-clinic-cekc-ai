@@ -23,7 +23,7 @@ export default function CartPanel({
   items, setItems, cliente, setCliente, comentario, setComentario,
   descGlobal, setDescGlobal, cargosGlobal, setCargosGlobal,
   descGlobalPct, setDescGlobalPct, cargosGlobalPct, setCargosGlobalPct,
-  propina, setPropina, ovNumero, fechaVenta, setFechaVenta, onGuardarCotizacion, onNext, pacientes, onShowArticulos
+  propina, setPropina, ovNumero, fechaVenta, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
   const qc = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
@@ -227,12 +227,7 @@ export default function CartPanel({
         <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
           <CalendarDays className="w-4 h-4 text-amber-600 shrink-0" />
           <Label className="text-xs text-amber-700 shrink-0">Fecha de venta:</Label>
-          <Input
-            type="date"
-            value={fechaVenta || ""}
-            onChange={e => setFechaVenta(e.target.value)}
-            className="text-xs rounded-xl border-0 bg-transparent p-0 h-auto focus-visible:ring-0 shadow-none flex-1"
-          />
+          <span className="text-xs text-amber-800 font-medium flex-1">{fechaVenta}</span>
         </div>
       </div>
 

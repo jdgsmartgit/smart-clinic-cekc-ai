@@ -32,7 +32,7 @@ export default function VentaPOS() {
   const [propina, setPropina] = useState(0);
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [facturaCreada, setFacturaCreada] = useState(null);
-  const [fechaVenta, setFechaVenta] = useState(new Date().toISOString().split("T")[0]);
+  const fechaVenta = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
@@ -177,7 +177,6 @@ export default function VentaPOS() {
     setItems([]); setCliente(null); setComentario(""); setDescGlobal(0); setCargosGlobal(0);
     setDescGlobalPct(0); setCargosGlobalPct(0); setPropina(0);
     setOrdenCreada(null); setFacturaCreada(null);
-    setFechaVenta(new Date().toISOString().split("T")[0]);
     setStep(0);
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "citas"] });
   };
@@ -198,7 +197,7 @@ export default function VentaPOS() {
           cargosGlobalPct={cargosGlobalPct} setCargosGlobalPct={setCargosGlobalPct}
           propina={propina} setPropina={setPropina}
           ovNumero={ovNumero}
-          fechaVenta={fechaVenta} setFechaVenta={setFechaVenta}
+          fechaVenta={fechaVenta}
           onNext={handleProcederPago}
           pacientes={pacientes}
           onShowArticulos={() => setMobileView('articulos')}
