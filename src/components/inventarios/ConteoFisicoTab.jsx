@@ -578,7 +578,7 @@ export default function ConteoFisicoTab() {
       )}
 
       {/* Lines table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto flex flex-col min-h-[calc(100vh-320px)]">
         {lines.length === 0 ? (
           <div className="text-center py-14 text-slate-400">
             <ClipboardList className="w-10 h-10 mx-auto mb-2 text-slate-200" />
@@ -590,7 +590,7 @@ export default function ConteoFisicoTab() {
             )}
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm h-full">
             <thead>
               <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
                 <th className="text-left py-2.5 px-3 whitespace-nowrap">
@@ -622,7 +622,7 @@ export default function ConteoFisicoTab() {
             </thead>
             <tbody>
               {filteredLines.length === 0 && (
-                <tr><td colSpan={10} className="text-center py-8 text-slate-400 text-sm">Sin resultados para la búsqueda aplicada</td></tr>
+                <tr className="h-full"><td colSpan={10} className="text-center py-16 text-slate-400 text-sm">Sin resultados para la búsqueda aplicada</td></tr>
               )}
               {filteredLines.map(line => {
                 const isDiscrepant = line.discrepancy_flag;
