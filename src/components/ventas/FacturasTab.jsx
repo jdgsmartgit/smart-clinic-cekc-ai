@@ -104,6 +104,8 @@ function FacturaDetalle({ factura, onClose }) {
     return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   });
 
+  const { data: currentUser } = useQuery({ queryKey: ["me_factura"], queryFn: () => base44.auth.me() });
+
   const { data: lineasOrden = [] } = useQuery({
     queryKey: ["lineas_factura", factura.orden_id],
     queryFn: () => base44.entities.LineaOrden.filter({ orden_id: factura.orden_id }),
@@ -156,7 +158,10 @@ function FacturaDetalle({ factura, onClose }) {
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
       const nuevoEstadoPago = nuevoSaldo <= 0 ? "Pagada Total" : "Pagada Parcial";
-      await base44.entities.Factura.update(factura.id, { saldo: nuevoSaldo, estado_pago: nuevoEstadoPago });
+      const nowLocal = new Date();
+      const fechaHoraLocalMod = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+      const usuarioMod = currentUser?.full_name || currentUser?.email || "Desconocido";
+      await base44.entities.Factura.update(factura.id, { saldo: nuevoSaldo, estado_pago: nuevoEstadoPago, fecha_modificacion: fechaHoraLocalMod, modificado_por: usuarioMod });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transacciones_factura", factura.id] });
@@ -302,6 +307,22 @@ function FacturaDetalle({ factura, onClose }) {
             <span className="font-mono font-bold text-teal-600">{factura.orden_numero}</span>
           </div>
         )}
+
+        {/* Auditoría */}
+        <div className="border-t pt-3 grid grid-cols-2 gap-2 text-xs text-slate-500">
+          {factura.fecha_creacion && (
+            <div><span className="font-semibold text-slate-600">Creado:</span> {factura.fecha_creacion}</div>
+          )}
+          {factura.creado_por && (
+            <div><span className="font-semibold text-slate-600">Por:</span> {factura.creado_por}</div>
+          )}
+          {factura.fecha_modificacion && factura.fecha_modificacion !== factura.fecha_creacion && (
+            <div><span className="font-semibold text-slate-600">Modificado:</span> {factura.fecha_modificacion}</div>
+          )}
+          {factura.modificado_por && factura.fecha_modificacion !== factura.fecha_creacion && (
+            <div><span className="font-semibold text-slate-600">Por:</span> {factura.modificado_por}</div>
+          )}
+        </div>
       </div>
     </DialogContent>
   );
@@ -407,7 +428,7 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-semibold">{fmt(f.total)}</td>
                   <td className="px-4 py-3 text-slate-500">{fmt(f.saldo)}</td>
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
-                  <td className="px-4 py-3 text-slate-500">{f.created_date ? moment.utc(f.created_date).utcOffset(-5).format("YYYY-MM-DD HH:mm") : "—"}</td>
+                  <td className="px-4 py-3 text-slate-500">{f.fecha_venta || (f.created_date ? moment.utc(f.created_date).utcOffset(-5).format("YYYY-MM-DD HH:mm") : "—")}</td>
                   <td className="px-4 py-3 flex gap-1">
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}

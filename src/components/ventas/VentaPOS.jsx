@@ -99,9 +99,11 @@ export default function VentaPOS() {
       const freshFacNum = getNextFacNum(todasFacturas);
       const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
       const estadoPago = totalPagado >= total ? "Pagada Total" : totalPagado > 0 ? "Pagada Parcial" : "Pendiente";
-      const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaVenta, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago });
       const nowLocal = new Date();
-      const fechaPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }); // YYYY-MM-DD
+      const fechaHoraLocal = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+      const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
+      const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaHoraLocal, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago, fecha_creacion: fechaHoraLocal, creado_por: usuarioActual, fecha_modificacion: fechaHoraLocal, modificado_por: usuarioActual });
+      const fechaPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
       const horaPago = nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       for (const [idx, pago] of pagos.entries()) {
         await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_numero: ov.numero, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia, fecha: fechaPago, hora: horaPago, secuencia: idx + 1 });

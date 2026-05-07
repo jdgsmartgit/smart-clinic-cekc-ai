@@ -7,8 +7,7 @@
     },
     "fecha_venta": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha de la venta registrada"
+      "description": "Fecha y hora local de la venta (YYYY-MM-DD HH:MM)"
     },
     "orden_id": {
       "type": "string"
@@ -58,6 +57,22 @@
     "archivada": {
       "type": "boolean",
       "default": false
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora local de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Nombre o email del usuario que cre\u00f3 la factura"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora local de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "Nombre o email del usuario que modific\u00f3 la factura"
     }
   },
   "required": [
