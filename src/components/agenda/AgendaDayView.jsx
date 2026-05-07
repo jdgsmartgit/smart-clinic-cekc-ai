@@ -6,14 +6,18 @@ const STATUS_COLORS = {
   Completada: "bg-blue-100 border-blue-300 text-blue-800",
 };
 
+import { fmtFecha } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
+
 export default function AgendaDayView({ currentDate, citas, onClickCita }) {
+  const { config: regionalConfig } = useRegional();
   const dateKey = currentDate.toISOString().split("T")[0];
   const dayCitas = citas.filter(c => c.fecha === dateKey);
 
   const citasForHour = (hour) =>
     dayCitas.filter(c => c.hora && parseInt(c.hora.split(":")[0]) === hour);
 
-  const fmt = (d) => d.toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const fmt = (d) => fmtFecha(d.toISOString().split("T")[0], regionalConfig);
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">

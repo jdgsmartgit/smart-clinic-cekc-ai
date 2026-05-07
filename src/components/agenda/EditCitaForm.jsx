@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { fmtFechaHora } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 
 export default function EditCitaForm({ cita, open, onClose }) {
+  const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
   const [form, setForm] = useState({});
 
@@ -125,7 +128,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </div>
             <div className="space-y-0.5">
               <p className="text-xs text-slate-400">Fecha creación</p>
-              <p className="text-xs font-medium text-slate-600">{cita.created_date ? new Date(cita.created_date).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "—"}</p>
+              <p className="text-xs font-medium text-slate-600">{cita.created_date ? fmtFechaHora(cita.created_date, regionalConfig) : "—"}</p>
             </div>
             <div className="space-y-0.5">
               <p className="text-xs text-slate-400">Modificado por</p>
@@ -133,7 +136,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </div>
             <div className="space-y-0.5">
               <p className="text-xs text-slate-400">Fecha modificación</p>
-              <p className="text-xs font-medium text-slate-600">{cita.updated_date ? new Date(cita.updated_date).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "—"}</p>
+              <p className="text-xs font-medium text-slate-600">{cita.updated_date ? fmtFechaHora(cita.updated_date, regionalConfig) : "—"}</p>
             </div>
           </div>
 
