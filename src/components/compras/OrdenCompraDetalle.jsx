@@ -237,7 +237,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   }
 
   const estado = isNew ? "BORRADOR" : oc?.estado;
-  const canEdit = userRole === "admin" && estado === "BORRADOR";
+  const canEdit = (userRole === "admin" || userRole === "user") && estado === "BORRADOR";
   const canReceive = !isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(estado) && (userRole === "admin" || userRole === "user");
 
   const fmt2 = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
@@ -272,7 +272,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
             <Button onClick={handleSave} disabled={saving} variant="outline" className="rounded-xl border-slate-300 text-slate-700 gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar Borrador</Button>
             <Button onClick={handleSaveAndConfirm} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar OC</Button>
           </>}
-          {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar OC</Button>}
+          {!isNew && estado === "BORRADOR" && (userRole === "admin" || userRole === "user") && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar OC</Button>}
           {!isNew && ["POR_RECIBIR", "RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(estado) && (
             <Button onClick={() => setShowGastoForm(true)} variant="outline" className="rounded-xl gap-2 border-orange-200 text-orange-700 hover:bg-orange-50"><Receipt className="w-4 h-4" /> Registrar Gasto</Button>
           )}

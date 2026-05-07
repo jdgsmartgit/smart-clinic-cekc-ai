@@ -137,7 +137,7 @@ export default function OrdenesCompraTab({ userRole }) {
                 })}
                 <td className="px-3 py-2.5 text-center" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-1 justify-center">
-                    {userRole === "admin" && CAN_DELETE.includes(oc.estado) && (
+                    {(userRole === "admin" || userRole === "user") && CAN_DELETE.includes(oc.estado) && (
                       <button onClick={() => deleteMutation.mutate(oc)} className="p-1.5 hover:bg-red-50 rounded-lg">
                         <Trash2 className="w-3.5 h-3.5 text-red-400" />
                       </button>
