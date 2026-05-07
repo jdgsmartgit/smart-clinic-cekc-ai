@@ -5,11 +5,13 @@ import { BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, Cart
 import { Download, TrendingDown, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 const COLORS = ["#7EB8B6","#F8A4B8","#6B9FD4","#F8C470","#A78BFA","#6EE7B7","#FCA5A5","#93C5FD"];
 
 export default function ReporteGastos() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const [desde, setDesde] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]);
   const [hasta, setHasta] = useState(new Date().toISOString().split("T")[0]);
 
@@ -48,7 +50,7 @@ export default function ReporteGastos() {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(); d.setMonth(d.getMonth() - i);
       const key = d.toISOString().slice(0, 7);
-      const label = d.toLocaleDateString("es-CO", { month: "short" });
+      const label = d.toLocaleDateString(undefined, { month: "short" });
       const gastosMes = gastos.filter(g => g.fecha?.startsWith(key) && g.estado !== "Anulado").reduce((s, g) => s + (g.valor || 0), 0);
       const ingresosMes = transacciones.filter(t => (t.created_date || "").startsWith(key)).reduce((s, t) => s + (t.monto || 0), 0);
       months.push({ mes: label, gastos: gastosMes, ingresos: ingresosMes });

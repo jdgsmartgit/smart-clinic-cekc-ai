@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Search, ChevronUp, ChevronDown, ChevronsUpDown, Filter, X, GripVertical } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-
-const fmt = (n) =>
-  n == null ? "—" : new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const ALL_COLUMNS = [
   { key: "servicio",        label: "Servicio" },
@@ -102,6 +101,8 @@ function ColumnFilterPopover({ colKey, label, values, activeFilters, onFilterCha
 }
 
 export default function ReporteServicios() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => n == null ? "—" : fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("paciente");
   const [sortDir, setSortDir] = useState("asc");

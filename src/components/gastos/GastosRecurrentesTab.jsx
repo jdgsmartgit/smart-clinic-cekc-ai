@@ -9,12 +9,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const FREQ_COLORS = { Semanal: "bg-blue-100 text-blue-700", Quincenal: "bg-purple-100 text-purple-700", Mensual: "bg-teal-100 text-teal-700", Anual: "bg-orange-100 text-orange-700" };
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const empty = { nombre: "", categoria: "", proveedor_id: "", proveedor_nombre: "", valor: "", frecuencia: "Mensual", metodo_pago: "Efectivo", dia_ejecucion: 1, observaciones: "", activo: true };
 
 export default function GastosRecurrentesTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);

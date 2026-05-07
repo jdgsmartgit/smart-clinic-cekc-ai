@@ -8,8 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import GastoForm from "./GastoForm";
 import { toast } from "sonner";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 
 const ESTADO_COLORS = {
   Pagado: "bg-green-100 text-green-700",
@@ -18,6 +18,8 @@ const ESTADO_COLORS = {
 };
 
 export default function ListaGastosTab({ userRole }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
