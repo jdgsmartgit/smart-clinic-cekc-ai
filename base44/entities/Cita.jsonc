@@ -61,6 +61,22 @@
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 la cita"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "Usuario que modific\u00f3 la cita por \u00faltima vez"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
     }
   },
   "required": [
