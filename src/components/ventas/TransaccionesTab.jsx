@@ -3,54 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtMonto, fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
-import { Search, Download, CreditCard, ChevronDown, FileText } from "lucide-react";
+import { Search, Download, ChevronDown, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import ConsecutivoBtn from "./ConsecutivoBtn";
-
-function TransaccionDetalle({ trans, onClose }) {
-  const { config: regionalConfig } = useRegional();
-  const fmt = (n) => fmtMonto(n, regionalConfig);
-  return (
-    <DialogContent className="max-w-sm">
-      <DialogHeader>
-        <DialogTitle className="text-teal-700 font-bold">Transacción · {trans.factura_numero}</DialogTitle>
-        <p className="text-sm text-slate-500">{trans.cliente_nombre || "Sin cliente"}</p>
-      </DialogHeader>
-      <div className="mt-2 space-y-3 text-sm">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-slate-50 rounded-xl p-3">
-            <p className="text-xs text-slate-400 uppercase">Método</p>
-            <p className="font-bold text-slate-700">{trans.metodo}</p>
-          </div>
-          <div className="bg-teal-50 rounded-xl p-3">
-            <p className="text-xs text-slate-400 uppercase">Monto</p>
-            <p className="font-bold text-teal-700">{fmt(trans.monto)}</p>
-          </div>
-        </div>
-        {trans.referencia && (
-          <div className="bg-slate-50 rounded-xl p-3">
-            <p className="text-xs text-slate-400 uppercase">Referencia</p>
-            <p className="font-medium text-slate-700">{trans.referencia}</p>
-          </div>
-        )}
-        <div className="text-xs text-slate-400">
-          Orden: <span className="font-mono text-teal-600">{trans.orden_numero || "—"}</span>
-          <span className="mx-2">·</span>
-          Fecha: {fmtFechaHora(trans.fecha || trans.created_date, regionalConfig)}
-        </div>
-      </div>
-    </DialogContent>
-  );
-}
+import { Dialog } from "@/components/ui/dialog";
+import FacturaDetalle from "./FacturaDetalleDialog";
 
 export default function TransaccionesTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null);
+  const [selectedFactura, setSelectedFactura] = useState(null);
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
+  const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
 
   const total = trans.reduce((s, t) => s + (t.monto || 0), 0);
   const filtradas = trans.filter(t =>
@@ -105,7 +70,19 @@ export default function TransaccionesTab() {
             {filtradas.map(t => (
               <tr key={t.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <span className="font-mono font-semibold text-teal-700">{t.factura_numero || t.orden_numero || "—"}</span>
+                  {t.factura_id ? (
+                    <button
+                      onClick={() => {
+                        const f = facturas.find(f => f.id === t.factura_id);
+                        if (f) setSelectedFactura(f);
+                      }}
+                      className="font-mono font-semibold text-teal-700 hover:underline hover:text-teal-900 text-left"
+                    >
+                      {t.factura_numero || t.orden_numero || "—"}
+                    </button>
+                  ) : (
+                    <span className="font-mono font-semibold text-teal-700">{t.factura_numero || t.orden_numero || "—"}</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-slate-700">{t.cliente_nombre}</td>
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>
@@ -118,8 +95,8 @@ export default function TransaccionesTab() {
         </table>
       </div>
 
-      <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
-        {selected && <TransaccionDetalle trans={selected} onClose={() => setSelected(null)} />}
+      <Dialog open={!!selectedFactura} onOpenChange={o => !o && setSelectedFactura(null)}>
+        {selectedFactura && <FacturaDetalle factura={selectedFactura} onClose={() => setSelectedFactura(null)} />}
       </Dialog>
     </div>
   );
