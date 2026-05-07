@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
 import { TrendingUp, TrendingDown, CheckCircle, Lock, Download } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const today = new Date().toISOString().split("T")[0];
 
 export default function CierreCajaTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
   const [efectivoReal, setEfectivoReal] = useState("");
   const [notas, setNotas] = useState("");

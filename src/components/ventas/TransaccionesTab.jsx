@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { fmtMonto, fmtFechaHora } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, CreditCard, ChevronDown, FileText } from "lucide-react";
-import { fmtFechaHora } from "@/utils/formatDate";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-
 function TransaccionDetalle({ trans, onClose }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   return (
     <DialogContent className="max-w-sm">
       <DialogHeader>
@@ -37,7 +38,7 @@ function TransaccionDetalle({ trans, onClose }) {
         <div className="text-xs text-slate-400">
           Orden: <span className="font-mono text-teal-600">{trans.orden_numero || "—"}</span>
           <span className="mx-2">·</span>
-          Fecha: {fmtFechaHora(trans.fecha || trans.created_date)}
+          Fecha: {fmtFechaHora(trans.fecha || trans.created_date, regionalConfig)}
         </div>
       </div>
     </DialogContent>
@@ -45,6 +46,8 @@ function TransaccionDetalle({ trans, onClose }) {
 }
 
 export default function TransaccionesTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
@@ -108,7 +111,7 @@ export default function TransaccionesTab() {
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>
                 <td className="px-4 py-3 font-bold text-teal-700">{fmt(t.monto)}</td>
                 <td className="px-4 py-3 text-slate-500">{t.referencia || "—"}</td>
-                <td className="px-4 py-3 text-slate-500">{fmtFechaHora(t.fecha || t.created_date)}</td>
+                <td className="px-4 py-3 text-slate-500">{fmtFechaHora(t.fecha || t.created_date, regionalConfig)}</td>
               </tr>
             ))}
           </tbody>

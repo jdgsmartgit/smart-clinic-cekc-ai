@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, Loader2, ChevronRight, ArrowLeft, Trash2, CheckCircle, Package, RefreshCcw, XCircle, AlertTriangle, Download, FileText, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,8 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-
 const ESTADO_COLOR = {
   Borrador: "bg-slate-100 text-slate-600",
   Confirmado: "bg-blue-100 text-blue-700",
@@ -23,6 +23,8 @@ const ESTADO_COLOR = {
 
 // ─── Formulario de nueva devolución ──────────────────────────────────────────
 function NuevaDevolucionDialog({ open, onClose, onCreated }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1); // 1: seleccionar factura, 2: seleccionar artículos
   const [facturaSearch, setFacturaSearch] = useState("");
@@ -305,6 +307,8 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
 
 // ─── Detalle de devolución ────────────────────────────────────────────────────
 function DevolucionDetalle({ devolucionId, onBack }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
 
   const { data: dev, isLoading } = useQuery({
@@ -498,6 +502,8 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
 // ─── Tab principal ─────────────────────────────────────────────────────────────
 export default function DevolucionesVentaTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [showNueva, setShowNueva] = useState(false);

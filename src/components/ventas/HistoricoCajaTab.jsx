@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, Lock, ChevronDown, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-
 function CierreDetalle({ cierre, consecutivo }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const estadoColor = cierre.estado === "Cuadre Exacto" ? "text-green-600" : cierre.estado === "Sobrante" ? "text-blue-600" : "text-red-600";
   return (
     <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
@@ -57,6 +59,8 @@ function CierreDetalle({ cierre, consecutivo }) {
 }
 
 export default function HistoricoCajaTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [selected, setSelected] = useState(null);

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { fmtFechaHora } from "@/utils/formatDate";
+import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown, Search, Eye } from "lucide-react";
@@ -11,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import CotizacionVistaPrevia from "./CotizacionVistaPrevia";
 import { toast } from "sonner";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+// fmt se define por componente usando useRegional (ver dentro de cada función)
 
 const DEFAULT_METODOS = ["Efectivo", "Tarjeta Débito", "Tarjeta Crédito", "Transferencia Bancaria", "Nequi", "Daviplata"];
 
@@ -51,6 +52,8 @@ function exportXLS(rows) {
 
 // ─── Detalle de cotización ───────────────────────────────────────────────────
 function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving, converting, servicios = [], productos = [], membresias = [], tarjetasRegalo = [], metodosPago = DEFAULT_METODOS }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   // Estado local que puede actualizarse si se detecta que ya fue convertida
   const [estadoLocal, setEstadoLocal] = useState(cotizacion.estado);
   const yaConvertida = estadoLocal === "Convertido_OV";
@@ -433,6 +436,8 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
 
 // ─── Tab principal ────────────────────────────────────────────────────────────
 export default function CotizacionesTab() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
@@ -698,7 +703,7 @@ export default function CotizacionesTab() {
                     <ConsecutivoBtn label={c.numero_cotizacion} id={c.id} tab="cotizaciones" icon={FileText} onOpen={() => setSelected(c)} />
                   </td>
                   <td className="px-4 py-3 text-slate-700">{c.cliente_nombre || "—"}</td>
-                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(c.fecha || c.created_date)}</td>
+                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(c.fecha || c.created_date, regionalConfig)}</td>
                   <td className="px-4 py-3">
                     <Badge className={ESTADO_COLORS[c.estado] || "bg-slate-100 text-slate-600"}>{ESTADO_LABELS[c.estado] || c.estado}</Badge>
                   </td>

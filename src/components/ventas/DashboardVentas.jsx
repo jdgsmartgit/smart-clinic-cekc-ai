@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { fmtFechaHora } from "@/utils/formatDate";
+import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { ShoppingBag, FileText, Archive, Users, TrendingUp } from "lucide-react";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 const COLORS = ["#14b8a6","#8b5cf6","#f59e0b","#ef4444","#3b82f6","#10b981"];
 
 export default function DashboardVentas() {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
   const { data: lineas = [] } = useQuery({ queryKey: ["lineas_orden"], queryFn: () => base44.entities.LineaOrden.list() });
@@ -165,7 +167,7 @@ export default function DashboardVentas() {
                 <td className="py-2 text-slate-700">{t.cliente_nombre}</td>
                 <td className="py-2 text-slate-600">{t.metodo}</td>
                 <td className="py-2 font-semibold text-teal-700">{fmt(t.monto)}</td>
-                <td className="py-2 text-slate-400 text-xs">{fmtFechaHora(t.fecha || t.created_date)}</td>
+                <td className="py-2 text-slate-400 text-xs">{fmtFechaHora(t.fecha || t.created_date, regionalConfig)}</td>
               </tr>
             ))}
           </tbody>

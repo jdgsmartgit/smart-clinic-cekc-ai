@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
 import { ShoppingCart, User, UserPlus, X, Pencil, Trash2, MoreHorizontal, Tag, Plus, Minus, ClipboardList, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,8 +12,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EditLineaDialog from "./EditLineaDialog";
 import { toast } from "sonner";
-
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
 function calcDescLinea(item) {
   if (item.descuento_tipo === "Porcentaje") return (item.precio * item.cantidad) * (item.descuento_valor || 0) / 100;
@@ -25,6 +25,8 @@ export default function CartPanel({
   descGlobalPct, setDescGlobalPct, cargosGlobalPct, setCargosGlobalPct,
   propina, setPropina, ovNumero, fechaVenta, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
   const [editLinea, setEditLinea] = useState(null);
