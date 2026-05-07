@@ -1,0 +1,40 @@
+{
+  "name": "ConfiguracionRegional",
+  "type": "object",
+  "properties": {
+    "pais": {
+      "type": "string"
+    },
+    "idioma": {
+      "type": "string"
+    },
+    "moneda": {
+      "type": "string"
+    },
+    "simbolo_moneda": {
+      "type": "string"
+    },
+    "formato_fecha": {
+      "type": "string"
+    },
+    "separador_decimal": {
+      "type": "string"
+    },
+    "separador_miles": {
+      "type": "string"
+    },
+    "primer_dia_semana": {
+      "type": "string"
+    },
+    "zona_horaria": {
+      "type": "string"
+    },
+    "formato_hora": {
+      "type": "string"
+    },
+    "prefijo_telefono": {
+      "type": "string"
+    }
+  },
+  "required": []
+}

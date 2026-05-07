@@ -1,6 +1,7 @@
 import { useState } from "react";
 import moment from "moment";
-import { fmtFechaHora, fmtFecha } from "@/utils/formatDate";
+import { fmtFechaHora, fmtFecha, fmtMonto } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Loader2, Pencil, Check, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -13,11 +14,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
+// fmt se define dentro del componente para usar config regional (ver useFmt hook abajo)
 const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg-slate-100 text-slate-600", Cancelada: "bg-red-100 text-red-700", Reembolsada: "bg-purple-100 text-purple-700" };
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700", "Reembolsada Total": "bg-red-600 text-white", "Reembolsada Parcial": "bg-red-500 text-white" };
 
 function TransaccionRow({ transaccion: t, onUpdated }) {
+  const { config: regionalConfig } = useRegional();
   const [editing, setEditing] = useState(false);
   const [fechaHoraEdit, setFechaHoraEdit] = useState(() => {
     if (t.fecha && t.fecha.length >= 16) return t.fecha.replace(" ", "T");
@@ -63,8 +65,8 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
             </div>
           ) : (
             <>
-              {t.fecha && <span>🗓️ Fecha pago: {fmtFechaHora(t.fecha)}</span>}
-              {t.created_date && <span>⏰ Registrado: {fmtFechaHora(t.created_date)}</span>}
+              {t.fecha && <span>🗓️ Fecha pago: {fmtFechaHora(t.fecha, regionalConfig)}</span>}
+              {t.created_date && <span>⏰ Registrado: {fmtFechaHora(t.created_date, regionalConfig)}</span>}
             </>
           )}
         </div>
@@ -82,6 +84,8 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
 }
 
 function FacturaDetalle({ factura, onClose }) {
+  const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
@@ -331,7 +335,14 @@ function FacturaDetalle({ factura, onClose }) {
   );
 }
 
+function useFmt() {
+  const { config } = useRegional();
+  return (n) => fmtMonto(n, config);
+}
+
 export default function FacturasTab({ archivadas = false }) {
+  const fmt = useFmt();
+  const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
@@ -431,7 +442,7 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-semibold">{fmt(f.total)}</td>
                   <td className="px-4 py-3 text-slate-500">{fmt(f.saldo)}</td>
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
-                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(f.fecha_venta || f.created_date)}</td>
+                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(f.fecha_venta || f.created_date, regionalConfig)}</td>
                   <td className="px-4 py-3 flex gap-1">
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}

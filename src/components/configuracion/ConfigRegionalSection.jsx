@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Globe, Save, Loader2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { base44 } from "@/api/base44Client";
+import { useRegional } from "@/lib/RegionalContext";
 
 const PAISES = [
   { codigo: "CO", nombre: "Colombia", idioma: "es-CO", moneda: "COP", simbolo: "$", formatoFecha: "DD/MM/YYYY", separadorDecimal: ",", separadorMiles: ".", primerDia: "lunes" },
@@ -58,26 +60,19 @@ const DIAS_SEMANA = [
 
 const LOCAL_KEY = "smartclinic_config_regional";
 
-function getDefaultConfig() {
-  try {
-    const stored = localStorage.getItem(LOCAL_KEY);
-    if (stored) return JSON.parse(stored);
-  } catch (_) {}
-  // Default: Colombia
-  return {
-    pais: "CO",
-    idioma: "es-CO",
-    moneda: "COP",
-    simbolo_moneda: "$",
-    formato_fecha: "DD/MM/YYYY",
-    separador_decimal: ",",
-    separador_miles: ".",
-    primer_dia_semana: "lunes",
-    zona_horaria: "America/Bogota",
-    formato_hora: "12h",
-    prefijo_telefono: "+57",
-  };
-}
+const DEFAULT_CONFIG = {
+  pais: "CO",
+  idioma: "es-CO",
+  moneda: "COP",
+  simbolo_moneda: "$",
+  formato_fecha: "DD/MM/YYYY",
+  separador_decimal: ",",
+  separador_miles: ".",
+  primer_dia_semana: "lunes",
+  zona_horaria: "America/Bogota",
+  formato_hora: "12h",
+  prefijo_telefono: "+57",
+};
 
 function PreviewCard({ config }) {
   const monedaInfo = MONEDAS.find(m => m.codigo === config.moneda);
@@ -139,8 +134,15 @@ const SUGERENCIAS = [
 ];
 
 export default function ConfigRegionalSection() {
-  const [config, setConfig] = useState(getDefaultConfig);
+  const { config: configCtx, recargar } = useRegional();
+  const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [registroId, setRegistroId] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // Sincronizar estado local con lo que carga el contexto (BD)
+  useEffect(() => {
+    setConfig({ ...DEFAULT_CONFIG, ...configCtx });
+  }, [configCtx]);
 
   const set = (key, val) => setConfig(p => ({ ...p, [key]: val }));
 
@@ -162,10 +164,24 @@ export default function ConfigRegionalSection() {
 
   const handleGuardar = async () => {
     setSaving(true);
-    await new Promise(r => setTimeout(r, 600));
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(config));
+    try {
+      // Buscar si ya existe un registro en BD
+      const registros = await base44.entities.ConfiguracionRegional.list();
+      const { id: _id, created_date: _cd, updated_date: _ud, created_by: _cb, ...dataSinMeta } = config;
+      if (registros && registros.length > 0) {
+        await base44.entities.ConfiguracionRegional.update(registros[0].id, dataSinMeta);
+      } else {
+        await base44.entities.ConfiguracionRegional.create(dataSinMeta);
+      }
+      // Actualizar localStorage como caché rápido
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(dataSinMeta));
+      // Refrescar contexto global para que todo el sistema se actualice
+      await recargar();
+      toast.success("Configuración regional guardada y aplicada al sistema");
+    } catch (e) {
+      toast.error("Error al guardar: " + e.message);
+    }
     setSaving(false);
-    toast.success("Configuración regional guardada");
   };
 
   const monedaActual = MONEDAS.find(m => m.codigo === config.moneda);

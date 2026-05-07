@@ -21,6 +21,7 @@ import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { TenantProvider } from '@/lib/TenantContext.jsx';
+import { RegionalProvider } from '@/lib/RegionalContext';
 import SuperAdmin from './pages/SuperAdmin';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import PatientPortalLayout from '@/components/patient-portal/PatientPortalLayout';
@@ -141,6 +142,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClientInstance}>
+      <RegionalProvider>
       <TenantProvider>
       <PortalPatientProvider>
         <Router>
@@ -156,6 +158,7 @@ function App() {
         <Toaster />
       </PortalPatientProvider>
       </TenantProvider>
+      </RegionalProvider>
     </QueryClientProvider>
   )
 }
