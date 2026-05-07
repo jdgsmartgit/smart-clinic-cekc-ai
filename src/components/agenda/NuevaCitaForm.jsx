@@ -7,12 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Search, User, Loader2, Info } from "lucide-react";
+import { Search, User, Loader2, Info, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 
 const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado: "Pendiente", notas: "" };
 
+import { fmtFechaHora } from "@/utils/formatDate";
+import { useRegional } from "@/lib/RegionalContext";
+
 export default function NuevaCitaForm({ open, onClose }) {
+  const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
@@ -62,11 +66,13 @@ export default function NuevaCitaForm({ open, onClose }) {
     );
   }, [pacientes, search]);
 
+  const [citaCreada, setCitaCreada] = useState(null);
+
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Cita.create(data),
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
-      handleClose();
+      setCitaCreada(data);
       toast.success("Cita agendada correctamente");
     }
   });
@@ -96,6 +102,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     setSelectedPaciente(null);
     setSelectedPlan(null);
     setForm(emptyForm);
+    setCitaCreada(null);
     onClose();
   };
 
@@ -267,6 +274,28 @@ export default function NuevaCitaForm({ open, onClose }) {
             </Select>
           </div>
           <div><Label>Notas</Label><Input value={form.notas} onChange={e => setForm(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl" placeholder="Observaciones..." /></div>
+
+          {citaCreada && (
+            <div className="border-t border-slate-100 pt-4 mt-2">
+              <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-teal-600" />
+                Información de Auditoría
+              </h4>
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3">
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Creado por</p>
+                  <p className="text-xs font-medium text-slate-700">{citaCreada.created_by || "—"}</p>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Fecha creación</p>
+                  <p className="text-xs font-medium text-slate-700 flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {citaCreada.created_date ? fmtFechaHora(citaCreada.created_date, regionalConfig) : "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>

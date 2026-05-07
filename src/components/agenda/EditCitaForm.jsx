@@ -120,23 +120,26 @@ export default function EditCitaForm({ cita, open, onClose }) {
             );
           })()}
 
-          {/* Auditoría */}
-          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
-            <div className="space-y-0.5">
-              <p className="text-xs text-slate-400">Creado por</p>
-              <p className="text-xs font-medium text-slate-600">{cita.created_by || "—"}</p>
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-xs text-slate-400">Fecha creación</p>
-              <p className="text-xs font-medium text-slate-600">{cita.created_date ? fmtFechaHora(cita.created_date, regionalConfig) : "—"}</p>
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-xs text-slate-400">Modificado por</p>
-              <p className="text-xs font-medium text-slate-600">{cita.modified_by || "—"}</p>
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-xs text-slate-400">Fecha modificación</p>
-              <p className="text-xs font-medium text-slate-600">{cita.updated_date ? fmtFechaHora(cita.updated_date, regionalConfig) : "—"}</p>
+          {/* Auditoría - Campos personalizados */}
+          <div className="border-t border-slate-100 pt-4 mt-2">
+            <h4 className="text-sm font-semibold text-slate-700 mb-3">Información de Auditoría</h4>
+            <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3">
+              <div className="space-y-0.5">
+                <p className="text-xs text-slate-400">Creado por</p>
+                <p className="text-xs font-medium text-slate-700">{cita.creado_por || "—"}</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs text-slate-400">Fecha creación</p>
+                <p className="text-xs font-medium text-slate-700">{cita.fecha_creacion || "—"}</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs text-slate-400">Modificado por</p>
+                <p className="text-xs font-medium text-slate-700">{cita.modificado_por || "—"}</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs text-slate-400">Fecha modificación</p>
+                <p className="text-xs font-medium text-slate-700">{cita.fecha_modificacion || "—"}</p>
+              </div>
             </div>
           </div>
 
