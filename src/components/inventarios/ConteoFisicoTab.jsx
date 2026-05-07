@@ -502,8 +502,19 @@ export default function ConteoFisicoTab() {
       {lines.length > 0 && (
         <div className="grid grid-cols-5 gap-2">
           <div className="bg-white rounded-xl p-3 border border-slate-100 text-center">
-            <p className="text-xl font-bold text-slate-700">{lines.length}</p>
-            <p className="text-xs text-slate-400">Productos</p>
+            {filteredLines.length < lines.length ? (
+              <>
+                <p className="text-xl font-bold text-teal-600">
+                  {filteredLines.length} <span className="text-slate-400 text-sm font-normal">de {lines.length}</span>
+                </p>
+                <p className="text-xs text-slate-400">Artículos filtrados</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-bold text-slate-700">{lines.length}</p>
+                <p className="text-xs text-slate-400">Productos</p>
+              </>
+            )}
           </div>
           <div className="bg-white rounded-xl p-3 border border-teal-100 text-center">
             <p className="text-xl font-bold text-teal-600">{contadosCount}</p>
