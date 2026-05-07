@@ -208,7 +208,7 @@ function FacturaDetalle({ factura, onClose }) {
                 </div>
               ) : (
                 <button onClick={() => setEditandoFechaRegistro(true)} className="flex items-center gap-1 hover:text-teal-600 group">
-                  <span>{factura.fecha_venta || factura.created_date?.slice(0,10)}</span>
+                  <span>{fmtFechaHora(factura.fecha_venta || factura.created_date)}</span>
                   <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
               )}
