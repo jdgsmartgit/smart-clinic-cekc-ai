@@ -37,6 +37,22 @@
       "type": "boolean",
       "default": false,
       "description": "Indica si el servicio es invasivo"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 el servicio"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "Usuario que modific\u00f3 el servicio por \u00faltima vez"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
     }
   },
   "required": [
