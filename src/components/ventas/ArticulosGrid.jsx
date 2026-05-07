@@ -5,7 +5,7 @@ import { Search, Plus, Zap, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-const TABS = ["Sesiones", "Servicios", "Productos", "Membresías", "Tarjetas Regalo"];
+const TABS = ["Servicios", "Productos", "Membresías", "Tarjetas Regalo"];
 const TAB_COLORS = { Sesiones: "bg-purple-100 text-purple-700", Servicios: "bg-teal-100 text-teal-700", Productos: "bg-blue-100 text-blue-700", "Membresías": "bg-orange-100 text-orange-700", "Tarjetas Regalo": "bg-pink-100 text-pink-700" };
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
