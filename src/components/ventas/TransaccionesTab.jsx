@@ -102,7 +102,7 @@ export default function TransaccionesTab() {
             {filtradas.map(t => (
               <tr key={t.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <ConsecutivoBtn label={t.factura_numero} id={t.id} tab="transacciones" icon={CreditCard} onOpen={() => setSelected(t)} />
+                 <span className="font-mono font-semibold text-teal-700">{t.factura_numero || "—"}</span>
                 </td>
                 <td className="px-4 py-3 text-slate-700">{t.cliente_nombre}</td>
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>

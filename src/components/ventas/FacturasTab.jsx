@@ -20,6 +20,7 @@ const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcia
 
 function TransaccionRow({ transaccion: t, onUpdated }) {
   const { config: regionalConfig } = useRegional();
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const [editing, setEditing] = useState(false);
   const [fechaHoraEdit, setFechaHoraEdit] = useState(() => {
     if (t.fecha && t.fecha.length >= 16) return t.fecha.replace(" ", "T");
