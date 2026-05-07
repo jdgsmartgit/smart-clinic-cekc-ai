@@ -99,6 +99,29 @@ function OrdenDetalle({ orden, factura, onClose }) {
           </div>
         )}
         {orden.comentarios && <div className="p-3 bg-slate-50 rounded-xl text-slate-600"><strong>Notas:</strong> {orden.comentarios}</div>}
+        
+        {/* Auditoría */}
+        <div className="border-t border-slate-100 pt-4 mt-2">
+          <h4 className="text-sm font-semibold text-slate-700 mb-3">Información de Auditoría</h4>
+          <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3">
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Creado por</p>
+              <p className="text-xs font-medium text-slate-700">{orden.creado_por || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha creación</p>
+              <p className="text-xs font-medium text-slate-700">{orden.fecha_creacion || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Modificado por</p>
+              <p className="text-xs font-medium text-slate-700">{orden.modificado_por || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha modificación</p>
+              <p className="text-xs font-medium text-slate-700">{orden.fecha_modificacion || "—"}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </DialogContent>
   );

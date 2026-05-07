@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import FacturaDetalle from "./FacturaDetalleDialog";
@@ -49,6 +49,8 @@ export default function FacturasTab({ archivadas = false }) {
     const matchPago = filtroPago === "Todos" || f.estado_pago === filtroPago;
     return matchSearch && matchEstado && matchPago;
   });
+
+  const [showAudit, setShowAudit] = useState(null);
 
   const [showExportMenu, setShowExportMenu] = useState(false);
 
@@ -126,6 +128,7 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
                   <td className="px-4 py-3 text-slate-500">{fmtFechaHora(f.fecha_venta || f.created_date, regionalConfig)}</td>
                   <td className="px-4 py-3 flex gap-1">
+                    <button onClick={() => setShowAudit(f)} className="p-1.5 hover:bg-slate-100 rounded-lg" title="Ver auditoría"><FileText className="w-4 h-4 text-slate-400" /></button>
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}
                   </td>
@@ -138,6 +141,38 @@ export default function FacturasTab({ archivadas = false }) {
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
         {selected && <FacturaDetalle factura={selected} onClose={() => setSelected(null)} />}
+      </Dialog>
+
+      <Dialog open={!!showAudit} onOpenChange={o => !o && setShowAudit(null)}>
+        {showAudit && (
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold text-teal-700">{showAudit.numero}</DialogTitle>
+              <p className="text-sm text-slate-500">{showAudit.cliente_nombre}</p>
+            </DialogHeader>
+            <div className="mt-4">
+              <h4 className="text-sm font-semibold text-slate-700 mb-3">Información de Auditoría</h4>
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-4">
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Creado por</p>
+                  <p className="text-xs font-medium text-slate-700">{showAudit.creado_por || "—"}</p>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Fecha creación</p>
+                  <p className="text-xs font-medium text-slate-700">{showAudit.fecha_creacion || "—"}</p>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Modificado por</p>
+                  <p className="text-xs font-medium text-slate-700">{showAudit.modificado_por || "—"}</p>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xs text-slate-400">Fecha modificación</p>
+                  <p className="text-xs font-medium text-slate-700">{showAudit.fecha_modificacion || "—"}</p>
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );

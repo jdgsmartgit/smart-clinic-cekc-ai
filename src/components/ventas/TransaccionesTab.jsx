@@ -63,10 +63,10 @@ export default function TransaccionesTab() {
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>{["Factura","Cliente","Método","Monto","Referencia","Fecha"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>)}</tr>
+            <tr>{["Factura","Cliente","Método","Monto","Referencia","Fecha","Creado por"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtradas.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-slate-400">No hay transacciones</td></tr>}
+            {filtradas.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400">No hay transacciones</td></tr>}
             {filtradas.map(t => (
               <tr key={t.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
@@ -89,6 +89,7 @@ export default function TransaccionesTab() {
                 <td className="px-4 py-3 font-bold text-teal-700">{fmt(t.monto)}</td>
                 <td className="px-4 py-3 text-slate-500">{t.referencia || "—"}</td>
                 <td className="px-4 py-3 text-slate-500">{fmtFechaHora(t.fecha || t.created_date, regionalConfig)}</td>
+                <td className="px-4 py-3 text-slate-500">{t.creado_por || "—"}</td>
               </tr>
             ))}
           </tbody>

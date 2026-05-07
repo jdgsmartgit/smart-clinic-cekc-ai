@@ -422,12 +422,26 @@ function CotizacionDetalle({ cotizacion, onClose, onConvertirOV, onSave, saving,
         )}
 
         {/* Footer de auditoría */}
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400 pt-2 border-t border-slate-100">
-          {cotizacion.creado_por && <span>Creado por: <span className="font-medium text-slate-600">{cotizacion.creado_por}</span></span>}
-          {cotizacion.modificado_por && <span>Modificado por: <span className="font-medium text-slate-600">{cotizacion.modificado_por}</span></span>}
-          {cotizacion.orden_venta_numero && (
-            <span className="text-teal-600 font-mono font-semibold">OV vinculada: {cotizacion.orden_venta_numero}</span>
-          )}
+        <div className="border-t border-slate-100 pt-4 mt-2">
+          <h4 className="text-sm font-semibold text-slate-700 mb-3">Información de Auditoría</h4>
+          <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3">
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Creado por</p>
+              <p className="text-xs font-medium text-slate-700">{cotizacion.creado_por || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha creación</p>
+              <p className="text-xs font-medium text-slate-700">{cotizacion.fecha_creacion || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Modificado por</p>
+              <p className="text-xs font-medium text-slate-700">{cotizacion.modificado_por || "—"}</p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs text-slate-400">Fecha modificación</p>
+              <p className="text-xs font-medium text-slate-700">{cotizacion.fecha_modificacion || "—"}</p>
+            </div>
+          </div>
         </div>
       </div>
     </DialogContent>

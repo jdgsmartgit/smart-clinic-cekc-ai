@@ -110,10 +110,14 @@ export default function CierreCajaTab() {
           {cierres.map(c => (
             <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-slate-50 rounded-xl text-sm">
               <div><p className="font-medium text-slate-700">{c.fecha}</p><p className="text-xs text-slate-400">{c.cerrado_por}</p></div>
-              <div className="text-right"><p className="font-bold text-slate-800">{fmt(c.total_ventas)}</p>
+              <div className="text-right">
+                <p className="font-bold text-slate-800">{fmt(c.total_ventas)}</p>
                 <span className={`text-xs font-medium ${c.estado === "Cuadre Exacto" ? "text-green-600" : c.estado === "Sobrante" ? "text-blue-600" : "text-red-600"}`}>
                   {c.estado === "Cuadre Exacto" ? "✔" : c.estado === "Sobrante" ? "⬆" : "⬇"} {c.estado} · {c.diferencia >= 0 ? "+" : ""}{fmt(c.diferencia)}
                 </span>
+                <p className="text-xs text-slate-400 mt-1">
+                  {c.creado_por ? `Por: ${c.creado_por}` : "—"}
+                </p>
               </div>
             </div>
           ))}
