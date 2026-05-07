@@ -32,7 +32,8 @@ export default function VentaPOS() {
   const [propina, setPropina] = useState(0);
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [facturaCreada, setFacturaCreada] = useState(null);
-  const fechaVenta = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  const getFechaBogota = () => new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" });
+  const fechaVenta = getFechaBogota();
 
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
@@ -83,7 +84,8 @@ export default function VentaPOS() {
       // Recalcular consecutivo en tiempo real para evitar duplicados
       const todasOrdenes = await base44.entities.OrdenVenta.list();
       const freshOvNum = getNextOvNum(todasOrdenes);
-      const ovData = { numero: freshOvNum, fecha_venta: fechaVenta, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
+      const fechaVentaGuardado = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+      const ovData = { numero: freshOvNum, fecha_venta: fechaVentaGuardado, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create(ovData);
       for (const it of items) {
         await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
