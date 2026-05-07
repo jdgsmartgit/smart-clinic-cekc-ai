@@ -31,11 +31,7 @@
     },
     "fecha": {
       "type": "string",
-      "format": "date"
-    },
-    "hora": {
-      "type": "string",
-      "description": "Hora del pago (HH:MM)"
+      "description": "Fecha y hora local del pago (YYYY-MM-DD HH:MM)"
     },
     "secuencia": {
       "type": "number",

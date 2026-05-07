@@ -19,16 +19,17 @@ const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcia
 function TransaccionRow({ transaccion: t, onUpdated }) {
   const [editing, setEditing] = useState(false);
   const [fechaHoraEdit, setFechaHoraEdit] = useState(() => {
-    if (t.fecha && t.hora) return `${t.fecha}T${t.hora}`;
-    if (t.fecha) return `${t.fecha}T00:00`;
+    if (t.fecha && t.fecha.length >= 16) return t.fecha.replace(" ", "T");
+    if (t.fecha) return `${t.fecha.slice(0, 10)}T00:00`;
     return "";
   });
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const fecha = fechaHoraEdit ? fechaHoraEdit.slice(0, 10) : t.fecha;
-      const hora = fechaHoraEdit ? fechaHoraEdit.slice(11, 16) : t.hora;
-      await base44.entities.TransaccionPago.update(t.id, { fecha, hora });
+      const fechaLocal = fechaHoraEdit
+        ? fechaHoraEdit.slice(0, 10) + " " + fechaHoraEdit.slice(11, 16)
+        : (t.fecha || "");
+      await base44.entities.TransaccionPago.update(t.id, { fecha: fechaLocal });
     },
     onSuccess: () => { setEditing(false); onUpdated(); toast.success("Pago actualizado"); },
     onError: (e) => toast.error("Error: " + e.message)
@@ -61,7 +62,7 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
             </div>
           ) : (
             <>
-              {(t.fecha || t.hora) && <span>🗓️ Fecha pago: {t.fecha}{t.hora ? ` · ${t.hora}` : ""}</span>}
+              {t.fecha && <span>🗓️ Fecha pago: {t.fecha}</span>}
               {t.created_date && <span>⏰ Registrado: {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}</span>}
             </>
           )}
@@ -142,8 +143,9 @@ function FacturaDetalle({ factura, onClose }) {
       const pad = n => String(n).padStart(2, "0");
       const hoy = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
       const montoNum = parseFloat(monto);
-      const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
-      const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
+      const fechaLocal = fechaHora
+        ? fechaHora.slice(0, 10) + " " + fechaHora.slice(11, 16)
+        : new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + new Date().toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       const secuencia = transacciones.length + 1;
       await base44.entities.TransaccionPago.create({
         factura_id: factura.id,
@@ -152,7 +154,7 @@ function FacturaDetalle({ factura, onClose }) {
         orden_numero: factura.orden_numero || null,
         cliente_id: factura.cliente_id || null,
         cliente_nombre: factura.cliente_nombre || null,
-        metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago,
+        metodo, monto: montoNum, referencia, fecha: fechaLocal,
         secuencia
       });
       const nuevoTotalPagado = totalPagado + montoNum;

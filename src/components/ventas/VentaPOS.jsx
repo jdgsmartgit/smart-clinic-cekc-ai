@@ -107,10 +107,9 @@ export default function VentaPOS() {
       const fechaHoraLocal = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
       const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaHoraLocal, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago, fecha_creacion: fechaHoraLocal, creado_por: usuarioActual, fecha_modificacion: fechaHoraLocal, modificado_por: usuarioActual, sede_id: sede?.id || null, empresa_id: empresa?.id || null, tenant_id: tenant?.id || null });
-      const fechaPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-      const horaPago = nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+      const fechaHoraPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       for (const [idx, pago] of pagos.entries()) {
-        await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_numero: ov.numero, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia, fecha: fechaPago, hora: horaPago, secuencia: idx + 1 });
+        await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia, fecha: fechaHoraPago, secuencia: idx + 1 });
       }
       return fac;
     }

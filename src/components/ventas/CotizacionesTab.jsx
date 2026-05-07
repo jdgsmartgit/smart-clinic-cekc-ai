@@ -604,15 +604,22 @@ export default function CotizacionesTab() {
 
       // PASO 5: Registrar transacciones de pago
       if (pagosData) {
-        for (const pago of pagosData) {
+        const nowPago = new Date();
+        const fechaHoraLocal = nowPago.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowPago.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+        for (const [idx, pago] of pagosData.entries()) {
           if (pago.monto > 0) {
             await base44.entities.TransaccionPago.create({
               orden_id: ov.id,
+              orden_numero: ovNumero,
               factura_id: factura.id,
-              metodo_pago: pago.metodo,
+              factura_numero: facNumero,
+              cliente_id: cot.cliente_id || null,
+              cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
+              metodo: pago.metodo,
               monto: pago.monto,
               referencia: pago.referencia || "",
-              fecha: hoy
+              fecha: fechaHoraLocal,
+              secuencia: idx + 1
             });
           }
         }
