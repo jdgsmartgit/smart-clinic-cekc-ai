@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Plus, ChevronLeft, ClipboardList, Play, RefreshCw, CheckSquare, Check, History, X, Loader2, ArrowUp, ArrowDown, Search, AlertCircle, PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,68 @@ const STATUS_LABELS = {
   pendiente_ajuste: { label: "Pendiente Ajuste", color: "bg-orange-100 text-orange-700" },
   finalizado: { label: "Finalizado", color: "bg-green-100 text-green-700" },
 };
+
+// Excel-style column filter dropdown
+function ColFilter({ values, active, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const filtered = values.filter(v => v.toLowerCase().includes(search.toLowerCase()));
+  const allSelected = active.length === 0;
+
+  const toggle = (val) => {
+    if (active.includes(val)) onChange(active.filter(v => v !== val));
+    else onChange([...active, val]);
+  };
+
+  return (
+    <div ref={ref} className="relative inline-block ml-1">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`p-0.5 rounded hover:bg-slate-200 transition-colors ${active.length > 0 ? "text-teal-600" : "text-slate-300 hover:text-slate-500"}`}
+        title="Filtrar columna"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 20 20" fill="currentColor">
+          <path fillRule="evenodd" d="M3 3a1 1 0 011-1h12a1 1 0 011 1v2.586a1 1 0 01-.293.707l-4.414 4.414A1 1 0 0012 11v5.382a1 1 0 01-.553.894l-2 1A1 1 0 018 17.382V11a1 1 0 01-.293-.707L3.293 6.293A1 1 0 013 5.586V3z" clipRule="evenodd" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute z-50 top-full left-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-2 text-xs">
+          <input
+            autoFocus
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar..."
+            className="w-full px-2 py-1.5 mb-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-400 text-xs"
+          />
+          <div className="max-h-44 overflow-y-auto space-y-0.5">
+            <label className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-600">
+              <input type="checkbox" checked={allSelected} onChange={() => onChange([])} className="accent-teal-600 w-3.5 h-3.5" />
+              <span className="font-medium">(Todos)</span>
+            </label>
+            {filtered.map(v => (
+              <label key={v} className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-700">
+                <input type="checkbox" checked={allSelected || active.includes(v)} onChange={() => toggle(v)} className="accent-teal-600 w-3.5 h-3.5" />
+                <span className="truncate">{v || "(vacío)"}</span>
+              </label>
+            ))}
+            {filtered.length === 0 && <p className="text-slate-400 text-center py-2">Sin resultados</p>}
+          </div>
+          {active.length > 0 && (
+            <button onClick={() => { onChange([]); setSearch(""); }} className="mt-2 w-full text-xs text-red-500 hover:underline">Limpiar filtro</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function DiffBadge({ diff }) {
   if (diff === undefined || diff === null || diff === 0) return <span className="text-xs font-semibold text-green-600">0</span>;
@@ -40,6 +102,7 @@ export default function ConteoFisicoTab() {
   const [filterCategoria, setFilterCategoria] = useState("all");
   const [filterContado, setFilterContado] = useState("all"); // all | contado | sin_contar
   const [filterDiff, setFilterDiff] = useState("all"); // all | correcto | discrepante
+  const [colFilters, setColFilters] = useState({}); // { colKey: string[] }
 
   // --- Queries ---
   const { data: counts = [], isLoading } = useQuery({
@@ -212,6 +275,24 @@ export default function ConteoFisicoTab() {
   }, [lines, inventario]);
 
   // Líneas filtradas por búsqueda + categoría
+  // Unique values per column for Excel-style filters
+  const colUniqueValues = useMemo(() => {
+    const getCodigo = l => l.product_codigo || "(sin código)";
+    const getNombre = l => l.product_nombre || "(sin nombre)";
+    const getStock = l => String(l.system_quantity ?? "");
+    const getFisica = l => l.physical_quantity != null ? String(l.physical_quantity) : "(sin contar)";
+    const getDiff = l => l.discrepancy_flag ? "Discrepante" : "Correcto";
+    return {
+      codigo: [...new Set(lines.map(getCodigo))].sort(),
+      nombre: [...new Set(lines.map(getNombre))].sort(),
+      stock: [...new Set(lines.map(getStock))].sort((a,b) => Number(a)-Number(b)),
+      fisica: [...new Set(lines.map(getFisica))].sort(),
+      diff: ["Correcto", "Discrepante"],
+    };
+  }, [lines]);
+
+  const setColFilter = (key, vals) => setColFilters(prev => ({ ...prev, [key]: vals }));
+
   const filteredLines = useMemo(() => {
     return lines.filter(l => {
       const matchSearch = !searchLines ||
@@ -226,9 +307,21 @@ export default function ConteoFisicoTab() {
       if (filterContado === "sin_contar" && l.physical_quantity !== null && l.physical_quantity !== undefined) return false;
       if (filterDiff === "correcto" && l.discrepancy_flag) return false;
       if (filterDiff === "discrepante" && !l.discrepancy_flag) return false;
+      // Column filters
+      if (colFilters.codigo?.length && !colFilters.codigo.includes(l.product_codigo || "(sin código)")) return false;
+      if (colFilters.nombre?.length && !colFilters.nombre.includes(l.product_nombre || "(sin nombre)")) return false;
+      if (colFilters.stock?.length && !colFilters.stock.includes(String(l.system_quantity ?? ""))) return false;
+      if (colFilters.fisica?.length) {
+        const fv = l.physical_quantity != null ? String(l.physical_quantity) : "(sin contar)";
+        if (!colFilters.fisica.includes(fv)) return false;
+      }
+      if (colFilters.diff?.length) {
+        const dv = l.discrepancy_flag ? "Discrepante" : "Correcto";
+        if (!colFilters.diff.includes(dv)) return false;
+      }
       return true;
     });
-  }, [lines, searchLines, filterCategoria, filterContado, filterDiff, inventario]);
+  }, [lines, searchLines, filterCategoria, filterContado, filterDiff, colFilters, inventario]);
 
   const contadosCount = lines.filter(l => l.physical_quantity !== null && l.physical_quantity !== undefined).length;
   const discrepantes = lines.filter(l => l.discrepancy_flag);
@@ -468,11 +561,21 @@ export default function ConteoFisicoTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100">
-                <th className="text-left py-2.5 px-3">Código</th>
-                <th className="text-left py-2.5 px-3">Producto</th>
-                <th className="text-right py-2.5 px-3">Stock Sistema</th>
-                <th className="text-right py-2.5 px-3">Cant. Física</th>
-                <th className="text-right py-2.5 px-3">Diferencia</th>
+                <th className="text-left py-2.5 px-3 whitespace-nowrap">
+                  Código <ColFilter values={colUniqueValues.codigo} active={colFilters.codigo || []} onChange={v => setColFilter("codigo", v)} />
+                </th>
+                <th className="text-left py-2.5 px-3 whitespace-nowrap">
+                  Producto <ColFilter values={colUniqueValues.nombre} active={colFilters.nombre || []} onChange={v => setColFilter("nombre", v)} />
+                </th>
+                <th className="text-right py-2.5 px-3 whitespace-nowrap">
+                  Stock Sistema <ColFilter values={colUniqueValues.stock} active={colFilters.stock || []} onChange={v => setColFilter("stock", v)} />
+                </th>
+                <th className="text-right py-2.5 px-3 whitespace-nowrap">
+                  Cant. Física <ColFilter values={colUniqueValues.fisica} active={colFilters.fisica || []} onChange={v => setColFilter("fisica", v)} />
+                </th>
+                <th className="text-right py-2.5 px-3 whitespace-nowrap">
+                  Diferencia <ColFilter values={colUniqueValues.diff} active={colFilters.diff || []} onChange={v => setColFilter("diff", v)} />
+                </th>
                 {(status === "en_reconteo" || status === "pendiente_ajuste" || status === "finalizado") && (
                   <th className="text-right py-2.5 px-3">Reconteo</th>
                 )}
