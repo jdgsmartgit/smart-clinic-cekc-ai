@@ -1,4 +1,5 @@
 import { useState } from "react";
+import moment from "moment";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Loader2, Pencil, Check, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -406,7 +407,7 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-semibold">{fmt(f.total)}</td>
                   <td className="px-4 py-3 text-slate-500">{fmt(f.saldo)}</td>
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
-                  <td className="px-4 py-3 text-slate-500">{f.created_date?.slice(0,10)}</td>
+                  <td className="px-4 py-3 text-slate-500">{f.created_date ? moment.utc(f.created_date).utcOffset(-5).format("YYYY-MM-DD HH:mm") : "—"}</td>
                   <td className="px-4 py-3 flex gap-1">
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}
