@@ -31,11 +31,22 @@ function ColFilter({ values, active, onChange }) {
   }, []);
 
   const filtered = values.filter(v => v.toLowerCase().includes(search.toLowerCase()));
+  // active=[] means "all selected"; explicit list means only those are selected
   const allSelected = active.length === 0;
 
   const toggle = (val) => {
-    if (active.includes(val)) onChange(active.filter(v => v !== val));
-    else onChange([...active, val]);
+    if (allSelected) {
+      // Start from all selected, remove this one
+      onChange(values.filter(v => v !== val));
+    } else if (active.includes(val)) {
+      const next = active.filter(v => v !== val);
+      // If nothing left selected, revert to "all"
+      onChange(next.length === 0 ? [] : next);
+    } else {
+      const next = [...active, val];
+      // If all values are now selected, revert to "all" (empty = all)
+      onChange(next.length === values.length ? [] : next);
+    }
   };
 
   return (
@@ -65,7 +76,12 @@ function ColFilter({ values, active, onChange }) {
             </label>
             {filtered.map(v => (
               <label key={v} className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer text-slate-700">
-                <input type="checkbox" checked={allSelected || active.includes(v)} onChange={() => toggle(v)} className="accent-teal-600 w-3.5 h-3.5" />
+                <input
+                  type="checkbox"
+                  checked={allSelected || active.includes(v)}
+                  onChange={() => toggle(v)}
+                  className="accent-teal-600 w-3.5 h-3.5"
+                />
                 <span className="truncate">{v || "(vacío)"}</span>
               </label>
             ))}
