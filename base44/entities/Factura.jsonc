@@ -73,6 +73,18 @@
     "modificado_por": {
       "type": "string",
       "description": "Nombre o email del usuario que modific\u00f3 la factura"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
     }
   },
   "required": [

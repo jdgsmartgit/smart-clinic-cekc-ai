@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -15,6 +16,7 @@ function calcDescLinea(item) {
 
 export default function VentaPOS() {
   const queryClient = useQueryClient();
+  const { sede, empresa, tenant } = useTenant();
   const [currentUser, setCurrentUser] = useState(null);
   const [step, setStep] = useState(0);
 
@@ -104,7 +106,7 @@ export default function VentaPOS() {
       const nowLocal = new Date();
       const fechaHoraLocal = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
-      const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaHoraLocal, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago, fecha_creacion: fechaHoraLocal, creado_por: usuarioActual, fecha_modificacion: fechaHoraLocal, modificado_por: usuarioActual });
+      const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaHoraLocal, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago, fecha_creacion: fechaHoraLocal, creado_por: usuarioActual, fecha_modificacion: fechaHoraLocal, modificado_por: usuarioActual, sede_id: sede?.id || null, empresa_id: empresa?.id || null, tenant_id: tenant?.id || null });
       const fechaPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
       const horaPago = nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       for (const [idx, pago] of pagos.entries()) {
