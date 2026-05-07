@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { fmtFechaHora } from "@/utils/formatDate";
 import { BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { ShoppingBag, FileText, Archive, Users, TrendingUp } from "lucide-react";
 
@@ -164,7 +165,7 @@ export default function DashboardVentas() {
                 <td className="py-2 text-slate-700">{t.cliente_nombre}</td>
                 <td className="py-2 text-slate-600">{t.metodo}</td>
                 <td className="py-2 font-semibold text-teal-700">{fmt(t.monto)}</td>
-                <td className="py-2 text-slate-400 text-xs">{t.created_date?.slice(0,16)}</td>
+                <td className="py-2 text-slate-400 text-xs">{fmtFechaHora(t.fecha || t.created_date)}</td>
               </tr>
             ))}
           </tbody>

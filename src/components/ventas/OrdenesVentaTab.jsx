@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { fmtFecha } from "@/utils/formatDate";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, FileText, X, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ function OrdenDetalle({ orden, factura, onClose }) {
         <div className="flex items-center justify-between pr-6">
           <div>
             <DialogTitle className="text-xl font-bold text-teal-700">{orden.numero}</DialogTitle>
-            <p className="text-sm text-slate-500">{orden.cliente_nombre || "Sin cliente"} · {orden.created_date?.slice(0,10)}</p>
+            <p className="text-sm text-slate-500">{orden.cliente_nombre || "Sin cliente"} · {fmtFecha(orden.created_date)}</p>
           </div>
           <Badge className={STATUS_COLORS[orden.estado]}>{orden.estado}</Badge>
         </div>
@@ -186,7 +187,7 @@ export default function OrdenesVentaTab() {
                       ? <span className="font-mono text-blue-600 font-semibold text-xs">{o.cotizacion_numero}</span>
                       : <span className="text-slate-300">—</span>}
                   </td>
-                  <td className="px-4 py-3 text-slate-500">{o.created_date?.slice(0,10)}</td>
+                  <td className="px-4 py-3 text-slate-500">{fmtFecha(o.created_date)}</td>
                 </tr>
               );
             })}

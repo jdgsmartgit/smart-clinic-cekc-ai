@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { fmtFechaHora } from "@/utils/formatDate";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Pencil, Trash2, Download, ArrowRight, FileText, Save, Plus, X, Loader2, ChevronDown, Search, Eye } from "lucide-react";
@@ -697,7 +698,7 @@ export default function CotizacionesTab() {
                     <ConsecutivoBtn label={c.numero_cotizacion} id={c.id} tab="cotizaciones" icon={FileText} onOpen={() => setSelected(c)} />
                   </td>
                   <td className="px-4 py-3 text-slate-700">{c.cliente_nombre || "—"}</td>
-                  <td className="px-4 py-3 text-slate-500">{c.fecha || c.created_date?.split("T")[0] || "—"}</td>
+                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(c.fecha || c.created_date)}</td>
                   <td className="px-4 py-3">
                     <Badge className={ESTADO_COLORS[c.estado] || "bg-slate-100 text-slate-600"}>{ESTADO_LABELS[c.estado] || c.estado}</Badge>
                   </td>

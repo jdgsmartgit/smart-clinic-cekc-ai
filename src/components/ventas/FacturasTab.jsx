@@ -1,5 +1,6 @@
 import { useState } from "react";
 import moment from "moment";
+import { fmtFechaHora, fmtFecha } from "@/utils/formatDate";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Loader2, Pencil, Check, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -62,19 +63,7 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
             </div>
           ) : (
             <>
-              {t.fecha && <span>🗓️ Fecha pago: {(() => {
-              const [datePart, timePart] = t.fecha.split(" ");
-              if (!datePart) return t.fecha;
-              const [y, m, d] = datePart.split("-");
-              const meses = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-              const fechaFmt = `${d} ${meses[parseInt(m,10)-1]} ${y}`;
-              if (!timePart) return fechaFmt;
-              const [hh, mm] = timePart.split(":");
-              const h = parseInt(hh, 10);
-              const ampm = h >= 12 ? "pm" : "am";
-              const h12 = h % 12 || 12;
-              return `${fechaFmt} · ${h12}:${mm} ${ampm}`;
-            })()}</span>}
+              {t.fecha && <span>🗓️ Fecha pago: {fmtFechaHora(t.fecha)}</span>}
               {t.created_date && <span>⏰ Registrado: {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}</span>}
             </>
           )}
@@ -325,13 +314,13 @@ function FacturaDetalle({ factura, onClose }) {
         {/* Auditoría */}
         <div className="border-t pt-3 grid grid-cols-2 gap-2 text-xs text-slate-500">
           {factura.fecha_creacion && (
-            <div><span className="font-semibold text-slate-600">Creado:</span> {factura.fecha_creacion}</div>
+            <div><span className="font-semibold text-slate-600">Creado:</span> {fmtFechaHora(factura.fecha_creacion)}</div>
           )}
           {factura.creado_por && (
             <div><span className="font-semibold text-slate-600">Por:</span> {factura.creado_por}</div>
           )}
           {factura.fecha_modificacion && factura.fecha_modificacion !== factura.fecha_creacion && (
-            <div><span className="font-semibold text-slate-600">Modificado:</span> {factura.fecha_modificacion}</div>
+            <div><span className="font-semibold text-slate-600">Modificado:</span> {fmtFechaHora(factura.fecha_modificacion)}</div>
           )}
           {factura.modificado_por && factura.fecha_modificacion !== factura.fecha_creacion && (
             <div><span className="font-semibold text-slate-600">Por:</span> {factura.modificado_por}</div>
@@ -442,7 +431,7 @@ export default function FacturasTab({ archivadas = false }) {
                   <td className="px-4 py-3 font-semibold">{fmt(f.total)}</td>
                   <td className="px-4 py-3 text-slate-500">{fmt(f.saldo)}</td>
                   <td className="px-4 py-3 font-mono text-teal-600">{f.orden_numero}</td>
-                  <td className="px-4 py-3 text-slate-500">{f.fecha_venta || (f.created_date ? moment.utc(f.created_date).utcOffset(-5).format("YYYY-MM-DD HH:mm") : "—")}</td>
+                  <td className="px-4 py-3 text-slate-500">{fmtFechaHora(f.fecha_venta || f.created_date)}</td>
                   <td className="px-4 py-3 flex gap-1">
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg"><RotateCcw className="w-4 h-4 text-green-500" /></button>}
