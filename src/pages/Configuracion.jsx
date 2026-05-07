@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star } from "lucide-react";
+import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
+import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +28,8 @@ const TABS = [
 { id: "config_colaborador", label: "Config. Colaborador", icon: Users },
 { id: "permisos", label: "Permisos y Roles", icon: Lock },
 { id: "fidelizacion", label: "Fidelización", icon: Star },
-{ id: "categorias_componente", label: "Cat. Componentes", icon: Package }];
+  { id: "categorias_componente", label: "Cat. Componentes", icon: Package },
+  { id: "regional", label: "Config. Regional", icon: Globe }];
 
 
 export default function Configuracion() {
@@ -182,6 +184,7 @@ export default function Configuracion() {
           {activeTab === "permisos" && <GestionPermisosSection />}
           {activeTab === "fidelizacion" && <FidelizacionSection />}
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
+          {activeTab === "regional" && <ConfigRegionalSection />}
 
           {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
