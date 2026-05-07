@@ -62,7 +62,19 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
             </div>
           ) : (
             <>
-              {t.fecha && <span>🗓️ Fecha pago: {t.fecha}</span>}
+              {t.fecha && <span>🗓️ Fecha pago: {(() => {
+              const [datePart, timePart] = t.fecha.split(" ");
+              if (!datePart) return t.fecha;
+              const [y, m, d] = datePart.split("-");
+              const meses = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+              const fechaFmt = `${d} ${meses[parseInt(m,10)-1]} ${y}`;
+              if (!timePart) return fechaFmt;
+              const [hh, mm] = timePart.split(":");
+              const h = parseInt(hh, 10);
+              const ampm = h >= 12 ? "pm" : "am";
+              const h12 = h % 12 || 12;
+              return `${fechaFmt} · ${h12}:${mm} ${ampm}`;
+            })()}</span>}
               {t.created_date && <span>⏰ Registrado: {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}</span>}
             </>
           )}
