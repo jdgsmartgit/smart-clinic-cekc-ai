@@ -64,7 +64,7 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
           ) : (
             <>
               {t.fecha && <span>🗓️ Fecha pago: {fmtFechaHora(t.fecha)}</span>}
-              {t.created_date && <span>⏰ Registrado: {t.created_date.slice(0, 10)} {t.created_date.slice(11, 16)}</span>}
+              {t.created_date && <span>⏰ Registrado: {fmtFechaHora(t.created_date)}</span>}
             </>
           )}
         </div>
