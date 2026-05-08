@@ -200,7 +200,7 @@ function minsToHora(mins) {
 }
 
 // ── Tarjeta de cita con posicionamiento absoluto, drag y resize ───────────
-function CitaDayCard({ cita, col, onEdit, onSave, gridRef }) {
+function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
   const duracion = Math.max(5, parseInt(cita.duracion) || 30);
   const startMins = parseHora(cita.hora);
   const topPx = minsToTop(startMins);
@@ -221,6 +221,13 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef }) {
   const isShort = displayH < 34;
 
   // ── DRAG para mover la cita ───────────────────────────────────────────
+  // drag nativo para cross-column (HTML5 drag API)
+  const handleNativeDragStart = useCallback((e) => {
+    e.dataTransfer.setData("citaDayId", cita.id);
+    e.dataTransfer.effectAllowed = "move";
+    if (onDragStart) onDragStart(cita.id);
+  }, [cita.id, onDragStart]);
+
   const handleBodyMouseDown = useCallback((e) => {
     if (e.target.dataset.resizeHandle) return;
     e.preventDefault();
@@ -292,6 +299,8 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef }) {
 
   return (
     <div
+      draggable
+      onDragStart={handleNativeDragStart}
       onMouseDown={handleBodyMouseDown}
       onClick={(e) => {
         e.stopPropagation();
@@ -362,22 +371,44 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef }) {
 }
 
 // ── Columna de un profesional (grid absoluto) ────────────────────────────
-function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave }) {
+function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, draggingId, onDragOver, onDrop }) {
   const col = PROF_COLORS[idx % PROF_COLORS.length];
   const gridRef = useRef(null);
   const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
   const hourLabels = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => i);
+  const [dropOver, setDropOver] = useState(false);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    if (draggingId) setDropOver(true);
+  };
+  const handleDragLeave = () => setDropOver(false);
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDropOver(false);
+    if (!draggingId || !gridRef.current) return;
+    const rect = gridRef.current.getBoundingClientRect();
+    const rawMins = ((e.clientY - rect.top) / HOUR_PX) * 60 + DAY_START * 60;
+    const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - 5, snapMins(rawMins)));
+    onDrop(draggingId, nombre, minsToHora(snappedMins));
+  };
 
   return (
     <div
       ref={gridRef}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
       style={{
         position: "relative",
         height: GRID_HEIGHT,
-        backgroundColor: col.laneBg,
+        backgroundColor: dropOver ? col.cardBg : col.laneBg,
         flex: 1,
         minWidth: 180,
         borderRight: "1px solid #e2e8f0",
+        outline: dropOver ? `2px dashed ${col.cardBorder}` : "none",
+        outlineOffset: -2,
+        transition: "background-color 0.15s",
       }}
     >
       {/* Líneas de hora (sólidas) */}
@@ -398,6 +429,7 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave }) {
           onEdit={onEdit}
           onSave={onSave}
           gridRef={gridRef}
+          onDragStart={onDragOver}
         />
       ))}
     </div>
@@ -409,6 +441,14 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
   const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
+  const [draggingId, setDraggingId] = useState(null);
+
+  // Drop cross-column: reasigna profesional y hora
+  const handleCrossColumnDrop = useCallback((citaId, nuevoProfesional, nuevaHora) => {
+    setDraggingId(null);
+    const prof = nuevoProfesional === "__sin_asignar__" ? "" : nuevoProfesional;
+    onSaveCita(citaId, { profesional: prof, hora: nuevaHora });
+  }, [onSaveCita]);
 
   const now = new Date();
   const isToday = toDateStr(now) === ds;
@@ -464,6 +504,9 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
                   dayCitas={dayCitas}
                   onEdit={onEdit}
                   onSave={onSaveCita}
+                  draggingId={draggingId}
+                  onDragOver={setDraggingId}
+                  onDrop={handleCrossColumnDrop}
                 />
               ))}
 
