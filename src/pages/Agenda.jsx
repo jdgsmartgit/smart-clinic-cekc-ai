@@ -199,78 +199,43 @@ function minsToHora(mins) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-// ── Tarjeta de cita con posicionamiento absoluto, drag y resize ───────────
+// ── Tarjeta de cita con posicionamiento absoluto, drag HTML5 y resize ────
 function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
   const duracion = Math.max(5, parseInt(cita.duracion) || 30);
   const startMins = parseHora(cita.hora);
   const topPx = minsToTop(startMins);
   const heightPx = Math.max((duracion / 60) * HOUR_PX, 16);
 
-  const [ghost, setGhost] = useState(null); // { top, height } durante interacción
-  const interacting = useRef(false);
-  const didMove = useRef(false);
+  const [resizeGhost, setResizeGhost] = useState(null); // solo para resize
+  const [isDragging, setIsDragging] = useState(false);
 
-  const displayTop = ghost?.top ?? topPx;
-  const displayH = ghost?.height ?? heightPx;
-  const displayStartMins = ghost
-    ? Math.max(DAY_START * 60, Math.min(DAY_END * 60 - 5, snapMins((ghost.top / HOUR_PX) * 60 + DAY_START * 60)))
-    : startMins;
-  const displayDurMins = ghost
-    ? Math.max(5, snapMins((ghost.height / HOUR_PX) * 60))
+  const displayH = resizeGhost?.height ?? heightPx;
+  const displayDurMins = resizeGhost
+    ? Math.max(5, snapMins((resizeGhost.height / HOUR_PX) * 60))
     : duracion;
   const isShort = displayH < 34;
 
-  // ── DRAG para mover la cita ───────────────────────────────────────────
-  // drag nativo para cross-column (HTML5 drag API)
-  const handleNativeDragStart = useCallback((e) => {
+  // ── DRAG HTML5 para mover la cita (cross-column o mismo-column) ───────
+  const handleDragStart = useCallback((e) => {
+    if (e.target.dataset.resizeHandle) { e.preventDefault(); return; }
     e.dataTransfer.setData("citaDayId", cita.id);
     e.dataTransfer.effectAllowed = "move";
+    // offset Y dentro de la tarjeta para posicionar correctamente al soltar
+    const rect = e.currentTarget.getBoundingClientRect();
+    const offsetY = e.clientY - rect.top;
+    e.dataTransfer.setData("offsetY", String(offsetY));
+    setIsDragging(true);
     if (onDragStart) onDragStart(cita.id);
   }, [cita.id, onDragStart]);
 
-  const handleBodyMouseDown = useCallback((e) => {
-    if (e.target.dataset.resizeHandle) return;
-    e.preventDefault();
-    e.stopPropagation();
-    interacting.current = true;
-    didMove.current = false;
-    const rect = gridRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    // offset del cursor dentro de la tarjeta
-    const offsetInsideCard = e.clientY - rect.top - topPx;
-
-    const onMove = (ev) => {
-      didMove.current = true;
-      const rawTop = ev.clientY - rect.top - offsetInsideCard;
-      const rawMins = (rawTop / HOUR_PX) * 60 + DAY_START * 60;
-      const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - duracion, snapMins(rawMins)));
-      setGhost({ top: minsToTop(snappedMins), height: heightPx });
-    };
-
-    const onUp = (ev) => {
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseup", onUp);
-      const moved = didMove.current;
-      interacting.current = false;
-      didMove.current = false;
-      if (!moved) { setGhost(null); return; }
-      const rawTop = ev.clientY - rect.top - offsetInsideCard;
-      const rawMins = (rawTop / HOUR_PX) * 60 + DAY_START * 60;
-      const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - duracion, snapMins(rawMins)));
-      setGhost(null);
-      const newHora = minsToHora(snappedMins);
-      if (newHora !== cita.hora) onSave(cita.id, { hora: newHora });
-    };
-
-    document.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseup", onUp);
-  }, [cita.id, cita.hora, duracion, topPx, heightPx, gridRef, onSave]);
+  const handleDragEnd = useCallback(() => {
+    setIsDragging(false);
+  }, []);
 
   // ── RESIZE para ajustar duración ──────────────────────────────────────
   const handleResizeMouseDown = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
-    interacting.current = true;
     const startY = e.clientY;
     const startDur = duracion;
 
@@ -278,46 +243,43 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
       const deltaY = ev.clientY - startY;
       const deltaMins = (deltaY / HOUR_PX) * 60;
       const newDur = Math.max(5, snapMins(startDur + deltaMins));
-      const maxDur = (DAY_END * 60 - startMins);
-      setGhost({ top: topPx, height: Math.max((Math.min(newDur, maxDur) / 60) * HOUR_PX, 16) });
+      const maxDur = DAY_END * 60 - startMins;
+      setResizeGhost({ height: Math.max((Math.min(newDur, maxDur) / 60) * HOUR_PX, 16) });
     };
 
     const onUp = (ev) => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
-      interacting.current = false;
       const deltaY = ev.clientY - startY;
       const deltaMins = (deltaY / HOUR_PX) * 60;
       const newDur = Math.max(5, snapMins(startDur + deltaMins));
-      setGhost(null);
+      setResizeGhost(null);
       if (newDur !== startDur) onSave(cita.id, { duracion: String(newDur) });
     };
 
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
-  }, [cita.id, duracion, topPx, startMins, gridRef, onSave]);
+  }, [cita.id, duracion, startMins, onSave]);
 
   return (
     <div
       draggable
-      onDragStart={handleNativeDragStart}
-      onMouseDown={handleBodyMouseDown}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (!didMove.current) onEdit(cita);
-      }}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onClick={(e) => { e.stopPropagation(); if (!isDragging) onEdit(cita); }}
       style={{
         position: "absolute",
-        top: displayTop + 1,
+        top: topPx + 1,
         left: 4,
         right: 4,
         height: Math.max(displayH - 2, 12),
         backgroundColor: col.cardBg,
         borderColor: col.cardBorder,
         color: col.cardText,
-        zIndex: ghost ? 30 : 10,
+        zIndex: resizeGhost ? 30 : 10,
         cursor: "grab",
         userSelect: "none",
+        opacity: isDragging ? 0.4 : 1,
         borderLeftWidth: 3,
         borderLeftStyle: "solid",
         borderRadius: 8,
@@ -329,16 +291,16 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
         borderRightStyle: "solid",
         borderBottomStyle: "solid",
       }}
-      className={`px-2 py-0.5 text-xs select-none transition-shadow ${ghost ? "shadow-xl ring-2 ring-teal-400/40" : "hover:shadow-md hover:brightness-95"}`}
+      className={`px-2 py-0.5 text-xs select-none transition-shadow ${resizeGhost ? "shadow-xl ring-2 ring-teal-400/40" : "hover:shadow-md hover:brightness-95"}`}
     >
       {isShort ? (
         <div style={{ fontSize: 10, fontWeight: 600, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.2, paddingTop: 2 }}>
-          {minsToHora(displayStartMins)} · {cita.paciente_nombre}
+          {cita.hora} · {cita.paciente_nombre}
         </div>
       ) : (
         <>
           <div style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.3 }}>
-            {minsToHora(displayStartMins)} · {cita.paciente_nombre}
+            {cita.hora} · {cita.paciente_nombre}
           </div>
           {displayH > 34 && (
             <div style={{ fontSize: 10, opacity: 0.75, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.2 }}>
@@ -364,33 +326,32 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
           cursor: "ns-resize", display: "flex", alignItems: "center", justifyContent: "center",
         }}
       >
-        <div style={{ width: 28, height: 3, borderRadius: 9999, background: "currentColor", opacity: 0.25 }} />
+        <div data-resize-handle="1" style={{ width: 28, height: 3, borderRadius: 9999, background: "currentColor", opacity: 0.25 }} />
       </div>
     </div>
   );
 }
 
 // ── Columna de un profesional (grid absoluto) ────────────────────────────
-function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, draggingId, onDragOver, onDrop }) {
+function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
   const col = PROF_COLORS[idx % PROF_COLORS.length];
   const gridRef = useRef(null);
   const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
   const hourLabels = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => i);
   const [dropOver, setDropOver] = useState(false);
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    if (draggingId) setDropOver(true);
-  };
+  const handleDragOver = (e) => { e.preventDefault(); setDropOver(true); };
   const handleDragLeave = () => setDropOver(false);
   const handleDrop = (e) => {
     e.preventDefault();
     setDropOver(false);
-    if (!draggingId || !gridRef.current) return;
+    const citaId = e.dataTransfer.getData("citaDayId");
+    if (!citaId || !gridRef.current) return;
     const rect = gridRef.current.getBoundingClientRect();
-    const rawMins = ((e.clientY - rect.top) / HOUR_PX) * 60 + DAY_START * 60;
+    const offsetY = parseFloat(e.dataTransfer.getData("offsetY") || "0");
+    const rawMins = ((e.clientY - rect.top - offsetY) / HOUR_PX) * 60 + DAY_START * 60;
     const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - 5, snapMins(rawMins)));
-    onDrop(draggingId, nombre, minsToHora(snappedMins));
+    onDrop(citaId, nombre, minsToHora(snappedMins));
   };
 
   return (
@@ -429,7 +390,6 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, draggingId, onDrag
           onEdit={onEdit}
           onSave={onSave}
           gridRef={gridRef}
-          onDragStart={onDragOver}
         />
       ))}
     </div>
@@ -441,11 +401,8 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
   const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
-  const [draggingId, setDraggingId] = useState(null);
-
   // Drop cross-column: reasigna profesional y hora
   const handleCrossColumnDrop = useCallback((citaId, nuevoProfesional, nuevaHora) => {
-    setDraggingId(null);
     const prof = nuevoProfesional === "__sin_asignar__" ? "" : nuevoProfesional;
     onSaveCita(citaId, { profesional: prof, hora: nuevaHora });
   }, [onSaveCita]);
@@ -504,8 +461,6 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
                   dayCitas={dayCitas}
                   onEdit={onEdit}
                   onSave={onSaveCita}
-                  draggingId={draggingId}
-                  onDragOver={setDraggingId}
                   onDrop={handleCrossColumnDrop}
                 />
               ))}
