@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, Check } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,7 +12,7 @@ import EditCitaForm from "../components/agenda/EditCitaForm";
 
 const DAYS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
-const HOURS = Array.from({ length: 12 }, (_, i) => i + 8); // 8am–7pm
+const HOURS_WEEK = Array.from({ length: 12 }, (_, i) => i + 8); // 8am–7pm (vistas mes/semana)
 
 const STATUS_COLORS = {
   Confirmada: "bg-green-100 text-green-700 border-green-200",
@@ -50,7 +50,7 @@ function getMonthDates(base) {
   return dates;
 }
 
-// ── Cita Card (draggable) ──────────────────────────────────────────────────
+// ── Cita Card (vistas mes/semana) ─────────────────────────────────────────
 function CitaCard({ cita, onEdit, compact }) {
   const handleDragStart = (e) => {
     e.dataTransfer.setData("citaId", cita.id);
@@ -70,7 +70,7 @@ function CitaCard({ cita, onEdit, compact }) {
   );
 }
 
-// ── Drop Cell ─────────────────────────────────────────────────────────────
+// ── Drop Cell (vistas mes/semana) ─────────────────────────────────────────
 function DropCell({ dateStr, hora, onDrop, children, className, style }) {
   const [over, setOver] = useState(false);
   return (
@@ -125,7 +125,6 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
   return (
     <div className="overflow-x-auto">
       <div className="grid grid-cols-8 min-w-[700px]">
-        {/* Header */}
         <div className="border-b border-slate-100 sticky top-0 z-10 bg-white" />
         {week.map((d, i) => {
           const ds = toDateStr(d);
@@ -137,8 +136,7 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
             </div>
           );
         })}
-        {/* Hour rows */}
-        {HOURS.map(h => (
+        {HOURS_WEEK.map(h => (
           <>
             <div key={`h${h}`} className="text-right pr-2 py-2 text-xs text-slate-400 border-b border-slate-50">
               {h}:00
@@ -161,7 +159,7 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
   );
 }
 
-// Paleta suave y sutil para profesionales
+// ── Paleta de colores por profesional ────────────────────────────────────
 const PROF_COLORS = [
   { dot: "#a3c4bc", headerBg: "#f0f7f5", headerText: "#3d6e65", laneBg: "#f7fbfa", cardBg: "#e8f4f1", cardBorder: "#bdddd6", cardText: "#2e5e57" },
   { dot: "#b5a8d4", headerBg: "#f4f2f9", headerText: "#5a4e82", laneBg: "#f9f8fc", cardBg: "#ede9f6", cardBorder: "#c9bfe8", cardText: "#3f3561" },
@@ -173,121 +171,270 @@ const PROF_COLORS = [
   { dot: "#b8c8d8", headerBg: "#f2f5f8", headerText: "#4a5e70", laneBg: "#f8fafc", cardBg: "#dde8f2", cardBorder: "#b8cede", cardText: "#354858" },
 ];
 
-// Altura por hora en la vista día (px)
-const ROW_HEIGHT = 64;
-const MIN_DURATION = 15;
+// ── Constantes del grid de tiempo (vista día) ────────────────────────────
+const HOUR_PX = 64;         // px por hora
+const DAY_START = 7;        // primera hora (7am)
+const DAY_END = 21;         // última hora exclusive (9pm)
+const TOTAL_HOURS = DAY_END - DAY_START;
+const GRID_HEIGHT = TOTAL_HOURS * HOUR_PX;
+const SNAP_MIN = 5;         // snap en minutos
 
-function snapToSlot(minutes) {
-  return Math.max(MIN_DURATION, Math.round(minutes / 15) * 15);
+function parseHora(hora) {
+  if (!hora) return DAY_START * 60;
+  const [h, m] = hora.split(":").map(Number);
+  return h * 60 + (m || 0);
 }
 
-// ── Tarjeta de cita redimensionable ───────────────────────────────────────
-function ResizableCitaCard({ cita, col, onEdit, onResizeEnd }) {
-  const [resizingHeight, setResizingHeight] = useState(null);
-  const resizeRef = useRef(null);
+function minsToTop(totalMins) {
+  return ((totalMins - DAY_START * 60) / 60) * HOUR_PX;
+}
 
-  const duracion = parseInt(cita.duracion) || 30;
-  const displayHeight = resizingHeight !== null ? resizingHeight : (duracion / 60) * ROW_HEIGHT;
+function snapMins(mins) {
+  return Math.round(mins / SNAP_MIN) * SNAP_MIN;
+}
 
-  const handleResizeMouseDown = useCallback((e) => {
+function minsToHora(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// ── Tarjeta de cita con posicionamiento absoluto, drag y resize ───────────
+function CitaDayCard({ cita, col, onEdit, onSave, gridRef }) {
+  const duracion = Math.max(5, parseInt(cita.duracion) || 30);
+  const startMins = parseHora(cita.hora);
+  const topPx = minsToTop(startMins);
+  const heightPx = Math.max((duracion / 60) * HOUR_PX, 16);
+
+  const [ghost, setGhost] = useState(null); // { top, height } durante interacción
+  const interacting = useRef(false);
+  const didMove = useRef(false);
+
+  const displayTop = ghost?.top ?? topPx;
+  const displayH = ghost?.height ?? heightPx;
+  const displayStartMins = ghost
+    ? Math.max(DAY_START * 60, Math.min(DAY_END * 60 - 5, snapMins((ghost.top / HOUR_PX) * 60 + DAY_START * 60)))
+    : startMins;
+  const displayDurMins = ghost
+    ? Math.max(5, snapMins((ghost.height / HOUR_PX) * 60))
+    : duracion;
+  const isShort = displayH < 34;
+
+  // ── DRAG para mover la cita ───────────────────────────────────────────
+  const handleBodyMouseDown = useCallback((e) => {
+    if (e.target.dataset.resizeHandle) return;
     e.preventDefault();
     e.stopPropagation();
-    const startY = e.clientY;
-    const startDur = duracion;
+    interacting.current = true;
+    didMove.current = false;
+    const rect = gridRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    // offset del cursor dentro de la tarjeta
+    const offsetInsideCard = e.clientY - rect.top - topPx;
 
     const onMove = (ev) => {
-      const deltaY = ev.clientY - startY;
-      const deltaMins = (deltaY / ROW_HEIGHT) * 60;
-      const newDur = snapToSlot(startDur + deltaMins);
-      setResizingHeight((newDur / 60) * ROW_HEIGHT);
+      didMove.current = true;
+      const rawTop = ev.clientY - rect.top - offsetInsideCard;
+      const rawMins = (rawTop / HOUR_PX) * 60 + DAY_START * 60;
+      const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - duracion, snapMins(rawMins)));
+      setGhost({ top: minsToTop(snappedMins), height: heightPx });
     };
 
     const onUp = (ev) => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
-      const deltaY = ev.clientY - startY;
-      const deltaMins = (deltaY / ROW_HEIGHT) * 60;
-      const newDur = snapToSlot(startDur + deltaMins);
-      setResizingHeight(null);
-      if (newDur !== startDur) onResizeEnd(cita.id, newDur);
+      const moved = didMove.current;
+      interacting.current = false;
+      didMove.current = false;
+      if (!moved) { setGhost(null); return; }
+      const rawTop = ev.clientY - rect.top - offsetInsideCard;
+      const rawMins = (rawTop / HOUR_PX) * 60 + DAY_START * 60;
+      const snappedMins = Math.max(DAY_START * 60, Math.min(DAY_END * 60 - duracion, snapMins(rawMins)));
+      setGhost(null);
+      const newHora = minsToHora(snappedMins);
+      if (newHora !== cita.hora) onSave(cita.id, { hora: newHora });
     };
 
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
-  }, [cita.id, duracion, onResizeEnd]);
+  }, [cita.id, cita.hora, duracion, topPx, heightPx, gridRef, onSave]);
 
-  const isResizing = resizingHeight !== null;
-  const isShort = displayHeight < 40;
+  // ── RESIZE para ajustar duración ──────────────────────────────────────
+  const handleResizeMouseDown = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    interacting.current = true;
+    const startY = e.clientY;
+    const startDur = duracion;
+
+    const onMove = (ev) => {
+      const deltaY = ev.clientY - startY;
+      const deltaMins = (deltaY / HOUR_PX) * 60;
+      const newDur = Math.max(5, snapMins(startDur + deltaMins));
+      const maxDur = (DAY_END * 60 - startMins);
+      setGhost({ top: topPx, height: Math.max((Math.min(newDur, maxDur) / 60) * HOUR_PX, 16) });
+    };
+
+    const onUp = (ev) => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      interacting.current = false;
+      const deltaY = ev.clientY - startY;
+      const deltaMins = (deltaY / HOUR_PX) * 60;
+      const newDur = Math.max(5, snapMins(startDur + deltaMins));
+      setGhost(null);
+      if (newDur !== startDur) onSave(cita.id, { duracion: String(newDur) });
+    };
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, [cita.id, duracion, topPx, startMins, gridRef, onSave]);
 
   return (
     <div
-      ref={resizeRef}
+      onMouseDown={handleBodyMouseDown}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!didMove.current) onEdit(cita);
+      }}
       style={{
+        position: "absolute",
+        top: displayTop + 1,
+        left: 4,
+        right: 4,
+        height: Math.max(displayH - 2, 12),
         backgroundColor: col.cardBg,
         borderColor: col.cardBorder,
         color: col.cardText,
-        height: `${Math.max(displayHeight, 24)}px`,
-        position: "relative",
-        userSelect: isResizing ? "none" : "auto",
-        cursor: isResizing ? "ns-resize" : "grab",
+        zIndex: ghost ? 30 : 10,
+        cursor: "grab",
+        userSelect: "none",
+        borderLeftWidth: 3,
+        borderLeftStyle: "solid",
+        borderRadius: 8,
+        overflow: "hidden",
+        borderTopWidth: 1,
+        borderRightWidth: 1,
+        borderBottomWidth: 1,
+        borderTopStyle: "solid",
+        borderRightStyle: "solid",
+        borderBottomStyle: "solid",
       }}
-      className={`rounded-lg px-2 py-1 text-xs border select-none overflow-hidden transition-shadow ${isResizing ? "shadow-lg ring-2 ring-teal-400/50" : "hover:brightness-95"}`}
-      draggable={!isResizing}
-      onDragStart={e => { if (isResizing) { e.preventDefault(); return; } e.dataTransfer.setData("citaId", cita.id); e.dataTransfer.effectAllowed = "move"; }}
-      onClick={e => { if (!isResizing) { e.stopPropagation(); onEdit(cita); } }}
+      className={`px-2 py-0.5 text-xs select-none transition-shadow ${ghost ? "shadow-xl ring-2 ring-teal-400/40" : "hover:shadow-md hover:brightness-95"}`}
     >
       {isShort ? (
-        <div className="font-semibold truncate leading-none text-[10px]">{cita.hora} · {cita.paciente_nombre}</div>
+        <div style={{ fontSize: 10, fontWeight: 600, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.2, paddingTop: 2 }}>
+          {minsToHora(displayStartMins)} · {cita.paciente_nombre}
+        </div>
       ) : (
         <>
-          <div className="font-semibold truncate leading-tight">{cita.hora} · {cita.paciente_nombre}</div>
-          <div className="truncate opacity-75 leading-tight">{cita.servicio}{cita.numero_sesion ? ` · S${cita.numero_sesion}` : ""}</div>
-          {displayHeight >= 52 && (
-            <div className="opacity-60 leading-tight">
-              {isResizing ? `${snapToSlot((resizingHeight / ROW_HEIGHT) * 60)} min` : `${duracion} min · ${cita.estado}`}
+          <div style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.3 }}>
+            {minsToHora(displayStartMins)} · {cita.paciente_nombre}
+          </div>
+          {displayH > 34 && (
+            <div style={{ fontSize: 10, opacity: 0.75, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", lineHeight: 1.2 }}>
+              {cita.servicio}{cita.numero_sesion ? ` · S${cita.numero_sesion}` : ""}
+            </div>
+          )}
+          {displayH > 52 && (
+            <div style={{ fontSize: 10, opacity: 0.6, lineHeight: 1.2 }}>
+              {displayDurMins} min · {cita.estado}
             </div>
           )}
         </>
       )}
+
       {/* Handle de resize */}
       <div
+        data-resize-handle="1"
         onMouseDown={handleResizeMouseDown}
         onClick={e => e.stopPropagation()}
-        title="Arrastrar para cambiar duración"
-        className="absolute bottom-0 left-0 right-0 h-3 flex items-center justify-center cursor-ns-resize group"
+        title="Arrastra para ajustar duración"
+        style={{
+          position: "absolute", bottom: 0, left: 0, right: 0, height: 10,
+          cursor: "ns-resize", display: "flex", alignItems: "center", justifyContent: "center",
+        }}
       >
-        <div className="w-8 h-1 rounded-full bg-current opacity-20 group-hover:opacity-50 transition-opacity" />
+        <div style={{ width: 28, height: 3, borderRadius: 9999, background: "currentColor", opacity: 0.25 }} />
       </div>
     </div>
   );
 }
 
-// ── Vista Día ──────────────────────────────────────────────────────────────
-function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfesionales, onResizeCita }) {
-  const ds = toDateStr(base);
-  const dayCitas = citas.filter(c => c.fecha === ds);
-
-  // Profesionales a mostrar: las seleccionadas (con su índice global para color consistente)
-  const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
+// ── Columna de un profesional (grid absoluto) ────────────────────────────
+function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave }) {
+  const col = PROF_COLORS[idx % PROF_COLORS.length];
+  const gridRef = useRef(null);
+  const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
+  const hourLabels = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => i);
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Contenedor con scroll solo vertical */}
-      <div className="overflow-x-auto overflow-y-auto flex-1">
-        <div style={{ minWidth: `${64 + columnas.length * 200}px` }}>
-          {/* Encabezado sticky — nombre de profesionales */}
-          <div className="flex sticky top-0 z-20 border-b border-slate-200 shadow-sm">
-            <div className="w-16 shrink-0 bg-white border-r border-slate-100" />
+    <div
+      ref={gridRef}
+      style={{
+        position: "relative",
+        height: GRID_HEIGHT,
+        backgroundColor: col.laneBg,
+        flex: 1,
+        minWidth: 180,
+        borderRight: "1px solid #e2e8f0",
+      }}
+    >
+      {/* Líneas de hora (sólidas) */}
+      {hourLabels.map(i => (
+        <div key={i} style={{ position: "absolute", top: i * HOUR_PX, left: 0, right: 0, borderTop: i === 0 ? "none" : "1px solid rgba(0,0,0,0.07)", pointerEvents: "none" }} />
+      ))}
+      {/* Líneas de media hora (punteadas) */}
+      {Array.from({ length: TOTAL_HOURS }, (_, i) => (
+        <div key={`hh${i}`} style={{ position: "absolute", top: i * HOUR_PX + HOUR_PX / 2, left: 0, right: 0, borderTop: "1px dashed rgba(0,0,0,0.05)", pointerEvents: "none" }} />
+      ))}
+
+      {/* Citas absolutas */}
+      {profCitas.map(c => (
+        <CitaDayCard
+          key={c.id}
+          cita={c}
+          col={col}
+          onEdit={onEdit}
+          onSave={onSave}
+          gridRef={gridRef}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── Vista Día (grid de tiempo continuo, tipo Google Calendar) ────────────
+function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allProfesionales }) {
+  const ds = toDateStr(base);
+  const dayCitas = citas.filter(c => c.fecha === ds);
+  const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
+
+  const now = new Date();
+  const isToday = toDateStr(now) === ds;
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const nowTop = minsToTop(nowMins);
+  const showNowLine = isToday && nowMins >= DAY_START * 60 && nowMins < DAY_END * 60;
+
+  const hourLabels = Array.from({ length: TOTAL_HOURS }, (_, i) => DAY_START + i);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: "calc(100vh - 240px)" }}>
+        <div style={{ minWidth: 64 + columnas.length * 180 }}>
+
+          {/* Header profesionales */}
+          <div style={{ display: "flex", position: "sticky", top: 0, zIndex: 20, borderBottom: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", background: "white" }}>
+            <div style={{ width: 56, flexShrink: 0 }} />
             {columnas.map(({ nombre, idx }) => {
               const col = PROF_COLORS[idx % PROF_COLORS.length];
               return (
                 <div
                   key={nombre}
-                  style={{ backgroundColor: col.headerBg, color: col.headerText }}
-                  className="flex-1 min-w-[200px] flex items-center justify-center gap-2 py-3 px-3 border-r border-slate-100"
+                  style={{ backgroundColor: col.headerBg, color: col.headerText, flex: 1, minWidth: 180, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "10px 12px", borderRight: "1px solid #f1f5f9" }}
                 >
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
-                  <span className="font-semibold text-sm truncate">
+                  <span style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: col.dot, flexShrink: 0 }} />
+                  <span style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
                     {nombre === "__sin_asignar__" ? "Sin asignar" : nombre}
                   </span>
                 </div>
@@ -295,52 +442,47 @@ function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfe
             })}
           </div>
 
-          {/* Filas por hora */}
-          {HOURS.map(h => {
-            const horaStr = `${String(h).padStart(2,"0")}:00`;
-            const isNow = new Date().getHours() === h && toDateStr(new Date()) === ds;
-            return (
-              <div key={h} className={`flex border-b border-slate-100 min-h-[64px] ${isNow ? "bg-amber-50/40" : ""}`}>
-                <div className={`w-16 shrink-0 text-xs pt-2.5 px-3 border-r border-slate-100 ${isNow ? "text-amber-600 font-semibold" : "text-slate-400"}`}>
-                  {horaStr}
+          {/* Grid principal */}
+          <div style={{ display: "flex", position: "relative" }}>
+
+            {/* Eje de horas */}
+            <div style={{ width: 56, flexShrink: 0, position: "relative", height: GRID_HEIGHT, borderRight: "1px solid #f1f5f9" }}>
+              {hourLabels.map((h, i) => (
+                <div key={h} style={{ position: "absolute", top: i * HOUR_PX - 7, right: 6, fontSize: 10, color: "#94a3b8", fontWeight: 600, lineHeight: 1, userSelect: "none" }}>
+                  {String(h).padStart(2, "0")}:00
                 </div>
-                {columnas.map(({ nombre, idx }) => {
-                  const col = PROF_COLORS[idx % PROF_COLORS.length];
-                  const slotCitas = dayCitas.filter(c =>
-                    c.hora?.startsWith(String(h).padStart(2,"0")) &&
-                    (c.profesional || "__sin_asignar__") === nombre
-                  );
-                  return (
-                    <DropCell
-                      key={nombre}
-                      dateStr={ds}
-                      hora={horaStr}
-                      onDrop={onDrop}
-                      className="flex-1 min-w-[200px] p-1.5 border-r border-slate-100 space-y-1"
-                      style={{ backgroundColor: col.laneBg }}
-                    >
-                      {slotCitas.map(c => (
-                        <ResizableCitaCard
-                          key={c.id}
-                          cita={c}
-                          col={col}
-                          onEdit={onEdit}
-                          onResizeEnd={onResizeCita}
-                        />
-                      ))}
-                    </DropCell>
-                  );
-                })}
-              </div>
-            );
-          })}
+              ))}
+            </div>
+
+            {/* Columnas de profesionales */}
+            <div style={{ display: "flex", flex: 1, position: "relative" }}>
+              {columnas.map(({ nombre, idx }) => (
+                <ColumnaProf
+                  key={nombre}
+                  nombre={nombre}
+                  idx={idx}
+                  dayCitas={dayCitas}
+                  onEdit={onEdit}
+                  onSave={onSaveCita}
+                />
+              ))}
+
+              {/* Línea de hora actual */}
+              {showNowLine && (
+                <div style={{ position: "absolute", top: nowTop, left: 0, right: 0, zIndex: 25, pointerEvents: "none", display: "flex", alignItems: "center" }}>
+                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#ef4444", marginLeft: -4, flexShrink: 0 }} />
+                  <div style={{ flex: 1, height: 1.5, background: "#ef4444", opacity: 0.8 }} />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ── MAIN ────────────────────────────────────────────────────────────────────
+// ── MAIN ─────────────────────────────────────────────────────────────────
 export default function Agenda() {
   const queryClient = useQueryClient();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -348,7 +490,6 @@ export default function Agenda() {
   const [showNueva, setShowNueva] = useState(false);
   const [editCita, setEditCita] = useState(null);
   const [filtroProfesional, setFiltroProfesional] = useState("todos");
-  // Para vista día: set de nombres de profesionales seleccionadas (null = todas)
   const [profSeleccionadas, setProfSeleccionadas] = useState(null);
   const [showProfPicker, setShowProfPicker] = useState(false);
 
@@ -364,21 +505,8 @@ export default function Agenda() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Cita.update(id, data),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita movida"); }
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita actualizada"); }
   });
-
-  const resizeMutation = useMutation({
-    mutationFn: ({ id, duracion }) => base44.entities.Cita.update(id, { duracion: String(duracion) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Duración actualizada"); }
-  });
-
-  const handleResizeCita = useCallback((id, duracion) => {
-    resizeMutation.mutate({ id, duracion });
-  }, [resizeMutation]);
-
-  const citasFiltradas = filtroProfesional === "todos"
-    ? citas
-    : citas.filter(c => c.profesional === filtroProfesional);
 
   const handleDrop = (citaId, newFecha, newHora) => {
     const updates = { fecha: newFecha };
@@ -386,7 +514,14 @@ export default function Agenda() {
     updateMutation.mutate({ id: citaId, data: updates });
   };
 
-  // Navigation
+  const handleSaveCita = useCallback((id, data) => {
+    updateMutation.mutate({ id, data });
+  }, [updateMutation]);
+
+  const citasFiltradas = filtroProfesional === "todos"
+    ? citas
+    : citas.filter(c => c.profesional === filtroProfesional);
+
   const navigate = (dir) => {
     const d = new Date(currentDate);
     if (view === "mes") d.setMonth(d.getMonth() + dir);
@@ -418,18 +553,15 @@ export default function Agenda() {
     const handler = (e) => {
       if (!e.target.closest("[data-prof-picker]")) setShowProfPicker(false);
     };
-    // pequeño delay para no cerrar inmediatamente al abrir
     const t = setTimeout(() => document.addEventListener("mousedown", handler), 100);
     return () => { clearTimeout(t); document.removeEventListener("mousedown", handler); };
   }, [showProfPicker]);
 
-  // Lista de todas las profesionales con índice estable para color
   const todasProfesionales = empleados.map((e, idx) => ({
     nombre: `${e.nombre} ${e.apellido}`,
     idx
   }));
 
-  // Profesionales visibles en vista día
   const profVisibles = profSeleccionadas === null
     ? todasProfesionales
     : todasProfesionales.filter(p => profSeleccionadas.has(p.nombre));
@@ -449,15 +581,16 @@ export default function Agenda() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800">Agenda</h1><p className="text-slate-500 text-sm mt-1">Gestión de citas y horarios</p></div>
-        <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)"><Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span></Button>
+        <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)">
+          <Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span>
+        </Button>
       </div>
 
       {/* Calendar Panel */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        {/* Toolbar — sticky */}
+        {/* Toolbar */}
         <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
           <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-            {/* Nav */}
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => navigate(-1)} className="rounded-xl h-8 w-8"><ChevronLeft className="w-4 h-4" /></Button>
               <span className="font-semibold text-slate-700 text-sm min-w-[200px] text-center">{titleLabel()}</span>
@@ -465,7 +598,6 @@ export default function Agenda() {
             </div>
             <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs">Hoy</Button>
 
-            {/* View switcher */}
             <div className="flex items-center gap-1 ml-auto bg-slate-100 rounded-xl p-1">
               {["mes","semana","dia"].map(v => (
                 <button key={v} onClick={() => setView(v)}
@@ -475,7 +607,6 @@ export default function Agenda() {
               ))}
             </div>
 
-            {/* Filtro profesional (vistas mes/semana) */}
             {view !== "dia" && (
               <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
                 <SelectTrigger className="w-44 h-8 text-xs rounded-xl border-slate-200"><SelectValue placeholder="Profesional" /></SelectTrigger>
@@ -488,28 +619,18 @@ export default function Agenda() {
               </Select>
             )}
 
-            {/* Selector multi-profesional (solo vista día) */}
             {view === "dia" && (
               <div className="relative" data-prof-picker>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowProfPicker(v => !v)}
-                  className="rounded-xl text-xs h-8 gap-1.5"
-                >
-                  <span className="flex gap-1 items-center">
-                    {profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length
-                      ? "Todas las profesionales"
-                      : `${profSeleccionadas.size} profesional${profSeleccionadas.size !== 1 ? "es" : ""}`}
-                  </span>
+                <Button variant="outline" size="sm" onClick={() => setShowProfPicker(v => !v)} className="rounded-xl text-xs h-8 gap-1.5">
+                  {profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length
+                    ? "Todas las profesionales"
+                    : `${profSeleccionadas.size} profesional${profSeleccionadas.size !== 1 ? "es" : ""}`}
                   <ChevronRight className={`w-3 h-3 transition-transform ${showProfPicker ? "rotate-90" : ""}`} />
                 </Button>
                 {showProfPicker && (
                   <div data-prof-picker className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
-                    <button
-                      className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 rounded-lg mb-1"
-                      onClick={() => { setProfSeleccionadas(null); setShowProfPicker(false); }}
-                    >
+                    <button className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 rounded-lg mb-1"
+                      onClick={() => { setProfSeleccionadas(null); setShowProfPicker(false); }}>
                       Seleccionar todas
                     </button>
                     <div className="border-t border-slate-100 pt-1 space-y-0.5">
@@ -518,11 +639,7 @@ export default function Agenda() {
                         const checked = profSeleccionadas === null || profSeleccionadas.has(nombre);
                         return (
                           <label key={nombre} className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-slate-50 select-none">
-                            <Checkbox
-                              checked={checked}
-                              onCheckedChange={() => toggleProf(nombre)}
-                              className="w-4 h-4"
-                            />
+                            <Checkbox checked={checked} onCheckedChange={() => toggleProf(nombre)} className="w-4 h-4" />
                             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
                             <span className="text-xs text-slate-700 truncate">{nombre}</span>
                           </label>
@@ -537,7 +654,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className="overflow-auto max-h-[620px]">
+        <div className="overflow-auto max-h-[680px]">
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "dia" && (
@@ -545,10 +662,9 @@ export default function Agenda() {
               base={currentDate}
               citas={citas}
               onEdit={setEditCita}
-              onDrop={handleDrop}
+              onSaveCita={handleSaveCita}
               profesionalesVisibles={profVisibles}
               allProfesionales={todasProfesionales}
-              onResizeCita={handleResizeCita}
             />
           )}
         </div>
