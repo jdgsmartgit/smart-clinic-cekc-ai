@@ -11,6 +11,55 @@ import NuevaCitaForm from "../components/agenda/NuevaCitaForm";
 import EditCitaForm from "../components/agenda/EditCitaForm";
 
 const DAYS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+
+// ── Input de fecha editable ───────────────────────────────────────────────
+function DateInput({ currentDate, onDateChange, label }) {
+  const [editing, setEditing] = useState(false);
+  const [inputVal, setInputVal] = useState("");
+  const inputRef = useRef(null);
+
+  const startEdit = () => {
+    setInputVal(toDateStr(currentDate));
+    setEditing(true);
+    setTimeout(() => inputRef.current?.select(), 0);
+  };
+
+  const commit = () => {
+    setEditing(false);
+    if (!inputVal) return;
+    const d = new Date(inputVal + "T00:00:00");
+    if (!isNaN(d.getTime())) onDateChange(d);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") commit();
+    if (e.key === "Escape") setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="date"
+        value={inputVal}
+        onChange={e => setInputVal(e.target.value)}
+        onBlur={commit}
+        onKeyDown={handleKeyDown}
+        className="font-semibold text-slate-700 text-sm text-center border border-teal-400 rounded-lg px-2 h-8 outline-none focus:ring-2 focus:ring-teal-300 w-[160px]"
+      />
+    );
+  }
+
+  return (
+    <button
+      onClick={startEdit}
+      title="Haz clic para ir a una fecha (AAAA-MM-DD)"
+      className="font-semibold text-slate-700 text-sm min-w-[200px] text-center px-2 h-8 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+    >
+      {label}
+    </button>
+  );
+}
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const HOURS_WEEK = Array.from({ length: 12 }, (_, i) => i + 8); // 8am–7pm (vistas mes/semana)
 
@@ -591,7 +640,7 @@ export default function Agenda() {
           <div className="flex flex-wrap items-center gap-3 px-5 py-3">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => navigate(-1)} className="rounded-xl h-8 w-8"><ChevronLeft className="w-4 h-4" /></Button>
-              <span className="font-semibold text-slate-700 text-sm min-w-[200px] text-center">{titleLabel()}</span>
+              <DateInput currentDate={currentDate} onDateChange={setCurrentDate} label={titleLabel()} />
               <Button variant="outline" size="icon" onClick={() => navigate(1)} className="rounded-xl h-8 w-8"><ChevronRight className="w-4 h-4" /></Button>
             </div>
             <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs">Hoy</Button>
