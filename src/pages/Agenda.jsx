@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, ChevronLeft, ChevronRight, User, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -173,8 +173,97 @@ const PROF_COLORS = [
   { dot: "#b8c8d8", headerBg: "#f2f5f8", headerText: "#4a5e70", laneBg: "#f8fafc", cardBg: "#dde8f2", cardBorder: "#b8cede", cardText: "#354858" },
 ];
 
+// Altura por hora en la vista día (px)
+const ROW_HEIGHT = 64;
+const MIN_DURATION = 15;
+
+function snapToSlot(minutes) {
+  return Math.max(MIN_DURATION, Math.round(minutes / 15) * 15);
+}
+
+// ── Tarjeta de cita redimensionable ───────────────────────────────────────
+function ResizableCitaCard({ cita, col, onEdit, onResizeEnd }) {
+  const [resizingHeight, setResizingHeight] = useState(null);
+  const resizeRef = useRef(null);
+
+  const duracion = parseInt(cita.duracion) || 30;
+  const displayHeight = resizingHeight !== null ? resizingHeight : (duracion / 60) * ROW_HEIGHT;
+
+  const handleResizeMouseDown = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startY = e.clientY;
+    const startDur = duracion;
+
+    const onMove = (ev) => {
+      const deltaY = ev.clientY - startY;
+      const deltaMins = (deltaY / ROW_HEIGHT) * 60;
+      const newDur = snapToSlot(startDur + deltaMins);
+      setResizingHeight((newDur / 60) * ROW_HEIGHT);
+    };
+
+    const onUp = (ev) => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      const deltaY = ev.clientY - startY;
+      const deltaMins = (deltaY / ROW_HEIGHT) * 60;
+      const newDur = snapToSlot(startDur + deltaMins);
+      setResizingHeight(null);
+      if (newDur !== startDur) onResizeEnd(cita.id, newDur);
+    };
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, [cita.id, duracion, onResizeEnd]);
+
+  const isResizing = resizingHeight !== null;
+  const isShort = displayHeight < 40;
+
+  return (
+    <div
+      ref={resizeRef}
+      style={{
+        backgroundColor: col.cardBg,
+        borderColor: col.cardBorder,
+        color: col.cardText,
+        height: `${Math.max(displayHeight, 24)}px`,
+        position: "relative",
+        userSelect: isResizing ? "none" : "auto",
+        cursor: isResizing ? "ns-resize" : "grab",
+      }}
+      className={`rounded-lg px-2 py-1 text-xs border select-none overflow-hidden transition-shadow ${isResizing ? "shadow-lg ring-2 ring-teal-400/50" : "hover:brightness-95"}`}
+      draggable={!isResizing}
+      onDragStart={e => { if (isResizing) { e.preventDefault(); return; } e.dataTransfer.setData("citaId", cita.id); e.dataTransfer.effectAllowed = "move"; }}
+      onClick={e => { if (!isResizing) { e.stopPropagation(); onEdit(cita); } }}
+    >
+      {isShort ? (
+        <div className="font-semibold truncate leading-none text-[10px]">{cita.hora} · {cita.paciente_nombre}</div>
+      ) : (
+        <>
+          <div className="font-semibold truncate leading-tight">{cita.hora} · {cita.paciente_nombre}</div>
+          <div className="truncate opacity-75 leading-tight">{cita.servicio}{cita.numero_sesion ? ` · S${cita.numero_sesion}` : ""}</div>
+          {displayHeight >= 52 && (
+            <div className="opacity-60 leading-tight">
+              {isResizing ? `${snapToSlot((resizingHeight / ROW_HEIGHT) * 60)} min` : `${duracion} min · ${cita.estado}`}
+            </div>
+          )}
+        </>
+      )}
+      {/* Handle de resize */}
+      <div
+        onMouseDown={handleResizeMouseDown}
+        onClick={e => e.stopPropagation()}
+        title="Arrastrar para cambiar duración"
+        className="absolute bottom-0 left-0 right-0 h-3 flex items-center justify-center cursor-ns-resize group"
+      >
+        <div className="w-8 h-1 rounded-full bg-current opacity-20 group-hover:opacity-50 transition-opacity" />
+      </div>
+    </div>
+  );
+}
+
 // ── Vista Día ──────────────────────────────────────────────────────────────
-function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfesionales }) {
+function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfesionales, onResizeCita }) {
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
 
@@ -231,18 +320,13 @@ function VistaDia({ base, citas, onEdit, onDrop, profesionalesVisibles, allProfe
                       style={{ backgroundColor: col.laneBg }}
                     >
                       {slotCitas.map(c => (
-                        <div
+                        <ResizableCitaCard
                           key={c.id}
-                          draggable
-                          onDragStart={e => { e.dataTransfer.setData("citaId", c.id); e.dataTransfer.effectAllowed = "move"; }}
-                          onClick={e => { e.stopPropagation(); onEdit(c); }}
-                          style={{ backgroundColor: col.cardBg, borderColor: col.cardBorder, color: col.cardText }}
-                          className="rounded-lg px-2 py-1.5 text-xs border cursor-grab active:cursor-grabbing select-none hover:brightness-95 transition-all"
-                        >
-                          <div className="font-semibold truncate">{c.hora} · {c.paciente_nombre}</div>
-                          <div className="truncate opacity-75">{c.servicio}{c.numero_sesion ? ` · S${c.numero_sesion}` : ""}</div>
-                          {c.duracion && <div className="opacity-60">{c.duracion} min · {c.estado}</div>}
-                        </div>
+                          cita={c}
+                          col={col}
+                          onEdit={onEdit}
+                          onResizeEnd={onResizeCita}
+                        />
                       ))}
                     </DropCell>
                   );
@@ -282,6 +366,15 @@ export default function Agenda() {
     mutationFn: ({ id, data }) => base44.entities.Cita.update(id, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita movida"); }
   });
+
+  const resizeMutation = useMutation({
+    mutationFn: ({ id, duracion }) => base44.entities.Cita.update(id, { duracion: String(duracion) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Duración actualizada"); }
+  });
+
+  const handleResizeCita = useCallback((id, duracion) => {
+    resizeMutation.mutate({ id, duracion });
+  }, [resizeMutation]);
 
   const citasFiltradas = filtroProfesional === "todos"
     ? citas
@@ -455,6 +548,7 @@ export default function Agenda() {
               onDrop={handleDrop}
               profesionalesVisibles={profVisibles}
               allProfesionales={todasProfesionales}
+              onResizeCita={handleResizeCita}
             />
           )}
         </div>
