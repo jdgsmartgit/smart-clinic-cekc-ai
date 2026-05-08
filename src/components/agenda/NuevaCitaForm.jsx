@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, User, Loader2, Info, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 
-const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado: "Pendiente", notas: "" };
+const emptyForm = { fecha: "", hora: "", duracion: "", profesional: "", estado: "Pendiente", notas: "" };
 
 import { fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
@@ -24,6 +24,12 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [selectedPaciente, setSelectedPaciente] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  // Servicios para obtener duracion_minutos por defecto
+  const { data: servicios = [] } = useQuery({
+    queryKey: ["servicios"],
+    queryFn: () => base44.entities.Servicio.list()
+  });
 
   // All patients
   const { data: empleados = [] } = useQuery({
@@ -91,9 +97,20 @@ export default function NuevaCitaForm({ open, onClose }) {
 
   const handleSelectPlan = (planId) => {
     const valoracion = VALORACIONES.find(v => v.id === planId);
-    if (valoracion) { setSelectedPlan(valoracion); return; }
+    if (valoracion) {
+      setSelectedPlan(valoracion);
+      // Valoraciones: buscar duración del servicio por nombre
+      const srv = servicios.find(s => s.nombre === valoracion.treatment_name);
+      setForm(p => ({ ...p, duracion: srv?.duracion_minutos ? String(srv.duracion_minutos) : "60" }));
+      return;
+    }
     const plan = tratamientos.find(t => t.id === planId);
     setSelectedPlan(plan || null);
+    if (plan) {
+      // Buscar el servicio por nombre del tratamiento para obtener la duración
+      const srv = servicios.find(s => s.nombre === plan.treatment_name);
+      setForm(p => ({ ...p, duracion: srv?.duracion_minutos ? String(srv.duracion_minutos) : "60" }));
+    }
   };
 
   const handleClose = () => {
@@ -251,7 +268,20 @@ export default function NuevaCitaForm({ open, onClose }) {
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Fecha *</Label><Input required type="date" value={form.fecha} onChange={e => setForm(p=>({...p, fecha: e.target.value}))} className="mt-1 rounded-xl" /></div>
             <div><Label>Hora *</Label><Input required type="time" value={form.hora} onChange={e => setForm(p=>({...p, hora: e.target.value}))} className="mt-1 rounded-xl" /></div>
-            <div><Label>Duración (min)</Label><Input type="number" value={form.duracion} onChange={e => setForm(p=>({...p, duracion: e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div>
+              <Label>Duración (min)</Label>
+              <Input
+                type="number"
+                min="1"
+                value={form.duracion}
+                onChange={e => setForm(p=>({...p, duracion: e.target.value}))}
+                placeholder={selectedPlan ? "Del servicio" : "60"}
+                className="mt-1 rounded-xl"
+              />
+              {selectedPlan && form.duracion && (
+                <p className="text-xs text-slate-400 mt-0.5">Valor del servicio · editable</p>
+              )}
+            </div>
             <div><Label>Estado</Label>
               <Select value={form.estado} onValueChange={v => setForm(p=>({...p, estado: v}))}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
