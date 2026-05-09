@@ -52,8 +52,8 @@ export default function NuevaCitaForm({ open, onClose }) {
 
   const proximaSesion = useMemo(() => {
     if (!selectedPlan) return null;
-    // Count citas that are not Cancelada
-    const activas = citasPlan.filter(c => c.estado !== "Cancelada");
+    // Count citas that are not Cancelada or Reprogramada
+    const activas = citasPlan.filter(c => c.estado !== "Cancelada" && c.estado !== "Reprogramada");
     return activas.length + 1;
   }, [citasPlan, selectedPlan]);
 
