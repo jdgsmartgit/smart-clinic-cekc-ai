@@ -242,6 +242,7 @@ function ListView({ citas }) {
                 <div className="w-14 text-center shrink-0 pt-1">
                   <p className="text-xs text-slate-400">{format(parseISO(c.fecha), "MMM", { locale: es }).toUpperCase()}</p>
                   <p className="text-lg font-bold text-slate-800 leading-none">{format(parseISO(c.fecha), "d")}</p>
+                  <p className="text-[10px] text-slate-400 leading-none mt-0.5">{format(parseISO(c.fecha), "yyyy")}</p>
                 </div>
                 <div className="flex-1"><CitaCard cita={c} /></div>
               </div>
@@ -258,6 +259,7 @@ function ListView({ citas }) {
                 <div className="w-14 text-center shrink-0 pt-1">
                   <p className="text-xs text-slate-400">{format(parseISO(c.fecha), "MMM", { locale: es }).toUpperCase()}</p>
                   <p className="text-lg font-bold text-slate-400 leading-none">{format(parseISO(c.fecha), "d")}</p>
+                  <p className="text-[10px] text-slate-400 leading-none mt-0.5">{format(parseISO(c.fecha), "yyyy")}</p>
                 </div>
                 <div className="flex-1"><CitaCard cita={c} /></div>
               </div>
