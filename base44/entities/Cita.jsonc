@@ -92,7 +92,22 @@
     },
     "read": {
       "user_condition": {
-        "role": "user"
+        "data.assigned_roles": "Admin, user"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.assigned_roles": "Admin, user"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.assigned_roles": "Admin, user"
+      }
+    },
+    "write": {
+      "user_condition": {
+        "data.assigned_roles": "Admin, user"
       }
     }
   }
