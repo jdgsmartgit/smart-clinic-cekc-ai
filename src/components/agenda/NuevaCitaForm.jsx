@@ -70,10 +70,10 @@ export default function NuevaCitaForm({ open, onClose }) {
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Cita.create(data),
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
-      setCitaCreada(data);
       toast.success("Cita agendada correctamente");
+      handleClose();
     },
     onError: (err) => {
       toast.error("Error al guardar la cita: " + (err?.message || JSON.stringify(err)));
@@ -300,7 +300,7 @@ export default function NuevaCitaForm({ open, onClose }) {
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
-            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingCitas && !selectedPlan?._esValoracion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+            <Button type="submit" disabled={createMutation.isSuccess || createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingCitas && !selectedPlan?._esValoracion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
               {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Guardar Cita
             </Button>
