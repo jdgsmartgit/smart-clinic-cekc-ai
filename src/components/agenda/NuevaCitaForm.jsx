@@ -74,6 +74,9 @@ export default function NuevaCitaForm({ open, onClose }) {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
       setCitaCreada(data);
       toast.success("Cita agendada correctamente");
+    },
+    onError: (err) => {
+      toast.error("Error al guardar la cita: " + (err?.message || JSON.stringify(err)));
     }
   });
 
@@ -110,11 +113,9 @@ export default function NuevaCitaForm({ open, onClose }) {
     e.preventDefault();
     if (!selectedPaciente) { toast.error("Selecciona un paciente"); return; }
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
+    if (!form.fecha) { toast.error("Selecciona una fecha"); return; }
+    if (!form.hora) { toast.error("Selecciona una hora"); return; }
     const esValoracion = !!selectedPlan._esValoracion;
-    if (!esValoracion) {
-      const duplicada = citasPlan.find(c => c.estado !== "Cancelada" && c.numero_sesion === proximaSesion);
-      if (duplicada) { toast.error(`La sesión #${proximaSesion} ya está registrada para este tratamiento.`); return; }
-    }
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
