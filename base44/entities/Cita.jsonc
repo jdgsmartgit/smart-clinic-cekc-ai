@@ -83,5 +83,6 @@
     "paciente_nombre",
     "fecha",
     "hora"
-  ]
+  ],
+  "rls": {}
 }
