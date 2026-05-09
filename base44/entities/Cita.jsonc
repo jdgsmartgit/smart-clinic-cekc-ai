@@ -84,5 +84,16 @@
     "fecha",
     "hora"
   ],
-  "rls": {}
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.assigned_roles": "Admin, user"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "user"
+      }
+    }
+  }
 }
