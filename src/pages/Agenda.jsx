@@ -249,7 +249,7 @@ function minsToHora(mins) {
 }
 
 // ── Tarjeta de cita con posicionamiento absoluto, drag HTML5 y resize ────
-function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
+function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart, overlapCol = 0, overlapTotal = 1 }) {
   const duracion = Math.max(5, parseInt(cita.duracion) || 30);
   const startMins = parseHora(cita.hora);
   const topPx = minsToTop(startMins);
@@ -319,8 +319,8 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
       style={{
         position: "absolute",
         top: topPx + 1,
-        left: 4,
-        right: 4,
+        left: `calc(${(overlapCol / overlapTotal) * 100}% + 4px)`,
+        right: `calc(${((overlapTotal - overlapCol - 1) / overlapTotal) * 100}% + 4px)`,
         height: Math.max(displayH - 2, 12),
         backgroundColor: col.cardBg,
         borderColor: col.cardBorder,
@@ -381,6 +381,38 @@ function CitaDayCard({ cita, col, onEdit, onSave, gridRef, onDragStart }) {
   );
 }
 
+// ── Algoritmo de detección de solapamientos ──────────────────────────────
+function computeOverlapLayout(citas) {
+  // Ordenar por hora de inicio
+  const sorted = [...citas].map(c => {
+    const start = parseHora(c.hora);
+    const dur = Math.max(5, parseInt(c.duracion) || 30);
+    return { c, start, end: start + dur };
+  }).sort((a, b) => a.start - b.start);
+
+  // Asignar columna interna a cada cita
+  const columns = []; // cada columna es el end del último evento
+  const layout = sorted.map(item => {
+    let col = 0;
+    while (columns[col] !== undefined && columns[col] > item.start) col++;
+    columns[col] = item.end;
+    return { ...item, col };
+  });
+
+  // Para cada cita, calcular cuántas columnas ocupa su grupo de solapamiento
+  // (máximo col index en el grupo que comparte el mismo intervalo)
+  const result = layout.map(item => {
+    const maxCols = layout.reduce((max, other) => {
+      // si se solapan, considerar el máximo de columnas del grupo
+      if (other.start < item.end && other.end > item.start) return Math.max(max, other.col + 1);
+      return max;
+    }, 1);
+    return { id: item.c.id, col: item.col, totalCols: maxCols };
+  });
+
+  return result;
+}
+
 // ── Columna de un profesional (grid absoluto) ────────────────────────────
 function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
   const col = PROF_COLORS[idx % PROF_COLORS.length];
@@ -388,6 +420,9 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
   const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
   const hourLabels = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => i);
   const [dropOver, setDropOver] = useState(false);
+
+  const overlapLayout = computeOverlapLayout(profCitas);
+  const layoutMap = Object.fromEntries(overlapLayout.map(l => [l.id, l]));
 
   const handleDragOver = (e) => { e.preventDefault(); setDropOver(true); };
   const handleDragLeave = () => setDropOver(false);
@@ -431,16 +466,21 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
       ))}
 
       {/* Citas absolutas */}
-      {profCitas.map(c => (
-        <CitaDayCard
-          key={c.id}
-          cita={c}
-          col={col}
-          onEdit={onEdit}
-          onSave={onSave}
-          gridRef={gridRef}
-        />
-      ))}
+      {profCitas.map(c => {
+        const l = layoutMap[c.id] || { col: 0, totalCols: 1 };
+        return (
+          <CitaDayCard
+            key={c.id}
+            cita={c}
+            col={col}
+            onEdit={onEdit}
+            onSave={onSave}
+            gridRef={gridRef}
+            overlapCol={l.col}
+            overlapTotal={l.totalCols}
+          />
+        );
+      })}
     </div>
   );
 }
