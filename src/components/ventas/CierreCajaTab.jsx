@@ -36,7 +36,15 @@ export default function CierreCajaTab() {
     acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
     return acc;
   }, {});
-  const efectivoEsperado = (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
+
+  // Efectivo del día anterior: tomar el último cierre anterior a hoy
+  const cierreAnterior = cierres
+    .filter(c => c.fecha < today)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const efectivoDiaAnterior = cierreAnterior?.efectivo_real ?? 0;
+
+  // Efectivo en caja = efectivo día anterior + ventas en efectivo hoy - gastos en efectivo hoy
+  const efectivoEsperado = efectivoDiaAnterior + (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
   const otrosMetodos = totalVentas - (desglose["Efectivo"] || 0);
   const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
@@ -68,7 +76,11 @@ export default function CierreCajaTab() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="bg-teal-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Total Ventas</p><p className="text-xl font-bold text-teal-700">{fmt(totalVentas)}</p></div>
           <div className="bg-red-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Total Gastos</p><p className="text-xl font-bold text-red-600">{fmt(totalGastosHoy)}</p></div>
-          <div className="bg-green-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Efectivo en Caja</p><p className="text-xl font-bold text-green-700">{fmt(efectivoEsperado)}</p></div>
+          <div className="bg-green-50 rounded-xl p-4 text-center">
+            <p className="text-xs text-slate-500 mb-1">Efectivo en Caja</p>
+            <p className="text-xl font-bold text-green-700">{fmt(efectivoEsperado)}</p>
+            <p className="text-[10px] text-slate-400 mt-1">Anterior: {fmt(efectivoDiaAnterior)}</p>
+          </div>
           <div className="bg-blue-50 rounded-xl p-4 text-center"><p className="text-xs text-slate-500 mb-1">Otros Métodos</p><p className="text-xl font-bold text-blue-700">{fmt(otrosMetodos)}</p></div>
         </div>
 
