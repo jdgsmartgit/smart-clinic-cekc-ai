@@ -85,29 +85,12 @@
     "hora"
   ],
   "rls": {
-    "create": {
-      "user_condition": {
-        "data.assigned_roles": "Admin, user"
-      }
-    },
-    "read": {
-      "user_condition": {
-        "data.assigned_roles": "Admin, user"
-      }
-    },
-    "update": {
-      "user_condition": {
-        "data.assigned_roles": "Admin, user"
-      }
-    },
+    "create": true,
+    "read": true,
+    "update": true,
     "delete": {
       "user_condition": {
-        "data.assigned_roles": "Admin, user"
-      }
-    },
-    "write": {
-      "user_condition": {
-        "data.assigned_roles": "Admin, user"
+        "role": "admin"
       }
     }
   }
