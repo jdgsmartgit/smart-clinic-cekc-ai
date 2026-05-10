@@ -55,34 +55,24 @@ function DayCell({ date, outside, data, fmt, compact }) {
       `}>
         {date.getDate()}
       </div>
-      {hasData && (
-        <div className="space-y-0.5 flex-1">
-          {fac > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-teal-600">FAC</span>
-              <span className="text-teal-700 font-semibold truncate ml-1">{fmt(fac)}</span>
-            </div>
-          )}
-          {gas > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-red-500">GAS</span>
-              <span className="text-red-600 font-semibold truncate ml-1">{fmt(gas)}</span>
-            </div>
-          )}
-          {(fac > 0 || gas > 0) && (
-            <div className="flex items-center justify-between text-[10px] leading-tight border-t border-slate-100 pt-0.5">
-              <span className={`font-bold ${bal >= 0 ? "text-emerald-600" : "text-orange-500"}`}>BAL</span>
-              <span className={`font-semibold truncate ml-1 ${bal >= 0 ? "text-emerald-700" : "text-orange-600"}`}>{fmt(bal)}</span>
-            </div>
-          )}
-          {pag > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-purple-500">PAG</span>
-              <span className="text-purple-700 font-semibold truncate ml-1">{fmt(pag)}</span>
-            </div>
-          )}
+      <div className="space-y-0.5 flex-1">
+        <div className="flex items-center justify-between text-[10px] leading-tight">
+          <span className="font-bold text-teal-600">FAC</span>
+          <span className={`truncate ml-1 font-semibold ${fac > 0 ? "text-teal-700" : "text-slate-300"}`}>{fac > 0 ? fmt(fac) : "—"}</span>
         </div>
-      )}
+        <div className="flex items-center justify-between text-[10px] leading-tight">
+          <span className="font-bold text-red-500">GAS</span>
+          <span className={`truncate ml-1 font-semibold ${gas > 0 ? "text-red-600" : "text-slate-300"}`}>{gas > 0 ? fmt(gas) : "—"}</span>
+        </div>
+        <div className="flex items-center justify-between text-[10px] leading-tight border-t border-slate-100 pt-0.5">
+          <span className={`font-bold ${bal >= 0 ? "text-emerald-600" : "text-orange-500"}`}>BAL</span>
+          <span className={`truncate ml-1 font-semibold ${fac > 0 || gas > 0 ? (bal >= 0 ? "text-emerald-700" : "text-orange-600") : "text-slate-300"}`}>{fac > 0 || gas > 0 ? fmt(bal) : "—"}</span>
+        </div>
+        <div className="flex items-center justify-between text-[10px] leading-tight">
+          <span className="font-bold text-purple-500">PAG</span>
+          <span className={`truncate ml-1 font-semibold ${pag > 0 ? "text-purple-700" : "text-slate-300"}`}>{pag > 0 ? fmt(pag) : "—"}</span>
+        </div>
+      </div>
     </div>
   );
 }
