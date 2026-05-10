@@ -3,14 +3,23 @@ import { Settings2, GripVertical, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const ALL_COLUMNS = [
-  { key: "numero",           label: "Nº Orden" },
-  { key: "cliente_nombre",   label: "Cliente" },
-  { key: "estado",           label: "Estado" },
-  { key: "total",            label: "Total" },
-  { key: "subtotal",         label: "Subtotal" },
-  { key: "factura",          label: "Factura No" },
-  { key: "cotizacion",       label: "Cotización" },
-  { key: "fecha",            label: "Fecha" },
+  { key: "numero",                   label: "Nº Orden" },
+  { key: "cliente_nombre",           label: "Cliente" },
+  { key: "estado",                   label: "Estado" },
+  { key: "fecha_venta",              label: "Fecha Venta" },
+  { key: "fecha",                    label: "Fecha Creación" },
+  { key: "total",                    label: "Total" },
+  { key: "subtotal",                 label: "Subtotal" },
+  { key: "subtotal_sin_descuento",   label: "Subtotal s/Desc." },
+  { key: "descuento_lineas",         label: "Desc. Líneas" },
+  { key: "descuento_global",         label: "Desc. Global" },
+  { key: "cargos_lineas",            label: "Cargos Líneas" },
+  { key: "cargos_global",            label: "Cargos Global" },
+  { key: "propina",                  label: "Propina" },
+  { key: "iva",                      label: "IVA" },
+  { key: "factura",                  label: "Factura No" },
+  { key: "cotizacion",               label: "Cotización" },
+  { key: "comentarios",              label: "Comentarios" },
 ];
 
 export const DEFAULT_COLS = ["numero", "cliente_nombre", "estado", "total", "factura", "cotizacion", "fecha"];

@@ -209,13 +209,22 @@ export default function OrdenesVentaTab() {
                 <tr key={o.id} className="hover:bg-slate-50">
                   {visibleCols.map(key => {
                     if (key === "numero") return <td key={key} className="px-4 py-3"><ConsecutivoBtn label={o.numero} id={o.id} tab="ordenes" icon={FileText} onOpen={() => setSelected(o)} /></td>;
-                    if (key === "cliente_nombre") return <td key={key} className="px-4 py-3 text-slate-700">{o.cliente_nombre}</td>;
+                    if (key === "cliente_nombre") return <td key={key} className="px-4 py-3 text-slate-700">{o.cliente_nombre || <span className="text-slate-300">—</span>}</td>;
                     if (key === "estado") return <td key={key} className="px-4 py-3"><Badge className={STATUS_COLORS[o.estado]}>{o.estado}</Badge></td>;
+                    if (key === "fecha_venta") return <td key={key} className="px-4 py-3 text-slate-500">{o.fecha_venta || <span className="text-slate-300">—</span>}</td>;
+                    if (key === "fecha") return <td key={key} className="px-4 py-3 text-slate-500">{fmtFecha(o.created_date, regionalConfig)}</td>;
                     if (key === "total") return <td key={key} className="px-4 py-3 font-semibold">{fmt(o.total)}</td>;
                     if (key === "subtotal") return <td key={key} className="px-4 py-3 text-slate-600">{fmt(o.subtotal)}</td>;
+                    if (key === "subtotal_sin_descuento") return <td key={key} className="px-4 py-3 text-slate-600">{fmt(o.subtotal_sin_descuento)}</td>;
+                    if (key === "descuento_lineas") return <td key={key} className="px-4 py-3 text-red-600">{o.descuento_lineas > 0 ? `-${fmt(o.descuento_lineas)}` : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "descuento_global") return <td key={key} className="px-4 py-3 text-red-600">{o.descuento_global > 0 ? `-${fmt(o.descuento_global)}` : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "cargos_lineas") return <td key={key} className="px-4 py-3 text-slate-600">{o.cargos_lineas > 0 ? `+${fmt(o.cargos_lineas)}` : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "cargos_global") return <td key={key} className="px-4 py-3 text-slate-600">{o.cargos_global > 0 ? `+${fmt(o.cargos_global)}` : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "propina") return <td key={key} className="px-4 py-3 text-slate-600">{o.propina > 0 ? fmt(o.propina) : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "iva") return <td key={key} className="px-4 py-3 text-slate-600">{o.iva > 0 ? fmt(o.iva) : <span className="text-slate-300">—</span>}</td>;
                     if (key === "factura") return <td key={key} className="px-4 py-3">{fac ? <ConsecutivoBtn label={fac.numero} id={fac.id} tab="facturas" onOpen={() => setSelected({ _type: "factura", ...fac })} /> : <span className="text-slate-300">—</span>}</td>;
                     if (key === "cotizacion") return <td key={key} className="px-4 py-3">{o.cotizacion_numero ? <span className="font-mono text-blue-600 font-semibold text-xs">{o.cotizacion_numero}</span> : <span className="text-slate-300">—</span>}</td>;
-                    if (key === "fecha") return <td key={key} className="px-4 py-3 text-slate-500">{fmtFecha(o.created_date, regionalConfig)}</td>;
+                    if (key === "comentarios") return <td key={key} className="px-4 py-3 text-slate-500 max-w-[180px] truncate">{o.comentarios || <span className="text-slate-300">—</span>}</td>;
                     return null;
                   })}
                 </tr>
