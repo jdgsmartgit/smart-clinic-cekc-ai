@@ -4,6 +4,7 @@ import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { ShoppingBag, FileText, Archive, Users, TrendingUp } from "lucide-react";
+import CalendarioFinanciero from "./CalendarioFinanciero";
 
 const COLORS = ["#14b8a6","#8b5cf6","#f59e0b","#ef4444","#3b82f6","#10b981"];
 
@@ -14,6 +15,7 @@ export default function DashboardVentas() {
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
   const { data: lineas = [] } = useQuery({ queryKey: ["lineas_orden"], queryFn: () => base44.entities.LineaOrden.list() });
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
+  const { data: gastos = [] } = useQuery({ queryKey: ["gastos_todos"], queryFn: () => base44.entities.Gasto.list() });
 
   const ordenesComp = ordenes.filter(o => o.estado === "Completada");
   const totalFacturado = facturas.reduce((s, f) => s + (f.total || 0), 0);
@@ -155,24 +157,8 @@ export default function DashboardVentas() {
         </table>
       </div>
 
-      {/* Últimos pagos */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-5">
-        <h3 className="font-semibold text-slate-700 mb-4">💳 Últimos Pagos Recibidos</h3>
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-slate-100">{["Factura","Cliente","Método","Monto","Fecha"].map(h=><th key={h} className="text-left pb-2 text-xs text-slate-500 font-semibold uppercase">{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-50">
-            {trans.slice(0,10).map(t => (
-              <tr key={t.id} className="hover:bg-slate-50">
-                <td className="py-2 font-mono text-teal-600 font-bold">{t.factura_numero}</td>
-                <td className="py-2 text-slate-700">{t.cliente_nombre}</td>
-                <td className="py-2 text-slate-600">{t.metodo}</td>
-                <td className="py-2 font-semibold text-teal-700">{fmt(t.monto)}</td>
-                <td className="py-2 text-slate-400 text-xs">{fmtFechaHora(t.fecha || t.created_date, regionalConfig)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Calendario Financiero */}
+      <CalendarioFinanciero facturas={facturas} gastos={gastos} transacciones={trans} />
     </div>
   );
 }
