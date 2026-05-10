@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ConsecutivoBtn from "./ConsecutivoBtn";
+import ColumnPickerOV, { DEFAULT_COLS, ALL_COLUMNS } from "./ColumnPickerOV";
 
 const STATUS_COLORS = { Borrador: "bg-slate-100 text-slate-600", Completada: "bg-green-100 text-green-700", Cancelada: "bg-red-100 text-red-700" };
 
@@ -133,6 +134,7 @@ export default function OrdenesVentaTab() {
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [selected, setSelected] = useState(null);
+  const [visibleCols, setVisibleCols] = useState(DEFAULT_COLS);
 
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta"], queryFn: () => base44.entities.OrdenVenta.list("-created_date") });
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
@@ -166,6 +168,8 @@ export default function OrdenesVentaTab() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">📋 Órdenes de Venta</h2>
+        <div className="flex gap-2">
+        <ColumnPickerOV columns={visibleCols} onChange={setVisibleCols} />
         <div className="relative">
           <Button variant="outline" size="sm" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" /></Button>
           {showExportMenu && (
@@ -174,6 +178,7 @@ export default function OrdenesVentaTab() {
               <button onClick={() => { exportXLS(); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"><FileText className="w-4 h-4 text-green-600" /> Excel (.xls)</button>
             </div>
           )}
+        </div>
         </div>
       </div>
       <div className="flex gap-3 flex-wrap">
@@ -189,32 +194,30 @@ export default function OrdenesVentaTab() {
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>{["Nº Orden","Cliente","Estado","Total","Factura No","Cotización","Fecha"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}</tr>
+            <tr>
+              {visibleCols.map(key => {
+                const col = ALL_COLUMNS.find(c => c.key === key);
+                return <th key={key} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{col?.label}</th>;
+              })}
+            </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtradas.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
+            {filtradas.length === 0 && <tr><td colSpan={visibleCols.length} className="text-center py-10 text-slate-400">No hay órdenes</td></tr>}
             {filtradas.map(o => {
               const fac = getFac(o.id);
               return (
                 <tr key={o.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <ConsecutivoBtn label={o.numero} id={o.id} tab="ordenes" icon={FileText} onOpen={() => setSelected(o)} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{o.cliente_nombre}</td>
-                  <td className="px-4 py-3"><Badge className={STATUS_COLORS[o.estado]}>{o.estado}</Badge></td>
-                  <td className="px-4 py-3 font-semibold">{fmt(o.total)}</td>
-                  <td className="px-4 py-3">
-                    {fac
-                      ? <ConsecutivoBtn label={fac.numero} id={fac.id} tab="facturas" onOpen={() => setSelected({ _type: "factura", ...fac })} />
-                      : <span className="text-slate-300">—</span>
-                    }
-                  </td>
-                  <td className="px-4 py-3">
-                    {o.cotizacion_numero
-                      ? <span className="font-mono text-blue-600 font-semibold text-xs">{o.cotizacion_numero}</span>
-                      : <span className="text-slate-300">—</span>}
-                  </td>
-                  <td className="px-4 py-3 text-slate-500">{fmtFecha(o.created_date, regionalConfig)}</td>
+                  {visibleCols.map(key => {
+                    if (key === "numero") return <td key={key} className="px-4 py-3"><ConsecutivoBtn label={o.numero} id={o.id} tab="ordenes" icon={FileText} onOpen={() => setSelected(o)} /></td>;
+                    if (key === "cliente_nombre") return <td key={key} className="px-4 py-3 text-slate-700">{o.cliente_nombre}</td>;
+                    if (key === "estado") return <td key={key} className="px-4 py-3"><Badge className={STATUS_COLORS[o.estado]}>{o.estado}</Badge></td>;
+                    if (key === "total") return <td key={key} className="px-4 py-3 font-semibold">{fmt(o.total)}</td>;
+                    if (key === "subtotal") return <td key={key} className="px-4 py-3 text-slate-600">{fmt(o.subtotal)}</td>;
+                    if (key === "factura") return <td key={key} className="px-4 py-3">{fac ? <ConsecutivoBtn label={fac.numero} id={fac.id} tab="facturas" onOpen={() => setSelected({ _type: "factura", ...fac })} /> : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "cotizacion") return <td key={key} className="px-4 py-3">{o.cotizacion_numero ? <span className="font-mono text-blue-600 font-semibold text-xs">{o.cotizacion_numero}</span> : <span className="text-slate-300">—</span>}</td>;
+                    if (key === "fecha") return <td key={key} className="px-4 py-3 text-slate-500">{fmtFecha(o.created_date, regionalConfig)}</td>;
+                    return null;
+                  })}
                 </tr>
               );
             })}
