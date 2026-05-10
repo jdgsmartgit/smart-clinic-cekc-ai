@@ -39,48 +39,43 @@ function getYearWeeks(year) {
   return Array.from({ length: 12 }, (_, m) => new Date(year, m, 1));
 }
 
-function DayCell({ date, outside, data, fmt, compact }) {
+const todayStr = toDateStr(new Date());
+
+function DayCell({ date, outside, data, fmt }) {
+  const ds = toDateStr(date);
+  const isFuture = ds > todayStr;
+  const isToday = ds === todayStr;
   const { fac, gas, pag } = data || { fac: 0, gas: 0, pag: 0 };
   const bal = fac - gas;
-  const hasData = fac > 0 || gas > 0 || pag > 0;
-  const today = toDateStr(new Date()) === toDateStr(date);
 
   return (
     <div className={`min-h-[90px] p-1.5 border-r border-b border-slate-100 flex flex-col
       ${outside ? "bg-slate-50/60" : "bg-white"}
-      ${today ? "ring-1 ring-inset ring-teal-400" : ""}
+      ${isToday ? "ring-1 ring-inset ring-teal-400" : ""}
     `}>
       <div className={`text-xs font-bold mb-1 w-6 h-6 flex items-center justify-center rounded-full shrink-0
-        ${today ? "bg-teal-500 text-white" : outside ? "text-slate-300" : "text-slate-600"}
+        ${isToday ? "bg-teal-500 text-white" : outside ? "text-slate-300" : "text-slate-600"}
       `}>
         {date.getDate()}
       </div>
-      {hasData && (
+      {!isFuture && !outside && (
         <div className="space-y-0.5 flex-1">
-          {fac > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-teal-600">FAC</span>
-              <span className="text-teal-700 font-semibold truncate ml-1">{fmt(fac)}</span>
-            </div>
-          )}
-          {gas > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-red-500">GAS</span>
-              <span className="text-red-600 font-semibold truncate ml-1">{fmt(gas)}</span>
-            </div>
-          )}
-          {(fac > 0 || gas > 0) && (
-            <div className="flex items-center justify-between text-[10px] leading-tight border-t border-slate-100 pt-0.5">
-              <span className={`font-bold ${bal >= 0 ? "text-emerald-600" : "text-orange-500"}`}>BAL</span>
-              <span className={`font-semibold truncate ml-1 ${bal >= 0 ? "text-emerald-700" : "text-orange-600"}`}>{fmt(bal)}</span>
-            </div>
-          )}
-          {pag > 0 && (
-            <div className="flex items-center justify-between text-[10px] leading-tight">
-              <span className="font-bold text-purple-500">PAG</span>
-              <span className="text-purple-700 font-semibold truncate ml-1">{fmt(pag)}</span>
-            </div>
-          )}
+          <div className="flex items-center justify-between text-[10px] leading-tight">
+            <span className="font-bold text-teal-600">FAC</span>
+            <span className="text-teal-700 font-semibold truncate ml-1">{fac > 0 ? fmt(fac) : <span className="text-slate-300">—</span>}</span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] leading-tight">
+            <span className="font-bold text-red-500">GAS</span>
+            <span className="text-red-600 font-semibold truncate ml-1">{gas > 0 ? fmt(gas) : <span className="text-slate-300">—</span>}</span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] leading-tight border-t border-slate-100 pt-0.5">
+            <span className={`font-bold ${bal >= 0 ? "text-emerald-600" : "text-orange-500"}`}>BAL</span>
+            <span className={`font-semibold truncate ml-1 ${bal >= 0 ? "text-emerald-700" : "text-orange-600"}`}>{fmt(bal)}</span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] leading-tight">
+            <span className="font-bold text-purple-500">PAG</span>
+            <span className="text-purple-700 font-semibold truncate ml-1">{pag > 0 ? fmt(pag) : <span className="text-slate-300">—</span>}</span>
+          </div>
         </div>
       )}
     </div>
