@@ -106,7 +106,7 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
     });
     gastos.forEach(g => {
       const d = (g.fecha || g.created_date || "").slice(0, 10);
-      if (d) add(map, d, "gas", g.monto || g.total || 0);
+      if (d) add(map, d, "gas", g.valor || 0);
     });
     transacciones.forEach(t => {
       const d = (t.fecha || t.created_date || "").slice(0, 10);
