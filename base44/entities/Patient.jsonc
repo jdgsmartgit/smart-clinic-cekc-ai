@@ -127,5 +127,6 @@
     "last_name",
     "document_type",
     "document_number"
-  ]
+  ],
+  "rls": {}
 }
