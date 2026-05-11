@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       const ordenes = await base44.asServiceRole.entities.OrdenVenta.filter({ id: factura.orden_id });
       if (ordenes.length > 0) {
         await base44.asServiceRole.entities.OrdenVenta.update(factura.orden_id, {
-          estado: 'Borrador'
+          estado: 'Cancelada'
         });
       }
     }
