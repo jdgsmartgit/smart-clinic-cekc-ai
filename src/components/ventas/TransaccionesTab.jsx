@@ -101,10 +101,10 @@ export default function TransaccionesTab() {
                         }}
                         className={`font-mono font-semibold hover:underline text-left ${t.esDev ? "text-red-700 hover:text-red-900" : "text-teal-700 hover:text-teal-900"}`}
                       >
-                        {t.factura_numero || t.orden_numero || "—"}
+                        {t.factura_numero || t.orden_numero || "Sin número"}
                       </button>
                     ) : (
-                      <span className={`font-mono font-semibold ${t.esDev ? "text-red-700" : "text-teal-700"}`}>{t.factura_numero || t.orden_numero || "—"}</span>
+                      <span className={`font-mono font-semibold ${t.esDev ? "text-red-700" : "text-teal-700"}`}>{t.factura_numero || t.orden_numero || "Sin número"}</span>
                     )}
                   </div>
                 </td>
