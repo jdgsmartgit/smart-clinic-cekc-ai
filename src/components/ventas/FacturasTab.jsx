@@ -38,7 +38,7 @@ export default function FacturasTab({ archivadas = false }) {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["facturas_todas"] }); toast.success("Factura archivada"); }
   });
   const restoreMutation = useMutation({
-    mutationFn: (id) => base44.entities.Factura.update(id, { archivada: false }),
+    mutationFn: (id) => base44.entities.Factura.update(id, { archivada: false, estado_factura: "Facturada" }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["facturas_todas"] }); toast.success("Factura restaurada"); }
   });
 
