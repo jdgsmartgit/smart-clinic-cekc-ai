@@ -90,5 +90,6 @@
   "required": [
     "numero",
     "total"
-  ]
+  ],
+  "rls": {}
 }
