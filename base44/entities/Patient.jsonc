@@ -128,5 +128,11 @@
     "document_type",
     "document_number"
   ],
-  "rls": {}
+  "rls": {
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }
