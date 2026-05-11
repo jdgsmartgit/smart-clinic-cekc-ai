@@ -49,14 +49,24 @@ export default function CierreCajaTab() {
   const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
+  const cierreHoy = cierres.find(c => c.fecha === today);
+  const isAdmin = user?.role === "admin";
+  const puedeGuardar = !cierreHoy || isAdmin;
+
   const guardarMutation = useMutation({
-    mutationFn: () => base44.entities.CierreCaja.create({
-      fecha: today, cerrado_por: user?.email || "", total_ventas: totalVentas,
-      efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
-      diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
-      notas, estado: estadoCierre
-    }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success("Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
+    mutationFn: () => {
+      const payload = {
+        fecha: today, cerrado_por: user?.email || "", total_ventas: totalVentas,
+        efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
+        diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
+        notas, estado: estadoCierre
+      };
+      if (cierreHoy && isAdmin) {
+        return base44.entities.CierreCaja.update(cierreHoy.id, payload);
+      }
+      return base44.entities.CierreCaja.create(payload);
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success(cierreHoy ? "Cierre de caja actualizado" : "Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
   });
 
   const exportCierres = () => {
@@ -106,8 +116,28 @@ export default function CierreCajaTab() {
           )}
         </div>
         <div className="space-y-2"><label className="text-sm font-medium text-slate-700">Notas</label><Textarea value={notas} onChange={e => setNotas(e.target.value)} placeholder="Observaciones..." className="rounded-xl" rows={2} /></div>
-        <Button onClick={() => guardarMutation.mutate()} disabled={efectivoReal === "" || guardarMutation.isPending} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
-          <Lock className="w-4 h-4 mr-2" /> Guardar Cierre de Caja
+
+        {cierreHoy && !isAdmin && (
+          <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm font-medium">
+            <Lock className="w-4 h-4 shrink-0" />
+            Ya existe un cierre de caja para hoy. Solo el administrador puede modificarlo.
+          </div>
+        )}
+
+        {cierreHoy && isAdmin && (
+          <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-sm font-medium">
+            <CheckCircle className="w-4 h-4 shrink-0" />
+            Ya existe un cierre para hoy. Como administrador puedes modificarlo.
+          </div>
+        )}
+
+        <Button
+          onClick={() => guardarMutation.mutate()}
+          disabled={efectivoReal === "" || guardarMutation.isPending || !puedeGuardar}
+          className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white disabled:opacity-50"
+        >
+          <Lock className="w-4 h-4 mr-2" />
+          {cierreHoy && isAdmin ? "Modificar Cierre de Caja" : "Guardar Cierre de Caja"}
         </Button>
       </div>
 
