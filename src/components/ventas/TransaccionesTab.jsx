@@ -16,9 +16,30 @@ export default function TransaccionesTab() {
   const [selectedFactura, setSelectedFactura] = useState(null);
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
+  const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones_venta"], queryFn: () => base44.entities.DevolucionVenta.list("-created_date") });
+
+  // Combinar transacciones normales + devoluciones como filas negativas
+  const devRows = devoluciones
+    .filter(d => d.estado === "Confirmado" && d.monto_reembolso > 0)
+    .map(d => ({
+      id: "dev-" + d.id,
+      factura_id: d.factura_id,
+      factura_numero: d.factura_numero,
+      cliente_nombre: d.cliente_nombre,
+      metodo: d.metodo_reembolso_nombre || "Reembolso",
+      monto: -(d.monto_reembolso || 0),
+      referencia: d.numero,
+      fecha: d.fecha,
+      created_date: d.created_date,
+      creado_por: d.created_by,
+      esDev: true,
+    }));
+
+  const todasLasFilas = [...trans.map(t => ({ ...t, esDev: false })), ...devRows]
+    .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
 
   const total = trans.reduce((s, t) => s + (t.monto || 0), 0);
-  const filtradas = trans.filter(t =>
+  const filtradas = todasLasFilas.filter(t =>
     (t.factura_numero || "").includes(search) || (t.cliente_nombre || "").toLowerCase().includes(search.toLowerCase()) || (t.metodo || "").toLowerCase().includes(search.toLowerCase())
   );
 
@@ -68,25 +89,28 @@ export default function TransaccionesTab() {
           <tbody className="divide-y divide-slate-50">
             {filtradas.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400">No hay transacciones</td></tr>}
             {filtradas.map(t => (
-              <tr key={t.id} className="hover:bg-slate-50">
+              <tr key={t.id} className={t.esDev ? "bg-red-50 hover:bg-red-100" : "hover:bg-slate-50"}>
                 <td className="px-4 py-3">
-                  {t.factura_id ? (
-                    <button
-                      onClick={() => {
-                        const f = facturas.find(f => f.id === t.factura_id);
-                        if (f) setSelectedFactura(f);
-                      }}
-                      className="font-mono font-semibold text-teal-700 hover:underline hover:text-teal-900 text-left"
-                    >
-                      {t.factura_numero || t.orden_numero || "—"}
-                    </button>
-                  ) : (
-                    <span className="font-mono font-semibold text-teal-700">{t.factura_numero || t.orden_numero || "—"}</span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {t.esDev && <span className="text-xs bg-red-100 text-red-700 font-semibold px-1.5 py-0.5 rounded">DEV</span>}
+                    {t.factura_id ? (
+                      <button
+                        onClick={() => {
+                          const f = facturas.find(f => f.id === t.factura_id);
+                          if (f) setSelectedFactura(f);
+                        }}
+                        className={`font-mono font-semibold hover:underline text-left ${t.esDev ? "text-red-700 hover:text-red-900" : "text-teal-700 hover:text-teal-900"}`}
+                      >
+                        {t.factura_numero || t.orden_numero || "—"}
+                      </button>
+                    ) : (
+                      <span className={`font-mono font-semibold ${t.esDev ? "text-red-700" : "text-teal-700"}`}>{t.factura_numero || t.orden_numero || "—"}</span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-slate-700">{t.cliente_nombre}</td>
                 <td className="px-4 py-3 font-medium text-slate-700">{t.metodo}</td>
-                <td className="px-4 py-3 font-bold text-teal-700">{fmt(t.monto)}</td>
+                <td className={`px-4 py-3 font-bold ${t.esDev ? "text-red-600" : "text-teal-700"}`}>{fmt(t.monto)}</td>
                 <td className="px-4 py-3 text-slate-500">{t.referencia || "—"}</td>
                 <td className="px-4 py-3 text-slate-500">{fmtFechaHora(t.fecha || t.created_date, regionalConfig)}</td>
                 <td className="px-4 py-3 text-slate-500">{t.creado_por || "—"}</td>
