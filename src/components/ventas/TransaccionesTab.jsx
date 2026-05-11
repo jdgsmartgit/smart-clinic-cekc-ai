@@ -35,25 +35,37 @@ export default function TransaccionesTab() {
       esDev: true,
     }));
 
-  const todasLasFilas = [...trans.map(t => ({ ...t, esDev: false })), ...devRows]
-    .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+  // Mapa id → numero para resolver facturas sin numero guardado
+  const facturaMap = Object.fromEntries(facturas.map(f => [f.id, f]));
+
+  const todasLasFilas = [
+    ...trans.map(t => ({
+      ...t,
+      esDev: false,
+      factura_numero_display: t.factura_numero || facturaMap[t.factura_id]?.numero || t.orden_numero || "—",
+    })),
+    ...devRows.map(d => ({
+      ...d,
+      factura_numero_display: d.factura_numero || facturaMap[d.factura_id]?.numero || "—",
+    })),
+  ].sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
 
   const total = trans.reduce((s, t) => s + (t.monto || 0), 0);
   const filtradas = todasLasFilas.filter(t =>
-    (t.factura_numero || "").includes(search) || (t.cliente_nombre || "").toLowerCase().includes(search.toLowerCase()) || (t.metodo || "").toLowerCase().includes(search.toLowerCase())
+    (t.factura_numero_display || "").toLowerCase().includes(search.toLowerCase()) || (t.cliente_nombre || "").toLowerCase().includes(search.toLowerCase()) || (t.metodo || "").toLowerCase().includes(search.toLowerCase())
   );
 
   const [showExportMenu, setShowExportMenu] = useState(false);
 
   const exportCSV = () => {
-    const rows = [["Factura","Cliente","Método","Monto","Referencia","Fecha"],...filtradas.map(t=>[t.factura_numero, t.cliente_nombre, t.metodo, t.monto, t.referencia, t.created_date?.slice(0,16)])];
+    const rows = [["Factura","Cliente","Método","Monto","Referencia","Fecha"],...filtradas.map(t=>[t.factura_numero_display, t.cliente_nombre, t.metodo, t.monto, t.referencia, t.created_date?.slice(0,16)])];
     const csv = rows.map(r=>r.join(",")).join("\n");
     const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download = "transacciones.csv"; a.click();
   };
 
   const exportXLS = () => {
     const headers = ["Factura","Cliente","Método","Monto","Referencia","Fecha"];
-    const dataRows = filtradas.map(t=>[t.factura_numero, t.cliente_nombre, t.metodo, t.monto, t.referencia, t.created_date?.slice(0,16)]);
+    const dataRows = filtradas.map(t=>[t.factura_numero_display, t.cliente_nombre, t.metodo, t.monto, t.referencia, t.created_date?.slice(0,16)]);
     const tableRows = [headers, ...dataRows].map(r => `<tr>${r.map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
     const html = `<html><head><meta charset="utf-8"></head><body><table>${tableRows}</table></body></html>`;
     const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
@@ -96,15 +108,15 @@ export default function TransaccionesTab() {
                     {t.factura_id ? (
                       <button
                         onClick={() => {
-                          const f = facturas.find(f => f.id === t.factura_id);
+                          const f = facturaMap[t.factura_id];
                           if (f) setSelectedFactura(f);
                         }}
                         className={`font-mono font-semibold hover:underline text-left ${t.esDev ? "text-red-700 hover:text-red-900" : "text-teal-700 hover:text-teal-900"}`}
                       >
-                        {t.factura_numero || t.orden_numero || "—"}
+                        {t.factura_numero_display}
                       </button>
                     ) : (
-                      <span className={`font-mono font-semibold ${t.esDev ? "text-red-700" : "text-teal-700"}`}>{t.factura_numero || t.orden_numero || "—"}</span>
+                      <span className={`font-mono font-semibold ${t.esDev ? "text-red-700" : "text-teal-700"}`}>{t.factura_numero_display}</span>
                     )}
                   </div>
                 </td>
