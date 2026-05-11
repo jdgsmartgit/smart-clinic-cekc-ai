@@ -46,8 +46,14 @@ export default function FacturasTab({ archivadas = false }) {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["facturas_todas"] }); toast.success("Factura restaurada"); }
   });
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Factura.delete(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["facturas_todas"] }); toast.success("Factura eliminada"); setConfirmDelete(null); }
+    mutationFn: (id) => base44.functions.invoke("eliminarFactura", { factura_id: id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["facturas_todas"] });
+      queryClient.invalidateQueries({ queryKey: ["ordenes_venta"] });
+      queryClient.invalidateQueries({ queryKey: ["transacciones"] });
+      toast.success("Factura eliminada y balances revertidos");
+      setConfirmDelete(null);
+    }
   });
 
   const lista = facturas.filter(f => f.archivada === archivadas);
