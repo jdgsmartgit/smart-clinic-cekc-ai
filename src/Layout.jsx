@@ -25,6 +25,7 @@ import {
   Globe
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
+import { usePermisos } from "@/lib/PermisosContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -34,22 +35,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+// permisoRequerido: si es null/undefined, el item es visible para todos los usuarios autenticados.
+// Los admins nativos de Base44 ven siempre todos los items.
 const navItems = [
-  { name: "Dashboard", icon: LayoutDashboard, page: "Dashboard" },
-  { name: "Ventas", icon: ShoppingCart, page: "Ventas" },
-  { name: "Agenda", icon: Calendar, page: "Agenda" },
-  { name: "Pacientes", icon: Users, page: "Patients" },
-  { name: "Servicios", icon: Layers, page: "Services" },
-  { name: "Inventarios", icon: Package, page: "Inventarios" },
-  { name: "Personal", icon: UserCog, page: "Personal" },
-  { name: "Compras", icon: ShoppingBag, page: "Compras" },
-  { name: "Gastos", icon: Receipt, page: "Gastos" },
-  { name: "Reportes", icon: BarChart2, page: "Reportes" },
-  { name: "Formularios", icon: FileText, page: "Formularios" },
-  { name: "Configuración", icon: Settings, page: "Configuracion" },
-  { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal" },
-  { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin" },
-  { name: "Super Admin", icon: Globe, page: "SuperAdmin", externalPath: "/SuperAdmin" },
+  { name: "Dashboard", icon: LayoutDashboard, page: "Dashboard", permisoRequerido: "dashboard:ver" },
+  { name: "Ventas", icon: ShoppingCart, page: "Ventas", permisoRequerido: "ventas:ver" },
+  { name: "Agenda", icon: Calendar, page: "Agenda", permisoRequerido: "agenda:ver" },
+  { name: "Pacientes", icon: Users, page: "Patients", permisoRequerido: "paciente:ver" },
+  { name: "Servicios", icon: Layers, page: "Services", permisoRequerido: "servicios:ver" },
+  { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
+  { name: "Personal", icon: UserCog, page: "Personal", permisoRequerido: "personal:ver" },
+  { name: "Compras", icon: ShoppingBag, page: "Compras", permisoRequerido: "compras:ver" },
+  { name: "Gastos", icon: Receipt, page: "Gastos", permisoRequerido: "gastos:ver" },
+  { name: "Reportes", icon: BarChart2, page: "Reportes", permisoRequerido: "reportes:ver" },
+  { name: "Formularios", icon: FileText, page: "Formularios", permisoRequerido: "formularios:ver" },
+  { name: "Configuración", icon: Settings, page: "Configuracion", permisoRequerido: "configuracion:ver" },
+  { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal", permisoRequerido: "portal:ver" },
+  { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin", permisoRequerido: "portal:gestionar" },
+  { name: "Super Admin", icon: Globe, page: "SuperAdmin", externalPath: "/SuperAdmin", soloAdmin: true },
 ];
 
 export default function Layout({ children, currentPageName }) {
@@ -57,6 +60,7 @@ export default function Layout({ children, currentPageName }) {
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
+  const { hasPermiso, isAdmin } = usePermisos();
 
   useEffect(() => {
     const loadUser = async () => {
@@ -173,6 +177,10 @@ export default function Layout({ children, currentPageName }) {
           {/* Navigation */}
           <nav className={`flex-1 py-4 space-y-1 overflow-y-auto ${collapsed ? "px-2" : "px-4"}`}>
             {navItems.map((item) => {
+              // Ocultar "Super Admin" a no-admins nativos de Base44
+              if (item.soloAdmin && !isAdmin) return null;
+              // Ocultar items sin permiso (excepto admins que ven todo)
+              if (item.permisoRequerido && !hasPermiso(item.permisoRequerido)) return null;
               const isActive = currentPageName === item.page;
               return (
                 <Link

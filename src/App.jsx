@@ -44,6 +44,7 @@ import PortalGuard from '@/components/PortalGuard';
 import { PortalPatientProvider } from '@/lib/PortalPatientContext';
 import PortalAuthGuard from '@/components/patient-portal/PortalAuthGuard';
 import PortalLogin from './pages/patient-portal/PortalLogin';
+import { PermisosProvider } from '@/lib/PermisosContext';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -150,8 +151,10 @@ function App() {
             <PortalRoutes />
           ) : (
             <AuthProvider>
-              <NavigationTracker />
-              <AuthenticatedApp />
+              <PermisosProvider>
+                <NavigationTracker />
+                <AuthenticatedApp />
+              </PermisosProvider>
             </AuthProvider>
           )}
         </Router>
