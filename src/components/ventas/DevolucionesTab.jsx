@@ -326,7 +326,10 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const confirmarMutation = useMutation({
     mutationFn: async () => {
+      // 1. Actualizar estado de la devolución
       await base44.entities.DevolucionVenta.update(devolucionId, { estado: "Confirmado" });
+
+      // 2. Actualizar estado de pago de la factura
       if (dev.factura_id) {
         const facturas = await base44.entities.Factura.filter({ id: dev.factura_id });
         const factura = facturas[0];
@@ -337,12 +340,49 @@ function DevolucionDetalle({ devolucionId, onBack }) {
           await base44.entities.Factura.update(dev.factura_id, { estado_pago: estadoPago });
         }
       }
+
+      // 3. Crear gasto automático con categoría "Devolución"
+      // Mapear tipo de método de pago al enum del Gasto
+      const mapMetodoPago = (tipo) => {
+        if (!tipo) return "Otro";
+        const t = tipo.toLowerCase();
+        if (t.includes("efectivo")) return "Efectivo";
+        if (t.includes("transferencia")) return "Transferencia";
+        if (t.includes("tarjeta")) return "Tarjeta";
+        if (t.includes("cheque")) return "Cheque";
+        return "Otro";
+      };
+
+      // Obtener tipo del método de pago seleccionado
+      let metodoPagoTipo = "Otro";
+      if (dev.metodo_reembolso_id) {
+        const metodos = await base44.entities.MetodoPago.filter({ id: dev.metodo_reembolso_id });
+        const metodo = metodos[0];
+        metodoPagoTipo = mapMetodoPago(metodo?.tipo || metodo?.nombre || "");
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const numeroGasto = `GDV-${Date.now().toString().slice(-6)}`;
+      const gasto = await base44.entities.Gasto.create({
+        numero: numeroGasto,
+        fecha: today,
+        categoria: "Devolución",
+        descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
+        valor: dev.monto_reembolso || 0,
+        metodo_pago: metodoPagoTipo,
+        estado: "Pagado",
+        origen: "Manual",
+      });
+
+      // 4. Guardar referencia del gasto en la devolución
+      await base44.entities.DevolucionVenta.update(devolucionId, { gasto_id: gasto.id });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
       queryClient.invalidateQueries({ queryKey: ["inventarios"] });
-      toast.success("Devolución confirmada");
+      queryClient.invalidateQueries({ queryKey: ["gastos"] });
+      toast.success("Devolución confirmada y gasto registrado automáticamente");
     },
     onError: () => toast.error("Error al confirmar devolución"),
   });
