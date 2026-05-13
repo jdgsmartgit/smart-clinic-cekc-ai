@@ -45,13 +45,30 @@ function OrdenDetalle({ orden, factura, onClose }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 text-xs text-slate-600">
-          {orden.descuento_lineas > 0 && <div className="flex justify-between px-3 py-2 bg-red-50 rounded-xl"><span>Desc. Líneas</span><span className="text-red-600">-{fmt(orden.descuento_lineas)}</span></div>}
-          {orden.descuento_global > 0 && <div className="flex justify-between px-3 py-2 bg-red-50 rounded-xl"><span>Desc. Global</span><span className="text-red-600">-{fmt(orden.descuento_global)}</span></div>}
           {orden.cargos_lineas > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Cargos Líneas</span><span>+{fmt(orden.cargos_lineas)}</span></div>}
           {orden.cargos_global > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Cargos Global</span><span>+{fmt(orden.cargos_global)}</span></div>}
           {orden.propina > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>Propina</span><span>+{fmt(orden.propina)}</span></div>}
           {orden.iva > 0 && <div className="flex justify-between px-3 py-2 bg-slate-50 rounded-xl"><span>IVA</span><span>+{fmt(orden.iva)}</span></div>}
         </div>
+
+        {(() => {
+          const totalDesc = (orden.descuento_lineas || 0) + (orden.descuento_global || 0);
+          if (totalDesc <= 0) return null;
+          return (
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-red-50 border border-red-100">
+              <div>
+                <p className="text-xs text-red-400 uppercase font-semibold">Total Descuentos</p>
+                {(orden.descuento_lineas > 0 || orden.descuento_global > 0) && (
+                  <p className="text-xs text-red-300 mt-0.5">
+                    {[orden.descuento_lineas > 0 && `Líneas: ${fmt(orden.descuento_lineas)}`, orden.descuento_global > 0 && `Global: ${fmt(orden.descuento_global)}`].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+              <span className="font-bold text-red-600 text-lg">-{fmt(totalDesc)}</span>
+            </div>
+          );
+        })()}
+
         {factura && (
           <div className="border-t pt-3">
             <p className="text-xs text-slate-400 uppercase mb-1">Factura vinculada</p>
@@ -77,15 +94,19 @@ function OrdenDetalle({ orden, factura, onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {lineas.map((l, i) => (
-                  <tr key={i} className="border-t">
-                    <td className="px-3 py-2 font-medium text-slate-700">{l.nombre}</td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{l.tipo}</td>
-                    <td className="px-3 py-2 text-right">{l.cantidad}</td>
-                    <td className="px-3 py-2 text-right">{fmt(l.precio)}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt((l.precio || 0) * (l.cantidad || 1))}</td>
-                  </tr>
-                ))}
+                {lineas.map((l, i) => {
+                  const subtotal = l.subtotal ?? (l.precio || 0) * (l.cantidad || 1);
+                  const precioEfectivo = subtotal / (l.cantidad || 1);
+                  return (
+                    <tr key={i} className="border-t">
+                      <td className="px-3 py-2 font-medium text-slate-700">{l.nombre}</td>
+                      <td className="px-3 py-2 text-slate-400 text-xs">{l.tipo}</td>
+                      <td className="px-3 py-2 text-right">{l.cantidad}</td>
+                      <td className="px-3 py-2 text-right">{fmt(precioEfectivo)}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt(subtotal)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

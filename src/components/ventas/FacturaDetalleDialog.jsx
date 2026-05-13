@@ -230,15 +230,19 @@ export default function FacturaDetalle({ factura, onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {lineasOrden.map((l, i) => (
-                  <tr key={i} className="border-t">
-                    <td className="px-3 py-2 font-medium text-slate-700">{l.nombre}</td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{l.tipo}</td>
-                    <td className="px-3 py-2 text-right">{l.cantidad}</td>
-                    <td className="px-3 py-2 text-right">{fmt(l.precio)}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt((l.precio || 0) * (l.cantidad || 1))}</td>
-                  </tr>
-                ))}
+                {lineasOrden.map((l, i) => {
+                  const subtotal = l.subtotal ?? (l.precio || 0) * (l.cantidad || 1);
+                  const precioEfectivo = subtotal / (l.cantidad || 1);
+                  return (
+                    <tr key={i} className="border-t">
+                      <td className="px-3 py-2 font-medium text-slate-700">{l.nombre}</td>
+                      <td className="px-3 py-2 text-slate-400 text-xs">{l.tipo}</td>
+                      <td className="px-3 py-2 text-right">{l.cantidad}</td>
+                      <td className="px-3 py-2 text-right">{fmt(precioEfectivo)}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-800">{fmt(subtotal)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -258,6 +262,24 @@ export default function FacturaDetalle({ factura, onClose }) {
             <p className="text-lg font-bold text-teal-700">{fmt(factura.total)}</p>
           </div>
         </div>
+
+        {(() => {
+          const totalDesc = (factura.descuento_lineas || 0) + (factura.descuento_global || 0);
+          if (totalDesc <= 0) return null;
+          return (
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-red-50 border border-red-100">
+              <div>
+                <p className="text-xs text-red-400 uppercase font-semibold">Total Descuentos</p>
+                {(factura.descuento_lineas > 0 || factura.descuento_global > 0) && (
+                  <p className="text-xs text-red-300 mt-0.5">
+                    {[factura.descuento_lineas > 0 && `Líneas: ${fmt(factura.descuento_lineas)}`, factura.descuento_global > 0 && `Global: ${fmt(factura.descuento_global)}`].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+              <span className="font-bold text-red-600 text-lg">-{fmt(totalDesc)}</span>
+            </div>
+          );
+        })()}
 
         {transacciones.length > 0 && (
           <div className="border rounded-xl overflow-hidden">
