@@ -113,6 +113,13 @@ export default function FacturaDetalle({ factura, onClose }) {
     enabled: !!factura.orden_id
   });
 
+  const { data: ordenVenta } = useQuery({
+    queryKey: ["orden_factura", factura.orden_id],
+    queryFn: () => base44.entities.OrdenVenta.filter({ id: factura.orden_id }),
+    select: (data) => data[0],
+    enabled: !!factura.orden_id
+  });
+
   const { data: transacciones = [] } = useQuery({
     queryKey: ["transacciones_factura", factura.id],
     queryFn: () => base44.entities.TransaccionPago.filter({ factura_id: factura.id })
@@ -264,17 +271,17 @@ export default function FacturaDetalle({ factura, onClose }) {
         </div>
 
         {(() => {
-          const totalDesc = (factura.descuento_lineas || 0) + (factura.descuento_global || 0);
+          const descLineas = ordenVenta?.descuento_lineas || 0;
+          const descGlobal = ordenVenta?.descuento_global || 0;
+          const totalDesc = descLineas + descGlobal;
           if (totalDesc <= 0) return null;
           return (
             <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-red-50 border border-red-100">
               <div>
                 <p className="text-xs text-red-400 uppercase font-semibold">Total Descuentos</p>
-                {(factura.descuento_lineas > 0 || factura.descuento_global > 0) && (
-                  <p className="text-xs text-red-300 mt-0.5">
-                    {[factura.descuento_lineas > 0 && `Líneas: ${fmt(factura.descuento_lineas)}`, factura.descuento_global > 0 && `Global: ${fmt(factura.descuento_global)}`].filter(Boolean).join(" · ")}
-                  </p>
-                )}
+                <p className="text-xs text-red-300 mt-0.5">
+                  {[descLineas > 0 && `Líneas: ${fmt(descLineas)}`, descGlobal > 0 && `Global: ${fmt(descGlobal)}`].filter(Boolean).join(" · ")}
+                </p>
               </div>
               <span className="font-bold text-red-600 text-lg">-{fmt(totalDesc)}</span>
             </div>
