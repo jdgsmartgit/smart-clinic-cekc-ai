@@ -8,12 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { fmtFecha, fmtDateKey } from "@/utils/formatDate";
+import { toBogota } from "@/utils/timezone";
 
 //const today = new Date().toISOString().split("T")[0];
 //Adicionado desde GPT
 const { config: regionalConfig } = useRegional();
-const today = fmtDateKey(new Date(), regionalConfig);
+const today = formatDateKey(toBogota(new Date()));
 //
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
