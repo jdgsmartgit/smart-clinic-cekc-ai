@@ -13,7 +13,7 @@ import { toast } from "sonner";
 //Adicionado desde GPT
 const { config: regionalConfig } = useRegional();
 const today = fmtDateKey(new Date(), regionalConfig);
-
+//
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
