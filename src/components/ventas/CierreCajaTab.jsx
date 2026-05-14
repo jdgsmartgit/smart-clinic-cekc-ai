@@ -10,10 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 //const today = new Date().toISOString().split("T")[0];
-
-const today = getLocalDate(
-  regionalConfig?.timezone || "America/Bogota"
-);
+//Adicionado desde GPT
+const { config: regionalConfig } = useRegional();
+const today = fmtDateKey(new Date(), regionalConfig);
 
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
