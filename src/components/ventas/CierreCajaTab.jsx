@@ -10,7 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 //const today = new Date().toISOString().split("T")[0];
-const today = new Date().toLocaleDateString("sv-SE");
+
+const today = getLocalDate(
+  regionalConfig?.timezone || "America/Bogota"
+);
 
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
