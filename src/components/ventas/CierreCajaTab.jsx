@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
-const today = new Date().toISOString().split("T")[0];
+//const today = new Date().toISOString().split("T")[0];
+const today = new Date().toLocaleDateString("sv-SE");
 
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
