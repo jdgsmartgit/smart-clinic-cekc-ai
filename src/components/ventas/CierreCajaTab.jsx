@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { fmtFecha, fmtDateKey } from "@/utils/formatDate";
 
 //const today = new Date().toISOString().split("T")[0];
 //Adicionado desde GPT
