@@ -70,10 +70,16 @@ export default function CierreCajaTab() {
   const fechaUltimoCierre = cierreAnterior?.fecha || null;
 
   // ── Transacciones DESDE el último cierre hasta hoy (inclusive) ────────────
-  // Usa getDateKey para corregir timezone en timestamps UTC.
-  // Si no hay cierre previo, incluye todas las transacciones hasta hoy.
+  // Usa t.fecha (YYYY-MM-DD HH:MM, hora local guardada en el registro) para
+  // la comparación de fechas, igual que los gastos usan g.fecha.
+  // Fallback a created_date convertido a tz si t.fecha no existe.
+  const getTxDateKey = (t) => {
+    if (t.fecha) return t.fecha.slice(0, 10); // "2026-05-12 19:07" → "2026-05-12"
+    return getDateKey(t.created_date, tz);
+  };
+
   const transAcumuladas = trans.filter(t => {
-    const fechaTx = getDateKey(t.created_date, tz);
+    const fechaTx = getTxDateKey(t);
     if (!fechaTx) return false;
     const desdeOk = !fechaUltimoCierre || fechaTx > fechaUltimoCierre;
     return desdeOk && fechaTx <= todayLocal;
@@ -85,7 +91,7 @@ export default function CierreCajaTab() {
     .reduce((s, t) => s + (Number(t.monto) || 0), 0);
 
   // Desglose de HOY para mostrar en pantalla (no contable, solo informativo)
-  const transHoy = trans.filter(t => getDateKey(t.created_date, tz) === todayLocal);
+  const transHoy = trans.filter(t => getTxDateKey(t) === todayLocal);
   const totalVentas = transHoy.reduce((s, t) => s + (t.monto || 0), 0);
   const desglose = transHoy.reduce((acc, t) => {
     acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
