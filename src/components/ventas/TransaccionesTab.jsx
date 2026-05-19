@@ -24,13 +24,27 @@ const ALL_COLUMNS = [
   { key: "creado_por",             label: "Creado por" },
 ];
 
+// ── Helpers fecha ─────────────────────────────────────────────────────────────
+// Extrae YYYY-MM-DD de un campo que puede ser "YYYY-MM-DD HH:MM" o ISO
+function extractDate(val) {
+  if (!val) return "";
+  return String(val).slice(0, 10); // toma los primeros 10 chars → YYYY-MM-DD
+}
+
+// Convierte "YYYY-MM" → "Mayo 2026" para mostrar en cabecera de grupo
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function labelMesAnio(ym) {
+  const [y, m] = ym.split("-");
+  return `${MESES[parseInt(m, 10) - 1]} ${y}`;
+}
+
 // ── Componente: filtro de columna (dropdown estilo Excel) ─────────────────────
 function ColFilter({ colKey, label, rows, value, onChange }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState({});
   const ref = useRef();
-
-  // Valores únicos de esta columna
-  const unique = [...new Set(rows.map(r => String(r[colKey] ?? "")))].sort();
+  const isDateCol = colKey === "fecha";
 
   useEffect(() => {
     const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -38,7 +52,38 @@ function ColFilter({ colKey, label, rows, value, onChange }) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  // Para columna fecha: extraer solo la fecha (sin hora) y agrupar por año-mes
+  const dateGroups = (() => {
+    if (!isDateCol) return null;
+    // Unique dates (solo YYYY-MM-DD), ordenadas de más reciente a más antigua
+    const uniqueDates = [...new Set(
+      rows.map(r => extractDate(r[colKey] || r.created_date))
+    )].filter(Boolean).sort((a, b) => b.localeCompare(a));
+
+    // Agrupar por YYYY-MM
+    const groups = {};
+    uniqueDates.forEach(d => {
+      const ym = d.slice(0, 7);
+      if (!groups[ym]) groups[ym] = [];
+      groups[ym].push(d);
+    });
+    // Ordenar grupos: más reciente primero
+    return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]));
+  })();
+
+  // Para columnas normales: valores únicos ordenados
+  const uniqueNormal = isDateCol ? [] : [...new Set(rows.map(r => String(r[colKey] ?? "")))]
+    .sort()
+    .filter(v => !search || v.toLowerCase().includes(search.toLowerCase()));
+
   const active = value !== "";
+
+  const toggleGroup = (ym) => setExpandedGroups(p => ({ ...p, [ym]: !p[ym] }));
+
+  // Al seleccionar un día concreto en fecha, filtramos por YYYY-MM-DD
+  const handleDateSelect = (dateStr) => { onChange(dateStr); setOpen(false); };
+  // Al seleccionar un mes completo, filtramos por YYYY-MM
+  const handleMonthSelect = (ym) => { onChange(ym); setOpen(false); };
 
   return (
     <div ref={ref} className="relative inline-block">
@@ -50,23 +95,71 @@ function ColFilter({ colKey, label, rows, value, onChange }) {
         <Filter className="w-3 h-3" />
       </button>
       {open && (
-        <div className="absolute left-0 top-6 z-50 bg-white border border-slate-200 rounded-xl shadow-xl min-w-[200px] max-h-64 overflow-y-auto py-1">
+        <div className="absolute left-0 top-6 z-50 bg-white border border-slate-200 rounded-xl shadow-xl min-w-[220px] max-h-72 overflow-y-auto py-1">
+          {/* Buscador */}
           <div className="px-3 pb-1 pt-2 sticky top-0 bg-white border-b border-slate-100">
             <Input
               autoFocus
               placeholder="Buscar..."
               className="h-7 text-xs rounded-lg"
-              value={value}
-              onChange={e => onChange(e.target.value)}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
             />
           </div>
+          {/* Quitar filtro */}
           <button
-            onClick={() => { onChange(""); setOpen(false); }}
+            onClick={() => { onChange(""); setSearch(""); setOpen(false); }}
             className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 flex items-center gap-1"
           >
             <X className="w-3 h-3" /> Quitar filtro
           </button>
-          {unique.map(v => (
+
+          {/* Columna Fecha: árbol año → mes → día */}
+          {isDateCol && dateGroups && dateGroups
+            .filter(([ym]) => !search || ym.includes(search) || labelMesAnio(ym).toLowerCase().includes(search.toLowerCase()))
+            .map(([ym, days]) => {
+              const isExpanded = expandedGroups[ym] !== false; // expandido por defecto
+              const isMonthActive = value === ym;
+              return (
+                <div key={ym}>
+                  {/* Cabecera de mes */}
+                  <div className="flex items-center gap-1 px-2 py-1 sticky top-[44px] bg-slate-50 border-y border-slate-100">
+                    <button
+                      onClick={() => toggleGroup(ym)}
+                      className="flex items-center gap-1 flex-1 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                    >
+                      <ChevronDown className={`w-3 h-3 transition-transform ${isExpanded ? "" : "-rotate-90"}`} />
+                      {labelMesAnio(ym)}
+                      <span className="ml-auto text-slate-400 font-normal">({days.length})</span>
+                    </button>
+                    <button
+                      onClick={() => handleMonthSelect(ym)}
+                      className={`text-xs px-1.5 py-0.5 rounded hover:bg-teal-100 ${isMonthActive ? "bg-teal-100 text-teal-700 font-semibold" : "text-slate-500"}`}
+                      title="Seleccionar mes completo"
+                    >
+                      Todo
+                    </button>
+                  </div>
+                  {/* Días del mes */}
+                  {isExpanded && days
+                    .filter(d => !search || d.includes(search))
+                    .map(d => (
+                      <button
+                        key={d}
+                        onClick={() => handleDateSelect(d)}
+                        className={`w-full text-left pl-7 pr-3 py-1.5 text-xs hover:bg-teal-50 ${value === d ? "text-teal-700 font-semibold bg-teal-50" : "text-slate-700"}`}
+                      >
+                        {d}
+                      </button>
+                    ))
+                  }
+                </div>
+              );
+            })
+          }
+
+          {/* Columnas normales */}
+          {!isDateCol && uniqueNormal.map(v => (
             <button
               key={v}
               onClick={() => { onChange(v); setOpen(false); }}
@@ -159,9 +252,15 @@ export default function TransaccionesTab() {
   const filtradas = todasLasFilas.filter(t => {
     const globalMatch = !search || [t.factura_numero_display, t.cliente_nombre, t.metodo]
       .some(v => (v || "").toLowerCase().includes(search.toLowerCase()));
-    const colMatch = Object.entries(colFilters).every(([k, v]) =>
-      !v || String(t[k] ?? "").toLowerCase().includes(v.toLowerCase())
-    );
+    const colMatch = Object.entries(colFilters).every(([k, v]) => {
+      if (!v) return true;
+      if (k === "fecha") {
+        // Comparar contra la fecha sin hora del campo fecha o created_date
+        const dateStr = extractDate(t.fecha || t.created_date);
+        return dateStr.startsWith(v); // funciona para día exacto (YYYY-MM-DD) o mes (YYYY-MM)
+      }
+      return String(t[k] ?? "").toLowerCase().includes(v.toLowerCase());
+    });
     return globalMatch && colMatch;
   });
 
