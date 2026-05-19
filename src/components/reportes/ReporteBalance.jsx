@@ -18,7 +18,7 @@ const ALL_COLUMNS = [
   { key: "transferencia",   label: "Transferencia" },
   { key: "sistecredito",    label: "Sistecredito" },
   { key: "efectivo",        label: "Efectivo" },
-  { key: "en_caja",         label: "En Caja" },
+  { key: "en_caja",         label: "Caja" },
   { key: "caja_calculado",  label: "Caja Calculado" },
   { key: "diferencia",      label: "Diferencia" },
   { key: "total_ingresos",  label: "Total Ingresos" },
@@ -206,19 +206,11 @@ export default function ReporteBalance() {
     // Unión de todas las fechas con actividad
     const allDates = [...new Set([...Object.keys(txByDate), ...Object.keys(gastosByDate)])].sort((a, b) => b.localeCompare(a));
 
-    // Acumulador de caja corrida (efectivo_real del cierre anterior)
-    // Para el cálculo de "Caja Calculado" necesitamos el saldo base de la fecha
-    // Ordenamos fechas asc para calcular el acumulado
+    // Calcular en orden ascendente para acumular el saldo de caja
     const datesAsc = [...allDates].sort();
-    let saldoCaja = 0;
-    // Buscar el saldo inicial (efectivo_real del cierre más antiguo antes de la primera fecha)
-    const primeraDia = datesAsc[0];
-    if (primeraDia) {
-      const cierreInicial = cierres
-        .filter(c => extractDate(c.fecha) < primeraDia)
-        .sort((a, b) => extractDate(b.fecha).localeCompare(extractDate(a.fecha)))[0];
-      saldoCaja = Number(cierreInicial?.efectivo_real) || 0;
-    }
+
+    // saldoCajaAnterior: efectivo acumulado al cierre del día previo (caja_calculado del día anterior)
+    let saldoCajaAnterior = 0;
 
     const rowMap = {};
     datesAsc.forEach(d => {
@@ -233,17 +225,21 @@ export default function ReporteBalance() {
       const gastosDia     = dayGastos.reduce((s, g) => s + (Number(g.valor) || 0), 0);
       const balance_diario = total_ingresos - gastosDia;
 
-      // Caja calculado: saldo acumulado de efectivo menos gastos en efectivo
+      // Caja calculado = efectivo del día anterior + efectivo cobrado hoy - gastos en efectivo hoy
       const gastosEfectivoDia = dayGastos.filter(g => /efectivo/i.test(g.metodo_pago)).reduce((s, g) => s + (Number(g.valor) || 0), 0);
-      saldoCaja = saldoCaja + efectivo - gastosEfectivoDia;
-      const caja_calculado = saldoCaja;
+      const caja_calculado = saldoCajaAnterior + efectivo - gastosEfectivoDia;
 
-      // En caja: efectivo_real del cierre de ese día (si existe)
+      // Caja (en_caja): lo que el usuario digitó en el cierre de ese día
       const cierre = cierreByDate[d];
       const en_caja = cierre ? Number(cierre.efectivo_real) : null;
+
+      // Diferencia = Caja Calculado - Caja (lo que debería haber vs lo que hay)
       const diferencia = en_caja !== null ? caja_calculado - en_caja : null;
 
       rowMap[d] = { fecha: d, daviplata, transferencia, sistecredito, efectivo, en_caja, caja_calculado, diferencia, total_ingresos, gastos: gastosDia, balance_diario };
+
+      // El saldo para el día siguiente es el caja_calculado de hoy
+      saldoCajaAnterior = caja_calculado;
     });
 
     return Object.values(rowMap).sort((a, b) => b.fecha.localeCompare(a.fecha));
