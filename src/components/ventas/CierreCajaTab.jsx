@@ -6,11 +6,32 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useRegional } from "@/lib/RegionalContext";
+import { fmtMonto } from "@/utils/formatDate";
 
-const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
-const today = new Date().toISOString().split("T")[0];
+/**
+ * Convierte un timestamp UTC (string ISO o Date) a la clave de fecha local YYYY-MM-DD
+ * usando la zona horaria configurada regionalmente. Evita bugs de medianoche UTC.
+ * Ej: "2025-05-20T02:30:00Z" con tz "America/Bogota" → "2025-05-19"
+ */
+function getDateKey(utcValue, tz) {
+  if (!utcValue) return "";
+  const d = typeof utcValue === "string" ? new Date(utcValue) : utcValue;
+  if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/**
+ * Retorna la fecha local de hoy en formato YYYY-MM-DD según la zona horaria configurada.
+ */
+function getTodayLocal(tz) {
+  return getDateKey(new Date(), tz);
+}
 
 export default function CierreCajaTab() {
+  const { config: regionalConfig } = useRegional();
+  const tz = regionalConfig.zona_horaria || "America/Bogota";
+  const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
   const [efectivoReal, setEfectivoReal] = useState("");
   const [notas, setNotas] = useState("");
@@ -20,12 +41,17 @@ export default function CierreCajaTab() {
   const { data: gastosHoyData = [] } = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
-  // Calcular totales del día
-  const transHoy = trans.filter(t => (t.created_date || "").startsWith(today));
+  // Fecha local de hoy según zona horaria configurada (ej. "2025-05-19" en Bogotá)
+  // NUNCA usar new Date().toISOString() para lógica contable — daría la fecha UTC.
+  const todayLocal = getTodayLocal(tz);
+
+  // Filtra transacciones cuyo created_date UTC corresponde a HOY en la zona horaria local.
+  // Corrige bug medianoche: ej. 7pm Bogotá = 00:00 UTC siguiente día → getDateKey lo reubica correctamente.
+  const transHoy = trans.filter(t => getDateKey(t.created_date, tz) === todayLocal);
   const totalVentas = transHoy.reduce((s, t) => s + (t.monto || 0), 0);
 
-  // Gastos del día
-  const gastosHoy = gastosHoyData.filter(g => g.fecha === today && g.estado !== "Anulado");
+  // Gastos del día — g.fecha es campo YYYY-MM-DD local guardado por el usuario, comparación directa válida.
+  const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado !== "Anulado");
   const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
   const gastosEfectivoHoy = gastosHoy.filter(g => g.metodo_pago === "Efectivo").reduce((s, g) => s + (g.valor || 0), 0);
 
@@ -40,7 +66,7 @@ export default function CierreCajaTab() {
 
   const guardarMutation = useMutation({
     mutationFn: () => base44.entities.CierreCaja.create({
-      fecha: today, cerrado_por: user?.email || "", total_ventas: totalVentas,
+      fecha: todayLocal, cerrado_por: user?.email || "", total_ventas: totalVentas,
       efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
       diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
       notas, estado: estadoCierre
@@ -59,7 +85,9 @@ export default function CierreCajaTab() {
       {/* Cierre actual */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
         <div className="flex items-center gap-3"><Lock className="w-5 h-5 text-teal-500" /><h2 className="text-lg font-bold text-slate-800">Cierre de Caja</h2></div>
-        <div className="text-sm text-slate-500 bg-slate-50 rounded-xl px-4 py-2">Resumen del Día · {new Date().toLocaleDateString("es-CO", { dateStyle: "long" })}</div>
+        <div className="text-sm text-slate-500 bg-slate-50 rounded-xl px-4 py-2">
+          Resumen del Día · {new Date().toLocaleDateString("es-CO", { dateStyle: "long", timeZone: tz })}
+        </div>
 
         {/* Summary cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
