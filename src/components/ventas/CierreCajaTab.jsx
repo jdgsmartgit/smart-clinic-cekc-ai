@@ -63,28 +63,53 @@ export default function CierreCajaTab() {
   const cierreAnterior = cierres
     .filter(c => c.fecha < todayLocal)
     .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
-  const efectivoDiaAnterior = cierreAnterior?.efectivo_real ?? 0;
 
-  // Filtra transacciones cuyo created_date UTC corresponde a HOY en la zona horaria local.
-  // Corrige bug medianoche: ej. 7pm Bogotá = 00:00 UTC siguiente día → getDateKey lo reubica correctamente.
+  // Saldo base: efectivo_real del último cierre (0 si no hay ninguno)
+  const saldoBase = Number(cierreAnterior?.efectivo_real) || 0;
+  // Fecha desde la que acumular (día siguiente al último cierre, o null si no hay cierre previo)
+  const fechaUltimoCierre = cierreAnterior?.fecha || null;
+
+  // ── Transacciones DESDE el último cierre hasta hoy (inclusive) ────────────
+  // Usa getDateKey para corregir timezone en timestamps UTC.
+  // Si no hay cierre previo, incluye todas las transacciones hasta hoy.
+  const transAcumuladas = trans.filter(t => {
+    const fechaTx = getDateKey(t.created_date, tz);
+    if (!fechaTx) return false;
+    const desdeOk = !fechaUltimoCierre || fechaTx > fechaUltimoCierre;
+    return desdeOk && fechaTx <= todayLocal;
+  });
+
+  // Ventas efectivo acumuladas (solo método "Efectivo")
+  const ventasEfectivoAcumuladas = transAcumuladas
+    .filter(t => t.metodo === "Efectivo")
+    .reduce((s, t) => s + (Number(t.monto) || 0), 0);
+
+  // Desglose de HOY para mostrar en pantalla (no contable, solo informativo)
   const transHoy = trans.filter(t => getDateKey(t.created_date, tz) === todayLocal);
   const totalVentas = transHoy.reduce((s, t) => s + (t.monto || 0), 0);
-
-  // Gastos del día — g.fecha es campo YYYY-MM-DD local guardado por el usuario, comparación directa válida.
-  const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado !== "Anulado");
-  const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
-  const gastosEfectivoHoy = gastosHoy.filter(g => g.metodo_pago === "Efectivo").reduce((s, g) => s + (g.valor || 0), 0);
-
   const desglose = transHoy.reduce((acc, t) => {
     acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
     return acc;
   }, {});
-
-  // ── Efectivo esperado acumulativo ─────────────────────────────────────────
-  // efectivo real del último cierre + efectivo de ventas de hoy - gastos efectivo hoy
-  // Así la caja nunca se reinicia a cero entre días sin cierre.
-  const efectivoEsperado = efectivoDiaAnterior + (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
   const otrosMetodos = totalVentas - (desglose["Efectivo"] || 0);
+
+  // ── Gastos efectivo DESDE el último cierre hasta hoy (inclusive) ──────────
+  // g.fecha es YYYY-MM-DD local guardado por el usuario → comparación directa válida.
+  const gastosAcumulados = gastosHoyData.filter(g => {
+    if (g.estado === "Anulado" || g.metodo_pago !== "Efectivo") return false;
+    const desdeOk = !fechaUltimoCierre || g.fecha > fechaUltimoCierre;
+    return desdeOk && g.fecha <= todayLocal;
+  });
+  const gastosEfectivoAcumulados = gastosAcumulados.reduce((s, g) => s + (Number(g.valor) || 0), 0);
+
+  // Gastos de HOY para tarjeta informativa
+  const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado !== "Anulado");
+  const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
+
+  // ── Efectivo esperado ACUMULATIVO CORRECTO ────────────────────────────────
+  // Incluye TODOS los movimientos entre el último cierre y hoy, no solo los de hoy.
+  // Caso validación: cierre 14may=740050, gastos 15may=739930 → 740050-739930=120 ✅
+  const efectivoEsperado = saldoBase + ventasEfectivoAcumuladas - gastosEfectivoAcumulados;
   const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
@@ -92,7 +117,15 @@ export default function CierreCajaTab() {
   const payloadCierre = {
     fecha: todayLocal, cerrado_por: user?.email || "", total_ventas: totalVentas,
     efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
-    diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
+    diferencia: diferencia || 0,
+    desglose_metodos: JSON.stringify({
+      ...desglose,
+      total_gastos: totalGastosHoy,
+      saldo_base: saldoBase,
+      ventas_efectivo_acumuladas: ventasEfectivoAcumuladas,
+      gastos_efectivo_acumulados: gastosEfectivoAcumulados,
+      desde: fechaUltimoCierre || "inicio",
+    }),
     notas, estado: estadoCierre
   };
 
