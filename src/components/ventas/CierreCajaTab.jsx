@@ -18,7 +18,14 @@ function getDateKey(utcValue, tz) {
   if (!utcValue) return "";
   const d = typeof utcValue === "string" ? new Date(utcValue) : utcValue;
   if (isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  // Usar formatToParts() para construir YYYY-MM-DD de forma robusta y cross-browser
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(d);
+  const year  = parts.find(p => p.type === "year")?.value;
+  const month = parts.find(p => p.type === "month")?.value;
+  const day   = parts.find(p => p.type === "day")?.value;
+  return `${year}-${month}-${day}`;
 }
 
 /**
@@ -30,7 +37,7 @@ function getTodayLocal(tz) {
 
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
-  const tz = regionalConfig.zona_horaria || "America/Bogota";
+  const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
   const [efectivoReal, setEfectivoReal] = useState("");
@@ -44,6 +51,19 @@ export default function CierreCajaTab() {
   // Fecha local de hoy según zona horaria configurada (ej. "2025-05-19" en Bogotá)
   // NUNCA usar new Date().toISOString() para lógica contable — daría la fecha UTC.
   const todayLocal = getTodayLocal(tz);
+
+  // ── Cierre ya existente para hoy ──────────────────────────────────────────
+  // Bloquea doble cierre en el mismo día contable.
+  const cierreHoy = cierres.find(c => c.fecha === todayLocal);
+  const isAdmin = user?.role === "admin";
+
+  // ── Último cierre anterior (caja acumulativa) ─────────────────────────────
+  // Busca el cierre más reciente ANTES de hoy, aunque hayan pasado varios días
+  // sin cierre (fin de semana, festivos, etc.). Nunca reinicia a 0.
+  const cierreAnterior = cierres
+    .filter(c => c.fecha < todayLocal)
+    .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
+  const efectivoDiaAnterior = cierreAnterior?.efectivo_real ?? 0;
 
   // Filtra transacciones cuyo created_date UTC corresponde a HOY en la zona horaria local.
   // Corrige bug medianoche: ej. 7pm Bogotá = 00:00 UTC siguiente día → getDateKey lo reubica correctamente.
@@ -59,19 +79,28 @@ export default function CierreCajaTab() {
     acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
     return acc;
   }, {});
-  const efectivoEsperado = (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
+
+  // ── Efectivo esperado acumulativo ─────────────────────────────────────────
+  // efectivo real del último cierre + efectivo de ventas de hoy - gastos efectivo hoy
+  // Así la caja nunca se reinicia a cero entre días sin cierre.
+  const efectivoEsperado = efectivoDiaAnterior + (desglose["Efectivo"] || 0) - gastosEfectivoHoy;
   const otrosMetodos = totalVentas - (desglose["Efectivo"] || 0);
   const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
+  // ── Guardar / actualizar cierre ───────────────────────────────────────────
+  const payloadCierre = {
+    fecha: todayLocal, cerrado_por: user?.email || "", total_ventas: totalVentas,
+    efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
+    diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
+    notas, estado: estadoCierre
+  };
+
   const guardarMutation = useMutation({
-    mutationFn: () => base44.entities.CierreCaja.create({
-      fecha: todayLocal, cerrado_por: user?.email || "", total_ventas: totalVentas,
-      efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
-      diferencia: diferencia || 0, desglose_metodos: JSON.stringify({ ...desglose, total_gastos: totalGastosHoy }),
-      notas, estado: estadoCierre
-    }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success("Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
+    mutationFn: () => cierreHoy && isAdmin
+      ? base44.entities.CierreCaja.update(cierreHoy.id, payloadCierre)   // Admin modifica cierre existente
+      : base44.entities.CierreCaja.create(payloadCierre),                 // Nuevo cierre
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success(cierreHoy ? "Cierre de caja actualizado" : "Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
   });
 
   const exportCierres = () => {
@@ -119,9 +148,18 @@ export default function CierreCajaTab() {
           )}
         </div>
         <div className="space-y-2"><label className="text-sm font-medium text-slate-700">Notas</label><Textarea value={notas} onChange={e => setNotas(e.target.value)} placeholder="Observaciones..." className="rounded-xl" rows={2} /></div>
-        <Button onClick={() => guardarMutation.mutate()} disabled={efectivoReal === "" || guardarMutation.isPending} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
-          <Lock className="w-4 h-4 mr-2" /> Guardar Cierre de Caja
-        </Button>
+
+        {/* Bloqueo si ya existe cierre hoy y el usuario no es admin */}
+        {cierreHoy && !isAdmin ? (
+          <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
+            <Lock className="w-4 h-4 shrink-0" />
+            Ya existe un cierre de caja para hoy ({todayLocal}). Solo un administrador puede modificarlo.
+          </div>
+        ) : (
+          <Button onClick={() => guardarMutation.mutate()} disabled={efectivoReal === "" || guardarMutation.isPending} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
+            <Lock className="w-4 h-4 mr-2" /> {cierreHoy && isAdmin ? "Actualizar Cierre de Caja" : "Guardar Cierre de Caja"}
+          </Button>
+        )}
       </div>
 
       {/* Histórico cierres */}
