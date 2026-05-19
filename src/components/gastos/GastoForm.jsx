@@ -9,6 +9,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Paperclip, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useRegional } from "@/lib/RegionalContext";
+
+function getTodayInTz(tz) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    return parts; // en-CA gives YYYY-MM-DD directly
+  } catch {
+    return new Date().toISOString().split("T")[0];
+  }
+}
 
 function SearchableInput({ value, onChange, options, placeholder, displayKey = "nombre" }) {
   const [query, setQuery] = useState(value || "");
@@ -62,13 +72,15 @@ function SearchableInput({ value, onChange, options, placeholder, displayKey = "
 export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenCompraId = null, ordenCompraNumero = null }) {
   const qc = useQueryClient();
   const isEdit = !!gasto;
+  const { config: regionalConfig } = useRegional();
+  const todayLocal = getTodayInTz(regionalConfig?.zona_horaria || "America/Bogota");
 
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
 
   const [form, setForm] = useState({
-    fecha: gasto?.fecha || new Date().toISOString().split("T")[0],
+    fecha: gasto?.fecha || todayLocal,
     categoria: gasto?.categoria || "",
     proveedor_id: gasto?.proveedor_id || "",
     proveedor_nombre: gasto?.proveedor_nombre || "",
@@ -84,7 +96,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
 
   useEffect(() => {
     setForm({
-      fecha: gasto?.fecha || new Date().toISOString().split("T")[0],
+      fecha: gasto?.fecha || todayLocal,
       categoria: gasto?.categoria || "",
       proveedor_id: gasto?.proveedor_id || "",
       proveedor_nombre: gasto?.proveedor_nombre || "",
