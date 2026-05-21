@@ -151,10 +151,14 @@ export default function ReporteServicios() {
       const patient = patientMap[plan.patient_id];
       const paciente = patient ? `${patient.first_name} ${patient.last_name}` : "—";
 
-      // Citas de este plan
+      // Citas de este plan (excluir reprogramadas)
       const citasPlan = citas.filter(c => c.treatment_plan_id === plan.id);
-      const sesionesTomadas = citasPlan.filter(c => c.cita_realizada).length;
-      const inasistencias = citasPlan.filter(c => c.estado === "Inasistencia").length;
+      const citasValidas = citasPlan.filter(c => c.estado !== "Reprogramada");
+      // Usar completed_sessions del plan como fuente principal, sino contar citas realizadas
+      const sesionesTomadas = plan.completed_sessions != null
+        ? plan.completed_sessions
+        : citasValidas.filter(c => c.cita_realizada).length;
+      const inasistencias = citasValidas.filter(c => c.estado === "Inasistencia").length;
 
       // Buscar orden/factura asociada al plan
       const lineasPlan = lineas.filter(l => l.treatment_plan_id === plan.id);
