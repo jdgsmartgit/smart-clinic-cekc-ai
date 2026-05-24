@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 
 /**
@@ -37,15 +38,39 @@ function getTodayLocal(tz) {
 
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
+  const { tenant, empresa, sede, filtroSede } = useTenant();
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
   const [efectivoReal, setEfectivoReal] = useState("");
   const [notas, setNotas] = useState("");
 
-  const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
-  const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
-  const { data: gastosHoyData = [] } = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
+  // Scope de tenant para filtrar y persistir
+  const scopeFiltro = filtroSede();
+  const tenantScope = {
+    tenant_id: tenant?.id || null,
+    empresa_id: empresa?.id || null,
+    sede_id: sede?.id || null,
+  };
+
+  const { data: trans = [] } = useQuery({
+    queryKey: ["transacciones", scopeFiltro],
+    queryFn: () => Object.keys(scopeFiltro).length > 0
+      ? base44.entities.TransaccionPago.filter(scopeFiltro, "-created_date")
+      : base44.entities.TransaccionPago.list("-created_date"),
+  });
+  const { data: cierres = [] } = useQuery({
+    queryKey: ["cierres_caja", scopeFiltro],
+    queryFn: () => Object.keys(scopeFiltro).length > 0
+      ? base44.entities.CierreCaja.filter(scopeFiltro, "-created_date")
+      : base44.entities.CierreCaja.list("-created_date"),
+  });
+  const { data: gastosHoyData = [] } = useQuery({
+    queryKey: ["gastos", scopeFiltro],
+    queryFn: () => Object.keys(scopeFiltro).length > 0
+      ? base44.entities.Gasto.filter(scopeFiltro, "-created_date")
+      : base44.entities.Gasto.list("-created_date"),
+  });
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
   // Fecha local de hoy según zona horaria configurada (ej. "2025-05-19" en Bogotá)
@@ -132,7 +157,8 @@ export default function CierreCajaTab() {
       gastos_efectivo_acumulados: gastosEfectivoAcumulados,
       desde: fechaUltimoCierre || "inicio",
     }),
-    notas, estado: estadoCierre
+    notas, estado: estadoCierre,
+    ...tenantScope,
   };
 
   const guardarMutation = useMutation({
