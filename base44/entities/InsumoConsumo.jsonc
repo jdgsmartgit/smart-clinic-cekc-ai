@@ -73,12 +73,12 @@
         "Manual"
       ],
       "default": "Automatico",
-      "description": "Origen del consumo: Automatico (desde componentes de sesi\u00f3n) o Manual"
+      "description": "Origen del consumo"
     },
     "pendiente_cantidad": {
       "type": "boolean",
       "default": false,
-      "description": "Indica que el insumo fue cargado con cantidad parcial o cero por stock insuficiente al momento de la carga"
+      "description": "Insumo cargado con stock insuficiente"
     },
     "fecha": {
       "type": "string",
@@ -100,6 +100,18 @@
     "fecha_modificacion": {
       "type": "string",
       "description": "Fecha y hora de la \u00faltima modificaci\u00f3n"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

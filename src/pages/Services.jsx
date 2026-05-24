@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
@@ -251,6 +252,8 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
 function SesionCard({ sesion, onDeleteSesion }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [expanded, setExpanded] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
@@ -281,7 +284,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
   };
 
   const addMutation = useMutation({
-    mutationFn: (data) => base44.entities.ComponenteSesion.create(data),
+    mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] });
       queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
@@ -450,6 +453,8 @@ const EMPTY_FORM = { tipo_componente: "Insumo", nombre_componente: "", cantidad:
 function ProductosServicio({ servicioId }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
@@ -463,7 +468,7 @@ function ProductosServicio({ servicioId }) {
   });
 
   const addMutation = useMutation({
-    mutationFn: (data) => base44.entities.ComponenteSesion.create(data),
+    mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["productos_servicio", servicioId] });
       setShowForm(false);
@@ -669,6 +674,8 @@ function ProductosServicio({ servicioId }) {
 // ─── ServiceDetail ────────────────────────────────────────────────────────────
 function ServiceDetail({ servicio, onBack }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [showSesionForm, setShowSesionForm] = useState(false);
   const [sesionForm, setSesionForm] = useState({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
 
@@ -727,7 +734,7 @@ function ServiceDetail({ servicio, onBack }) {
   };
 
   const addSesionMutation = useMutation({
-    mutationFn: (data) => base44.entities.SesionServicio.create(data),
+    mutationFn: (data) => base44.entities.SesionServicio.create({ ...data, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] });
       setShowSesionForm(false);
@@ -924,6 +931,8 @@ function ServiceDetail({ servicio, onBack }) {
 // ─── Services (main page) ─────────────────────────────────────────────────────
 export default function Services() {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -940,7 +949,7 @@ export default function Services() {
   const saveMutation = useMutation({
     mutationFn: (data) => editingId
       ? base44.entities.Servicio.update(editingId, data)
-      : base44.entities.Servicio.create(data),
+      : base44.entities.Servicio.create({ ...data, ...tenantScope }),
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       setShowForm(false);

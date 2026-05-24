@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { ChevronDown, ChevronRight, Plus, Trash2, Loader2 } from "lucide-react";
@@ -12,6 +13,8 @@ const EMPTY = { numero_sesion: "", nombre_sesion: "", duracion_minutos: "" };
 
 export default function SesionesSection({ servicioId }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [expanded, setExpanded] = useState({});
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -28,7 +31,7 @@ export default function SesionesSection({ servicioId }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.SesionServicio.create({ ...data, servicio_id: servicioId }),
+    mutationFn: (data) => base44.entities.SesionServicio.create({ ...data, servicio_id: servicioId, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sesiones", servicioId] });
       setForm(EMPTY);

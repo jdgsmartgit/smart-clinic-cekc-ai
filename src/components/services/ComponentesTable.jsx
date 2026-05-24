@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 
@@ -13,6 +14,8 @@ const EMPTY = { tipo_componente: "", nombre_componente: "", cantidad: "", valor_
 
 export default function ComponentesTable({ sesionId, componentes = [] }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
 
@@ -24,7 +27,7 @@ export default function ComponentesTable({ sesionId, componentes = [] }) {
   const tipos = tiposComponente.length > 0 ? tiposComponente : FALLBACK_TIPOS;
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, sesion_id: sesionId }),
+    mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, sesion_id: sesionId, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["componentes"] });
       setForm(EMPTY);
