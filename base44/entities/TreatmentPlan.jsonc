@@ -93,7 +93,7 @@
         "Venta"
       ],
       "default": "Manual",
-      "description": "Origen del tratamiento: Manual (bot\u00f3n) o Venta (POS)"
+      "description": "Origen del tratamiento"
     },
     "creado_por": {
       "type": "string",
@@ -102,6 +102,18 @@
     "modificado_por": {
       "type": "string",
       "description": "\u00daltimo usuario que modific\u00f3 el tratamiento"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

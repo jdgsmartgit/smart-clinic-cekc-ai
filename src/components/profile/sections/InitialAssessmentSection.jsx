@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -50,6 +51,8 @@ const ALL_TREATMENT_AREAS = TREATMENT_AREAS_BY_ZONE.flatMap(z => z.areas);
 
 export default function InitialAssessmentSection({ patientId, assessment, onUpdate, professionalName, onSave }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [formData, setFormData] = useState({
     consultation_reason: "",
     patient_expectation: "",
@@ -87,7 +90,7 @@ export default function InitialAssessmentSection({ patientId, assessment, onUpda
       if (assessment?.id) {
         return base44.entities.InitialAssessment.update(assessment.id, data);
       } else {
-        return base44.entities.InitialAssessment.create({ ...data, patient_id: patientId });
+        return base44.entities.InitialAssessment.create({ ...data, patient_id: patientId, ...tenantScope });
       }
     },
     onSuccess: () => {

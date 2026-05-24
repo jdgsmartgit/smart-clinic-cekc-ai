@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -27,6 +28,8 @@ const EMPTY_FORM = {
 
 export default function MeasurementsSection({ patientId, measurements = [], patient, onUpdate, onSave }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
@@ -42,7 +45,7 @@ export default function MeasurementsSection({ patientId, measurements = [], pati
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
-      const payload = { ...data, patient_id: patientId };
+      const payload = { ...data, patient_id: patientId, ...(editingId ? {} : tenantScope) };
       return editingId
         ? base44.entities.BodyMeasurement.update(editingId, payload)
         : base44.entities.BodyMeasurement.create(payload);

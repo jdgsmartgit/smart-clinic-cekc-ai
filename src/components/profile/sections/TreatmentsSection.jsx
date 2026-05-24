@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -1216,6 +1217,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 // ─── Treatments List ──────────────────────────────────────────────────────────
 export default function TreatmentsSection({ patientId, patient, measurements = [], treatments = [], sessions = [], photos = [], onUpdate, onSessionsUpdate, onPhotosUpdate, professionalName }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [currentUser, setCurrentUser] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -1260,6 +1263,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
       origen: "Manual",
       creado_por: currentUser?.full_name || currentUser?.email || "",
       modificado_por: currentUser?.full_name || currentUser?.email || "",
+      ...tenantScope,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["treatments", patientId] });

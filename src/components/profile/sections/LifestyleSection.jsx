@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -19,6 +20,8 @@ import { format } from "date-fns";
 
 export default function LifestyleSection({ patientId, lifestyle, onUpdate, onSave }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [formData, setFormData] = useState({
     diet_quality: "",
     diet_notes: "",
@@ -58,7 +61,7 @@ export default function LifestyleSection({ patientId, lifestyle, onUpdate, onSav
       if (lifestyle?.id) {
         return base44.entities.LifestyleHabits.update(lifestyle.id, data);
       } else {
-        return base44.entities.LifestyleHabits.create({ ...data, patient_id: patientId });
+        return base44.entities.LifestyleHabits.create({ ...data, patient_id: patientId, ...tenantScope });
       }
     },
     onSuccess: () => {

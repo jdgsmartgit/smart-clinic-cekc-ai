@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,8 @@ const getICCCategory = (icc, sex) => {
 
 export default function WeightAssessmentTab({ patientId, assessment, onUpdate, professionalName, initialAssessment, lifestyle, latestMeasurement, patient }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(EMPTY_FORM);
 
   useEffect(() => {
@@ -89,7 +92,7 @@ export default function WeightAssessmentTab({ patientId, assessment, onUpdate, p
 
   const mutation = useMutation({
     mutationFn: (data) => {
-      const payload = { ...data, patient_id: patientId };
+      const payload = { ...data, patient_id: patientId, ...(assessment ? {} : tenantScope) };
       return assessment
         ? base44.entities.WeightControlAssessment.update(assessment.id, payload)
         : base44.entities.WeightControlAssessment.create(payload);

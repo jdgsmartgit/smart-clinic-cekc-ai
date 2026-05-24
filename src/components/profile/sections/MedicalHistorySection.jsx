@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
@@ -38,6 +39,8 @@ const PATHOLOGIES = [
 
 export default function MedicalHistorySection({ patientId, medicalHistory, onUpdate, onSave }) {
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [formData, setFormData] = useState({
     pathologies: [],
     pathologies_notes: "",
@@ -73,7 +76,7 @@ export default function MedicalHistorySection({ patientId, medicalHistory, onUpd
       if (medicalHistory?.id) {
         return base44.entities.MedicalHistory.update(medicalHistory.id, data);
       } else {
-        return base44.entities.MedicalHistory.create({ ...data, patient_id: patientId });
+        return base44.entities.MedicalHistory.create({ ...data, patient_id: patientId, ...tenantScope });
       }
     },
     onSuccess: () => {

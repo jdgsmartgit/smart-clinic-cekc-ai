@@ -98,6 +98,18 @@
       "type": "string",
       "format": "date",
       "description": "\u00daltima actualizaci\u00f3n"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

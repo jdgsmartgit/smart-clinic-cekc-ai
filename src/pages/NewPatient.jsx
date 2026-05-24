@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -22,6 +23,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 export default function NewPatient() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
   const [duplicatePatient, setDuplicatePatient] = useState(null);
   
@@ -74,7 +77,7 @@ export default function NewPatient() {
       if (byPhone.length > 0) { setDuplicatePatient(byPhone[0]); setCheckingDuplicate(false); return; }
     }
     setCheckingDuplicate(false);
-    createPatientMutation.mutate(formData);
+    createPatientMutation.mutate({ ...formData, ...tenantScope });
   };
 
   return (
