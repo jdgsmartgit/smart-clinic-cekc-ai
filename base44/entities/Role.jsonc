@@ -21,6 +21,18 @@
       "type": "boolean",
       "default": true,
       "description": "Indica si el rol est\u00e1 activo"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant al que pertenece el rol"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa (opcional, para scope m\u00e1s granular)"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede (opcional, para scope m\u00e1s granular)"
     }
   },
   "required": [

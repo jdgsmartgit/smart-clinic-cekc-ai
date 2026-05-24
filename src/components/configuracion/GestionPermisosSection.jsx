@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -144,7 +145,7 @@ function Toggle({ checked, onChange }) {
   );
 }
 
-function RolForm({ rol, onClose, onSaved }) {
+function RolForm({ rol, onClose, onSaved, enrichData }) {
   const qc = useQueryClient();
   const isEdit = !!rol?.id;
   const [form, setForm] = useState({
@@ -155,9 +156,12 @@ function RolForm({ rol, onClose, onSaved }) {
   });
 
   const mutation = useMutation({
-    mutationFn: (data) => isEdit
-      ? base44.entities.Role.update(rol.id, data)
-      : base44.entities.Role.create(data),
+    mutationFn: (data) => {
+      const payload = enrichData ? enrichData(data) : data;
+      return isEdit
+        ? base44.entities.Role.update(rol.id, payload)
+        : base44.entities.Role.create(payload);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["roles"] });
       toast.success(isEdit ? "Rol actualizado" : "Rol creado");
@@ -325,18 +329,38 @@ function AsignarRolesUsuario({ usuario, roles, onClose }) {
 
 export default function GestionPermisosSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
   const [activeView, setActiveView] = useState("roles"); // "roles" | "usuarios"
   const [editingRol, setEditingRol] = useState(null);
   const [showNewRol, setShowNewRol] = useState(false);
   const [asignandoUsuario, setAsignandoUsuario] = useState(null);
 
-  const { data: roles = [] } = useQuery({ queryKey: ["roles"], queryFn: () => base44.entities.Role.list() });
+  // Filtro de scope para este tenant
+  const scopeFiltro = sede?.id
+    ? { sede_id: sede.id }
+    : empresa?.id
+    ? { empresa_id: empresa.id }
+    : tenant?.id
+    ? { tenant_id: tenant.id }
+    : {};
+
+  const tenantScope = { tenant_id: tenant?.id, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+
+  const { data: roles = [] } = useQuery({
+    queryKey: ["roles", tenant?.id, empresa?.id, sede?.id],
+    queryFn: () => Object.keys(scopeFiltro).length > 0
+      ? base44.entities.Role.filter(scopeFiltro)
+      : base44.entities.Role.list(),
+  });
   const { data: usuarios = [] } = useQuery({ queryKey: ["usuarios_permisos"], queryFn: () => base44.entities.User.list() });
 
   const deleteRol = useMutation({
     mutationFn: (id) => base44.entities.Role.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles"] }); toast.success("Rol eliminado"); },
   });
+
+  // Enriquecer el formulario con scope del tenant al guardar
+  const enrichWithScope = (data) => ({ ...data, ...tenantScope });
 
   const getRolesUsuario = (usuario) => {
     const ids = usuario.assigned_roles || [];
@@ -376,14 +400,14 @@ export default function GestionPermisosSection() {
           </div>
 
           {(showNewRol && !editingRol) && (
-            <RolForm onClose={() => setShowNewRol(false)} onSaved={() => setShowNewRol(false)} />
+            <RolForm onClose={() => setShowNewRol(false)} onSaved={() => setShowNewRol(false)} enrichData={enrichWithScope} />
           )}
 
           <div className="space-y-2">
             {roles.map((rol) => (
               <div key={rol.id}>
                 {editingRol?.id === rol.id ? (
-                  <RolForm rol={rol} onClose={() => setEditingRol(null)} onSaved={() => setEditingRol(null)} />
+                  <RolForm rol={rol} onClose={() => setEditingRol(null)} onSaved={() => setEditingRol(null)} enrichData={enrichWithScope} />
                 ) : (
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
                     <div className="flex items-center gap-3">
