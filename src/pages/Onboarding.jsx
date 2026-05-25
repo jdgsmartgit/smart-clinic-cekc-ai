@@ -20,24 +20,59 @@ export default function Onboarding() {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
+  const [clinica, setClinica] = useState({ nombre_clinica: "", plan: "Básico" });
   const [empresa, setEmpresa] = useState({ nombre: "", nit: "", ciudad: "", telefono: "", email: "" });
   const [sede, setSede] = useState({ nombre: "", ciudad: "", direccion: "", telefono: "" });
   const [created, setCreated] = useState({ empresa: null, sede: null });
 
   const handleCrearEmpresa = async () => {
+    if (!clinica.nombre_clinica.trim()) { toast.error("El nombre de la clínica es obligatorio"); return; }
     if (!empresa.nombre.trim()) { toast.error("El nombre de la empresa es obligatorio"); return; }
     setSaving(true);
     try {
       const user = await base44.auth.me();
+
+      // 1. Crear Tenant
+      const nuevoTenant = await base44.entities.Tenant.create({
+        nombre_clinica: clinica.nombre_clinica,
+        plan: clinica.plan,
+        ciudad: empresa.ciudad,
+        telefono: empresa.telefono,
+        email_contacto: empresa.email,
+        estado: "Activo",
+      });
+
+      // 2. Crear Empresa vinculada al Tenant
       const nuevaEmpresa = await base44.entities.Empresa.create({
         ...empresa,
-        tenant_id: tenant?.id || null,
+        tenant_id: nuevoTenant.id,
         estado: "Activa",
       });
-      setCreated(c => ({ ...c, empresa: nuevaEmpresa }));
+
+      // 3. Vincular UsuarioTenant con el nuevo Tenant + Empresa
+      const uts = await base44.entities.UsuarioTenant.filter({ email: user.email });
+      if (uts.length > 0) {
+        await base44.entities.UsuarioTenant.update(uts[0].id, {
+          tenant_id: nuevoTenant.id,
+          empresa_id: nuevaEmpresa.id,
+        });
+      } else {
+        await base44.entities.UsuarioTenant.create({
+          email: user.email,
+          nombre: user.full_name || user.email,
+          tenant_id: nuevoTenant.id,
+          empresa_id: nuevaEmpresa.id,
+          rol: "admin_tenant",
+          activo: true,
+        });
+      }
+
+      setCreated(c => ({ ...c, tenant: nuevoTenant, empresa: nuevaEmpresa }));
+      // Actualizar contexto en memoria
+      setContexto(prev => ({ ...prev, tenant: nuevoTenant, empresa: nuevaEmpresa }));
       setStep(2);
     } catch (e) {
-      toast.error("Error creando empresa: " + e.message);
+      toast.error("Error en la configuración: " + e.message);
     } finally {
       setSaving(false);
     }
@@ -120,14 +155,28 @@ export default function Onboarding() {
                   <Building2 className="w-5 h-5 text-teal-600" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-slate-800">Datos de tu Empresa</h2>
-                  <p className="text-xs text-slate-500">Información principal de la organización</p>
+                  <h2 className="font-semibold text-slate-800">Configura tu Clínica</h2>
+                  <p className="text-xs text-slate-500">Información principal de tu organización</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
+                {/* Datos del Tenant */}
                 <div className="col-span-2">
-                  <Label className="text-xs font-medium text-slate-600">Nombre de la empresa *</Label>
-                  <Input className="mt-1" placeholder="Ej: Clínica Estética XYZ" value={empresa.nombre} onChange={e => setEmpresa(p => ({ ...p, nombre: e.target.value }))} />
+                  <Label className="text-xs font-medium text-slate-600">Nombre de la clínica *</Label>
+                  <Input className="mt-1" placeholder="Ej: KC Estética" value={clinica.nombre_clinica} onChange={e => setClinica(p => ({ ...p, nombre_clinica: e.target.value }))} />
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs font-medium text-slate-600">Plan</Label>
+                  <select className="mt-1 w-full border border-input rounded-md px-3 py-2 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-ring" value={clinica.plan} onChange={e => setClinica(p => ({ ...p, plan: e.target.value }))}>
+                    {["Básico","Profesional","Empresarial"].map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                <div className="col-span-2 border-t border-slate-100 pt-3">
+                  <p className="text-xs text-slate-400 mb-3 font-medium uppercase tracking-wide">Datos de la empresa / razón social</p>
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs font-medium text-slate-600">Razón social *</Label>
+                  <Input className="mt-1" placeholder="Ej: Clínica Estética XYZ S.A.S" value={empresa.nombre} onChange={e => setEmpresa(p => ({ ...p, nombre: e.target.value }))} />
                 </div>
                 <div>
                   <Label className="text-xs font-medium text-slate-600">NIT</Label>
@@ -221,9 +270,9 @@ export default function Onboarding() {
         </div>
 
         {/* Tenant info */}
-        {tenant && (
+        {created.tenant && (
           <p className="text-center text-xs text-slate-400 mt-4">
-            Configurando para: <span className="font-medium text-slate-500">{tenant.nombre_clinica}</span>
+            Configurando: <span className="font-medium text-slate-500">{created.tenant.nombre_clinica}</span>
           </p>
         )}
       </div>
