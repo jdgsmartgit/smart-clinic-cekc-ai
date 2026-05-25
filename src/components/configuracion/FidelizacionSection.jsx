@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,8 @@ function CollapsibleSection({ title, icon: IconComp, children, defaultOpen = fal
 // ── Reglas generales ──────────────────────────────────────────────────────────
 function ReglasPuntosSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const { data: configs = [] } = useQuery({
     queryKey: ["config_fidelizacion"],
     queryFn: () => base44.entities.ConfigFidelizacion.list(),
@@ -67,7 +70,7 @@ function ReglasPuntosSection() {
   const saveMut = useMutation({
     mutationFn: () => config
       ? base44.entities.ConfigFidelizacion.update(config.id, form)
-      : base44.entities.ConfigFidelizacion.create(form),
+      : base44.entities.ConfigFidelizacion.create({ ...form, ...tenantScope }),
     onSuccess: () => { qc.invalidateQueries(["config_fidelizacion"]); toast.success("Configuración guardada"); },
   });
 
@@ -119,11 +122,13 @@ const TIPOS_BENEFICIO = ["Descuento", "Sesión gratis", "Producto", "Otro"];
 
 function BeneficiosSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_BENEFICIO);
 
   const { data: beneficios = [] } = useQuery({ queryKey: ["beneficios_fidelizacion"], queryFn: () => base44.entities.BeneficioFidelizacion.list("orden") });
-  const createB = useMutation({ mutationFn: d => base44.entities.BeneficioFidelizacion.create(d), onSuccess: () => { qc.invalidateQueries(["beneficios_fidelizacion"]); setEditing(null); toast.success("Beneficio creado"); } });
+  const createB = useMutation({ mutationFn: d => base44.entities.BeneficioFidelizacion.create({ ...d, ...tenantScope }), onSuccess: () => { qc.invalidateQueries(["beneficios_fidelizacion"]); setEditing(null); toast.success("Beneficio creado"); } });
   const updateB = useMutation({ mutationFn: ({ id, d }) => base44.entities.BeneficioFidelizacion.update(id, d), onSuccess: () => { qc.invalidateQueries(["beneficios_fidelizacion"]); setEditing(null); toast.success("Beneficio actualizado"); } });
   const deleteB = useMutation({ mutationFn: id => base44.entities.BeneficioFidelizacion.delete(id), onSuccess: () => { qc.invalidateQueries(["beneficios_fidelizacion"]); toast.success("Beneficio eliminado"); } });
 
@@ -192,11 +197,13 @@ const EMPTY_RANGO = { nombre: "", puntos_minimos: 0, puntos_maximos: 0, color: "
 
 function RangosSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_RANGO);
 
   const { data: rangos = [] } = useQuery({ queryKey: ["rangos_fidelizacion"], queryFn: () => base44.entities.RangoFidelizacion.list("orden") });
-  const createR = useMutation({ mutationFn: d => base44.entities.RangoFidelizacion.create(d), onSuccess: () => { qc.invalidateQueries(["rangos_fidelizacion"]); setEditing(null); toast.success("Rango creado"); } });
+  const createR = useMutation({ mutationFn: d => base44.entities.RangoFidelizacion.create({ ...d, ...tenantScope }), onSuccess: () => { qc.invalidateQueries(["rangos_fidelizacion"]); setEditing(null); toast.success("Rango creado"); } });
   const updateR = useMutation({ mutationFn: ({ id, d }) => base44.entities.RangoFidelizacion.update(id, d), onSuccess: () => { qc.invalidateQueries(["rangos_fidelizacion"]); setEditing(null); toast.success("Rango actualizado"); } });
   const deleteR = useMutation({ mutationFn: id => base44.entities.RangoFidelizacion.delete(id), onSuccess: () => { qc.invalidateQueries(["rangos_fidelizacion"]); toast.success("Rango eliminado"); } });
 
@@ -280,13 +287,15 @@ const EMPTY_META = { categoria: "", multiplicador: 1, puntos_extra: 0, descripci
 
 function MetasCategoriasSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_META);
 
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_servicio_meta"], queryFn: () => base44.entities.CategoriaProducto.list("nombre") });
   const { data: metas = [] } = useQuery({ queryKey: ["metas_categoria_fid"], queryFn: () => base44.entities.MetaCategoriaFidelizacion.list() });
 
-  const createM = useMutation({ mutationFn: d => base44.entities.MetaCategoriaFidelizacion.create(d), onSuccess: () => { qc.invalidateQueries(["metas_categoria_fid"]); setEditing(null); toast.success("Meta creada"); } });
+  const createM = useMutation({ mutationFn: d => base44.entities.MetaCategoriaFidelizacion.create({ ...d, ...tenantScope }), onSuccess: () => { qc.invalidateQueries(["metas_categoria_fid"]); setEditing(null); toast.success("Meta creada"); } });
   const updateM = useMutation({ mutationFn: ({ id, d }) => base44.entities.MetaCategoriaFidelizacion.update(id, d), onSuccess: () => { qc.invalidateQueries(["metas_categoria_fid"]); setEditing(null); toast.success("Meta actualizada"); } });
   const deleteM = useMutation({ mutationFn: id => base44.entities.MetaCategoriaFidelizacion.delete(id), onSuccess: () => { qc.invalidateQueries(["metas_categoria_fid"]); toast.success("Meta eliminada"); } });
 
