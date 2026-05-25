@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { Cpu, Plus, Pencil, Trash2, Search, Loader2 } from "lucide-react";
@@ -21,6 +22,8 @@ const empty = { nombre: "", categoria: "", marca: "", modelo: "", serial: "", fe
 export default function ActivosFijosTab() {
   const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
@@ -32,7 +35,7 @@ export default function ActivosFijosTab() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (d) => editId ? base44.entities.ActivoFijo.update(editId, d) : base44.entities.ActivoFijo.create(d),
+    mutationFn: (d) => editId ? base44.entities.ActivoFijo.update(editId, d) : base44.entities.ActivoFijo.create({ ...d, ...tenantScope }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["activos"] }); setShowForm(false); setEditId(null); setForm(empty); toast.success("Guardado"); }
   });
   const deleteMutation = useMutation({
@@ -73,7 +76,7 @@ export default function ActivosFijosTab() {
             onImport={async (rows) => {
               for (const row of rows) {
                 if (row.nombre) {
-                  await base44.entities.ActivoFijo.create({ ...row, valor_adquisicion: row.valor_adquisicion ? Number(row.valor_adquisicion) : undefined });
+                  await base44.entities.ActivoFijo.create({ ...row, valor_adquisicion: row.valor_adquisicion ? Number(row.valor_adquisicion) : undefined, ...tenantScope });
                 }
               }
               queryClient.invalidateQueries({ queryKey: ["activos"] });

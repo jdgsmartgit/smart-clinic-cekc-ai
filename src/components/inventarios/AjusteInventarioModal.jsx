@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,8 @@ const MOTIVOS = [
 
 export default function AjusteInventarioModal({ open, onClose, items }) {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [productoId, setProductoId] = useState("");
   const [tipo, setTipo] = useState("entrada"); // entrada | salida | ajuste
   const [cantidad, setCantidad] = useState("");
@@ -71,6 +74,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
         precio_total: cant * (prodFresh.precio_compra || 0),
         creado_por: creadoPor,
         autorizado_por: autorizadoPor,
+        ...tenantScope,
       });
     },
     onSuccess: () => {

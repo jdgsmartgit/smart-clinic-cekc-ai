@@ -68,6 +68,18 @@
     "adjustment_doc_id": {
       "type": "string",
       "description": "ID de la transacci\u00f3n de ajuste generada"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

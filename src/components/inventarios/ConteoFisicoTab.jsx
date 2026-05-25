@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { Plus, ChevronLeft, ClipboardList, Play, RefreshCw, CheckSquare, Check, History, X, Loader2, ArrowUp, ArrowDown, Search, AlertCircle, PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,6 +115,8 @@ function DiffBadge({ diff }) {
 
 export default function ConteoFisicoTab() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [view, setView] = useState("list"); // list | detail
   const [selectedCount, setSelectedCount] = useState(null);
   const [showNewCount, setShowNewCount] = useState(null); // null | "new" | object
@@ -165,7 +168,7 @@ export default function ConteoFisicoTab() {
     mutationFn: async (d) => {
       const allCounts = await base44.entities.InventoryCount.list();
       const num = String(allCounts.length + 1).padStart(4, "0");
-      return base44.entities.InventoryCount.create({ ...d, consecutivo: `INVF-${num}`, status: "borrador", start_date: new Date().toISOString().split("T")[0] });
+      return base44.entities.InventoryCount.create({ ...d, consecutivo: `INVF-${num}`, status: "borrador", start_date: new Date().toISOString().split("T")[0], ...tenantScope });
     },
     onSuccess: (c) => {
       qc.invalidateQueries(["inventory_counts"]);
@@ -230,6 +233,7 @@ export default function ConteoFisicoTab() {
         adjustment_required: false,
         apply_adjustment: false,
         adjustment_applied: false,
+        ...tenantScope,
       });
     }
     refetchLines();

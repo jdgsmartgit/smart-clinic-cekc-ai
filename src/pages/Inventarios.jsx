@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List, Cpu } from "lucide-react";
@@ -82,6 +83,8 @@ export default function Inventarios() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => n != null && n !== "" ? fmtMonto(Number(n), regionalConfig) : "-";
   const queryClient = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [search, setSearch] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoInputRef = useRef(null);
@@ -113,7 +116,7 @@ export default function Inventarios() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (d) => editId ? base44.entities.Inventario.update(editId, d) : base44.entities.Inventario.create(d),
+    mutationFn: (d) => editId ? base44.entities.Inventario.update(editId, d) : base44.entities.Inventario.create({ ...d, ...tenantScope }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["inventario"] }); setShowForm(false); setEditId(null); setForm(empty); toast.success(editId ? "Actualizado" : "Producto agregado"); }
   });
 
@@ -193,7 +196,7 @@ export default function Inventarios() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const count = importCSV(ev.target.result, items, (d) => base44.entities.Inventario.create(d).then(() => queryClient.invalidateQueries({ queryKey: ["inventario"] })));
+      const count = importCSV(ev.target.result, items, (d) => base44.entities.Inventario.create({ ...d, ...tenantScope }).then(() => queryClient.invalidateQueries({ queryKey: ["inventario"] })));
       toast.success(`${count} productos importados`);
     };
     reader.readAsText(file);
