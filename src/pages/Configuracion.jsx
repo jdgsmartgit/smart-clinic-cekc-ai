@@ -13,7 +13,6 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
 const TABS = [
-{ id: "horarios", label: "Horarios", icon: Clock },
 { id: "notificaciones", label: "Notificaciones", icon: Bell },
 { id: "seguridad", label: "Seguridad", icon: Shield },
 { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
@@ -32,11 +31,11 @@ const TABS = [
 
 
 export default function Configuracion() {
-  const [activeTab, setActiveTab] = useState("horarios");
+  const [activeTab, setActiveTab] = useState("notificaciones");
   const [saving, setSaving] = useState(false);
 
   const [negocio, setNegocio] = useState({ nombre: "KC Estética", nit: "", direccion: "", ciudad: "Bogotá", telefono: "", email: "", website: "", descripcion: "", logo_url: "" });
-  const [horarios, setHorarios] = useState({ lunes: "8:00-18:00", martes: "8:00-18:00", miercoles: "8:00-18:00", jueves: "8:00-18:00", viernes: "8:00-18:00", sabado: "9:00-14:00", domingo: "", duracion_cita: "60", anticipacion_min: "24" });
+
   const [notif, setNotif] = useState({ recordatorio_24h: true, recordatorio_1h: true, confirmacion_cita: true, email_paciente: true, whatsapp_paciente: false });
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
 
@@ -47,11 +46,7 @@ export default function Configuracion() {
     toast.success("Configuración guardada correctamente");
   };
 
-  const DIAS = [
-  { key: "lunes", label: "Lunes" }, { key: "martes", label: "Martes" },
-  { key: "miercoles", label: "Miércoles" }, { key: "jueves", label: "Jueves" },
-  { key: "viernes", label: "Viernes" }, { key: "sabado", label: "Sábado" },
-  { key: "domingo", label: "Domingo" }];
+
 
 
   return (
@@ -77,24 +72,7 @@ export default function Configuracion() {
         <div className="flex-1 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
 
 
-          {activeTab === "horarios" &&
-          <>
-              <h2 className="text-lg font-semibold text-slate-800">Horarios de Atención</h2>
-              <div className="space-y-3">
-                {DIAS.map((d) =>
-              <div key={d.key} className="flex items-center gap-4">
-                    <span className="w-24 text-sm font-medium text-slate-700">{d.label}</span>
-                    <Input value={horarios[d.key]} onChange={(e) => setHorarios((p) => ({ ...p, [d.key]: e.target.value }))} className="rounded-xl max-w-xs text-sm" placeholder="Cerrado" />
-                    <span className="text-xs text-slate-400">formato HH:MM-HH:MM</span>
-                  </div>
-              )}
-              </div>
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100">
-                <div><Label>Duración por defecto (min)</Label><Input type="number" value={horarios.duracion_cita} onChange={(e) => setHorarios((p) => ({ ...p, duracion_cita: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Anticipación mínima (horas)</Label><Input type="number" value={horarios.anticipacion_min} onChange={(e) => setHorarios((p) => ({ ...p, anticipacion_min: e.target.value }))} className="mt-1 rounded-xl" /></div>
-              </div>
-            </>
-          }
+
 
           {activeTab === "notificaciones" &&
           <>
@@ -171,7 +149,7 @@ export default function Configuracion() {
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
 
-          {["horarios", "notificaciones", "seguridad"].includes(activeTab) &&
+          {["notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
               <Button onClick={handleSave} disabled={saving} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} Guardar Cambios
