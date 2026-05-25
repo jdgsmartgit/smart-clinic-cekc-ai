@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Plus, ChevronRight, Trash2, PackageCheck, Search } from "lucide-react";
 import ExportButton from "./ExportButton";
@@ -35,6 +36,8 @@ const DEFAULT_COLS_OC = [
 
 export default function OrdenesCompraTab({ userRole }) {
   const { config: regionalConfig } = useRegional();
+  const { filtroSede, scopeData } = useTenant();
+  const filtro = filtroSede();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -42,9 +45,9 @@ export default function OrdenesCompraTab({ userRole }) {
   const [showCreate, setShowCreate] = useState(false);
   const [cols, setCols] = useState(DEFAULT_COLS_OC);
 
-  const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list("-created_date") });
-  const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
-  const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
+  const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.OrdenCompra.filter(filtro, "-created_date") : base44.entities.OrdenCompra.list("-created_date") });
+  const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Proveedor.filter(filtro) : base44.entities.Proveedor.list() });
+  const { data: inventario = [] } = useQuery({ queryKey: ["inventario", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Inventario.filter(filtro) : base44.entities.Inventario.list() });
 
   const deleteMutation = useMutation({
     mutationFn: async (oc) => {

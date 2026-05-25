@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { toast } from "sonner";
 
 const ROLES = ["Esteticista","Médico","Recepcionista","Administrador","Aux. enfermería","Otro"];
@@ -35,6 +36,8 @@ const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { styl
 
 export default function Personal() {
   const queryClient = useQueryClient();
+  const { filtroSede, scopeData } = useTenant();
+  const filtro = filtroSede();
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
@@ -44,7 +47,7 @@ export default function Personal() {
   const fotoRef = useRef(null);
   const firmaRef = useRef(null);
 
-  const { data: personal = [], isLoading } = useQuery({ queryKey: ["personal"], queryFn: () => base44.entities.Empleado.list("-created_date") });
+  const { data: personal = [], isLoading } = useQuery({ queryKey: ["personal", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Empleado.filter(filtro, "-created_date") : base44.entities.Empleado.list("-created_date") });
   const { data: tiposColaborador = [] } = useQuery({ queryKey: ["tipos_colaborador"], queryFn: () => base44.entities.TipoColaborador.list("nombre") });
   const { data: cargos = [] } = useQuery({ queryKey: ["cargos"], queryFn: () => base44.entities.Cargo.list("nombre") });
   const { data: sedes = [] } = useQuery({ queryKey: ["sedes"], queryFn: () => base44.entities.Sede.list("nombre") });
@@ -91,7 +94,7 @@ export default function Personal() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const numFields = ["salario_base", "porcentaje_comision_base", "meta_ventas_mensual", "bono_fijo"];
-    const data = { ...form };
+    const data = { ...form, ...(!editId ? scopeData() : {}) };
     numFields.forEach(f => { data[f] = data[f] !== "" ? Number(data[f]) : undefined; });
     saveMutation.mutate(data);
   };

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, ChevronLeft, ChevronRight, User } from "lucide-react";
+import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -572,6 +573,8 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
 // ── MAIN ─────────────────────────────────────────────────────────────────
 export default function Agenda() {
   const queryClient = useQueryClient();
+  const { filtroSede } = useTenant();
+  const filtro = filtroSede();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState("semana");
   const [showNueva, setShowNueva] = useState(false);
@@ -581,13 +584,15 @@ export default function Agenda() {
   const [showProfPicker, setShowProfPicker] = useState(false);
 
   const { data: citas = [] } = useQuery({
-    queryKey: ["citas"],
-    queryFn: () => base44.entities.Cita.list("-fecha")
+    queryKey: ["citas", filtro],
+    queryFn: () => Object.keys(filtro).length
+      ? base44.entities.Cita.filter(filtro, "-fecha")
+      : base44.entities.Cita.list("-fecha")
   });
 
   const { data: empleados = [] } = useQuery({
-    queryKey: ["empleados"],
-    queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
+    queryKey: ["empleados", filtro],
+    queryFn: () => base44.entities.Empleado.filter({ ...filtro, estado: "Activo" })
   });
 
   const updateMutation = useMutation({

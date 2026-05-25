@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTenant } from "@/lib/TenantContext";
 import { fmtFecha, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
@@ -151,14 +152,16 @@ function OrdenDetalle({ orden, factura, onClose }) {
 
 export default function OrdenesVentaTab() {
   const { config: regionalConfig } = useRegional();
+  const { filtroSede } = useTenant();
+  const filtro = filtroSede();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [selected, setSelected] = useState(null);
   const [visibleCols, setVisibleCols] = useState(DEFAULT_COLS);
 
-  const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta"], queryFn: () => base44.entities.OrdenVenta.list("-created_date") });
-  const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
+  const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.OrdenVenta.filter(filtro, "-created_date") : base44.entities.OrdenVenta.list("-created_date") });
+  const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Factura.filter(filtro) : base44.entities.Factura.list() });
 
   const filtradas = ordenes.filter(o => {
     const matchSearch = (o.numero || "").toLowerCase().includes(search.toLowerCase()) || (o.cliente_nombre || "").toLowerCase().includes(search.toLowerCase());

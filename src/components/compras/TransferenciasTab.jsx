@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Plus, ArrowLeft, Trash2, CheckCircle, PackageOpen, Search, ArrowRightLeft, Save, Loader2, ChevronRight, Package } from "lucide-react";
 import ExportButton from "./ExportButton";
@@ -301,9 +302,11 @@ export default function TransferenciasTab({ userRole }) {
   const [selectedId, setSelectedId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [cols, setCols] = useState(DEFAULT_COLS_TRF);
+  const { filtroSede } = useTenant();
+  const filtro = filtroSede();
 
-  const { data: transferencias = [] } = useQuery({ queryKey: ["transferencias"], queryFn: () => base44.entities.Transferencia.list("-created_date") });
-  const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
+  const { data: transferencias = [] } = useQuery({ queryKey: ["transferencias", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Transferencia.filter(filtro, "-created_date") : base44.entities.Transferencia.list("-created_date") });
+  const { data: inventario = [] } = useQuery({ queryKey: ["inventario", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Inventario.filter(filtro) : base44.entities.Inventario.list() });
 
   const nextNumero = `TRF-${String((transferencias.length || 0) + 1).padStart(5, "0")}`;
   const filtered = transferencias.filter(t => (t.numero || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_origen || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_destino || "").toLowerCase().includes(search.toLowerCase()));

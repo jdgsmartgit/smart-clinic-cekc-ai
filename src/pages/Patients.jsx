@@ -22,7 +22,7 @@ import PatientCard from "../components/patients/PatientCard";
 const PAGE_SIZE = 20;
 
 export default function Patients() {
-  const { filtroSede } = useTenant();
+  const { filtroSede, scopeData } = useTenant();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -121,7 +121,7 @@ export default function Patients() {
             onImport={async (rows) => {
               for (const row of rows) {
                 if (row.first_name && row.last_name) {
-                  await base44.entities.Patient.create(row);
+                  await base44.entities.Patient.create({ ...row, ...scopeData() });
                 }
               }
             }}

@@ -16,7 +16,7 @@ function calcDescLinea(item) {
 
 export default function VentaPOS() {
   const queryClient = useQueryClient();
-  const { sede, empresa, tenant } = useTenant();
+  const { sede, empresa, tenant, scopeData } = useTenant();
   const [currentUser, setCurrentUser] = useState(null);
   const [step, setStep] = useState(0);
 
@@ -88,9 +88,9 @@ export default function VentaPOS() {
       const freshOvNum = getNextOvNum(todasOrdenes);
       const fechaVentaGuardado = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
       const ovData = { numero: freshOvNum, fecha_venta: fechaVentaGuardado, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
-      const ov = await base44.entities.OrdenVenta.create(ovData);
+      const ov = await base44.entities.OrdenVenta.create({ ...ovData, ...scopeData() });
       for (const it of items) {
-        await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad });
+        await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad, ...scopeData() });
       }
       return ov;
     }

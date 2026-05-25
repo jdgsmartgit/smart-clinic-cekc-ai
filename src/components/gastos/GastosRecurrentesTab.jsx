@@ -26,7 +26,9 @@ export default function GastosRecurrentesTab() {
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
-  const { data: recurrentes = [] } = useQuery({ queryKey: ["gastos_recurrentes"], queryFn: () => base44.entities.GastoRecurrente.list() });
+  const filtro = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const filtroActivo = Object.values(filtro).some(v => v !== null) ? filtro : {};
+  const { data: recurrentes = [] } = useQuery({ queryKey: ["gastos_recurrentes", filtroActivo], queryFn: () => Object.keys(filtroActivo).length ? base44.entities.GastoRecurrente.filter(filtroActivo) : base44.entities.GastoRecurrente.list() });
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });

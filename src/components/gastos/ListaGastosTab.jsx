@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, Trash2, Pencil, ExternalLink, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ const ESTADO_COLORS = {
 
 export default function ListaGastosTab({ userRole }) {
   const { config: regionalConfig } = useRegional();
+  const { filtroSede } = useTenant();
+  const filtro = filtroSede();
   const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -27,8 +30,8 @@ export default function ListaGastosTab({ userRole }) {
   const [showForm, setShowForm] = useState(false);
   const [editingGasto, setEditingGasto] = useState(null);
 
-  const { data: gastos = [] } = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
-  const { data: ordenesCompra = [] } = useQuery({ queryKey: ["ordenes_compra_lookup"], queryFn: () => base44.entities.OrdenCompra.list() });
+  const { data: gastos = [] } = useQuery({ queryKey: ["gastos", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Gasto.filter(filtro, "-created_date") : base44.entities.Gasto.list("-created_date") });
+  const { data: ordenesCompra = [] } = useQuery({ queryKey: ["ordenes_compra_lookup", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.OrdenCompra.filter(filtro) : base44.entities.OrdenCompra.list() });
 
   const ocMap = Object.fromEntries(ordenesCompra.map(oc => [oc.id, oc.numero]));
 
