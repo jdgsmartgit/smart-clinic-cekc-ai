@@ -16,7 +16,7 @@ const STEPS = [
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { tenant, isSuperAdmin, loading: tenantLoading, setContexto } = useTenant();
+  const { tenant, setContexto } = useTenant();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
@@ -26,12 +26,12 @@ export default function Onboarding() {
 
   const handleCrearEmpresa = async () => {
     if (!empresa.nombre.trim()) { toast.error("El nombre de la empresa es obligatorio"); return; }
-    if (!tenant?.id) { toast.error("No se encontró un tenant válido. Contacta al administrador."); return; }
     setSaving(true);
     try {
+      const user = await base44.auth.me();
       const nuevaEmpresa = await base44.entities.Empresa.create({
         ...empresa,
-        tenant_id: tenant.id,
+        tenant_id: tenant?.id || null,
         estado: "Activa",
       });
       setCreated(c => ({ ...c, empresa: nuevaEmpresa }));
@@ -79,33 +79,6 @@ export default function Onboarding() {
   const handleFinalizar = () => {
     navigate("/");
   };
-
-  // Guardar mientras carga el contexto
-  if (tenantLoading) return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
-    </div>
-  );
-
-  // Superadmin no necesita onboarding
-  if (isSuperAdmin) {
-    navigate("/SuperAdmin");
-    return null;
-  }
-
-  // Usuario sin tenant asignado
-  if (!tenant) return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="text-center max-w-sm">
-        <div className="w-14 h-14 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Heart className="w-7 h-7 text-rose-400" />
-        </div>
-        <h2 className="font-semibold text-slate-700 mb-2">Acceso no configurado</h2>
-        <p className="text-sm text-slate-500 mb-4">Tu cuenta no tiene un tenant asignado. Contacta al administrador del sistema.</p>
-        <Button variant="outline" onClick={() => navigate("/")}>Volver al inicio</Button>
-      </div>
-    </div>
-  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-white to-teal-50 flex items-center justify-center p-4">
