@@ -13,7 +13,6 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
 const TABS = [
-{ id: "negocio", label: "Negocio", icon: Building },
 { id: "horarios", label: "Horarios", icon: Clock },
 { id: "notificaciones", label: "Notificaciones", icon: Bell },
 { id: "seguridad", label: "Seguridad", icon: Shield },
@@ -33,7 +32,7 @@ const TABS = [
 
 
 export default function Configuracion() {
-  const [activeTab, setActiveTab] = useState("negocio");
+  const [activeTab, setActiveTab] = useState("horarios");
   const [saving, setSaving] = useState(false);
 
   const [negocio, setNegocio] = useState({ nombre: "KC Estética", nit: "", direccion: "", ciudad: "Bogotá", telefono: "", email: "", website: "", descripcion: "", logo_url: "" });
@@ -76,21 +75,7 @@ export default function Configuracion() {
 
         {/* Content */}
         <div className="flex-1 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
-          {activeTab === "negocio" &&
-          <>
-              <h2 className="text-lg font-semibold text-slate-800">Datos del Negocio</h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2"><Label>Nombre del negocio</Label><Input value={negocio.nombre} onChange={(e) => setNegocio((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>NIT / RUT</Label><Input value={negocio.nit} onChange={(e) => setNegocio((p) => ({ ...p, nit: e.target.value }))} className="mt-1 rounded-xl" placeholder="900.123.456-7" /></div>
-                <div><Label>Ciudad</Label><Input value={negocio.ciudad} onChange={(e) => setNegocio((p) => ({ ...p, ciudad: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div className="col-span-2"><Label>Dirección</Label><Input value={negocio.direccion} onChange={(e) => setNegocio((p) => ({ ...p, direccion: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Teléfono</Label><Input value={negocio.telefono} onChange={(e) => setNegocio((p) => ({ ...p, telefono: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div><Label>Email</Label><Input value={negocio.email} onChange={(e) => setNegocio((p) => ({ ...p, email: e.target.value }))} className="mt-1 rounded-xl" /></div>
-                <div className="col-span-2"><Label>Sitio web</Label><Input value={negocio.website} onChange={(e) => setNegocio((p) => ({ ...p, website: e.target.value }))} className="mt-1 rounded-xl" placeholder="https://..." /></div>
-                <div className="col-span-2"><Label>Descripción</Label><Textarea value={negocio.descripcion} onChange={(e) => setNegocio((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" rows={3} /></div>
-              </div>
-            </>
-          }
+
 
           {activeTab === "horarios" &&
           <>
@@ -186,7 +171,7 @@ export default function Configuracion() {
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
 
-          {["negocio", "horarios", "notificaciones", "seguridad"].includes(activeTab) &&
+          {["horarios", "notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
               <Button onClick={handleSave} disabled={saving} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} Guardar Cambios
