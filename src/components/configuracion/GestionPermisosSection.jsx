@@ -1,4 +1,5 @@
 import { useState } from "react";
+import InvitarUsuarioDialog from "./InvitarUsuarioDialog";
 import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -334,6 +335,7 @@ export default function GestionPermisosSection() {
   const [editingRol, setEditingRol] = useState(null);
   const [showNewRol, setShowNewRol] = useState(false);
   const [asignandoUsuario, setAsignandoUsuario] = useState(null);
+  const [showInvitar, setShowInvitar] = useState(false);
 
   // Filtro de scope para este tenant
   const scopeFiltro = sede?.id
@@ -444,7 +446,12 @@ export default function GestionPermisosSection() {
       {/* Usuarios View */}
       {activeView === "usuarios" && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-500">Asigna uno o más roles a cada usuario del sistema.</p>
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-slate-500">Asigna uno o más roles a cada usuario del sistema.</p>
+            <Button size="sm" onClick={() => setShowInvitar(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
+              <Plus className="w-4 h-4" /> Invitar Usuario
+            </Button>
+          </div>
 
           <div className="space-y-2">
             {usuarios.map((usuario) => {
@@ -489,6 +496,8 @@ export default function GestionPermisosSection() {
           </div>
         </div>
       )}
+
+      <InvitarUsuarioDialog open={showInvitar} onClose={() => setShowInvitar(false)} />
     </div>
   );
 }
