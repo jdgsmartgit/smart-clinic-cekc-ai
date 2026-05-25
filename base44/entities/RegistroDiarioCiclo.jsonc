@@ -3,27 +3,23 @@
   "type": "object",
   "properties": {
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "fecha_registro": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha del registro diario"
+      "format": "date"
     },
     "sintomas": {
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "S\u00edntomas seleccionados"
+      }
     },
     "estado_animo": {
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Estados de \u00e1nimo seleccionados"
+      }
     },
     "actividad_sexual": {
       "type": "string",
@@ -32,8 +28,7 @@
         "No",
         "Protegida",
         "Sin protecci\u00f3n"
-      ],
-      "description": "Actividad sexual"
+      ]
     },
     "moco_cervical": {
       "type": "string",
@@ -44,8 +39,7 @@
         "Acuoso",
         "Clara de huevo",
         "No observado"
-      ],
-      "description": "Tipo de moco cervical"
+      ]
     },
     "manchado": {
       "type": "string",
@@ -54,19 +48,28 @@
         "Leve",
         "Moderado",
         "Abundante"
-      ],
-      "description": "Nivel de manchado"
+      ]
     },
     "otros": {
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Otros s\u00edntomas o eventos"
+      }
     },
     "notas": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Notas libres del d\u00eda"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

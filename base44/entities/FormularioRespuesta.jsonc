@@ -45,12 +45,10 @@
       "description": "Data URL firma del testigo/proveedor"
     },
     "nombre_profesional": {
-      "type": "string",
-      "description": "Nombre del profesional que firma"
+      "type": "string"
     },
     "nombre_testigo": {
-      "type": "string",
-      "description": "Nombre del testigo/proveedor que firma"
+      "type": "string"
     },
     "firma_digital": {
       "type": "string",
@@ -98,6 +96,18 @@
     },
     "diligenciado_por": {
       "type": "string"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

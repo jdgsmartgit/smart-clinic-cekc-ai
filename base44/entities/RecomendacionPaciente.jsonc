@@ -3,16 +3,13 @@
   "type": "object",
   "properties": {
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "titulo": {
-      "type": "string",
-      "description": "T\u00edtulo de la recomendaci\u00f3n"
+      "type": "string"
     },
     "contenido": {
-      "type": "string",
-      "description": "Contenido de la recomendaci\u00f3n"
+      "type": "string"
     },
     "tipo": {
       "type": "string",
@@ -35,8 +32,19 @@
       "format": "date"
     },
     "asignado_por": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Profesional que asigna"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

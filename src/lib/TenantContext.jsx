@@ -59,6 +59,13 @@ export function TenantProvider({ children }) {
     return {};
   };
 
+  // Returns all three tenant scope fields to inject into new/updated records
+  const scopeData = () => ({
+    tenant_id: contexto.tenant?.id || null,
+    empresa_id: contexto.empresa?.id || null,
+    sede_id: contexto.sede?.id || null,
+  });
+
   return (
     <TenantContext.Provider value={{
       ...contexto,
@@ -66,6 +73,7 @@ export function TenantProvider({ children }) {
       loading,
       setContexto,
       filtroSede,
+      scopeData,
     }}>
       {children}
     </TenantContext.Provider>

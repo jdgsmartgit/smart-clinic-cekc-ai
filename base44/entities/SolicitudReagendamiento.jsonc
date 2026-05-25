@@ -3,27 +3,23 @@
   "type": "object",
   "properties": {
     "cita_id": {
-      "type": "string",
-      "description": "ID de la cita original"
+      "type": "string"
     },
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "paciente_nombre": {
       "type": "string"
     },
     "motivo": {
-      "type": "string",
-      "description": "Motivo del reagendamiento"
+      "type": "string"
     },
     "fecha_sugerida": {
       "type": "string",
       "format": "date"
     },
     "hora_sugerida": {
-      "type": "string",
-      "description": "Hora sugerida HH:MM"
+      "type": "string"
     },
     "sede_sugerida": {
       "type": "string"
@@ -41,8 +37,19 @@
       "default": "Pendiente"
     },
     "notas_asesora": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Respuesta de la asesora"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

@@ -3,24 +3,20 @@
   "type": "object",
   "properties": {
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "remitente": {
       "type": "string",
       "enum": [
         "Paciente",
         "Asesora"
-      ],
-      "description": "Qui\u00e9n env\u00eda el mensaje"
+      ]
     },
     "mensaje": {
-      "type": "string",
-      "description": "Contenido del mensaje"
+      "type": "string"
     },
     "imagen_url": {
-      "type": "string",
-      "description": "URL de imagen adjunta (opcional)"
+      "type": "string"
     },
     "leido": {
       "type": "boolean",
@@ -29,6 +25,18 @@
     "fecha_envio": {
       "type": "string",
       "format": "date-time"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

@@ -34,58 +34,58 @@
     },
     "descuento_global": {
       "type": "number",
-      "default": 0,
-      "description": "Descuento global en monto"
+      "default": 0
     },
     "descuento_global_pct": {
       "type": "number",
-      "default": 0,
-      "description": "Descuento global en porcentaje"
+      "default": 0
     },
     "cargos_global": {
       "type": "number",
-      "default": 0,
-      "description": "Cargos globales en monto"
+      "default": 0
     },
     "cargos_global_pct": {
       "type": "number",
-      "default": 0,
-      "description": "Cargos globales en porcentaje"
+      "default": 0
     },
     "propina": {
       "type": "number",
-      "default": 0,
-      "description": "Propina"
+      "default": 0
     },
     "subtotal": {
       "type": "number",
-      "default": 0,
-      "description": "Subtotal antes de ajustes globales"
+      "default": 0
     },
     "total": {
       "type": "number",
-      "default": 0,
-      "description": "Total de la cotizaci\u00f3n"
+      "default": 0
     },
     "notas": {
-      "type": "string",
-      "description": "Notas o comentarios de la cotizaci\u00f3n"
+      "type": "string"
     },
     "orden_venta_id": {
-      "type": "string",
-      "description": "ID de la orden de venta generada a partir de esta cotizaci\u00f3n"
+      "type": "string"
     },
     "orden_venta_numero": {
-      "type": "string",
-      "description": "N\u00famero de la orden de venta relacionada"
+      "type": "string"
     },
     "creado_por": {
-      "type": "string",
-      "description": "Nombre o email del usuario que cre\u00f3 la cotizaci\u00f3n"
+      "type": "string"
     },
     "modificado_por": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Nombre o email del usuario que modific\u00f3 la cotizaci\u00f3n por \u00faltima vez"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

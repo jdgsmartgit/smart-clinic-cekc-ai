@@ -96,7 +96,8 @@
       "enum": [
         "Semanal",
         "Quincenal",
-        "Mensual"
+        "Mensual",
+        "Diario"
       ]
     },
     "maneja_comision": {
@@ -136,6 +137,14 @@
     },
     "observaciones": {
       "type": "string"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
     }
   },
   "required": [

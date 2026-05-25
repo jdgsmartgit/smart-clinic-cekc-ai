@@ -3,20 +3,16 @@
   "type": "object",
   "properties": {
     "patient_id": {
-      "type": "string",
-      "description": "ID del paciente vinculado"
+      "type": "string"
     },
     "patient_nombre": {
-      "type": "string",
-      "description": "Nombre completo del paciente"
+      "type": "string"
     },
     "patient_email": {
-      "type": "string",
-      "description": "Email del paciente para acceso al portal"
+      "type": "string"
     },
     "password": {
-      "type": "string",
-      "description": "Contrase\u00f1a de acceso al portal establecida por el admin"
+      "type": "string"
     },
     "estado": {
       "type": "string",
@@ -26,36 +22,29 @@
         "Pendiente",
         "Bloqueado"
       ],
-      "default": "Pendiente",
-      "description": "Estado del acceso al portal"
+      "default": "Pendiente"
     },
     "ultimo_acceso": {
       "type": "string",
-      "format": "date-time",
-      "description": "Fecha y hora del \u00faltimo acceso"
+      "format": "date-time"
     },
     "invitacion_enviada": {
       "type": "boolean",
-      "default": false,
-      "description": "Si se ha enviado la invitaci\u00f3n por correo"
+      "default": false
     },
     "fecha_invitacion": {
       "type": "string",
-      "format": "date-time",
-      "description": "Fecha de env\u00edo de la invitaci\u00f3n"
+      "format": "date-time"
     },
     "token_invitacion": {
-      "type": "string",
-      "description": "Token \u00fanico para el enlace de invitaci\u00f3n"
+      "type": "string"
     },
     "token_expiracion": {
       "type": "string",
-      "format": "date-time",
-      "description": "Fecha de expiraci\u00f3n del token de invitaci\u00f3n"
+      "format": "date-time"
     },
     "permisos": {
       "type": "object",
-      "description": "Permisos del paciente en el portal",
       "properties": {
         "ver_citas": {
           "type": "boolean",
@@ -96,12 +85,22 @@
       }
     },
     "notas_admin": {
-      "type": "string",
-      "description": "Notas internas del administrador"
+      "type": "string"
     },
     "creado_por": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Admin que cre\u00f3 el acceso"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

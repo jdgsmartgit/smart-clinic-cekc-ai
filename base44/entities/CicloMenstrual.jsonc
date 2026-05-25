@@ -3,8 +3,7 @@
   "type": "object",
   "properties": {
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "fecha_ultima_menstruacion": {
       "type": "string",
@@ -20,6 +19,18 @@
     },
     "notas": {
       "type": "string"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

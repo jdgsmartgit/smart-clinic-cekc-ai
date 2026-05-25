@@ -17,13 +17,11 @@
     },
     "fecha_devolucion": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha efectiva de la devoluci\u00f3n"
+      "format": "date"
     },
     "fecha_modificacion": {
       "type": "string",
-      "format": "date",
-      "description": "Fecha de \u00faltima modificaci\u00f3n"
+      "format": "date"
     },
     "nota_devolucion": {
       "type": "string"
@@ -72,6 +70,18 @@
         "Cliente",
         "Compartido"
       ]
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

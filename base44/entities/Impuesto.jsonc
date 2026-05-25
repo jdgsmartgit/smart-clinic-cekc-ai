@@ -31,6 +31,18 @@
         "type": "string"
       },
       "description": "Tipos a los que aplica: Servicio, Producto, Membres\u00eda"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

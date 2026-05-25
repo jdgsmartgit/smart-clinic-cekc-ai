@@ -3,16 +3,13 @@
   "type": "object",
   "properties": {
     "paciente_id": {
-      "type": "string",
-      "description": "ID del paciente"
+      "type": "string"
     },
     "titulo": {
-      "type": "string",
-      "description": "T\u00edtulo de la notificaci\u00f3n"
+      "type": "string"
     },
     "mensaje": {
-      "type": "string",
-      "description": "Mensaje de la notificaci\u00f3n"
+      "type": "string"
     },
     "tipo": {
       "type": "string",
@@ -33,6 +30,18 @@
     "fecha_envio": {
       "type": "string",
       "format": "date"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [

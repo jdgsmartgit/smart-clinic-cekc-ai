@@ -3,20 +3,16 @@
   "type": "object",
   "properties": {
     "cotizacion_id": {
-      "type": "string",
-      "description": "ID de la cotizaci\u00f3n a la que pertenece esta l\u00ednea"
+      "type": "string"
     },
     "numero_linea": {
-      "type": "number",
-      "description": "N\u00famero de l\u00ednea dentro de la cotizaci\u00f3n"
+      "type": "number"
     },
     "articulo_id": {
-      "type": "string",
-      "description": "ID del art\u00edculo (servicio, producto, membres\u00eda, etc.)"
+      "type": "string"
     },
     "articulo_nombre": {
-      "type": "string",
-      "description": "Nombre del art\u00edculo"
+      "type": "string"
     },
     "articulo_tipo": {
       "type": "string",
@@ -25,22 +21,18 @@
         "Producto",
         "Membres\u00eda",
         "Tarjeta Regalo"
-      ],
-      "description": "Tipo de art\u00edculo"
+      ]
     },
     "descripcion": {
-      "type": "string",
-      "description": "Descripci\u00f3n adicional del art\u00edculo"
+      "type": "string"
     },
     "cantidad": {
       "type": "number",
-      "default": 1,
-      "description": "Cantidad"
+      "default": 1
     },
     "precio_unitario": {
       "type": "number",
-      "default": 0,
-      "description": "Precio unitario del art\u00edculo"
+      "default": 0
     },
     "descuento_tipo": {
       "type": "string",
@@ -49,45 +41,48 @@
         "Porcentaje",
         "Monto fijo"
       ],
-      "default": "Sin descuento",
-      "description": "Tipo de descuento aplicado a la l\u00ednea"
+      "default": "Sin descuento"
     },
     "descuento_valor": {
       "type": "number",
-      "default": 0,
-      "description": "Valor del descuento (porcentaje o monto seg\u00fan tipo)"
+      "default": 0
     },
     "cargos_linea": {
       "type": "number",
-      "default": 0,
-      "description": "Cargos adicionales de la l\u00ednea"
+      "default": 0
     },
     "impuesto_id": {
-      "type": "string",
-      "description": "ID del impuesto aplicado"
+      "type": "string"
     },
     "impuesto_nombre": {
-      "type": "string",
-      "description": "Nombre/descripci\u00f3n del impuesto"
+      "type": "string"
     },
     "impuesto_valor": {
       "type": "number",
-      "default": 0,
-      "description": "Valor del impuesto calculado"
+      "default": 0
     },
     "subtotal_linea": {
       "type": "number",
-      "default": 0,
-      "description": "Subtotal de la l\u00ednea antes de impuestos (precio*cantidad - descuento + cargos)"
+      "default": 0
     },
     "precio_total": {
       "type": "number",
-      "default": 0,
-      "description": "Precio total de la l\u00ednea incluyendo impuestos"
+      "default": 0
     },
     "nota_linea": {
+      "type": "string"
+    },
+    "tenant_id": {
       "type": "string",
-      "description": "Nota espec\u00edfica de esta l\u00ednea"
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
     }
   },
   "required": [
