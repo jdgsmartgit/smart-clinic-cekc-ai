@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Pencil, Trash2, Tag } from "lucide-react";
@@ -12,6 +13,8 @@ const empty = { nombre: "", descripcion: "", color: "#7EB8B6", activa: true };
 
 export default function CategoriasGastoTab() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -23,7 +26,7 @@ export default function CategoriasGastoTab() {
   const openEdit = (c) => { setForm(c); setEditing(c.id); setShowForm(true); };
 
   const saveMutation = useMutation({
-    mutationFn: () => editing ? base44.entities.CategoriaGasto.update(editing, form) : base44.entities.CategoriaGasto.create(form),
+    mutationFn: () => editing ? base44.entities.CategoriaGasto.update(editing, form) : base44.entities.CategoriaGasto.create({ ...form, ...tenantScope }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["categorias_gasto"] }); toast.success("Guardado"); setShowForm(false); },
   });
 

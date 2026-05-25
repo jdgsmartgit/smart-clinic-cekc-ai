@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,6 +74,8 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
   const qc = useQueryClient();
   const isEdit = !!gasto;
   const { config: regionalConfig } = useRegional();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const todayLocal = getTodayInTz(regionalConfig?.zona_horaria || "America/Bogota");
 
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
@@ -147,7 +150,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
         if (!data.descripcion && ordenCompraNumero) data.descripcion = `Gasto asociado a OC ${ordenCompraNumero}`;
       }
       if (isEdit) return base44.entities.Gasto.update(gasto.id, data);
-      return base44.entities.Gasto.create(data);
+      return base44.entities.Gasto.create({ ...data, ...tenantScope });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gastos"] });

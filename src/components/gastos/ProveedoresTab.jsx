@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Pencil, Trash2, Building2, Search } from "lucide-react";
@@ -15,6 +16,8 @@ const empty = { nombre: "", nit: "", contacto: "", telefono: "", email: "", dire
 
 export default function ProveedoresTab() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
@@ -30,7 +33,7 @@ export default function ProveedoresTab() {
   const openEdit = (p) => { setForm(p); setEditing(p.id); setShowForm(true); };
 
   const saveMutation = useMutation({
-    mutationFn: () => editing ? base44.entities.Proveedor.update(editing, form) : base44.entities.Proveedor.create(form),
+    mutationFn: () => editing ? base44.entities.Proveedor.update(editing, form) : base44.entities.Proveedor.create({ ...form, ...tenantScope }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["proveedores"] }); toast.success(editing ? "Proveedor actualizado" : "Proveedor creado"); setShowForm(false); },
     onError: () => toast.error("Error al guardar"),
   });

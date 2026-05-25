@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Pencil, Trash2, RefreshCw } from "lucide-react";
@@ -19,6 +20,8 @@ export default function GastosRecurrentesTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -37,7 +40,7 @@ export default function GastosRecurrentesTab() {
       if (!form.categoria) throw new Error("Categoría requerida");
       if (!form.valor || +form.valor <= 0) throw new Error("Valor debe ser mayor a 0");
       const data = { ...form, valor: +form.valor };
-      return editing ? base44.entities.GastoRecurrente.update(editing, data) : base44.entities.GastoRecurrente.create(data);
+      return editing ? base44.entities.GastoRecurrente.update(editing, data) : base44.entities.GastoRecurrente.create({ ...data, ...tenantScope });
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["gastos_recurrentes"] }); toast.success("Guardado"); setShowForm(false); },
     onError: (err) => toast.error(err.message),
@@ -55,7 +58,7 @@ export default function GastosRecurrentesTab() {
         numero, fecha: new Date().toISOString().split("T")[0],
         categoria: r.categoria, proveedor_id: r.proveedor_id, proveedor_nombre: r.proveedor_nombre,
         descripcion: r.nombre, valor: r.valor, metodo_pago: r.metodo_pago,
-        estado: "Pagado", origen: "Recurrente", recurrente_id: r.id,
+        estado: "Pagado", origen: "Recurrente", recurrente_id: r.id, ...tenantScope,
       });
       await base44.entities.GastoRecurrente.update(r.id, { ultima_ejecucion: new Date().toISOString().split("T")[0] });
     },
