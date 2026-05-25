@@ -59,7 +59,10 @@ export default function SuperAdmin() {
   const [selectedEmpresa, setSelectedEmpresa] = useState(null);
   const [modal, setModal] = useState(null); // { type, data }
 
-  const { data: tenants = [] } = useQuery({ queryKey: ["sa_tenants"], queryFn: () => base44.entities.Tenant.list("-created_date") });
+  const { data: tenants = [] } = useQuery({ queryKey: ["sa_tenants"], queryFn: () => base44.entities.Tenant.list("-created_date", 200) });
+  const { data: allEmpresas = [] } = useQuery({ queryKey: ["sa_all_empresas"], queryFn: () => base44.entities.Empresa.list("-created_date", 200) });
+  const { data: allSedes = [] } = useQuery({ queryKey: ["sa_all_sedes"], queryFn: () => base44.entities.Sede.list("-created_date", 200) });
+  const { data: allUsuarios = [] } = useQuery({ queryKey: ["sa_all_usuarios"], queryFn: () => base44.entities.UsuarioTenant.list("-created_date", 500) });
   const { data: empresas = [] } = useQuery({
     queryKey: ["sa_empresas", selectedTenant?.id],
     queryFn: () => selectedTenant ? base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }) : [],
@@ -142,6 +145,22 @@ export default function SuperAdmin() {
         </div>
       </div>
 
+      {/* Stats globales */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: "Tenants", value: tenants.length, color: "bg-purple-50 text-purple-700", sub: `${tenants.filter(t => t.estado === 'Activo').length} activos` },
+          { label: "Empresas", value: allEmpresas.length, color: "bg-teal-50 text-teal-700", sub: `${allEmpresas.filter(e => e.estado === 'Activa').length} activas` },
+          { label: "Sedes", value: allSedes.length, color: "bg-rose-50 text-rose-700", sub: `${allSedes.filter(s => s.estado === 'Activa').length} activas` },
+          { label: "Usuarios", value: allUsuarios.length, color: "bg-blue-50 text-blue-700", sub: `${allUsuarios.filter(u => u.activo !== false).length} activos` },
+        ].map(stat => (
+          <div key={stat.label} className="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
+            <p className="text-xs text-slate-500 font-medium">{stat.label}</p>
+            <p className={`text-2xl font-bold mt-1 ${stat.color.split(' ')[1]}`}>{stat.value}</p>
+            <p className="text-xs text-slate-400 mt-0.5">{stat.sub}</p>
+          </div>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Tenants */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -152,7 +171,10 @@ export default function SuperAdmin() {
             </Button>
           </div>
           <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
-            {tenants.map(t => (
+            {tenants.map(t => {
+              const tEmpresas = allEmpresas.filter(e => e.tenant_id === t.id).length;
+              const tUsuarios = allUsuarios.filter(u => u.tenant_id === t.id).length;
+              return (
               <div
                 key={t.id}
                 onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); }}
@@ -163,6 +185,8 @@ export default function SuperAdmin() {
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${estadoColor[t.estado] || ""}`}>{t.estado}</span>
                     <span className="text-xs text-slate-400">{t.plan}</span>
+                    <span className="text-xs text-slate-300">·</span>
+                    <span className="text-xs text-slate-400">{tEmpresas} emp · {tUsuarios} usr</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0 ml-2">
@@ -175,7 +199,7 @@ export default function SuperAdmin() {
                   <ChevronRight className="w-3 h-3 text-slate-300" />
                 </div>
               </div>
-            ))}
+            )})}
             {tenants.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin tenants</p>}
           </div>
         </div>

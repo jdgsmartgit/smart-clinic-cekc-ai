@@ -41,6 +41,8 @@ import PatientDocumentos from './pages/patient-portal/PatientDocumentos';
 import PortalAdmin from './pages/PortalAdmin';
 import PortalInvitacion from './pages/PortalInvitacion';
 import PortalGuard from '@/components/PortalGuard';
+import Onboarding from './pages/Onboarding';
+import { useTenant } from '@/lib/TenantContext';
 import { PortalPatientProvider } from '@/lib/PortalPatientContext';
 import PortalAuthGuard from '@/components/patient-portal/PortalAuthGuard';
 import PortalLogin from './pages/patient-portal/PortalLogin';
@@ -53,6 +55,13 @@ const MainPage = mainPageKey ? Pages[mainPageKey] : <></>;
 const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   <Layout currentPageName={currentPageName}>{children}</Layout>
   : <>{children}</>;
+
+const OnboardingGuard = ({ children }) => {
+  const { needsOnboarding, loading } = useTenant();
+  if (loading) return null;
+  if (needsOnboarding) return <Onboarding />;
+  return children;
+};
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -80,6 +89,7 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
+      <Route path="/Onboarding" element={<Onboarding />} />
       <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
       <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
       <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
@@ -96,7 +106,7 @@ const AuthenticatedApp = () => {
       <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
       <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
       <Route path="/SuperAdmin" element={<PortalGuard><LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper></PortalGuard>} />
-      <Route path="/" element={<PortalGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></PortalGuard>} />
+      <Route path="/" element={<PortalGuard><OnboardingGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></OnboardingGuard></PortalGuard>} />
       {Object.entries(Pages).map(([path, Page]) => (
         <Route
           key={path}
