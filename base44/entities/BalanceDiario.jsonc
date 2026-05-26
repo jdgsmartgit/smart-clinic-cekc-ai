@@ -1,0 +1,76 @@
+{
+  "name": "BalanceDiario",
+  "type": "object",
+  "properties": {
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del balance (YYYY-MM-DD)"
+    },
+    "daviplata": {
+      "type": "number",
+      "default": 0,
+      "description": "Total recaudado por Daviplata"
+    },
+    "transferencia": {
+      "type": "number",
+      "default": 0,
+      "description": "Total recaudado por Transferencia"
+    },
+    "sistecredito": {
+      "type": "number",
+      "default": 0,
+      "description": "Total recaudado por Sistecredito"
+    },
+    "efectivo": {
+      "type": "number",
+      "default": 0,
+      "description": "Total recaudado en Efectivo"
+    },
+    "total_ingresos": {
+      "type": "number",
+      "default": 0,
+      "description": "Sumatoria de todos los m\u00e9todos de pago"
+    },
+    "gastos": {
+      "type": "number",
+      "default": 0,
+      "description": "Total de gastos del d\u00eda"
+    },
+    "balance_diario": {
+      "type": "number",
+      "default": 0,
+      "description": "Total Ingresos - Gastos"
+    },
+    "efectivo_en_caja": {
+      "type": "number",
+      "description": "Efectivo en caja digitado manualmente en cierre de caja"
+    },
+    "gastos_en_efectivo": {
+      "type": "number",
+      "default": 0,
+      "description": "Gastos pagados en efectivo"
+    },
+    "caja_calculado": {
+      "type": "number",
+      "default": 0,
+      "description": "Efectivo d\u00eda anterior + Efectivo recaudado hoy - Gastos en efectivo hoy"
+    },
+    "diferencia": {
+      "type": "number",
+      "description": "Caja Calculado - Efectivo en Caja"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fecha"
+  ]
+}

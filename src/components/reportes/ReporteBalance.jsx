@@ -1,50 +1,38 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
+import { usePermisos } from "@/lib/PermisosContext";
 import { fmtMonto } from "@/utils/formatDate";
 import {
   Search, Download, ChevronDown, FileText,
   ArrowUp, ArrowDown, ArrowUpDown,
-  Filter, X, GripVertical, Settings2, Loader2, AlertTriangle
+  Filter, X, GripVertical, Settings2, Loader2, AlertTriangle,
+  RefreshCw, Plus, Pencil, Trash2, Check
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-// ── Columnas de la tabla ──────────────────────────────────────────────────────
+// ── Columnas ──────────────────────────────────────────────────────────────────
 const ALL_COLUMNS = [
-  { key: "fecha",           label: "Fecha" },
-  { key: "daviplata",       label: "Daviplata" },
-  { key: "transferencia",   label: "Transferencia" },
-  { key: "sistecredito",    label: "Sistecredito" },
-  { key: "efectivo",        label: "Efectivo" },
-  { key: "en_caja",         label: "Caja" },
-  { key: "caja_calculado",  label: "Caja Calculado" },
-  { key: "diferencia",      label: "Diferencia" },
-  { key: "total_ingresos",  label: "Total Ingresos" },
-  { key: "gastos",          label: "Gastos" },
-  { key: "balance_diario",  label: "Balance Diario" },
+  { key: "fecha",             label: "Fecha" },
+  { key: "daviplata",         label: "Daviplata" },
+  { key: "transferencia",     label: "Transferencia" },
+  { key: "sistecredito",      label: "Sistecredito" },
+  { key: "efectivo",          label: "Efectivo" },
+  { key: "total_ingresos",    label: "Total Ingresos" },
+  { key: "gastos",            label: "Gastos" },
+  { key: "balance_diario",    label: "Balance Diario" },
+  { key: "efectivo_en_caja",  label: "Efectivo en Caja" },
+  { key: "gastos_en_efectivo",label: "Gastos en Efectivo" },
+  { key: "caja_calculado",    label: "Caja Calculado" },
+  { key: "diferencia",        label: "Diferencia" },
 ];
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-/**
- * Convierte un valor de fecha/timestamp a una cadena YYYY-MM-DD
- * usando la zona horaria regional (no UTC ni del servidor).
- */
-function toLocalDateStr(val, timezone) {
-  if (!val) return "";
-  const s = String(val);
-  // Si ya es fecha plana YYYY-MM-DD, úsala tal cual
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  // Si tiene hora/timestamp, convertir a la zona horaria local
-  const date = new Date(s);
-  if (isNaN(date.getTime())) return s.slice(0, 10);
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone || "America/Bogota",
-    year: "numeric", month: "2-digit", day: "2-digit"
-  }).format(date);
-}
+const NUMERIC_COLS = ["daviplata","transferencia","sistecredito","efectivo","total_ingresos","gastos","balance_diario","efectivo_en_caja","gastos_en_efectivo","caja_calculado","diferencia"];
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 function labelMesAnio(ym) {
   const [y, m] = ym.split("-");
@@ -54,6 +42,11 @@ function fmtDateDisplay(dateStr) {
   if (!dateStr) return "—";
   const [y, m, d] = dateStr.split("-");
   return `${d}-${m}-${y}`;
+}
+function getTodayBogota(tz = "America/Bogota") {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
 }
 
 // ── ColFilter ─────────────────────────────────────────────────────────────────
@@ -105,7 +98,6 @@ function ColFilter({ colKey, rows, label, value, onChange }) {
           <button onClick={() => { onChange(""); setSearch(""); setOpen(false); }} className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 flex items-center gap-1">
             <X className="w-3 h-3" /> Quitar filtro
           </button>
-
           {isDateCol && dateGroups && dateGroups
             .filter(([ym]) => !search || labelMesAnio(ym).toLowerCase().includes(search.toLowerCase()))
             .map(([ym, days]) => {
@@ -130,7 +122,6 @@ function ColFilter({ colKey, rows, label, value, onChange }) {
               );
             })
           }
-
           {!isDateCol && uniqueNormal.map(v => (
             <button key={v} onClick={() => { onChange(v); setOpen(false); }} className={`w-full text-left px-3 py-1.5 text-xs hover:bg-teal-50 ${value === v ? "text-teal-700 font-semibold bg-teal-50" : "text-slate-700"}`}>
               {v || "(vacío)"}
@@ -160,10 +151,79 @@ function ColHeader({ col, sort, onSort, rows, filter, onFilter, onDragStart, onD
   );
 }
 
+// ── BalanceDialog ─────────────────────────────────────────────────────────────
+function BalanceDialog({ open, onClose, record, onSave, loading }) {
+  const [form, setForm] = useState({});
+
+  useEffect(() => {
+    if (open) {
+      setForm(record ? { ...record } : { fecha: getTodayBogota() });
+    }
+  }, [open, record]);
+
+  if (!open) return null;
+
+  const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
+  const isEdit = !!record?.id;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b border-slate-100">
+          <h3 className="font-bold text-slate-800">{isEdit ? "Editar" : "Nuevo"} Balance Diario</h3>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-xl"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="p-5 grid grid-cols-2 gap-4">
+          <div className="col-span-2">
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">Fecha</label>
+            <Input type="date" value={form.fecha || ""} onChange={e => set("fecha", e.target.value)} />
+          </div>
+          {[
+            { key: "daviplata", label: "Daviplata" },
+            { key: "transferencia", label: "Transferencia" },
+            { key: "sistecredito", label: "Sistecredito" },
+            { key: "efectivo", label: "Efectivo" },
+            { key: "total_ingresos", label: "Total Ingresos" },
+            { key: "gastos", label: "Gastos" },
+            { key: "balance_diario", label: "Balance Diario" },
+            { key: "efectivo_en_caja", label: "Efectivo en Caja" },
+            { key: "gastos_en_efectivo", label: "Gastos en Efectivo" },
+            { key: "caja_calculado", label: "Caja Calculado" },
+            { key: "diferencia", label: "Diferencia" },
+          ].map(({ key, label }) => (
+            <div key={key}>
+              <label className="text-xs font-semibold text-slate-500 mb-1 block">{label}</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={form[key] ?? ""}
+                onChange={e => set(key, e.target.value === "" ? null : Number(e.target.value))}
+                placeholder="0"
+              />
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-end gap-2 p-5 border-t border-slate-100">
+          <Button variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>
+          <Button onClick={() => onSave(form)} disabled={loading || !form.fecha} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            {isEdit ? "Guardar" : "Crear"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Componente principal ──────────────────────────────────────────────────────
 export default function ReporteBalance() {
   const { config: regionalConfig } = useRegional();
-  const fmt = (n) => fmtMonto(n ?? 0, regionalConfig);
+  const { sedeActual } = useTenant();
+  const { isAdmin, hasPermiso } = usePermisos();
+  const queryClient = useQueryClient();
+  const fmt = (n) => n !== null && n !== undefined ? fmtMonto(Number(n) || 0, regionalConfig) : "—";
+
+  const canEdit = isAdmin || hasPermiso("reportes:editar");
 
   const [search, setSearch]           = useState("");
   const [sort, setSort]               = useState({ key: "fecha", dir: "desc" });
@@ -172,100 +232,42 @@ export default function ReporteBalance() {
   const [visibleCols, setVisibleCols] = useState(new Set(ALL_COLUMNS.map(c => c.key)));
   const [showColPicker, setShowColPicker] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [dialog, setDialog]           = useState({ open: false, record: null });
+  const [deleteId, setDeleteId]       = useState(null);
+  const [saving, setSaving]           = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
+
   const dragCol = useRef(null);
   const colPickerRef = useRef();
+  const exportRef = useRef();
 
   useEffect(() => {
-    const handler = (e) => { if (colPickerRef.current && !colPickerRef.current.contains(e.target)) setShowColPicker(false); };
+    const handler = (e) => {
+      if (colPickerRef.current && !colPickerRef.current.contains(e.target)) setShowColPicker(false);
+      if (exportRef.current && !exportRef.current.contains(e.target)) setShowExportMenu(false);
+    };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const timezone = regionalConfig?.zona_horaria || "America/Bogota";
+  // Query BalanceDiario entity
+  const { data: balances = [], isLoading } = useQuery({
+    queryKey: ["balance_diario"],
+    queryFn: () => base44.entities.BalanceDiario.list("-fecha", 1000),
+  });
 
-  const { data: trans = [], isLoading: loadingT }   = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
-  const { data: gastos = [], isLoading: loadingG }  = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
-  const { data: cierres = [], isLoading: loadingC } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
+  // Filter by sede if applicable
+  const rows = balances.filter(b => {
+    if (!sedeActual?.id) return true;
+    return !b.sede_id || b.sede_id === sedeActual.id;
+  });
 
-  const isLoading = loadingT || loadingG || loadingC;
-
-  // ── Construir filas diarias (con zona horaria regional) ─────────────────
-  const rows = (() => {
-    if (isLoading) return [];
-
-    // Agrupamos transacciones por fecha usando zona horaria regional
-    const txByDate = {};
-    trans.forEach(t => {
-      const d = toLocalDateStr(t.fecha || t.created_date, timezone);
-      if (!d) return;
-      if (!txByDate[d]) txByDate[d] = [];
-      txByDate[d].push(t);
-    });
-
-    // Agrupamos gastos por fecha usando zona horaria regional
-    const gastosByDate = {};
-    gastos.filter(g => g.estado !== "Anulado").forEach(g => {
-      const d = toLocalDateStr(g.fecha || g.created_date, timezone);
-      if (!d) return;
-      if (!gastosByDate[d]) gastosByDate[d] = [];
-      gastosByDate[d].push(g);
-    });
-
-    // Mapa de cierres por fecha usando zona horaria regional
-    const cierreByDate = {};
-    cierres.forEach(c => {
-      const d = toLocalDateStr(c.fecha || c.created_date, timezone);
-      if (d) cierreByDate[d] = c;
-    });
-
-    // Unión de todas las fechas con actividad
-    const allDates = [...new Set([...Object.keys(txByDate), ...Object.keys(gastosByDate)])].sort((a, b) => b.localeCompare(a));
-
-    // Calcular en orden ascendente para acumular el saldo de caja
-    const datesAsc = [...allDates].sort();
-
-    // saldoCajaAnterior: efectivo acumulado al cierre del día previo (caja_calculado del día anterior)
-    let saldoCajaAnterior = 0;
-
-    const rowMap = {};
-    datesAsc.forEach(d => {
-      const dayTx = txByDate[d] || [];
-      const dayGastos = gastosByDate[d] || [];
-
-      const daviplata     = dayTx.filter(t => /daviplata/i.test(t.metodo)).reduce((s, t) => s + (Number(t.monto) || 0), 0);
-      const transferencia = dayTx.filter(t => /transfer/i.test(t.metodo)).reduce((s, t) => s + (Number(t.monto) || 0), 0);
-      const sistecredito  = dayTx.filter(t => /siste/i.test(t.metodo)).reduce((s, t) => s + (Number(t.monto) || 0), 0);
-      const efectivo      = dayTx.filter(t => /efectivo/i.test(t.metodo)).reduce((s, t) => s + (Number(t.monto) || 0), 0);
-      const total_ingresos = dayTx.reduce((s, t) => s + (Number(t.monto) || 0), 0);
-      const gastosDia     = dayGastos.reduce((s, g) => s + (Number(g.valor) || 0), 0);
-      const balance_diario = total_ingresos - gastosDia;
-
-      // Caja calculado = efectivo del día anterior + efectivo cobrado hoy - gastos en efectivo hoy
-      const gastosEfectivoDia = dayGastos.filter(g => /efectivo/i.test(g.metodo_pago)).reduce((s, g) => s + (Number(g.valor) || 0), 0);
-      const caja_calculado = saldoCajaAnterior + efectivo - gastosEfectivoDia;
-
-      // Caja (en_caja): lo que el usuario digitó en el cierre de ese día
-      const cierre = cierreByDate[d];
-      const en_caja = cierre ? Number(cierre.efectivo_real) : null;
-
-      // Diferencia = Caja Calculado - Caja (lo que debería haber vs lo que hay)
-      const diferencia = en_caja !== null ? caja_calculado - en_caja : null;
-
-      rowMap[d] = { fecha: d, daviplata, transferencia, sistecredito, efectivo, en_caja, caja_calculado, diferencia, total_ingresos, gastos: gastosDia, balance_diario };
-
-      // El saldo para el día siguiente es el caja_calculado de hoy
-      saldoCajaAnterior = caja_calculado;
-    });
-
-    return Object.values(rowMap).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  })();
-
-  // ── Filtros y búsqueda ────────────────────────────────────────────────────
+  // ── Filtros y búsqueda ─────────────────────────────────────────────────────
   const filtered = rows.filter(r => {
-    const globalMatch = !search || r.fecha.includes(search);
+    const globalMatch = !search || (r.fecha || "").includes(search);
     const colMatch = Object.entries(colFilters).every(([k, v]) => {
       if (!v) return true;
-      if (k === "fecha") return r.fecha.startsWith(v);
+      if (k === "fecha") return (r.fecha || "").startsWith(v);
       return String(r[k] ?? "").toLowerCase().includes(v.toLowerCase());
     });
     return globalMatch && colMatch;
@@ -281,7 +283,7 @@ export default function ReporteBalance() {
   const handleSort = (key) => setSort(s => s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" });
   const setColFilter = useCallback((key, val) => setColFilters(prev => ({ ...prev, [key]: val })), []);
 
-  // ── Drag & drop columnas ──────────────────────────────────────────────────
+  // ── Drag & drop columnas ───────────────────────────────────────────────────
   const handleDragStart = (key) => { dragCol.current = key; };
   const handleDragOver  = (e)   => e.preventDefault();
   const handleDrop      = (key) => {
@@ -299,7 +301,33 @@ export default function ReporteBalance() {
 
   const activeCols = colOrder.map(k => ALL_COLUMNS.find(c => c.key === k)).filter(c => c && visibleCols.has(c.key));
 
-  // ── Export ────────────────────────────────────────────────────────────────
+  // ── CRUD ───────────────────────────────────────────────────────────────────
+  const handleSave = async (form) => {
+    setSaving(true);
+    if (form.id) {
+      await base44.entities.BalanceDiario.update(form.id, form);
+    } else {
+      await base44.entities.BalanceDiario.create(form);
+    }
+    setSaving(false);
+    setDialog({ open: false, record: null });
+    queryClient.invalidateQueries({ queryKey: ["balance_diario"] });
+  };
+
+  const handleDelete = async (id) => {
+    await base44.entities.BalanceDiario.delete(id);
+    setDeleteId(null);
+    queryClient.invalidateQueries({ queryKey: ["balance_diario"] });
+  };
+
+  const handleRecalcular = async () => {
+    setRecalculating(true);
+    await base44.functions.invoke("generarBalanceDiario", {});
+    await queryClient.invalidateQueries({ queryKey: ["balance_diario"] });
+    setRecalculating(false);
+  };
+
+  // ── Export ─────────────────────────────────────────────────────────────────
   const exportCSV = () => {
     const headers = activeCols.map(c => c.label);
     const dataRows = sorted.map(r => activeCols.map(c => r[c.key] ?? ""));
@@ -317,17 +345,17 @@ export default function ReporteBalance() {
 
   const activeFiltersCount = Object.values(colFilters).filter(Boolean).length;
 
-  // ── Renderizado de celda ──────────────────────────────────────────────────
+  // ── Renderizado de celda ───────────────────────────────────────────────────
   const renderCell = (col, r) => {
     if (col.key === "fecha") {
-      const tieneDiferencia = r.diferencia !== null && r.diferencia !== 0;
+      const tieneDiferencia = r.diferencia !== null && r.diferencia !== undefined && r.diferencia !== 0;
       return (
-        <td key={col.key} className="px-3 py-3 font-medium text-slate-700 whitespace-nowrap">
+        <td key={col.key} className="px-3 py-2.5 font-medium text-slate-700 whitespace-nowrap">
           <div className="flex items-center gap-2">
             {fmtDateDisplay(r.fecha)}
             {tieneDiferencia && (
-              <span title={`Diferencia en caja: ${r.diferencia > 0 ? '+' : ''}${fmt(r.diferencia)}`}>
-                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${r.diferencia > 0 ? 'text-blue-500' : 'text-red-500'}`} />
+              <span title={`Diferencia en caja: ${r.diferencia > 0 ? "+" : ""}${fmtMonto(r.diferencia, regionalConfig)}`}>
+                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${r.diferencia > 0 ? "text-blue-500" : "text-red-500"}`} />
               </span>
             )}
           </div>
@@ -336,30 +364,26 @@ export default function ReporteBalance() {
     }
     if (col.key === "diferencia") {
       const val = r.diferencia;
-      if (val === null) return <td key={col.key} className="px-3 py-3 text-slate-400 text-right">—</td>;
-      if (val === 0) return <td key={col.key} className="px-3 py-3 font-semibold text-right text-green-600">✓ {fmt(val)}</td>;
+      if (val === null || val === undefined) return <td key={col.key} className="px-3 py-2.5 text-slate-400 text-right">—</td>;
+      if (val === 0) return <td key={col.key} className="px-3 py-2.5 font-semibold text-right text-green-600">✓ {fmtMonto(val, regionalConfig)}</td>;
       return (
-        <td key={col.key} className={`px-3 py-3 font-semibold text-right ${val > 0 ? 'text-blue-600' : 'text-red-600'}`}>
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs ${val > 0 ? 'bg-blue-50' : 'bg-red-50'}`}>
+        <td key={col.key} className={`px-3 py-2.5 font-semibold text-right ${val > 0 ? "text-blue-600" : "text-red-600"}`}>
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs ${val > 0 ? "bg-blue-50" : "bg-red-50"}`}>
             <AlertTriangle className="w-3 h-3" />
-            {val > 0 ? "+" : ""}{fmt(val)}
+            {val > 0 ? "+" : ""}{fmtMonto(val, regionalConfig)}
           </span>
         </td>
       );
     }
-    if (col.key === "en_caja") {
-      const val = r.en_caja;
-      return <td key={col.key} className="px-3 py-3 text-right text-slate-700">{val !== null ? fmt(val) : <span className="text-slate-300">—</span>}</td>;
-    }
     if (col.key === "balance_diario") {
-      return <td key={col.key} className={`px-3 py-3 font-bold text-right ${r.balance_diario >= 0 ? "text-teal-700" : "text-red-600"}`}>{fmt(r.balance_diario)}</td>;
+      const v = Number(r.balance_diario) || 0;
+      return <td key={col.key} className={`px-3 py-2.5 font-bold text-right ${v >= 0 ? "text-teal-700" : "text-red-600"}`}>{fmtMonto(v, regionalConfig)}</td>;
     }
-    if (col.key === "gastos") return <td key={col.key} className="px-3 py-3 text-right text-red-600 font-medium">{fmt(r.gastos)}</td>;
-    if (col.key === "total_ingresos") return <td key={col.key} className="px-3 py-3 text-right text-teal-700 font-semibold">{fmt(r.total_ingresos)}</td>;
-    // Montos numéricos
-    const numCols = ["daviplata","transferencia","sistecredito","efectivo","caja_calculado"];
-    if (numCols.includes(col.key)) return <td key={col.key} className="px-3 py-3 text-right text-slate-700">{fmt(r[col.key])}</td>;
-    return <td key={col.key} className="px-3 py-3 text-slate-700">{r[col.key] ?? "—"}</td>;
+    if (col.key === "gastos" || col.key === "gastos_en_efectivo") return <td key={col.key} className="px-3 py-2.5 text-right text-red-600 font-medium">{fmt(r[col.key])}</td>;
+    if (col.key === "total_ingresos") return <td key={col.key} className="px-3 py-2.5 text-right text-teal-700 font-semibold">{fmt(r[col.key])}</td>;
+    if (col.key === "efectivo_en_caja") return <td key={col.key} className="px-3 py-2.5 text-right text-slate-700">{r.efectivo_en_caja !== null && r.efectivo_en_caja !== undefined ? fmtMonto(Number(r.efectivo_en_caja)||0, regionalConfig) : <span className="text-slate-300">—</span>}</td>;
+    if (NUMERIC_COLS.includes(col.key)) return <td key={col.key} className="px-3 py-2.5 text-right text-slate-700">{fmt(r[col.key])}</td>;
+    return <td key={col.key} className="px-3 py-2.5 text-slate-700">{r[col.key] ?? "—"}</td>;
   };
 
   if (isLoading) return <div className="flex justify-center items-center min-h-[300px]"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>;
@@ -370,9 +394,22 @@ export default function ReporteBalance() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-800">📊 Balance Diario</h2>
-          <p className="text-sm text-slate-500 mt-0.5">{sorted.length} día{sorted.length !== 1 ? "s" : ""} con actividad</p>
+          <p className="text-sm text-slate-500 mt-0.5">{sorted.length} registro{sorted.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Recalcular hoy */}
+          <Button variant="outline" size="sm" onClick={handleRecalcular} disabled={recalculating} className="rounded-xl gap-2">
+            {recalculating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Recalcular Hoy
+          </Button>
+
+          {/* Agregar (solo admin/edit) */}
+          {canEdit && (
+            <Button size="sm" onClick={() => setDialog({ open: true, record: null })} className="rounded-xl gap-2 bg-teal-600 hover:bg-teal-700 text-white">
+              <Plus className="w-4 h-4" /> Agregar
+            </Button>
+          )}
+
           {/* Column picker */}
           <div ref={colPickerRef} className="relative">
             <Button variant="outline" size="sm" onClick={() => setShowColPicker(p => !p)} className="rounded-xl gap-2">
@@ -404,7 +441,7 @@ export default function ReporteBalance() {
           )}
 
           {/* Export */}
-          <div className="relative">
+          <div ref={exportRef} className="relative">
             <Button variant="outline" size="sm" onClick={() => setShowExportMenu(p => !p)} className="rounded-xl gap-2">
               <Download className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" />
             </Button>
@@ -421,7 +458,7 @@ export default function ReporteBalance() {
       {/* Búsqueda */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por fecha (YYYY-MM-DD)..." className="pl-9 rounded-xl" />
+        <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por fecha..." className="pl-9 rounded-xl" />
       </div>
 
       {/* Tabla */}
@@ -443,15 +480,30 @@ export default function ReporteBalance() {
                   onDrop={() => handleDrop(col.key)}
                 />
               ))}
+              {canEdit && <th className="px-3 py-3 text-xs font-semibold text-slate-500 uppercase whitespace-nowrap w-20">Acciones</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
             {sorted.length === 0 && (
-              <tr><td colSpan={activeCols.length} className="text-center py-10 text-slate-400">No hay datos de balance</td></tr>
+              <tr><td colSpan={activeCols.length + (canEdit ? 1 : 0)} className="text-center py-10 text-slate-400">
+                No hay registros de balance. Usa "Recalcular Hoy" para generar el balance de hoy.
+              </td></tr>
             )}
             {sorted.map(r => (
-              <tr key={r.fecha} className={`hover:bg-slate-50 ${r.diferencia !== null && r.diferencia !== 0 ? 'bg-red-50/30' : ''}`}>
+              <tr key={r.id || r.fecha} className={`hover:bg-slate-50 ${r.diferencia !== null && r.diferencia !== undefined && r.diferencia !== 0 ? "bg-red-50/20" : ""}`}>
                 {activeCols.map(col => renderCell(col, r))}
+                {canEdit && (
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => setDialog({ open: true, record: r })} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600 transition-colors" title="Editar">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => setDeleteId(r.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600 transition-colors" title="Eliminar">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -460,18 +512,43 @@ export default function ReporteBalance() {
               <tr>
                 {activeCols.map(col => {
                   if (col.key === "fecha") return <td key={col.key} className="px-3 py-3 text-xs font-bold text-slate-600 uppercase">Totales</td>;
-                  const numericKeys = ["daviplata","transferencia","sistecredito","efectivo","total_ingresos","gastos","balance_diario"];
-                  if (numericKeys.includes(col.key)) {
+                  const sumKeys = ["daviplata","transferencia","sistecredito","efectivo","total_ingresos","gastos","balance_diario","gastos_en_efectivo"];
+                  if (sumKeys.includes(col.key)) {
                     const total = sorted.reduce((s, r) => s + (Number(r[col.key]) || 0), 0);
-                    return <td key={col.key} className={`px-3 py-3 text-right text-xs font-bold ${col.key === "gastos" ? "text-red-600" : col.key === "balance_diario" ? (total >= 0 ? "text-teal-700" : "text-red-600") : "text-slate-700"}`}>{fmt(total)}</td>;
+                    const cls = col.key === "gastos" || col.key === "gastos_en_efectivo" ? "text-red-600" : col.key === "balance_diario" ? (total >= 0 ? "text-teal-700" : "text-red-600") : col.key === "total_ingresos" ? "text-teal-700" : "text-slate-700";
+                    return <td key={col.key} className={`px-3 py-3 text-right text-xs font-bold ${cls}`}>{fmtMonto(total, regionalConfig)}</td>;
                   }
                   return <td key={col.key} className="px-3 py-3 text-right text-xs text-slate-400">—</td>;
                 })}
+                {canEdit && <td />}
               </tr>
             </tfoot>
           )}
         </table>
       </div>
+
+      {/* Dialog edición / creación */}
+      <BalanceDialog
+        open={dialog.open}
+        onClose={() => setDialog({ open: false, record: null })}
+        record={dialog.record}
+        onSave={handleSave}
+        loading={saving}
+      />
+
+      {/* Confirm delete */}
+      {deleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
+            <h4 className="font-bold text-slate-800 mb-2">¿Eliminar registro?</h4>
+            <p className="text-sm text-slate-500 mb-4">Esta acción no se puede deshacer.</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDeleteId(null)} className="rounded-xl">Cancelar</Button>
+              <Button onClick={() => handleDelete(deleteId)} className="rounded-xl bg-red-600 hover:bg-red-700 text-white">Eliminar</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
