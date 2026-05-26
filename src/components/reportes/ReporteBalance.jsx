@@ -6,7 +6,7 @@ import { fmtMonto } from "@/utils/formatDate";
 import {
   Search, Download, ChevronDown, FileText,
   ArrowUp, ArrowDown, ArrowUpDown,
-  Filter, X, GripVertical, Settings2, Loader2
+  Filter, X, GripVertical, Settings2, Loader2, AlertTriangle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -27,9 +27,22 @@ const ALL_COLUMNS = [
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function extractDate(val) {
+/**
+ * Convierte un valor de fecha/timestamp a una cadena YYYY-MM-DD
+ * usando la zona horaria regional (no UTC ni del servidor).
+ */
+function toLocalDateStr(val, timezone) {
   if (!val) return "";
-  return String(val).slice(0, 10);
+  const s = String(val);
+  // Si ya es fecha plana YYYY-MM-DD, úsala tal cual
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // Si tiene hora/timestamp, convertir a la zona horaria local
+  const date = new Date(s);
+  if (isNaN(date.getTime())) return s.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone || "America/Bogota",
+    year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(date);
 }
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -168,38 +181,40 @@ export default function ReporteBalance() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const timezone = regionalConfig?.zona_horaria || "America/Bogota";
+
   const { data: trans = [], isLoading: loadingT }   = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
   const { data: gastos = [], isLoading: loadingG }  = useQuery({ queryKey: ["gastos"], queryFn: () => base44.entities.Gasto.list("-created_date") });
   const { data: cierres = [], isLoading: loadingC } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
 
   const isLoading = loadingT || loadingG || loadingC;
 
-  // ── Construir filas diarias ───────────────────────────────────────────────
+  // ── Construir filas diarias (con zona horaria regional) ─────────────────
   const rows = (() => {
     if (isLoading) return [];
 
-    // Agrupamos transacciones por fecha (campo t.fecha, primeros 10 chars)
+    // Agrupamos transacciones por fecha usando zona horaria regional
     const txByDate = {};
     trans.forEach(t => {
-      const d = extractDate(t.fecha || t.created_date);
+      const d = toLocalDateStr(t.fecha || t.created_date, timezone);
       if (!d) return;
       if (!txByDate[d]) txByDate[d] = [];
       txByDate[d].push(t);
     });
 
-    // Agrupamos gastos por fecha (g.fecha es YYYY-MM-DD)
+    // Agrupamos gastos por fecha usando zona horaria regional
     const gastosByDate = {};
     gastos.filter(g => g.estado !== "Anulado").forEach(g => {
-      const d = extractDate(g.fecha);
+      const d = toLocalDateStr(g.fecha || g.created_date, timezone);
       if (!d) return;
       if (!gastosByDate[d]) gastosByDate[d] = [];
       gastosByDate[d].push(g);
     });
 
-    // Mapa de cierres por fecha (para "en caja")
+    // Mapa de cierres por fecha usando zona horaria regional
     const cierreByDate = {};
     cierres.forEach(c => {
-      const d = extractDate(c.fecha);
+      const d = toLocalDateStr(c.fecha || c.created_date, timezone);
       if (d) cierreByDate[d] = c;
     });
 
@@ -304,11 +319,33 @@ export default function ReporteBalance() {
 
   // ── Renderizado de celda ──────────────────────────────────────────────────
   const renderCell = (col, r) => {
-    if (col.key === "fecha") return <td key={col.key} className="px-3 py-3 font-medium text-slate-700 whitespace-nowrap">{fmtDateDisplay(r.fecha)}</td>;
+    if (col.key === "fecha") {
+      const tieneDiferencia = r.diferencia !== null && r.diferencia !== 0;
+      return (
+        <td key={col.key} className="px-3 py-3 font-medium text-slate-700 whitespace-nowrap">
+          <div className="flex items-center gap-2">
+            {fmtDateDisplay(r.fecha)}
+            {tieneDiferencia && (
+              <span title={`Diferencia en caja: ${r.diferencia > 0 ? '+' : ''}${fmt(r.diferencia)}`}>
+                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${r.diferencia > 0 ? 'text-blue-500' : 'text-red-500'}`} />
+              </span>
+            )}
+          </div>
+        </td>
+      );
+    }
     if (col.key === "diferencia") {
       const val = r.diferencia;
       if (val === null) return <td key={col.key} className="px-3 py-3 text-slate-400 text-right">—</td>;
-      return <td key={col.key} className={`px-3 py-3 font-semibold text-right ${val === 0 ? "text-green-600" : val > 0 ? "text-blue-600" : "text-red-600"}`}>{val > 0 ? "+" : ""}{fmt(val)}</td>;
+      if (val === 0) return <td key={col.key} className="px-3 py-3 font-semibold text-right text-green-600">✓ {fmt(val)}</td>;
+      return (
+        <td key={col.key} className={`px-3 py-3 font-semibold text-right ${val > 0 ? 'text-blue-600' : 'text-red-600'}`}>
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs ${val > 0 ? 'bg-blue-50' : 'bg-red-50'}`}>
+            <AlertTriangle className="w-3 h-3" />
+            {val > 0 ? "+" : ""}{fmt(val)}
+          </span>
+        </td>
+      );
     }
     if (col.key === "en_caja") {
       const val = r.en_caja;
@@ -413,7 +450,7 @@ export default function ReporteBalance() {
               <tr><td colSpan={activeCols.length} className="text-center py-10 text-slate-400">No hay datos de balance</td></tr>
             )}
             {sorted.map(r => (
-              <tr key={r.fecha} className="hover:bg-slate-50">
+              <tr key={r.fecha} className={`hover:bg-slate-50 ${r.diferencia !== null && r.diferencia !== 0 ? 'bg-red-50/30' : ''}`}>
                 {activeCols.map(col => renderCell(col, r))}
               </tr>
             ))}
