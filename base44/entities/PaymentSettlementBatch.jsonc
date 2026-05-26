@@ -1,0 +1,86 @@
+{
+  "name": "PaymentSettlementBatch",
+  "type": "object",
+  "properties": {
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "negociacion_id": {
+      "type": "string"
+    },
+    "negociacion_nombre": {
+      "type": "string"
+    },
+    "fecha_corte": {
+      "type": "string",
+      "format": "date"
+    },
+    "num_facturas": {
+      "type": "number",
+      "default": 0
+    },
+    "fecha_estimada_desembolso": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_real_desembolso": {
+      "type": "string",
+      "format": "date"
+    },
+    "valor_bruto": {
+      "type": "number",
+      "default": 0
+    },
+    "comision_total": {
+      "type": "number",
+      "default": 0
+    },
+    "descuentos_total": {
+      "type": "number",
+      "default": 0
+    },
+    "valor_neto_esperado": {
+      "type": "number",
+      "default": 0
+    },
+    "valor_neto_recibido": {
+      "type": "number",
+      "default": 0
+    },
+    "diferencia_conciliacion": {
+      "type": "number",
+      "default": 0
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "programado",
+        "desembolsado_parcial",
+        "desembolsado_total",
+        "conciliado",
+        "diferencia_detectada"
+      ],
+      "default": "pendiente"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "proveedor_id",
+    "fecha_corte"
+  ]
+}

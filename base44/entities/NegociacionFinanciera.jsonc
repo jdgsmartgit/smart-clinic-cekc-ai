@@ -1,0 +1,65 @@
+{
+  "name": "NegociacionFinanciera",
+  "type": "object",
+  "properties": {
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "tipo_comision": {
+      "type": "string",
+      "enum": [
+        "porcentaje",
+        "fija",
+        "mixta"
+      ],
+      "default": "porcentaje"
+    },
+    "comision_porcentaje": {
+      "type": "number",
+      "default": 0
+    },
+    "comision_fija": {
+      "type": "number",
+      "default": 0
+    },
+    "plazo_dias": {
+      "type": "number",
+      "default": 60
+    },
+    "dias_tolerancia": {
+      "type": "number",
+      "default": 0
+    },
+    "fecha_inicio": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_fin": {
+      "type": "string",
+      "format": "date"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "proveedor_id",
+    "nombre"
+  ]
+}

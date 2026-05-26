@@ -1,0 +1,82 @@
+{
+  "name": "ProveedorFinanciero",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "boolean",
+      "default": true
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "logo_url": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string",
+      "default": "#7EB8B6"
+    },
+    "tipo_calculo_plazo": {
+      "type": "string",
+      "enum": [
+        "desde_factura",
+        "desde_corte",
+        "siguiente_ciclo"
+      ],
+      "default": "desde_factura",
+      "description": "Desde qu\u00e9 fecha se cuentan los d\u00edas del plazo"
+    },
+    "frecuencia_corte": {
+      "type": "string",
+      "enum": [
+        "diaria",
+        "semanal",
+        "quincenal",
+        "mensual"
+      ],
+      "default": "mensual"
+    },
+    "dias_corte": {
+      "type": "string",
+      "description": "D\u00edas de corte separados por coma, ej: 15,30"
+    },
+    "regla_corte": {
+      "type": "string",
+      "enum": [
+        "dia_fijo",
+        "ultimo_dia_calendario",
+        "ultimo_dia_habil"
+      ],
+      "default": "dia_fijo"
+    },
+    "tipo_desembolso": {
+      "type": "string",
+      "enum": [
+        "inmediato",
+        "dia_fijo",
+        "primer_dia_habil",
+        "ultimo_dia_habil",
+        "estimado_variable"
+      ],
+      "default": "estimado_variable"
+    },
+    "dia_estimado_pago": {
+      "type": "number"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre"
+  ]
+}

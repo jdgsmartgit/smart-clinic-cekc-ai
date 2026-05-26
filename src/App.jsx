@@ -16,6 +16,7 @@ import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
 import Compras from './pages/Compras';
+import FinanciacionExterna from './pages/FinanciacionExterna';
 import Landing from './pages/Landing';
 import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
@@ -101,6 +102,7 @@ const AuthenticatedApp = () => {
       <Route path="/Ventas" element={<PortalGuard><LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper></PortalGuard>} />
       <Route path="/Gastos" element={<PortalGuard><LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper></PortalGuard>} />
       <Route path="/Compras" element={<PortalGuard><LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper></PortalGuard>} />
+      <Route path="/FinanciacionExterna" element={<PortalGuard><LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper></PortalGuard>} />
       <Route path="/Landing" element={<PortalGuard><Landing /></PortalGuard>} />
       <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
       <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />

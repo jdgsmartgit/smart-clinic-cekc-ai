@@ -14,6 +14,7 @@
         "Transferencia Bancaria",
         "Nequi",
         "Daviplata",
+        "Financiaci\u00f3n Externa",
         "Otro"
       ]
     },
@@ -21,17 +22,18 @@
       "type": "boolean",
       "default": true
     },
-    "tenant_id": {
+    "proveedor_financiero_id": {
       "type": "string",
-      "description": "ID del tenant"
+      "description": "ID del ProveedorFinanciero si tipo = Financiaci\u00f3n Externa"
+    },
+    "tenant_id": {
+      "type": "string"
     },
     "empresa_id": {
-      "type": "string",
-      "description": "ID de la empresa"
+      "type": "string"
     },
     "sede_id": {
-      "type": "string",
-      "description": "ID de la sede"
+      "type": "string"
     }
   },
   "required": [

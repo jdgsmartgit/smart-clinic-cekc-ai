@@ -22,6 +22,7 @@ import {
   ShoppingBag,
   Smartphone,
   ShieldCheck,
+  Landmark,
   Globe
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
@@ -52,6 +53,7 @@ const navItems = [
   { name: "Configuración", icon: Settings, page: "Configuracion", permisoRequerido: "configuracion:ver" },
   { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal", permisoRequerido: "portal:ver" },
   { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin", permisoRequerido: "portal:gestionar" },
+  { name: "Financiación", icon: Landmark, page: "FinanciacionExterna", externalPath: "/FinanciacionExterna", permisoRequerido: "fintech:ver" },
   { name: "Super Admin", icon: Globe, page: "SuperAdmin", externalPath: "/SuperAdmin", soloAdmin: true },
 ];
 

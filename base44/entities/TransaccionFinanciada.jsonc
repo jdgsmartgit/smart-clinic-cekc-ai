@@ -1,0 +1,82 @@
+{
+  "name": "TransaccionFinanciada",
+  "type": "object",
+  "properties": {
+    "factura_id": {
+      "type": "string"
+    },
+    "factura_numero": {
+      "type": "string"
+    },
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "negociacion_id": {
+      "type": "string"
+    },
+    "negociacion_nombre": {
+      "type": "string"
+    },
+    "batch_id": {
+      "type": "string"
+    },
+    "fecha_factura": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_corte_estimada": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_estimada_desembolso": {
+      "type": "string",
+      "format": "date"
+    },
+    "valor_bruto": {
+      "type": "number",
+      "default": 0
+    },
+    "comision_esperada": {
+      "type": "number",
+      "default": 0
+    },
+    "descuentos_esperados": {
+      "type": "number",
+      "default": 0
+    },
+    "valor_neto_esperado": {
+      "type": "number",
+      "default": 0
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "en_lote",
+        "desembolsado",
+        "conciliado"
+      ],
+      "default": "pendiente"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "proveedor_id",
+    "fecha_factura",
+    "valor_bruto"
+  ]
+}

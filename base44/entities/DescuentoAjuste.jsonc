@@ -1,0 +1,52 @@
+{
+  "name": "DescuentoAjuste",
+  "type": "object",
+  "properties": {
+    "proveedor_id": {
+      "type": "string"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "concepto": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "porcentaje",
+        "fijo"
+      ],
+      "default": "porcentaje"
+    },
+    "valor": {
+      "type": "number",
+      "default": 0
+    },
+    "aplicar_cuando": {
+      "type": "string",
+      "enum": [
+        "antes_comision",
+        "despues_comision"
+      ],
+      "default": "despues_comision"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "proveedor_id",
+    "concepto"
+  ]
+}
