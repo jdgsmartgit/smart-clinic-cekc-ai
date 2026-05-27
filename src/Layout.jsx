@@ -45,16 +45,10 @@ const navItems = [
   { name: "Pacientes", icon: Users, page: "Patients", permisoRequerido: "paciente:ver" },
   { name: "Servicios", icon: Layers, page: "Services", permisoRequerido: "servicios:ver" },
   { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
-  { name: "Personal", icon: UserCog, page: "Personal", permisoRequerido: "personal:ver" },
   { name: "Compras", icon: ShoppingBag, page: "Compras", permisoRequerido: "compras:ver" },
   { name: "Gastos", icon: Receipt, page: "Gastos", permisoRequerido: "gastos:ver" },
   { name: "Reportes", icon: BarChart2, page: "Reportes", permisoRequerido: "reportes:ver" },
-  { name: "Formularios", icon: FileText, page: "Formularios", permisoRequerido: "formularios:ver" },
   { name: "Configuración", icon: Settings, page: "Configuracion", permisoRequerido: "configuracion:ver" },
-  { name: "Portal Paciente", icon: Smartphone, page: "portal", externalPath: "/portal", permisoRequerido: "portal:ver" },
-  { name: "Admin Portal", icon: ShieldCheck, page: "PortalAdmin", externalPath: "/PortalAdmin", permisoRequerido: "portal:gestionar" },
-  { name: "Financiación", icon: Landmark, page: "FinanciacionExterna", externalPath: "/FinanciacionExterna", permisoRequerido: "fintech:ver" },
-  { name: "Super Admin", icon: Globe, page: "SuperAdmin", externalPath: "/SuperAdmin", soloAdmin: true },
 ];
 
 export default function Layout({ children, currentPageName }) {
