@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import FinanciacionExterna from "../pages/FinanciacionExterna";
+import Personal from "../pages/Personal";
+import Formularios from "../pages/Formularios";
+import PortalAdmin from "../pages/PortalAdmin";
+import SuperAdmin from "../pages/SuperAdmin";
 import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
@@ -31,7 +36,7 @@ const CATEGORIES = [
     icon: CreditCard,
     items: [
       { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
-      { id: "financiacion_ext", label: "Financiación Externa", icon: Landmark, isLink: "/FinanciacionExterna" },
+      { id: "financiacion_ext", label: "Financiación Externa", icon: Landmark },
       { id: "impuestos", label: "Impuestos", icon: Percent },
       { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
     ]
@@ -51,7 +56,7 @@ const CATEGORIES = [
     label: "Equipo",
     icon: Users,
     items: [
-      { id: "colaboradores", label: "Colaboradores", icon: Users, isLink: "/Personal" },
+      { id: "colaboradores", label: "Colaboradores", icon: Users },
       { id: "config_colaborador", label: "Configuración", icon: UserCog },
     ]
   },
@@ -60,7 +65,7 @@ const CATEGORIES = [
     label: "Clínica",
     icon: FileText,
     items: [
-      { id: "formularios_link", label: "Formularios", icon: FileText, isLink: "/Formularios" },
+      { id: "formularios_link", label: "Formularios", icon: FileText },
     ]
   },
   {
@@ -79,7 +84,7 @@ const CATEGORIES = [
     label: "Portal Pacientes",
     icon: Smartphone,
     items: [
-      { id: "admin_portal", label: "Admin Portal", icon: ShieldCheck, isLink: "/PortalAdmin" },
+      { id: "admin_portal", label: "Admin Portal", icon: ShieldCheck },
       { id: "portal_paciente", label: "Portal Paciente", icon: Smartphone, isLink: "/portal" },
     ]
   },
@@ -89,7 +94,7 @@ const CATEGORIES = [
     icon: Lock,
     items: [
       { id: "permisos", label: "Permisos y Roles", icon: Lock },
-      { id: "super_admin", label: "Super Admin", icon: Settings, isLink: "/SuperAdmin" },
+      { id: "super_admin", label: "Super Admin", icon: Settings },
     ]
   },
 ];
@@ -219,72 +224,15 @@ export default function Configuracion() {
 
       {/* Content area */}
       <main className="flex-1 overflow-y-auto">
+        {/* Full-page tabs render without padding wrapper */}
+        {activeTab === "financiacion_ext" && <FinanciacionExterna />}
+        {activeTab === "colaboradores" && <Personal />}
+        {activeTab === "formularios_link" && <Formularios />}
+        {activeTab === "admin_portal" && <PortalAdmin />}
+        {activeTab === "super_admin" && <SuperAdmin />}
+
+        {!["financiacion_ext","colaboradores","formularios_link","admin_portal","super_admin"].includes(activeTab) && (
         <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
-
-
-
-
-          {activeTab === "notificaciones" &&
-          <>
-              <h2 className="text-lg font-semibold text-slate-800">Notificaciones</h2>
-              <div className="space-y-4">
-                {[
-              { key: "recordatorio_24h", label: "Recordatorio 24h antes de la cita", desc: "Envía un recordatorio automático el día anterior" },
-              { key: "recordatorio_1h", label: "Recordatorio 1h antes de la cita", desc: "Recordatorio una hora antes" },
-              { key: "confirmacion_cita", label: "Confirmación de cita", desc: "Confirmación inmediata al agendar" },
-              { key: "email_paciente", label: "Notificaciones por email", desc: "Enviar notificaciones al correo del paciente" },
-              { key: "whatsapp_paciente", label: "Notificaciones por WhatsApp", desc: "Requiere integración de WhatsApp activa" }].
-              map((item) =>
-              <div key={item.key} className="flex items-center justify-between p-4 rounded-xl bg-slate-50">
-                    <div>
-                      <p className="font-medium text-slate-700 text-sm">{item.label}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{item.desc}</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only" checked={notif[item.key]} onChange={(e) => setNotif((p) => ({ ...p, [item.key]: e.target.checked }))} />
-                      <div className={`w-10 h-6 rounded-full transition-colors ${notif[item.key] ? "bg-teal-500" : "bg-slate-200"}`}>
-                        <div className={`w-4 h-4 bg-white rounded-full shadow mt-1 transition-transform ${notif[item.key] ? "translate-x-5" : "translate-x-1"}`} />
-                      </div>
-                    </label>
-                  </div>
-              )}
-              </div>
-            </>
-          }
-
-          {activeTab === "seguridad" &&
-          <>
-              <h2 className="text-lg font-semibold text-slate-800">Seguridad y Privacidad</h2>
-              <div className="space-y-4">
-                <div><Label>Tiempo de inactividad antes de cerrar sesión (minutos)</Label>
-                  <Select value={seguridad.sesion_timeout} onValueChange={(v) => setSeguridad((p) => ({ ...p, sesion_timeout: v }))}>
-                    <SelectTrigger className="mt-1 rounded-xl max-w-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {["30", "60", "120", "240", "0"].map((v) => <SelectItem key={v} value={v}>{v === "0" ? "Nunca" : `${v} minutos`}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {[
-              { key: "backup_auto", label: "Respaldo automático de datos", desc: "Genera backups automáticos diariamente" },
-              { key: "requiere_firma", label: "Requerir firma en consentimientos", desc: "Los consentimientos deben ser firmados digitalmente" }].
-              map((item) =>
-              <div key={item.key} className="flex items-center justify-between p-4 rounded-xl bg-slate-50">
-                    <div>
-                      <p className="font-medium text-slate-700 text-sm">{item.label}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{item.desc}</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only" checked={seguridad[item.key]} onChange={(e) => setSeguridad((p) => ({ ...p, [item.key]: e.target.checked }))} />
-                      <div className={`w-10 h-6 rounded-full transition-colors ${seguridad[item.key] ? "bg-teal-500" : "bg-slate-200"}`}>
-                        <div className={`w-4 h-4 bg-white rounded-full shadow mt-1 transition-transform ${seguridad[item.key] ? "translate-x-5" : "translate-x-1"}`} />
-                      </div>
-                    </label>
-                  </div>
-              )}
-              </div>
-            </>
-          }
-
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
           {activeTab === "unidades_medida" && <UnidadesMedidaSection />}
@@ -306,6 +254,7 @@ export default function Configuracion() {
             </div>
           }
         </div>
+        )}
       </main>
     </div>);
 
