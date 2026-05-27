@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Settings, Save, Building, Clock, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
@@ -12,32 +13,108 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
-const TABS = [
-{ id: "notificaciones", label: "Notificaciones", icon: Bell },
-{ id: "seguridad", label: "Seguridad", icon: Shield },
-{ id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
-{ id: "impuestos", label: "Impuestos", icon: Percent },
-{ id: "unidades_medida", label: "Unidades de Medida", icon: Package },
-{ id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
-{ id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
-{ id: "categorias_producto", label: "Categoría de Productos", icon: Package },
-{ id: "formularios", label: "Formularios", icon: FileText },
-{ id: "integraciones", label: "Integraciones", icon: Plug },
-{ id: "config_colaborador", label: "Config. Colaborador", icon: Users },
-{ id: "permisos", label: "Permisos y Roles", icon: Lock },
-{ id: "fidelizacion", label: "Fidelización", icon: Star },
-  { id: "categorias_componente", label: "Cat. Componentes", icon: Package },
-  { id: "regional", label: "Config. Regional", icon: Globe }];
+const CATEGORIES = [
+  {
+    id: "sistema",
+    label: "Sistema",
+    icon: Settings,
+    items: [
+      { id: "integraciones", label: "Integraciones", icon: Plug },
+      { id: "notificaciones", label: "Notificaciones", icon: Bell },
+      { id: "regional", label: "Regional", icon: Globe },
+      { id: "seguridad", label: "Seguridad", icon: Shield },
+    ]
+  },
+  {
+    id: "comercial",
+    label: "Comercial y Facturación",
+    icon: CreditCard,
+    items: [
+      { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
+      { id: "financiacion_ext", label: "Financiación Externa", icon: Landmark, isLink: "/FinanciacionExterna" },
+      { id: "impuestos", label: "Impuestos", icon: Percent },
+      { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
+    ]
+  },
+  {
+    id: "fidelizacion",
+    label: "Fidelización",
+    icon: Star,
+    items: [
+      { id: "bonos", label: "Bonos / Gift Card", icon: Heart, isPlaceholder: true },
+      { id: "cuponeras", label: "Cuponeras", icon: Bookmark, isPlaceholder: true },
+      { id: "fidelizacion", label: "Programas", icon: Star },
+    ]
+  },
+  {
+    id: "equipo",
+    label: "Equipo",
+    icon: Users,
+    items: [
+      { id: "colaboradores", label: "Colaboradores", icon: Users, isLink: "/Personal" },
+      { id: "config_colaborador", label: "Configuración", icon: UserCog },
+    ]
+  },
+  {
+    id: "clinica",
+    label: "Clínica",
+    icon: FileText,
+    items: [
+      { id: "formularios_link", label: "Formularios", icon: FileText, isLink: "/Formularios" },
+    ]
+  },
+  {
+    id: "catalogos",
+    label: "Catálogos",
+    icon: Layers,
+    items: [
+      { id: "categorias_componente", label: "Categorías Componentes", icon: Layers },
+      { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
+      { id: "categorias_producto", label: "Categoría de Productos", icon: Package },
+      { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
+    ]
+  },
+  {
+    id: "portal",
+    label: "Portal Pacientes",
+    icon: Smartphone,
+    items: [
+      { id: "admin_portal", label: "Admin Portal", icon: ShieldCheck, isLink: "/PortalAdmin" },
+      { id: "portal_paciente", label: "Portal Paciente", icon: Smartphone, isLink: "/portal" },
+    ]
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    icon: Lock,
+    items: [
+      { id: "permisos", label: "Permisos y Roles", icon: Lock },
+      { id: "super_admin", label: "Super Admin", icon: Settings, isLink: "/SuperAdmin" },
+    ]
+  },
+];
 
 
 export default function Configuracion() {
-  const [activeTab, setActiveTab] = useState("notificaciones");
+  const savedTab = localStorage.getItem("cfg_active_tab") || "notificaciones";
+  const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
+  const [activeTab, setActiveTab] = useState(savedTab);
+  const [openCat, setOpenCat] = useState(savedCat);
   const [saving, setSaving] = useState(false);
-
-  const [negocio, setNegocio] = useState({ nombre: "KC Estética", nit: "", direccion: "", ciudad: "Bogotá", telefono: "", email: "", website: "", descripcion: "", logo_url: "" });
 
   const [notif, setNotif] = useState({ recordatorio_24h: true, recordatorio_1h: true, confirmacion_cita: true, email_paciente: true, whatsapp_paciente: false });
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
+
+  const selectTab = (id) => {
+    setActiveTab(id);
+    localStorage.setItem("cfg_active_tab", id);
+  };
+
+  const toggleCat = (id) => {
+    const next = openCat === id ? "" : id;
+    setOpenCat(next);
+    localStorage.setItem("cfg_open_cat", next);
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -46,30 +123,103 @@ export default function Configuracion() {
     toast.success("Configuración guardada correctamente");
   };
 
-
-
-
   return (
-    <div className="p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800">Configuración</h1>
-        <p className="text-slate-500 text-sm mt-1">Personaliza tu plataforma</p>
-      </div>
+    <div className="flex h-full min-h-screen">
+      {/* Accordion Sidebar */}
+      <aside className="w-72 shrink-0 bg-white border-r border-slate-100 overflow-y-auto hidden lg:flex flex-col pt-6 pb-10">
+        <div className="px-5 mb-6">
+          <h1 className="text-lg font-bold text-slate-800">Configuración</h1>
+          <p className="text-xs text-slate-400 mt-0.5">Personaliza tu plataforma</p>
+        </div>
+        <nav className="flex-1 space-y-0.5 px-3">
+          {CATEGORIES.map((cat) => {
+            const isOpen = openCat === cat.id;
+            return (
+              <div key={cat.id}>
+                <button
+                  onClick={() => toggleCat(cat.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                    isOpen ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <cat.icon className={`w-4 h-4 shrink-0 ${isOpen ? "text-teal-600" : "text-slate-400"}`} />
+                  <span className="flex-1 text-left">{cat.label}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isOpen ? "rotate-180 text-teal-500" : "text-slate-300"}`} />
+                </button>
+                {isOpen && (
+                  <div className="ml-3 mt-0.5 mb-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
+                    {cat.items.map((item) => {
+                      if (item.isLink) {
+                        return (
+                          <Link
+                            key={item.id}
+                            to={item.isLink}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors group"
+                          >
+                            <item.icon className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-500" />
+                            <span className="flex-1">{item.label}</span>
+                            <ExternalLink className="w-3 h-3 text-slate-300" />
+                          </Link>
+                        );
+                      }
+                      if (item.isPlaceholder) {
+                        return (
+                          <div key={item.id} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-300 cursor-not-allowed">
+                            <item.icon className="w-3.5 h-3.5" />
+                            <span>{item.label}</span>
+                            <span className="ml-auto text-xs bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Pronto</span>
+                          </div>
+                        );
+                      }
+                      const isActive = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => selectTab(item.id)}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                            isActive
+                              ? "bg-teal-600 text-white shadow-sm"
+                              : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+                          }`}
+                        >
+                          <item.icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      </aside>
 
-      <div className="flex gap-6">
-        {/* Sidebar tabs */}
-        <div className="w-64 shrink-0">
-          <div className="bg-white mx-3 px-1 py-3 rounded-2xl border border-slate-100 shadow-sm space-y-1">
-            {TABS.map((tab) =>
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${activeTab === tab.id ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"}`}>
-                <tab.icon className="w-4 h-4" />{tab.label}
-              </button>
-            )}
+      {/* Mobile tab selector */}
+      <div className="lg:hidden w-full">
+        <div className="p-4 border-b border-slate-100 bg-white">
+          <h1 className="text-lg font-bold text-slate-800 mb-3">Configuración</h1>
+          <div className="overflow-x-auto">
+            <div className="flex gap-2 pb-1">
+              {CATEGORIES.flatMap((c) => c.items.filter((i) => !i.isLink && !i.isPlaceholder)).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => selectTab(item.id)}
+                  className={`whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                    activeTab === item.id ? "bg-teal-600 text-white border-teal-600" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Content */}
-        <div className="flex-1 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
+      {/* Content area */}
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
 
 
 
@@ -141,7 +291,6 @@ export default function Configuracion() {
           {activeTab === "acciones_devolucion" && <AccionesDevolucionSection />}
           {activeTab === "categorias_gasto" && <CategoriasGastoSection />}
           {activeTab === "categorias_producto" && <CategoriasProductoSection />}
-          {activeTab === "formularios" && <FormulariosSection />}
           {activeTab === "integraciones" && <IntegracionesSection />}
           {activeTab === "config_colaborador" && <ConfigColaboradorSection />}
           {activeTab === "permisos" && <GestionPermisosSection />}
@@ -157,7 +306,7 @@ export default function Configuracion() {
             </div>
           }
         </div>
-      </div>
+      </main>
     </div>);
 
 }
