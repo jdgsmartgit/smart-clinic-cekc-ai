@@ -195,7 +195,7 @@ export default function TransaccionesFinanciadasTab() {
                   <td className="text-slate-600 px-1">{t.fecha_factura}</td>
                   <td className="px-3 py-2.5 text-slate-600 font-medium">{t.fecha_estimada_desembolso || "—"}</td>
                   <td className="text-slate-700 text-left px-1">{fmt(t.valor_bruto)}</td>
-                  <td className="py-2.5 text-red-600 \"px-3 text-right whitespace-nowrap\"">{fmt(t.comision_esperada)}</td>
+                                    <td className="px-3 py-2.5 text-right text-red-600">{fmt(t.comision_esperada)}</td>
                   <td className="px-3 py-2.5 text-right font-semibold text-teal-700">{fmt(t.valor_neto_esperado)}</td>
                   <td className="px-3 py-2.5">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${e.cls}`}>{e.label}</span>
