@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useRegional } from "@/lib/RegionalContext";
 import { fmtMonto } from "@/utils/formatDate";
-import { Plus, Pencil, Trash2, X, Check, Loader2, Calculator } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, Loader2, Calculator, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { calcularFinanciacion } from "@/utils/calcularFinanciacion";
@@ -17,6 +17,12 @@ const ESTADOS = {
 
 const EMPTY = { factura_numero: "", proveedor_id: "", proveedor_nombre: "", negociacion_id: "", negociacion_nombre: "", fecha_factura: "", fecha_corte_estimada: "", fecha_estimada_desembolso: "", valor_bruto: 0, comision_esperada: 0, descuentos_esperados: 0, valor_neto_esperado: 0, estado: "pendiente", notas: "" };
 
+const fmtAudit = (dateStr) => {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
 export default function TransaccionesFinanciadasTab() {
   const { config: rc } = useRegional();
   const qc = useQueryClient();
@@ -24,6 +30,8 @@ export default function TransaccionesFinanciadasTab() {
   const [dialog, setDialog] = useState({ open: false, record: null });
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState(null);
 
   const { data: transacciones = [], isLoading } = useQuery({
     queryKey: ["transacciones_financiadas"],
@@ -66,12 +74,29 @@ export default function TransaccionesFinanciadasTab() {
     qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
   };
 
-  const handleDel = async (id) => { await base44.entities.TransaccionFinanciada.delete(id); qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] }); };
+  const handleDel = async (id) => {
+    await base44.entities.TransaccionFinanciada.delete(id);
+    qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
+  };
 
-  const totalPendiente = transacciones.filter(t => t.estado === "pendiente" || t.estado === "en_lote").reduce((s, t) => s + (Number(t.valor_neto_esperado) || 0), 0);
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncResult(null);
+    const res = await base44.functions.invoke("sincronizarTransaccionesFinanciadas", {});
+    setSyncing(false);
+    qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
+    setSyncResult(res.data);
+  };
+
+  const totalPendiente = transacciones
+    .filter(t => t.estado === "pendiente" || t.estado === "en_lote")
+    .reduce((s, t) => s + (Number(t.valor_neto_esperado) || 0), 0);
+
+  const HEADERS = ["Factura","Proveedor","Negociación","F. Factura","F. Est. Desembolso","Bruto","Comisión","Neto Esperado","Estado","Creado por","F. Creación","F. Modificación",""];
 
   return (
     <div className="space-y-4">
+      {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Total transacciones", value: transacciones.length, fmt: false },
@@ -86,34 +111,83 @@ export default function TransaccionesFinanciadasTab() {
         ))}
       </div>
 
-      <div className="flex justify-between items-center">
+      {/* Barra de acciones */}
+      <div className="flex justify-between items-center flex-wrap gap-2">
         <p className="text-sm text-slate-500">{transacciones.length} transacción(es)</p>
-        <Button size="sm" onClick={() => { setForm({ ...EMPTY }); setDialog({ open: true, record: null }); }}
-          className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-2">
-          <Plus className="w-4 h-4" /> Nueva Transacción
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleSync}
+            disabled={syncing}
+            className="rounded-xl gap-2 border-amber-300 text-amber-700 hover:bg-amber-50"
+          >
+            {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Sincronizar historial
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => { setForm({ ...EMPTY }); setDialog({ open: true, record: null }); }}
+            className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-2"
+          >
+            <Plus className="w-4 h-4" /> Nueva Transacción
+          </Button>
+        </div>
       </div>
 
+      {/* Resultado de sincronización */}
+      {syncResult && (
+        <div className={`rounded-xl p-3 flex items-start gap-2 text-sm ${
+          syncResult.errores > 0
+            ? "bg-amber-50 border border-amber-200 text-amber-800"
+            : "bg-green-50 border border-green-200 text-green-800"
+        }`}>
+          {syncResult.errores > 0
+            ? <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            : <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />}
+          <span>
+            <strong>Sincronización completa.</strong> Revisados: {syncResult.total_revisados} · Creados/actualizados: {syncResult.procesadas} · Omitidos: {syncResult.omitidas} · Errores: {syncResult.errores}.
+            {syncResult.mensaje && ` ${syncResult.mensaje}`}
+          </span>
+          <button onClick={() => setSyncResult(null)} className="ml-auto shrink-0">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Tabla */}
       <div className="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-100">
             <tr>
-              {["Factura","Proveedor","Negociación","F. Factura","F. Est. Desembolso","Bruto","Comisión","Neto Esperado","Estado",""].map(h => (
-                <th key={h} className="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase whitespace-nowrap">{h}</th>
+              {HEADERS.map((h, i) => (
+                <th key={i} className="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {isLoading && <tr><td colSpan={10} className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin text-teal-500 mx-auto" /></td></tr>}
-            {!isLoading && transacciones.length === 0 && <tr><td colSpan={10} className="text-center py-10 text-slate-400">No hay transacciones registradas</td></tr>}
+            {isLoading && (
+              <tr><td colSpan={HEADERS.length} className="text-center py-10">
+                <Loader2 className="w-6 h-6 animate-spin text-teal-500 mx-auto" />
+              </td></tr>
+            )}
+            {!isLoading && transacciones.length === 0 && (
+              <tr><td colSpan={HEADERS.length} className="text-center py-10 text-slate-400">No hay transacciones registradas</td></tr>
+            )}
             {transacciones.map(t => {
               const e = ESTADOS[t.estado] || ESTADOS.pendiente;
+              const prov = proveedores.find(x => x.id === t.proveedor_id);
               return (
                 <tr key={t.id} className="hover:bg-slate-50">
                   <td className="px-3 py-2.5 font-medium text-slate-800">{t.factura_numero || "—"}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-1.5">
-                      {(() => { const p = proveedores.find(x => x.id === t.proveedor_id); return p ? <div className="w-5 h-5 rounded text-white text-xs font-bold flex items-center justify-center shrink-0" style={{ backgroundColor: p.color || "#7EB8B6" }}>{p.nombre?.charAt(0)}</div> : null; })()}
+                      {prov && (
+                        <div className="w-5 h-5 rounded text-white text-xs font-bold flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: prov.color || "#7EB8B6" }}>
+                          {prov.nombre?.charAt(0)}
+                        </div>
+                      )}
                       <span>{t.proveedor_nombre}</span>
                     </div>
                   </td>
@@ -123,11 +197,22 @@ export default function TransaccionesFinanciadasTab() {
                   <td className="px-3 py-2.5 text-right text-slate-700">{fmt(t.valor_bruto)}</td>
                   <td className="px-3 py-2.5 text-right text-red-600">{fmt(t.comision_esperada)}</td>
                   <td className="px-3 py-2.5 text-right font-semibold text-teal-700">{fmt(t.valor_neto_esperado)}</td>
-                  <td className="px-3 py-2.5"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${e.cls}`}>{e.label}</span></td>
+                  <td className="px-3 py-2.5">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${e.cls}`}>{e.label}</span>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{t.created_by || "—"}</td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.created_date)}</td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.updated_date)}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex gap-1">
-                      <button onClick={() => { setForm({ ...t }); setDialog({ open: true, record: t }); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => handleDel(t.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => { setForm({ ...t }); setDialog({ open: true, record: t }); }}
+                        className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => handleDel(t.id)}
+                        className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-600">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -137,6 +222,7 @@ export default function TransaccionesFinanciadasTab() {
         </table>
       </div>
 
+      {/* Modal */}
       {dialog.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -155,16 +241,24 @@ export default function TransaccionesFinanciadasTab() {
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-500 mb-1 block">Proveedor</label>
-                <select value={form.proveedor_id || ""} onChange={e => { const p = proveedores.find(x => x.id === e.target.value); set("proveedor_id", e.target.value); set("proveedor_nombre", p?.nombre || ""); set("negociacion_id", ""); set("negociacion_nombre", ""); }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <select value={form.proveedor_id || ""} onChange={e => {
+                  const p = proveedores.find(x => x.id === e.target.value);
+                  set("proveedor_id", e.target.value);
+                  set("proveedor_nombre", p?.nombre || "");
+                  set("negociacion_id", "");
+                  set("negociacion_nombre", "");
+                }} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                   <option value="">Seleccionar...</option>
                   {proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-500 mb-1 block">Negociación</label>
-                <select value={form.negociacion_id || ""} onChange={e => { const n = negociaciones.find(x => x.id === e.target.value); set("negociacion_id", e.target.value); set("negociacion_nombre", n?.nombre || ""); }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" disabled={!form.proveedor_id}>
+                <select value={form.negociacion_id || ""} onChange={e => {
+                  const n = negociaciones.find(x => x.id === e.target.value);
+                  set("negociacion_id", e.target.value);
+                  set("negociacion_nombre", n?.nombre || "");
+                }} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" disabled={!form.proveedor_id}>
                   <option value="">Seleccionar...</option>
                   {provNeg.map(n => <option key={n.id} value={n.id}>{n.nombre}</option>)}
                 </select>
@@ -174,7 +268,8 @@ export default function TransaccionesFinanciadasTab() {
                 <Input type="number" step="0.01" value={form.valor_bruto || ""} onChange={e => set("valor_bruto", Number(e.target.value))} />
               </div>
               <div className="flex items-end">
-                <Button onClick={handleCalc} disabled={!form.proveedor_id || !form.negociacion_id || !form.fecha_factura || !form.valor_bruto}
+                <Button onClick={handleCalc}
+                  disabled={!form.proveedor_id || !form.negociacion_id || !form.fecha_factura || !form.valor_bruto}
                   variant="outline" className="rounded-xl gap-2 w-full">
                   <Calculator className="w-4 h-4" /> Calcular automáticamente
                 </Button>
@@ -194,7 +289,8 @@ export default function TransaccionesFinanciadasTab() {
               ))}
               <div>
                 <label className="text-xs font-semibold text-slate-500 mb-1 block">Estado</label>
-                <select value={form.estado} onChange={e => set("estado", e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <select value={form.estado} onChange={e => set("estado", e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                   {Object.entries(ESTADOS).map(([v, { label }]) => <option key={v} value={v}>{label}</option>)}
                 </select>
               </div>
@@ -206,7 +302,8 @@ export default function TransaccionesFinanciadasTab() {
             </div>
             <div className="flex justify-end gap-2 p-5 border-t border-slate-100">
               <Button variant="outline" onClick={() => setDialog({ open: false, record: null })} className="rounded-xl">Cancelar</Button>
-              <Button onClick={handleSave} disabled={saving || !form.proveedor_id || !form.fecha_factura} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
+              <Button onClick={handleSave} disabled={saving || !form.proveedor_id || !form.fecha_factura}
+                className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Guardar
               </Button>
             </div>
