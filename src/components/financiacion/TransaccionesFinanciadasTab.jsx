@@ -179,7 +179,7 @@ export default function TransaccionesFinanciadasTab() {
               const prov = proveedores.find((x) => x.id === t.proveedor_id);
               return (
                 <tr key={t.id} className="hover:bg-slate-50">
-                  <td className="font-medium text-slate-800 px-1">{t.factura_numero || "—"}</td>
+                  <td className="font-medium text-slate-800 px-1 whitespace-nowrap">{t.factura_numero || "—"}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-1.5">
                       {prov &&
@@ -192,11 +192,11 @@ export default function TransaccionesFinanciadasTab() {
                     </div>
                   </td>
                   <td className="px-3 py-2.5 text-slate-500 text-xs">{t.negociacion_nombre || "—"}</td>
-                  <td className="text-slate-600 px-1">{t.fecha_factura}</td>
+                  <td className="text-slate-600 px-1 whitespace-nowrap">{t.fecha_factura}</td>
                   <td className="px-3 py-2.5 text-slate-600 font-medium">{t.fecha_estimada_desembolso || "—"}</td>
                   <td className="text-slate-700 px-1 text-right whitespace-nowrap">{fmt(t.valor_bruto)}</td>
-                                    <td className="px-3 py-2.5 text-right text-red-600">{fmt(t.comision_esperada)}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-teal-700">{fmt(t.valor_neto_esperado)}</td>
+                                    <td className="px-3 py-2.5 text-right text-red-600 whitespace-nowrap">{fmt(t.comision_esperada)}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold text-teal-700 whitespace-nowrap">{fmt(t.valor_neto_esperado)}</td>
                   <td className="px-3 py-2.5">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${e.cls}`}>{e.label}</span>
                   </td>
