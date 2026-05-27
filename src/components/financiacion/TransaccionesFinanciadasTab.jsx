@@ -17,17 +17,21 @@ const ESTADOS = {
 
 const EMPTY = { factura_numero: "", proveedor_id: "", proveedor_nombre: "", negociacion_id: "", negociacion_nombre: "", fecha_factura: "", fecha_corte_estimada: "", fecha_estimada_desembolso: "", valor_bruto: 0, comision_esperada: 0, descuentos_esperados: 0, valor_neto_esperado: 0, estado: "pendiente", notas: "" };
 
-const fmtAudit = (dateStr, tz) => {
+const fmtAudit = (dateStr, timezone) => {
   if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return d.toLocaleString("es-CO", {
-    timeZone: tz || "America/Bogota",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  try {
+    return new Intl.DateTimeFormat("es-CO", {
+      timeZone: timezone || "America/Bogota",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(dateStr));
+  } catch {
+    return "—";
+  }
 };
 
 export default function TransaccionesFinanciadasTab() {
