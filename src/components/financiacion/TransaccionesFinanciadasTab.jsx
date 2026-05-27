@@ -17,10 +17,17 @@ const ESTADOS = {
 
 const EMPTY = { factura_numero: "", proveedor_id: "", proveedor_nombre: "", negociacion_id: "", negociacion_nombre: "", fecha_factura: "", fecha_corte_estimada: "", fecha_estimada_desembolso: "", valor_bruto: 0, comision_esperada: 0, descuentos_esperados: 0, valor_neto_esperado: 0, estado: "pendiente", notas: "" };
 
-const fmtAudit = (dateStr) => {
+const fmtAudit = (dateStr, tz) => {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
-  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("es-CO", {
+    timeZone: tz || "America/Bogota",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 
 export default function TransaccionesFinanciadasTab() {
@@ -201,8 +208,8 @@ export default function TransaccionesFinanciadasTab() {
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${e.cls}`}>{e.label}</span>
                   </td>
                   <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{t.created_by || "—"}</td>
-                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.created_date)}</td>
-                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.updated_date)}</td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.created_date, rc?.zona_horaria)}</td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400 whitespace-nowrap">{fmtAudit(t.updated_date, rc?.zona_horaria)}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex gap-1">
                       <button onClick={() => {setForm({ ...t });setDialog({ open: true, record: t });}}
