@@ -162,7 +162,7 @@ export default function Configuracion() {
 
 }
 
-const TIPOS_METODO = ["Efectivo", "Tarjeta Débito", "Tarjeta Crédito", "Transferencia Bancaria", "Nequi", "Daviplata", "Otro"];
+const TIPOS_METODO = ["Efectivo", "Tarjeta Débito", "Tarjeta Crédito", "Transferencia Bancaria", "Nequi", "Daviplata", "Financiación Externa", "Otro"];
 const TIPOS_IMPUESTO = ["IVA", "Consumo", "Exento", "Otro"];
 const TIPOS_ARTICULO = ["Servicio", "Producto", "Membresía"];
 
@@ -186,6 +186,7 @@ function MetodosPagoSection() {
   const [form, setForm] = useState(EMPTY_METODO);
 
   const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
+  const { data: proveedoresFinancieros = [] } = useQuery({ queryKey: ["proveedores_financieros"], queryFn: () => base44.entities.ProveedorFinanciero.filter({ estado: true }) });
   const createM = useMutation({ mutationFn: (d) => base44.entities.MetodoPago.create(d), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método creado");} });
   const updateM = useMutation({ mutationFn: ({ id, d }) => base44.entities.MetodoPago.update(id, d), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método actualizado");} });
   const deleteM = useMutation({ mutationFn: (id) => base44.entities.MetodoPago.delete(id), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);toast.success("Método eliminado");} });
@@ -202,7 +203,7 @@ function MetodosPagoSection() {
         <div key={m.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div className="flex items-center gap-3">
               <div className={`w-2 h-2 rounded-full ${m.activo ? "bg-green-400" : "bg-slate-300"}`} />
-              <div><p className="font-medium text-slate-800 text-sm">{m.nombre}</p><p className="text-xs text-slate-400">{m.tipo}</p></div>
+              <div><p className="font-medium text-slate-800 text-sm">{m.nombre}</p><p className="text-xs text-slate-400">{m.tipo}{m.tipo === "Financiación Externa" && m.proveedor_financiero_id && (() => { const p = proveedoresFinancieros.find(x => x.id === m.proveedor_financiero_id); return p ? ` · ${p.nombre}` : ""; })()}</p></div>
             </div>
             <div className="flex items-center gap-2">
               {m.permitir_referencia && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg">Referencia</span>}
@@ -221,8 +222,19 @@ function MetodosPagoSection() {
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2"><Label className="text-xs">Nombre</Label><Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" /></div>
             <div><Label className="text-xs">Tipo</Label>
-              <Select value={form.tipo} onValueChange={(v) => setForm((p) => ({ ...p, tipo: v }))}><SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_METODO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
+              <Select value={form.tipo} onValueChange={(v) => setForm((p) => ({ ...p, tipo: v, proveedor_financiero_id: v !== "Financiación Externa" ? null : p.proveedor_financiero_id }))}><SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_METODO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
             </div>
+            {form.tipo === "Financiación Externa" && (
+              <div className="col-span-2">
+                <Label className="text-xs">Proveedor Financiero vinculado *</Label>
+                <select value={form.proveedor_financiero_id || ""} onChange={(e) => setForm((p) => ({ ...p, proveedor_financiero_id: e.target.value || null }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <option value="">Seleccionar proveedor...</option>
+                  {proveedoresFinancieros.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select>
+                {proveedoresFinancieros.length === 0 && <p className="text-xs text-amber-600 mt-1">⚠ No hay proveedores configurados. Créalos primero en Financiación → Proveedores.</p>}
+              </div>
+            )}
             <div className="flex flex-col gap-3 pt-1">
               <div className="flex items-center justify-between"><Label className="text-xs">Activo</Label><Toggle checked={form.activo} onChange={(v) => setForm((p) => ({ ...p, activo: v }))} /></div>
               <div className="flex items-center justify-between"><Label className="text-xs">Permitir referencia</Label><Toggle checked={form.permitir_referencia} onChange={(v) => setForm((p) => ({ ...p, permitir_referencia: v }))} /></div>
