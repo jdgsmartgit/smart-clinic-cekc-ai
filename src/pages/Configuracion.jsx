@@ -5,7 +5,7 @@ import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
 import PortalAdmin from "../pages/PortalAdmin";
 import SuperAdmin from "../pages/SuperAdmin";
-import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink } from "lucide-react";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, Clock } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
@@ -28,6 +28,7 @@ const CATEGORIES = [
       { id: "notificaciones", label: "Notificaciones", icon: Bell },
       { id: "regional", label: "Regional", icon: Globe },
       { id: "seguridad", label: "Seguridad", icon: Shield },
+      { id: "horarios", label: "Horarios", icon: Clock },
     ]
   },
   {
@@ -247,6 +248,7 @@ export default function Configuracion() {
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
           {activeTab === "tipos_formulario" && <FormulariosSection />}
+          {activeTab === "horarios" && <HorariosSection />}
 
           {["notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
@@ -919,6 +921,19 @@ function ConfigColaboradorSection() {
           descPlaceholder="Descripción del permiso"
         />
       </CollapsibleSection>
+    </div>
+  );
+}
+
+function HorariosSection() {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold text-slate-800">Horarios</h2>
+      <p className="text-slate-500 text-sm">Configura los horarios de atención de tu clínica.</p>
+      <div className="text-center py-12 text-slate-400">
+        <Clock className="w-12 h-12 mx-auto mb-3 text-slate-200" />
+        <p>Módulo de horarios próximamente</p>
+      </div>
     </div>
   );
 }
