@@ -66,6 +66,7 @@ const CATEGORIES = [
     icon: FileText,
     items: [
       { id: "formularios_link", label: "Formularios", icon: FileText },
+      { id: "tipos_formulario", label: "Tipos de Formulario", icon: Tag },
     ]
   },
   {
@@ -245,6 +246,7 @@ export default function Configuracion() {
           {activeTab === "fidelizacion" && <FidelizacionSection />}
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
+          {activeTab === "tipos_formulario" && <FormulariosSection />}
 
           {["notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
