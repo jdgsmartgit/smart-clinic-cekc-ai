@@ -108,6 +108,8 @@ export default function Configuracion() {
   const [activeTab, setActiveTab] = useState(savedTab);
   const [openCat, setOpenCat] = useState(savedCat);
   const [saving, setSaving] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileView, setMobileView] = useState("list"); // 'list' | 'content'
 
   const [notif, setNotif] = useState({ recordatorio_24h: true, recordatorio_1h: true, confirmacion_cita: true, email_paciente: true, whatsapp_paciente: false });
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
@@ -115,6 +117,7 @@ export default function Configuracion() {
   const selectTab = (id) => {
     setActiveTab(id);
     localStorage.setItem("cfg_active_tab", id);
+    setMobileView("content");
   };
 
   const toggleCat = (id) => {
@@ -131,7 +134,7 @@ export default function Configuracion() {
   };
 
   return (
-    <div className="flex h-full min-h-screen">
+    <div className="flex flex-col lg:flex-row h-full min-h-screen">
       {/* Accordion Sidebar */}
       <aside className="w-72 shrink-0 bg-white border-r border-slate-100 overflow-y-auto hidden lg:flex flex-col pt-6 pb-10">
         <div className="px-5 mb-6">
@@ -202,30 +205,152 @@ export default function Configuracion() {
         </nav>
       </aside>
 
-      {/* Mobile tab selector */}
-      <div className="lg:hidden w-full">
-        <div className="p-4 border-b border-slate-100 bg-white">
-          <h1 className="text-lg font-bold text-slate-800 mb-3">Configuración</h1>
-          <div className="overflow-x-auto">
-            <div className="flex gap-2 pb-1">
-              {CATEGORIES.flatMap((c) => c.items.filter((i) => !i.isLink && !i.isPlaceholder)).map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => selectTab(item.id)}
-                  className={`whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                    activeTab === item.id ? "bg-teal-600 text-white border-teal-600" : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+      {/* Mobile Navigation */}
+      <div className="lg:hidden flex flex-col bg-white">
+        {/* Mobile sticky header */}
+        <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between shadow-sm">
+          {mobileView === "content" ? (
+            <button
+              onClick={() => setMobileView("list")}
+              className="flex items-center gap-2 text-teal-600 font-semibold text-sm"
+            >
+              <ChevronDown className="w-4 h-4 rotate-90" />
+              Volver
+            </button>
+          ) : (
+            <h1 className="text-lg font-bold text-slate-800">Configuración</h1>
+          )}
+          {mobileView === "content" && (
+            <span className="text-sm font-semibold text-slate-700">
+              {CATEGORIES.flatMap((c) => c.items).find((i) => i.id === activeTab)?.label || ""}
+            </span>
+          )}
+        </div>
+
+        {/* Category selector + items list (list view only) */}
+        {mobileView === "list" && (
+          <div className="px-4 pt-4 pb-8">
+            {/* Category selector button */}
+            <button
+              onClick={() => setMobileSheetOpen(true)}
+              className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 bg-white shadow-sm mb-4"
+            >
+              <div className="flex items-center gap-3">
+                {(() => {
+                  const cat = CATEGORIES.find((c) => c.id === openCat);
+                  return cat ? (
+                    <div className="w-8 h-8 rounded-xl bg-teal-50 flex items-center justify-center">
+                      <cat.icon className="w-4 h-4 text-teal-600" />
+                    </div>
+                  ) : null;
+                })()}
+                <span className="font-semibold text-slate-800 text-[15px]">
+                  {CATEGORIES.find((c) => c.id === openCat)?.label || "Seleccionar categoría"}
+                </span>
+              </div>
+              <ChevronDown className="w-4 h-4 text-slate-400" />
+            </button>
+
+            {/* Vertical items list */}
+            <div className="space-y-2">
+              {CATEGORIES.find((c) => c.id === openCat)?.items.map((item) => {
+                if (item.isLink) {
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.isLink}
+                      className="flex items-center gap-4 px-4 py-4 rounded-2xl border border-slate-100 bg-white"
+                    >
+                      <item.icon className="w-5 h-5 text-slate-400 shrink-0" />
+                      <span className="flex-1 text-[15px] font-medium text-slate-700">{item.label}</span>
+                      <ExternalLink className="w-4 h-4 text-slate-300" />
+                    </Link>
+                  );
+                }
+                if (item.isPlaceholder) {
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-4 px-4 py-4 rounded-2xl border border-slate-100 bg-slate-50 opacity-60"
+                    >
+                      <item.icon className="w-5 h-5 text-slate-300 shrink-0" />
+                      <span className="flex-1 text-[15px] font-medium text-slate-400">{item.label}</span>
+                      <span className="text-xs bg-slate-200 text-slate-400 px-2.5 py-1 rounded-full">Pronto</span>
+                    </div>
+                  );
+                }
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => selectTab(item.id)}
+                    className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl border transition-all text-left ${
+                      isActive
+                        ? "border-teal-200 bg-teal-50 border-l-[3px] border-l-teal-500"
+                        : "border-slate-100 bg-white"
+                    }`}
+                  >
+                    <item.icon className={`w-5 h-5 shrink-0 ${isActive ? "text-teal-600" : "text-slate-400"}`} />
+                    <span className={`flex-1 text-[15px] font-medium ${isActive ? "text-teal-700" : "text-slate-700"}`}>
+                      {item.label}
+                    </span>
+                    <ChevronDown className={`w-4 h-4 -rotate-90 ${isActive ? "text-teal-400" : "text-slate-300"}`} />
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
+        )}
+
+        {/* Bottom Sheet — Category picker */}
+        {mobileSheetOpen && (
+          <>
+            <div
+              className="fixed inset-0 bg-black/40 z-40"
+              onClick={() => setMobileSheetOpen(false)}
+            />
+            <div className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-h-[80vh] overflow-y-auto">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <h2 className="text-base font-bold text-slate-800">Configuración</h2>
+                <button
+                  onClick={() => setMobileSheetOpen(false)}
+                  className="p-2 rounded-full hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5 text-slate-500" />
+                </button>
+              </div>
+              <div className="px-4 py-3 space-y-1 pb-10">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => { toggleCat(cat.id); setMobileSheetOpen(false); }}
+                    className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl text-left transition-all ${
+                      openCat === cat.id ? "bg-teal-50 border border-teal-200" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        openCat === cat.id ? "bg-teal-100" : "bg-slate-100"
+                      }`}
+                    >
+                      <cat.icon className={`w-5 h-5 ${openCat === cat.id ? "text-teal-600" : "text-slate-500"}`} />
+                    </div>
+                    <span className={`flex-1 text-[15px] font-semibold ${openCat === cat.id ? "text-teal-700" : "text-slate-700"}`}>
+                      {cat.label}
+                    </span>
+                    {openCat === cat.id && (
+                      <div className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Content area */}
-      <main className="flex-1 overflow-y-auto">
+      <main className={`flex-1 overflow-y-auto ${mobileView === "list" ? "hidden lg:block" : ""}`}>
         {/* Full-page tabs render without padding wrapper */}
         {activeTab === "financiacion_ext" && <FinanciacionExterna />}
         {activeTab === "colaboradores" && <Personal />}
