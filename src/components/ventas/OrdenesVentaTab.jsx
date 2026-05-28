@@ -216,8 +216,9 @@ export default function OrdenesVentaTab() {
         </Select>
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-100">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[700px]">
+          <thead className="bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
             <tr>
               {visibleCols.map(key => {
                 const col = ALL_COLUMNS.find(c => c.key === key);
@@ -256,6 +257,7 @@ export default function OrdenesVentaTab() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
