@@ -652,13 +652,9 @@ export default function DevolucionesVentaTab() {
             <p>No hay devoluciones registradas</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-100">
-              <tr>
-                {["Número", "Cliente", "Factura", "Fecha", "Tipo", "Monto Reembolso", "Estado", ""].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>
-                ))}
-              </tr>
+          <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[750px]">
+            <thead className="bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
             </thead>
             <tbody className="divide-y divide-slate-50">
               {filtradas.map(d => (
@@ -675,6 +671,7 @@ export default function DevolucionesVentaTab() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

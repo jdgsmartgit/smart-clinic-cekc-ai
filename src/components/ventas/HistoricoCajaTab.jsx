@@ -116,8 +116,9 @@ export default function HistoricoCajaTab() {
         </select>
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-100">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[900px]">
+          <thead className="bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
             <tr>{["Consecutivo","Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado","Notas"].map(h=><th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
@@ -139,6 +140,7 @@ export default function HistoricoCajaTab() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
