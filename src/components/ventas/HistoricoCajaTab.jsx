@@ -127,11 +127,11 @@ export default function HistoricoCajaTab() {
                 <td className="px-4 py-3">
                   <ConsecutivoBtn label={consecutivoMap[c.id]} id={c.id} tab="historico" icon={Lock} onOpen={() => setSelected(c)} />
                 </td>
-                <td className="px-4 py-3 text-slate-700">{c.fecha} {c.created_date?.slice(11, 16)}</td>
+                <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{c.fecha} {c.created_date?.slice(11, 16)}</td>
                 <td className="px-4 py-3 text-slate-600">{c.cerrado_por}</td>
                 <td className="px-4 py-3 font-semibold whitespace-nowrap">{fmt(c.total_ventas)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{fmt(c.efectivo_esperado)}</td>
-                <td className="px-4 py-3">{fmt(c.efectivo_real)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{fmt(c.efectivo_real)}</td>
                 <td className="px-4 py-3 font-semibold" style={{ color: c.diferencia > 0 ? "#2563eb" : c.diferencia < 0 ? "#dc2626" : "#16a34a" }}>{c.diferencia >= 0 ? "+" : ""}{fmt(c.diferencia)}</td>
                 <td className="px-4 py-3"><span className={`px-2 py-1 rounded-lg text-xs font-semibold ${c.estado === "Cuadre Exacto" ? "bg-green-100 text-green-700" : c.estado === "Sobrante" ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}>{c.estado === "Cuadre Exacto" ? "✔ " : c.estado === "Sobrante" ? "⬆ " : "⬇ "}{c.estado}</span></td>
                 <td className="px-4 py-3 text-slate-400 text-xs">{c.notas}</td>
