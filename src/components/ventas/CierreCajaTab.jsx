@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { TrendingUp, TrendingDown, CheckCircle, Lock, Download } from "lucide-react";
+import { TrendingUp, TrendingDown, CheckCircle, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -168,11 +168,7 @@ export default function CierreCajaTab() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success(cierreHoy ? "Cierre de caja actualizado" : "Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
   });
 
-  const exportCierres = () => {
-    const rows = [["Fecha","Cerrado por","Total Ventas","Ef. Esperado","Ef. Real","Diferencia","Estado"],...cierres.map(c=>[c.fecha, c.cerrado_por, c.total_ventas, c.efectivo_esperado, c.efectivo_real, c.diferencia, c.estado])];
-    const csv = rows.map(r=>r.join(",")).join("\n");
-    const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download = "cierres.csv"; a.click();
-  };
+
 
   return (
     <div className="p-6 space-y-6 max-w-2xl mx-auto">
@@ -227,26 +223,6 @@ export default function CierreCajaTab() {
         )}
       </div>
 
-      {/* Histórico cierres */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-slate-800">Historial de Cierres</h3>
-          <Button variant="outline" size="sm" onClick={exportCierres} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Exportar</Button>
-        </div>
-        <div className="space-y-2">
-          {cierres.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay cierres registrados</p>}
-          {cierres.map(c => (
-            <div key={c.id} className="flex items-center justify-between px-4 py-3 bg-slate-50 rounded-xl text-sm">
-              <div><p className="font-medium text-slate-700">{c.fecha}</p><p className="text-xs text-slate-400">{c.cerrado_por}</p></div>
-              <div className="text-right"><p className="font-bold text-slate-800">{fmt(c.total_ventas)}</p>
-                <span className={`text-xs font-medium ${c.estado === "Cuadre Exacto" ? "text-green-600" : c.estado === "Sobrante" ? "text-blue-600" : "text-red-600"}`}>
-                  {c.estado === "Cuadre Exacto" ? "✔" : c.estado === "Sobrante" ? "⬆" : "⬇"} {c.estado} · {c.diferencia >= 0 ? "+" : ""}{fmt(c.diferencia)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
