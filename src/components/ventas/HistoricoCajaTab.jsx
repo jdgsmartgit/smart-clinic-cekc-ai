@@ -127,7 +127,7 @@ export default function HistoricoCajaTab() {
                 <td className="px-4 py-3">
                   <ConsecutivoBtn label={consecutivoMap[c.id]} id={c.id} tab="historico" icon={Lock} onOpen={() => setSelected(c)} />
                 </td>
-                <td className="text-slate-700 whitespace-nowrap px-2 mx-2">{c.fecha} {c.created_date?.slice(11, 16)}</td>
+                <td className="text-slate-700 whitespace-nowrap px-1">{c.fecha} {c.created_date?.slice(11, 16)}</td>
                 <td className="px-4 py-3 text-slate-600">{c.cerrado_por}</td>
                 <td className="px-4 py-3 font-semibold whitespace-nowrap">{fmt(c.total_ventas)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{fmt(c.efectivo_esperado)}</td>
