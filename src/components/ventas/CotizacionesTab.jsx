@@ -698,8 +698,9 @@ export default function CotizacionesTab() {
 
       {isLoading ? <p className="text-slate-400 text-sm">Cargando...</p> : (
         <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+          <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[700px]">
+            <thead className="bg-slate-50 text-xs text-slate-500 uppercase sticky top-0 z-10">
               <tr>
                 <th className="text-left px-4 py-3">Número</th>
                 <th className="text-left px-4 py-3">Cliente</th>
@@ -749,6 +750,7 @@ export default function CotizacionesTab() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
