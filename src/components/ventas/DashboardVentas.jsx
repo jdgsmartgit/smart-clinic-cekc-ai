@@ -106,7 +106,7 @@ export default function DashboardVentas() {
       </div>
 
       {/* Charts row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <div className="bg-white rounded-2xl border border-slate-100 p-5">
           <h3 className="font-semibold text-slate-700 mb-4 flex items-center gap-2">🏆 Top Clientes por Facturación</h3>
           {topClientes.length === 0 ? <p className="text-sm text-slate-400 text-center py-6">Sin datos</p> : (
@@ -120,24 +120,26 @@ export default function DashboardVentas() {
             </ResponsiveContainer>
           )}
         </div>
-        <div className="bg-white rounded-2xl border border-slate-100 p-5">
-          <h3 className="font-semibold text-slate-700 mb-4 flex items-center gap-2">💵 Ventas por Método de Pago</h3>
-          {metodoData.length === 0 ? <p className="text-sm text-slate-400 text-center py-6">Sin datos</p> : (
-            <div className="flex items-center gap-4">
-              <ResponsiveContainer width={160} height={160}>
-                <PieChart><Pie data={metodoData} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value">{metodoData.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie></PieChart>
-              </ResponsiveContainer>
-              <div className="space-y-1.5 flex-1">
-                {metodoData.map((m, i) => (
-                  <div key={m.name} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full" style={{background:COLORS[i%COLORS.length]}} /><span className="text-slate-600">{m.name}</span></div>
-                    <span className="font-semibold text-slate-800">{fmt(m.value)}</span>
-                  </div>
-                ))}
-              </div>
+      </div>
+
+      {/* Ventas por método - ancho completo */}
+      <div className="bg-white rounded-2xl border border-slate-100 p-5">
+        <h3 className="font-semibold text-slate-700 mb-4 flex items-center gap-2">💵 Ventas por Método de Pago</h3>
+        {metodoData.length === 0 ? <p className="text-sm text-slate-400 text-center py-6">Sin datos</p> : (
+          <div className="flex items-center gap-6">
+            <ResponsiveContainer width={200} height={200}>
+              <PieChart><Pie data={metodoData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} dataKey="value">{metodoData.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie></PieChart>
+            </ResponsiveContainer>
+            <div className="grid grid-cols-2 gap-x-10 gap-y-2 flex-1">
+              {metodoData.map((m, i) => (
+                <div key={m.name} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full" style={{background:COLORS[i%COLORS.length]}} /><span className="text-slate-600">{m.name}</span></div>
+                  <span className="font-semibold text-slate-800">{fmt(m.value)}</span>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Ventas por tipo */}
