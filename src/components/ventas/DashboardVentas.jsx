@@ -157,42 +157,57 @@ export default function DashboardVentas() {
         <h3 className="font-semibold text-slate-700 mb-2 flex items-center gap-2">💵 Ventas por Método de Pago</h3>
         {metodoData.length === 0 ? <p className="text-sm text-slate-400 text-center py-10">Sin datos</p> : (
           <>
-            {/* Gráfico principal */}
-            <ResponsiveContainer width="100%" height={440}>
-              <PieChart>
-                <Pie
-                  data={metodoData}
-                  cx="50%" cy="50%"
-                  innerRadius={100} outerRadius={160}
-                  dataKey="value"
-                  label={renderMetodoLabel}
-                  labelLine={{ stroke: "#94a3b8", strokeWidth: 1.2 }}
-                  paddingAngle={2}
-                >
-                  {metodoData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                  <Label
-                    content={({ viewBox }) => {
-                      const { cx, cy } = viewBox;
-                      return (
-                        <g>
-                          <text x={cx} y={cy - 10} textAnchor="middle" fill="#1e293b" fontSize={22} fontWeight="bold">{fmt(totalMetodo)}</text>
-                          <text x={cx} y={cy + 14} textAnchor="middle" fill="#94a3b8" fontSize={12}>Total recaudado</text>
-                        </g>
-                      );
-                    }}
-                  />
-                </Pie>
-                <Tooltip formatter={(v, name) => [fmt(v), name]} />
-              </PieChart>
-            </ResponsiveContainer>
-            {/* Leyenda compacta (visible solo en móvil donde las etiquetas externas no se ven bien) */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 mt-3 sm:hidden">
-              {metodoData.map((m, i) => (
-                <div key={m.name} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: COLORS[i % COLORS.length] }} /><span className="text-slate-600 truncate">{m.name}</span></div>
-                  <span className="font-semibold text-slate-800 ml-1 shrink-0">{fmt(m.value)}</span>
-                </div>
-              ))}
+            {/* Vista móvil: chart pequeño + leyenda debajo */}
+            <div className="sm:hidden">
+              <div className="flex justify-center">
+                <ResponsiveContainer width={220} height={220}>
+                  <PieChart>
+                    <Pie data={metodoData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} dataKey="value" paddingAngle={2}>
+                      {metodoData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip formatter={(v, name) => [fmt(v), name]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-1 gap-y-2 mt-4">
+                {metodoData.map((m, i) => (
+                  <div key={m.name} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full shrink-0" style={{ background: COLORS[i % COLORS.length] }} /><span className="text-slate-600">{m.name}</span></div>
+                    <span className="font-semibold text-slate-800">{fmt(m.value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Vista desktop: chart grande con etiquetas externas y líneas guía */}
+            <div className="hidden sm:block">
+              <ResponsiveContainer width="100%" height={440}>
+                <PieChart>
+                  <Pie
+                    data={metodoData}
+                    cx="50%" cy="50%"
+                    innerRadius={100} outerRadius={160}
+                    dataKey="value"
+                    label={renderMetodoLabel}
+                    labelLine={{ stroke: "#94a3b8", strokeWidth: 1.2 }}
+                    paddingAngle={2}
+                  >
+                    {metodoData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    <Label
+                      content={({ viewBox }) => {
+                        const { cx, cy } = viewBox;
+                        return (
+                          <g>
+                            <text x={cx} y={cy - 10} textAnchor="middle" fill="#1e293b" fontSize={22} fontWeight="bold">{fmt(totalMetodo)}</text>
+                            <text x={cx} y={cy + 14} textAnchor="middle" fill="#94a3b8" fontSize={12}>Total recaudado</text>
+                          </g>
+                        );
+                      }}
+                    />
+                  </Pie>
+                  <Tooltip formatter={(v, name) => [fmt(v), name]} />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
           </>
         )}
