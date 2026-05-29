@@ -3,17 +3,38 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRegional } from "@/lib/RegionalContext";
 import { fmtMonto } from "@/utils/formatDate";
 
-const DAYS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+const DAYS_BASE = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+const PRIMER_DIA_MAP = {
+  "Domingo": 0, "Lunes": 1, "Martes": 2, "Miércoles": 3,
+  "Jueves": 4, "Viernes": 5, "Sábado": 6,
+};
 
 function toDateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
-function getMonthDates(base) {
+function getTodayStr(zonaHoraria) {
+  if (!zonaHoraria) return toDateStr(new Date());
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: zonaHoraria, year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date());
+  } catch { return toDateStr(new Date()); }
+}
+
+function parseDateLocal(str) {
+  // Parse YYYY-MM-DD as local date (no UTC shift)
+  if (!str) return null;
+  const [y, m, d] = str.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function getMonthDates(base, weekStart = 0) {
   const year = base.getFullYear(), month = base.getMonth();
   const first = new Date(year, month, 1);
-  const startOffset = first.getDay();
+  const startOffset = (first.getDay() - weekStart + 7) % 7;
   const daysInMonth = new Date(year, month+1, 0).getDate();
   const dates = [];
   for (let i = 0; i < startOffset; i++) {
@@ -28,9 +49,10 @@ function getMonthDates(base) {
   return dates;
 }
 
-function getWeekDates(base) {
+function getWeekDates(base, weekStart = 0) {
   const d = new Date(base);
-  d.setDate(d.getDate() - d.getDay());
+  const diff = (d.getDay() - weekStart + 7) % 7;
+  d.setDate(d.getDate() - diff);
   return Array.from({ length: 7 }, (_, i) => { const dd = new Date(d); dd.setDate(d.getDate()+i); return dd; });
 }
 
@@ -39,9 +61,7 @@ function getYearWeeks(year) {
   return Array.from({ length: 12 }, (_, m) => new Date(year, m, 1));
 }
 
-const todayStr = toDateStr(new Date());
-
-function DayCell({ date, outside, data, fmt }) {
+function DayCell({ date, outside, data, fmt, todayStr }) {
   const ds = toDateStr(date);
   const isFuture = ds > todayStr;
   const isToday = ds === todayStr;
@@ -88,6 +108,11 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
   const [view, setView] = useState("mes");
   const [base, setBase] = useState(new Date());
 
+  const zonaHoraria = regionalConfig?.zona_horaria || "America/Bogota";
+  const todayStr = getTodayStr(zonaHoraria);
+  const weekStart = PRIMER_DIA_MAP[regionalConfig?.primer_dia_semana] ?? 0;
+  const DAYS = Array.from({ length: 7 }, (_, i) => DAYS_BASE[(i + weekStart) % 7]);
+
   // Build daily index
   const dailyData = useMemo(() => {
     const map = {};
@@ -95,8 +120,9 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
       if (!map[key]) map[key] = { fac: 0, gas: 0, pag: 0 };
       map[key][field] = (map[key][field] || 0) + (val || 0);
     };
+    // Slice to first 10 chars gives YYYY-MM-DD; never parse as Date to avoid UTC shift
     facturas.forEach(f => {
-      const d = (f.fecha_emision || f.created_date || "").slice(0, 10);
+      const d = (f.fecha_emision || f.fecha || f.created_date || "").slice(0, 10);
       if (d) add(map, d, "fac", f.total);
     });
     gastos.forEach(g => {
@@ -121,7 +147,7 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
   const title = () => {
     if (view === "mes") return `${MONTHS[base.getMonth()]} ${base.getFullYear()}`;
     if (view === "semana") {
-      const w = getWeekDates(base);
+      const w = getWeekDates(base, weekStart);
       return `${w[0].getDate()} ${MONTHS[w[0].getMonth()]} — ${w[6].getDate()} ${MONTHS[w[6].getMonth()]} ${w[6].getFullYear()}`;
     }
     return `${base.getFullYear()}`;
@@ -134,8 +160,8 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
       const year = base.getFullYear();
       let fac = 0, gas = 0, pag = 0;
       Object.entries(dailyData).forEach(([ds, v]) => {
-        const dt = new Date(ds + "T00:00:00");
-        if (dt.getFullYear() === year && dt.getMonth() === m) {
+        const dt = parseDateLocal(ds);
+        if (dt && dt.getFullYear() === year && dt.getMonth() === m) {
           fac += v.fac; gas += v.gas; pag += v.pag;
         }
       });
@@ -181,7 +207,7 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
           <div className="grid grid-cols-7 border-l border-t border-slate-100 rounded-xl overflow-hidden">
             {DAYS.map(d => <div key={d} className="text-center py-2 text-xs font-semibold text-slate-500 bg-slate-50 border-r border-b border-slate-100">{d}</div>)}
             {week.map((date, i) => (
-              <DayCell key={i} date={date} outside={false} data={dailyData[toDateStr(date)]} fmt={fmt} />
+              <DayCell key={i} date={date} outside={false} data={dailyData[toDateStr(date)]} fmt={fmt} todayStr={todayStr} />
             ))}
           </div>
         );
@@ -189,7 +215,7 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
 
       {/* Monthly view */}
       {view === "mes" && (() => {
-        const dates = getMonthDates(base);
+        const dates = getMonthDates(base, weekStart);
         return (
           <div className="border-l border-t border-slate-100 rounded-xl overflow-hidden">
             <div className="grid grid-cols-7">
@@ -197,7 +223,7 @@ export default function CalendarioFinanciero({ facturas = [], gastos = [], trans
             </div>
             <div className="grid grid-cols-7">
               {dates.map(({ date, outside }, i) => (
-                <DayCell key={i} date={date} outside={outside} data={dailyData[toDateStr(date)]} fmt={fmt} />
+                <DayCell key={i} date={date} outside={outside} data={dailyData[toDateStr(date)]} fmt={fmt} todayStr={todayStr} />
               ))}
             </div>
           </div>
