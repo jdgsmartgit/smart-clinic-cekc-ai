@@ -19,5 +19,6 @@
       "description": "IDs de roles personalizados asignados al usuario",
       "default": []
     }
-  }
+  },
+  "required": []
 }

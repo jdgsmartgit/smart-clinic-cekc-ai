@@ -3,7 +3,8 @@
   "type": "object",
   "properties": {
     "nombre_clinica": {
-      "type": "string"
+      "type": "string",
+      "description": "Nombre del cliente/cl\u00ednica"
     },
     "ciudad": {
       "type": "string"
@@ -24,6 +25,10 @@
     "telefono": {
       "type": "string"
     },
+    "email_contacto": {
+      "type": "string",
+      "format": "email"
+    },
     "plan": {
       "type": "string",
       "enum": [
@@ -32,6 +37,17 @@
         "Empresarial"
       ],
       "default": "B\u00e1sico"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "URL del logo del tenant"
+    },
+    "nit": {
+      "type": "string",
+      "description": "NIT o identificaci\u00f3n fiscal"
+    },
+    "notas": {
+      "type": "string"
     }
   },
   "required": [

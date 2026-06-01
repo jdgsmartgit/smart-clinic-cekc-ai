@@ -43,19 +43,28 @@ export default function NuevaCitaForm({ open, onClose }) {
     enabled: !!selectedPaciente
   });
 
-  // Citas ya agendadas para este paciente + plan → calcular próxima sesión
-  const { data: citasPlan = [], isLoading: loadingCitas } = useQuery({
-    queryKey: ["citas_plan", selectedPaciente?.id, selectedPlan?.id],
-    queryFn: () => base44.entities.Cita.filter({ paciente_id: selectedPaciente.id, treatment_plan_id: selectedPlan.id }),
-    enabled: !!selectedPaciente && !!selectedPlan
+  // Todas las citas del paciente → contar sesiones reales por plan
+  const { data: todasCitasPaciente = [], isLoading: loadingCitas } = useQuery({
+    queryKey: ["citas_paciente", selectedPaciente?.id],
+    queryFn: () => base44.entities.Cita.filter({ paciente_id: selectedPaciente.id }),
+    enabled: !!selectedPaciente
   });
 
+  // Mapa planId → sesiones efectivas (excluye Cancelada / Reprogramada)
+  const sesionesXPlan = useMemo(() => {
+    const map = {};
+    todasCitasPaciente.forEach(c => {
+      if (!c.treatment_plan_id) return;
+      if (c.estado === "Cancelada" || c.estado === "Reprogramada") return;
+      map[c.treatment_plan_id] = (map[c.treatment_plan_id] || 0) + 1;
+    });
+    return map;
+  }, [todasCitasPaciente]);
+
   const proximaSesion = useMemo(() => {
-    if (!selectedPlan) return null;
-    // Count citas that are not Cancelada or Reprogramada
-    const activas = citasPlan.filter(c => c.estado !== "Cancelada" && c.estado !== "Reprogramada");
-    return activas.length + 1;
-  }, [citasPlan, selectedPlan]);
+    if (!selectedPlan || selectedPlan._esValoracion) return null;
+    return (sesionesXPlan[selectedPlan.id] || 0) + 1;
+  }, [sesionesXPlan, selectedPlan]);
 
   const filteredPacientes = useMemo(() => {
     if (!search.trim()) return pacientes;
@@ -96,7 +105,15 @@ export default function NuevaCitaForm({ open, onClose }) {
     const valoracion = VALORACIONES.find(v => v.id === planId);
     if (valoracion) { setSelectedPlan(valoracion); return; }
     const plan = tratamientos.find(t => t.id === planId);
-    setSelectedPlan(plan || null);
+    if (!plan) return;
+    // Bloquear planes finalizados
+    const tomadas = sesionesXPlan[plan.id] || 0;
+    const total = plan.total_sessions || 0;
+    if (total > 0 && tomadas >= total) {
+      toast.warning("Este tratamiento ya está finalizado (todas las sesiones completadas)");
+      return;
+    }
+    setSelectedPlan(plan);
   };
 
   const handleClose = () => {
@@ -216,12 +233,42 @@ export default function NuevaCitaForm({ open, onClose }) {
                   {tratamientos.length > 0 && (
                     <>
                       <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Tratamientos del paciente</div>
-                      {tratamientos.map(t => (
-                        <SelectItem key={t.id} value={t.id}>
-                          <span className="font-medium">{t.treatment_name}</span>
-                          <span className="text-slate-400 ml-2 text-xs">· {t.treatment_type} · {t.completed_sessions || 0}/{t.total_sessions || "?"} sesiones</span>
-                        </SelectItem>
-                      ))}
+                      {[...tratamientos]
+                        .sort((a, b) => {
+                          // Activos primero, finalizados al final
+                          const aFin = (sesionesXPlan[a.id] || 0) >= (a.total_sessions || 0) && a.total_sessions > 0;
+                          const bFin = (sesionesXPlan[b.id] || 0) >= (b.total_sessions || 0) && b.total_sessions > 0;
+                          if (aFin !== bFin) return aFin ? 1 : -1;
+                          return (a.created_date || "").localeCompare(b.created_date || "");
+                        })
+                        .map(t => {
+                          const tomadas = sesionesXPlan[t.id] || 0;
+                          const total = t.total_sessions || 0;
+                          const finalizado = total > 0 && tomadas >= total;
+                          const fechaInicio = t.start_date || t.created_date
+                            ? new Date(t.start_date || t.created_date).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" })
+                            : null;
+                          return (
+                            <SelectItem key={t.id} value={t.id} disabled={finalizado}
+                              className={finalizado ? "opacity-50 cursor-not-allowed" : ""}>
+                              <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{t.treatment_name}</span>
+                                  {finalizado && <span className="text-[10px] font-bold bg-slate-200 text-slate-500 rounded px-1 py-0.5">FINALIZADO</span>}
+                                </div>
+                                <span className="text-slate-400 text-xs">
+                                  {t.treatment_type}
+                                  {" · "}
+                                  <span className={finalizado ? "text-emerald-600 font-semibold" : "text-teal-600 font-semibold"}>
+                                    {tomadas}/{total || "?"} sesiones
+                                  </span>
+                                  {fechaInicio && ` · Inicio: ${fechaInicio}`}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          );
+                        })
+                      }
                     </>
                   )}
                 </SelectContent>
@@ -238,9 +285,13 @@ export default function NuevaCitaForm({ open, onClose }) {
               ) : (
                 <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
                   <span className="text-2xl font-bold text-teal-700">{proximaSesion}</span>
-                  <div>
+                  <div className="flex-1">
                     <p className="text-sm font-medium text-teal-800">Sesión #{proximaSesion}</p>
-                    <p className="text-xs text-teal-600">{proximaSesion - 1} sesiones previas agendadas{selectedPlan.total_sessions ? ` · ${selectedPlan.total_sessions} totales en el plan` : ""}</p>
+                    <p className="text-xs text-teal-600">
+                      {proximaSesion - 1} sesiones tomadas
+                      {selectedPlan.total_sessions ? ` de ${selectedPlan.total_sessions} totales` : ""}
+                      {selectedPlan.total_sessions ? ` · Faltan ${Math.max(0, selectedPlan.total_sessions - (proximaSesion - 1))}` : ""}
+                    </p>
                   </div>
                   <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">Automático</Badge>
                 </div>

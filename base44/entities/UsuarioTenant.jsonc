@@ -2,6 +2,10 @@
   "name": "UsuarioTenant",
   "type": "object",
   "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "ID del usuario en el sistema"
+    },
     "nombre": {
       "type": "string"
     },
@@ -12,23 +16,38 @@
     "telefono": {
       "type": "string"
     },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant al que pertenece"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa asignada"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede asignada (null = todas las sedes de la empresa)"
+    },
     "rol": {
       "type": "string",
       "enum": [
-        "administrador",
-        "usuario"
+        "superadmin",
+        "admin_tenant",
+        "admin_empresa",
+        "admin_sede",
+        "operador"
       ],
-      "default": "administrador"
-    },
-    "tenant_id": {
-      "type": "string"
+      "default": "operador"
     },
     "ciudad": {
       "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
     }
   },
   "required": [
-    "nombre",
     "email",
     "tenant_id"
   ]

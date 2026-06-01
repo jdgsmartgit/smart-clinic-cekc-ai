@@ -1,0 +1,49 @@
+{
+  "name": "Empresa",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant al que pertenece"
+    },
+    "nombre": {
+      "type": "string",
+      "description": "Nombre legal de la empresa"
+    },
+    "nit": {
+      "type": "string",
+      "description": "NIT o identificaci\u00f3n fiscal"
+    },
+    "ciudad": {
+      "type": "string"
+    },
+    "direccion": {
+      "type": "string"
+    },
+    "telefono": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "logo_url": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activa",
+        "Inactiva"
+      ],
+      "default": "Activa"
+    },
+    "notas": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "nombre"
+  ]
+}

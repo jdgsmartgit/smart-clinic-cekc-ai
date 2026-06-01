@@ -2,17 +2,47 @@
   "name": "Sede",
   "type": "object",
   "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa a la que pertenece"
+    },
     "nombre": {
       "type": "string"
     },
     "direccion": {
       "type": "string"
     },
+    "ciudad": {
+      "type": "string"
+    },
     "telefono": {
       "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activa",
+        "Inactiva"
+      ],
+      "default": "Activa"
+    },
+    "es_principal": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si es la sede principal"
     }
   },
   "required": [
+    "tenant_id",
+    "empresa_id",
     "nombre"
   ]
 }
