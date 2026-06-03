@@ -50,12 +50,14 @@ export default function NuevaCitaForm({ open, onClose }) {
     enabled: !!selectedPaciente
   });
 
-  // Mapa planId → sesiones efectivas (excluye Cancelada / Reprogramada)
+  // Mapa planId → sesiones efectivas
+  // Reglas: Cancelada nunca cuenta. Reprogramada solo cuenta si cita_realizada === true.
   const sesionesXPlan = useMemo(() => {
     const map = {};
     todasCitasPaciente.forEach(c => {
       if (!c.treatment_plan_id) return;
-      if (c.estado === "Cancelada" || c.estado === "Reprogramada") return;
+      if (c.estado === "Cancelada") return;
+      if (c.estado === "Reprogramada" && !c.cita_realizada) return;
       map[c.treatment_plan_id] = (map[c.treatment_plan_id] || 0) + 1;
     });
     return map;
