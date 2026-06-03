@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { Loader2, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
@@ -25,6 +26,32 @@ export default function EditCitaForm({ cita, open, onClose }) {
     queryKey: ["empleados"],
     queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
   });
+
+  // Citas del paciente para calcular progreso real del plan
+  const { data: citasPaciente = [], isLoading: loadingProgreso } = useQuery({
+    queryKey: ["citas_paciente_edit", cita?.paciente_id],
+    queryFn: () => base44.entities.Cita.filter({ paciente_id: cita.paciente_id }),
+    enabled: !!cita?.paciente_id && !!cita?.treatment_plan_id
+  });
+
+  // Plan de tratamiento para saber total de sesiones
+  const { data: planData } = useQuery({
+    queryKey: ["plan_edit", cita?.treatment_plan_id],
+    queryFn: () => base44.entities.TreatmentPlan.filter({ id: cita.treatment_plan_id }),
+    enabled: !!cita?.treatment_plan_id
+  });
+  const plan = planData?.[0] || null;
+
+  // Sesiones efectivas del plan actual (excluye Cancelada; Reprogramada solo si cita_realizada)
+  const sesionesEfectivas = useMemo(() => {
+    if (!cita?.treatment_plan_id) return null;
+    return citasPaciente.filter(c => {
+      if (c.treatment_plan_id !== cita.treatment_plan_id) return false;
+      if (c.estado === "Cancelada") return false;
+      if (c.estado === "Reprogramada" && !c.cita_realizada) return false;
+      return true;
+    }).length;
+  }, [citasPaciente, cita?.treatment_plan_id]);
 
   const updateMutation = useMutation({
     mutationFn: (data) => base44.entities.Cita.update(cita.id, data),
@@ -71,6 +98,41 @@ export default function EditCitaForm({ cita, open, onClose }) {
             <Label>Número de Sesión</Label>
             <Input value={form.numero_sesion ? `Sesión #${form.numero_sesion}` : "—"} disabled className="mt-1 rounded-xl bg-slate-50" />
           </div>
+
+          {/* Progreso del plan de tratamiento */}
+          {cita?.treatment_plan_id && plan && sesionesEfectivas !== null && (
+            <div>
+              <Label>Progreso del Tratamiento</Label>
+              {loadingProgreso ? (
+                <div className="flex items-center gap-2 mt-1 text-sm text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando...</div>
+              ) : (() => {
+                const total = plan.total_sessions || 0;
+                const tomadas = sesionesEfectivas;
+                const finalizado = total > 0 && tomadas >= total;
+                const pct = total > 0 ? Math.min(100, Math.round((tomadas / total) * 100)) : 0;
+                return (
+                  <div className={`mt-1 p-3 rounded-xl border ${finalizado ? "bg-emerald-50 border-emerald-200" : "bg-teal-50 border-teal-200"}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium text-slate-700">{plan.treatment_name}</span>
+                      {finalizado
+                        ? <Badge className="bg-emerald-100 text-emerald-700 text-xs">FINALIZADO</Badge>
+                        : <Badge className="bg-teal-100 text-teal-700 text-xs">{tomadas}/{total} sesiones</Badge>
+                      }
+                    </div>
+                    <div className="w-full bg-slate-200 rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full transition-all ${finalizado ? "bg-emerald-500" : "bg-teal-500"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {tomadas} sesiones realizadas · {Math.max(0, total - tomadas)} restantes ({pct}%)
+                    </p>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Fecha *</Label><Input required type="date" value={form.fecha || ""} onChange={e => setForm(p=>({...p, fecha: e.target.value}))} className="mt-1 rounded-xl" /></div>
             <div><Label>Hora *</Label><Input required type="time" value={form.hora || ""} onChange={e => setForm(p=>({...p, hora: e.target.value}))} className="mt-1 rounded-xl" /></div>
