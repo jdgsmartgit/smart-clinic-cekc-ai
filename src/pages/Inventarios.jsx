@@ -216,8 +216,8 @@ export default function Inventarios() {
     <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
       <Tabs defaultValue="inventarios" className="flex flex-col h-full">
         {/* Tab Bar */}
-        <div className="bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0">
-          <TabsList className="h-auto bg-transparent p-0 gap-0">
+        <div className="bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 overflow-x-auto">
+          <TabsList className="h-auto bg-transparent p-0 gap-0 flex-shrink-0">
             <TabsTrigger
               value="inventarios"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-700 data-[state=active]:bg-transparent px-5 py-3 text-sm font-medium text-slate-500 hover:text-slate-700"
@@ -244,8 +244,8 @@ export default function Inventarios() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Actions - only shown on inventarios tab via CSS trick using a wrapper */}
-          <div className="flex gap-2 py-2">
+          {/* Actions */}
+          <div className="flex gap-2 py-2 flex-shrink-0 ml-2">
             <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
             <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
             <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
