@@ -17,6 +17,14 @@
     "serial": {
       "type": "string"
     },
+    "invima": {
+      "type": "string",
+      "description": "Registro INVIMA del equipo"
+    },
+    "proveedor_nombre": {
+      "type": "string",
+      "description": "Nombre del proveedor"
+    },
     "fecha_adquisicion": {
       "type": "string",
       "format": "date"
@@ -26,6 +34,14 @@
     },
     "vida_util_a\u00f1os": {
       "type": "number"
+    },
+    "meses_garantia": {
+      "type": "number",
+      "description": "Meses de garant\u00eda del equipo"
+    },
+    "frecuencia_mantenimientos": {
+      "type": "number",
+      "description": "N\u00famero de mantenimientos por a\u00f1o"
     },
     "estado": {
       "type": "string",
@@ -43,6 +59,55 @@
     "notas": {
       "type": "string"
     },
+    "docs_factura": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_garantia": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_hoja_vida_biomedico": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_certificado_propiedad": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_manual_equipo": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_certificado_capacitacion": {
+      "type": "boolean",
+      "default": false
+    },
+    "docs_hoja_mantenimientos": {
+      "type": "boolean",
+      "default": false
+    },
+    "archivos_documentos": {
+      "type": "array",
+      "description": "URLs de documentos subidos del equipo",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "fecha_subida": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
@@ -54,6 +119,18 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
     }
   },
   "required": [
