@@ -4,12 +4,10 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import ActivoFijoForm from "@/components/activos/ActivoFijoForm";
 
 const STATE_COLORS = {
   "Operativo": "bg-green-100 text-green-700",
@@ -19,43 +17,15 @@ const STATE_COLORS = {
   "Pendiente instalación": "bg-blue-100 text-blue-700",
 };
 
-const empty = {
-  nombre: "", codigo_interno: "", categoria: "", tipo_equipo: "", marca: "", modelo: "",
-  serial: "", invima: "", proveedor_nombre: "", responsable: "",
-  fecha_adquisicion: "", valor_adquisicion: "", vida_util_años: "",
-  meses_garantia: "", estado: "Operativo", ubicacion: "", notas: "",
-  docs_factura: false, docs_garantia: false, docs_hoja_vida_biomedico: false,
-  docs_certificado_propiedad: false, docs_manual_equipo: false,
-  docs_certificado_capacitacion: false, docs_hoja_mantenimientos: false,
-  archivos_documentos: []
-};
 
 export default function ActivosFijos() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [editId, setEditId] = useState(null);
-  const [form, setForm] = useState(empty);
 
   const { data: activos = [], isLoading } = useQuery({
     queryKey: ["activos"],
     queryFn: () => base44.entities.ActivoFijo.list("-created_date")
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: (d) => editId
-      ? base44.entities.ActivoFijo.update(editId, d)
-      : base44.entities.ActivoFijo.create(d),
-    onSuccess: (creado) => {
-      queryClient.invalidateQueries({ queryKey: ["activos"] });
-      setShowForm(false); setEditId(null); setForm(empty);
-      toast.success("Guardado correctamente");
-      // Si es nuevo activo, navegar a la hoja de vida
-      if (!editId && creado?.id) {
-        navigate(`/ActivoHojaVida?id=${creado.id}`);
-      }
-    }
   });
 
   const deleteMutation = useMutation({
@@ -68,39 +38,6 @@ export default function ActivosFijos() {
     a.categoria?.toLowerCase().includes(search.toLowerCase()) ||
     a.marca?.toLowerCase().includes(search.toLowerCase())
   );
-
-  const openEdit = (a) => {
-    setEditId(a.id);
-    setForm({
-      nombre: a.nombre || "", codigo_interno: a.codigo_interno || "",
-      categoria: a.categoria || "", tipo_equipo: a.tipo_equipo || "",
-      marca: a.marca || "", modelo: a.modelo || "", serial: a.serial || "",
-      invima: a.invima || "", proveedor_nombre: a.proveedor_nombre || "",
-      responsable: a.responsable || "",
-      fecha_adquisicion: a.fecha_adquisicion || "", valor_adquisicion: a.valor_adquisicion || "",
-      vida_util_años: a.vida_util_años || "", meses_garantia: a.meses_garantia || "",
-      estado: a.estado || "Operativo", ubicacion: a.ubicacion || "", notas: a.notas || "",
-      docs_factura: !!a.docs_factura, docs_garantia: !!a.docs_garantia,
-      docs_hoja_vida_biomedico: !!a.docs_hoja_vida_biomedico,
-      docs_certificado_propiedad: !!a.docs_certificado_propiedad,
-      docs_manual_equipo: !!a.docs_manual_equipo,
-      docs_certificado_capacitacion: !!a.docs_certificado_capacitacion,
-      docs_hoja_mantenimientos: !!a.docs_hoja_mantenimientos,
-      archivos_documentos: a.archivos_documentos || []
-    });
-    setShowForm(true);
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    saveMutation.mutate({
-      ...form,
-      valor_adquisicion: Number(form.valor_adquisicion) || undefined,
-      vida_util_años: Number(form.vida_util_años) || undefined,
-      meses_garantia: Number(form.meses_garantia) || undefined,
-      frecuencia_mantenimientos: Number(form.frecuencia_mantenimientos) || undefined,
-    });
-  };
 
   const valorTotal = activos.reduce((s, a) => s + (Number(a.valor_adquisicion) || 0), 0);
 
@@ -141,7 +78,7 @@ export default function ActivosFijos() {
             }}
           />
           <Button
-            onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }}
+            onClick={() => navigate("/ActivoFijoForm")}
             className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"
           >
             <Plus className="w-4 h-4 mr-2" /> Agregar Activo
@@ -221,7 +158,7 @@ export default function ActivosFijos() {
                         <td className="py-3 px-4 text-right">
                          <div className="flex gap-1 justify-end">
                            <button onClick={() => navigate(`/ActivoHojaVida?id=${a.id}`)} title="Ver Hoja de Vida" className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><Eye className="w-4 h-4" /></button>
-                           <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                           <button onClick={() => navigate(`/ActivoFijoForm?editId=${a.id}`)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
                            <button onClick={() => deleteMutation.mutate(a.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                          </div>
                         </td>
@@ -234,21 +171,6 @@ export default function ActivosFijos() {
         }
       </div>
 
-      {/* Dialog */}
-      <Dialog open={showForm} onOpenChange={o => { if (!o) { setShowForm(false); setEditId(null); setForm(empty); } else setShowForm(true); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editId ? "Editar Activo Fijo" : "Nuevo Activo Fijo"}</DialogTitle>
-          </DialogHeader>
-          <ActivoFijoForm
-            form={form}
-            setForm={setForm}
-            onSubmit={handleSubmit}
-            onCancel={() => { setShowForm(false); setEditId(null); setForm(empty); }}
-            isSaving={saveMutation.isPending}
-          />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
