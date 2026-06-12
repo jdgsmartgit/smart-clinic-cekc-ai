@@ -11,7 +11,6 @@ import Agenda from './pages/Agenda';
 import Inventarios from './pages/Inventarios';
 import ActivosFijos from './pages/ActivosFijos';
 import ActivoHojaVida from './pages/ActivoHojaVida';
-import ActivoFijoFormPage from './pages/ActivoFijoFormPage';
 import Personal from './pages/Personal.jsx';
 import Reportes from './pages/Reportes';
 import Configuracion from './pages/Configuracion';
@@ -99,7 +98,6 @@ const AuthenticatedApp = () => {
       <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
       <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
       <Route path="/ActivoHojaVida" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivoHojaVida /></LayoutWrapper></PortalGuard>} />
-      <Route path="/ActivoFijoForm" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivoFijoFormPage /></LayoutWrapper></PortalGuard>} />
       <Route path="/Personal" element={<PortalGuard><LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper></PortalGuard>} />
       <Route path="/Reportes" element={<PortalGuard><LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper></PortalGuard>} />
       <Route path="/Configuracion" element={<PortalGuard><LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper></PortalGuard>} />
