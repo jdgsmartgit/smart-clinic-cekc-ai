@@ -214,7 +214,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </Button>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={updateMutation.isPending || updateMutation.isSuccess} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+              <Button type="submit" disabled={updateMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 Guardar Cambios
               </Button>
