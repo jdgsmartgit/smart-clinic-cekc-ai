@@ -1,0 +1,93 @@
+{
+  "name": "IncidenteActivo",
+  "type": "object",
+  "properties": {
+    "activo_fijo_id": {
+      "type": "string",
+      "description": "ID del activo fijo"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Falla t\u00e9cnica",
+        "Da\u00f1o el\u00e9ctrico",
+        "Mal uso",
+        "Garant\u00eda",
+        "Cambio de pieza",
+        "Bioseguridad"
+      ]
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "impacto_operacion": {
+      "type": "string"
+    },
+    "accion_tomada": {
+      "type": "string"
+    },
+    "responsable": {
+      "type": "string"
+    },
+    "estado_resolucion": {
+      "type": "string",
+      "enum": [
+        "Abierto",
+        "En proceso",
+        "Resuelto",
+        "Cerrado"
+      ],
+      "default": "Abierto"
+    },
+    "evidencia": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "fecha_subida": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo_fijo_id",
+    "fecha",
+    "tipo"
+  ]
+}

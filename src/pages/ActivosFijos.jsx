@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Cpu, Plus, Pencil, Trash2, Search, Loader2, FileText } from "lucide-react";
+import { Cpu, Plus, Pencil, Trash2, Search, Loader2, FileText, Eye } from "lucide-react";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,21 +8,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 import ActivoFijoForm from "@/components/activos/ActivoFijoForm";
 
 const STATE_COLORS = {
   "Operativo": "bg-green-100 text-green-700",
   "En mantenimiento": "bg-yellow-100 text-yellow-700",
   "Fuera de servicio": "bg-red-100 text-red-700",
-  "Dado de baja": "bg-slate-100 text-slate-500"
+  "Dado de baja": "bg-slate-100 text-slate-500",
+  "Pendiente instalación": "bg-blue-100 text-blue-700",
 };
 
 const empty = {
-  nombre: "", categoria: "", marca: "", modelo: "", serial: "",
-  invima: "", proveedor_nombre: "",
+  nombre: "", codigo_interno: "", categoria: "", tipo_equipo: "", marca: "", modelo: "",
+  serial: "", invima: "", proveedor_nombre: "", responsable: "",
   fecha_adquisicion: "", valor_adquisicion: "", vida_util_años: "",
-  meses_garantia: "", frecuencia_mantenimientos: "",
-  estado: "Operativo", ubicacion: "", notas: "",
+  meses_garantia: "", estado: "Operativo", ubicacion: "", notas: "",
   docs_factura: false, docs_garantia: false, docs_hoja_vida_biomedico: false,
   docs_certificado_propiedad: false, docs_manual_equipo: false,
   docs_certificado_capacitacion: false, docs_hoja_mantenimientos: false,
@@ -30,6 +31,7 @@ const empty = {
 };
 
 export default function ActivosFijos() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -45,10 +47,14 @@ export default function ActivosFijos() {
     mutationFn: (d) => editId
       ? base44.entities.ActivoFijo.update(editId, d)
       : base44.entities.ActivoFijo.create(d),
-    onSuccess: () => {
+    onSuccess: (creado) => {
       queryClient.invalidateQueries({ queryKey: ["activos"] });
       setShowForm(false); setEditId(null); setForm(empty);
       toast.success("Guardado correctamente");
+      // Si es nuevo activo, navegar a la hoja de vida
+      if (!editId && creado?.id) {
+        navigate(`/ActivoHojaVida?id=${creado.id}`);
+      }
     }
   });
 
@@ -66,12 +72,13 @@ export default function ActivosFijos() {
   const openEdit = (a) => {
     setEditId(a.id);
     setForm({
-      nombre: a.nombre || "", categoria: a.categoria || "", marca: a.marca || "",
-      modelo: a.modelo || "", serial: a.serial || "",
+      nombre: a.nombre || "", codigo_interno: a.codigo_interno || "",
+      categoria: a.categoria || "", tipo_equipo: a.tipo_equipo || "",
+      marca: a.marca || "", modelo: a.modelo || "", serial: a.serial || "",
       invima: a.invima || "", proveedor_nombre: a.proveedor_nombre || "",
+      responsable: a.responsable || "",
       fecha_adquisicion: a.fecha_adquisicion || "", valor_adquisicion: a.valor_adquisicion || "",
       vida_util_años: a.vida_util_años || "", meses_garantia: a.meses_garantia || "",
-      frecuencia_mantenimientos: a.frecuencia_mantenimientos || "",
       estado: a.estado || "Operativo", ubicacion: a.ubicacion || "", notas: a.notas || "",
       docs_factura: !!a.docs_factura, docs_garantia: !!a.docs_garantia,
       docs_hoja_vida_biomedico: !!a.docs_hoja_vida_biomedico,
@@ -143,15 +150,16 @@ export default function ActivosFijos() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: "Total activos", value: activos.length },
-          { label: "Operativos", value: activos.filter(a => a.estado === "Operativo").length },
-          { label: "En mantenimiento", value: activos.filter(a => a.estado === "En mantenimiento").length },
-          { label: "Valor total", value: `$${(valorTotal / 1000000).toFixed(1)}M` },
+          { label: "Total equipos", value: activos.length, color: "text-slate-800" },
+          { label: "Operativos", value: activos.filter(a => a.estado === "Operativo").length, color: "text-green-600" },
+          { label: "En mantenimiento", value: activos.filter(a => a.estado === "En mantenimiento").length, color: "text-yellow-600" },
+          { label: "Fuera de servicio", value: activos.filter(a => a.estado === "Fuera de servicio").length, color: "text-red-600" },
+          { label: "Valor total", value: `$${(valorTotal / 1000000).toFixed(1)}M`, color: "text-slate-800" },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-            <p className="text-2xl font-bold text-slate-800">{s.value}</p>
+            <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
             <p className="text-sm text-slate-500 mt-1">{s.label}</p>
           </div>
         ))}
@@ -211,10 +219,11 @@ export default function ActivosFijos() {
                           }
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <div className="flex gap-1 justify-end">
-                            <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-4 h-4" /></button>
-                            <button onClick={() => deleteMutation.mutate(a.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
-                          </div>
+                         <div className="flex gap-1 justify-end">
+                           <button onClick={() => navigate(`/ActivoHojaVida?id=${a.id}`)} title="Ver Hoja de Vida" className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><Eye className="w-4 h-4" /></button>
+                           <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                           <button onClick={() => deleteMutation.mutate(a.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                         </div>
                         </td>
                       </tr>
                     ))}
