@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
-import { Cpu, Plus, Pencil, Trash2, Search, Loader2, Eye } from "lucide-react";
+import { Cpu, Plus, Pencil, Trash2, Search, Loader2 } from "lucide-react";
 import ImportExportButtons from "../ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
 
 const CATEGORIAS = ["Equipamiento estético","Mobiliario","Tecnología","Vehículo","Otro"];
 const ESTADOS = ["Operativo","En mantenimiento","Fuera de servicio","Dado de baja"];
@@ -21,7 +20,6 @@ const STATE_COLORS = { "Operativo": "bg-green-100 text-green-700", "En mantenimi
 const empty = { nombre: "", categoria: "", marca: "", modelo: "", serial: "", fecha_adquisicion: "", valor_adquisicion: "", vida_util_años: "", estado: "Operativo", ubicacion: "", notas: "" };
 
 export default function ActivosFijosTab() {
-  const navigate = useNavigate();
   const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
   const { tenant, empresa, sede } = useTenant();
@@ -124,8 +122,7 @@ export default function ActivosFijosTab() {
                 <td className="py-3 px-4 text-slate-600 text-sm">{a.ubicacion||"-"}</td>
                 <td className="py-3 px-4 text-right">
                   <div className="flex gap-1 justify-end">
-                    <button onClick={() => navigate(`/ActivoHojaVida?id=${a.id}`)} title="Ver Hoja de Vida" className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><Eye className="w-4 h-4" /></button>
-                    <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                    <button onClick={() => openEdit(a)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-4 h-4" /></button>
                     <button onClick={() => deleteMutation.mutate(a.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                   </div>
                 </td>

@@ -5,42 +5,8 @@
     "nombre": {
       "type": "string"
     },
-    "codigo_interno": {
-      "type": "string",
-      "description": "C\u00f3digo auto-generado del activo"
-    },
     "categoria": {
-      "type": "string",
-      "enum": [
-        "Equipo facial",
-        "Equipo corporal",
-        "Equipo multifuncional",
-        "Bienestar",
-        "Diagn\u00f3stico",
-        "Mobiliario cl\u00ednico",
-        "Esterilizaci\u00f3n",
-        "Administrativo",
-        "Tecnolog\u00eda"
-      ]
-    },
-    "tipo_equipo": {
-      "type": "string",
-      "enum": [
-        "Radiofrecuencia",
-        "Cavitaci\u00f3n",
-        "Ultrasonido",
-        "Vacumterapia",
-        "Electroporaci\u00f3n",
-        "Electroestimulaci\u00f3n",
-        "LED",
-        "Alta frecuencia",
-        "Crioterapia",
-        "Presoterapia",
-        "Bioimpedancia",
-        "Vapor ozono",
-        "Manual",
-        "Otro"
-      ]
+      "type": "string"
     },
     "marca": {
       "type": "string"
@@ -51,32 +17,13 @@
     "serial": {
       "type": "string"
     },
-    "fabricante": {
-      "type": "string"
-    },
-    "pais_fabricacion": {
-      "type": "string"
-    },
-    "estado": {
+    "invima": {
       "type": "string",
-      "enum": [
-        "Operativo",
-        "En mantenimiento",
-        "Fuera de servicio",
-        "Dado de baja",
-        "Pendiente instalaci\u00f3n"
-      ],
-      "default": "Operativo"
+      "description": "Registro INVIMA del equipo"
     },
-    "ubicacion": {
-      "type": "string"
-    },
-    "responsable": {
-      "type": "string"
-    },
-    "foto_url": {
+    "proveedor_nombre": {
       "type": "string",
-      "description": "URL de la foto principal del equipo"
+      "description": "Nombre del proveedor"
     },
     "fecha_adquisicion": {
       "type": "string",
@@ -88,84 +35,25 @@
     "vida_util_a\u00f1os": {
       "type": "number"
     },
-    "depreciacion_automatica": {
-      "type": "boolean",
-      "default": true
-    },
-    "invima": {
-      "type": "string",
-      "description": "Registro INVIMA del equipo"
-    },
-    "clasificacion_sanitaria": {
-      "type": "string"
-    },
-    "voltaje": {
-      "type": "string"
-    },
-    "potencia": {
-      "type": "string"
-    },
-    "frecuencia_hz": {
-      "type": "string"
-    },
-    "consumo_electrico": {
-      "type": "string"
-    },
-    "recomendaciones_fabricante": {
-      "type": "string"
-    },
-    "contraindicaciones": {
-      "type": "string"
-    },
-    "parametros_operativos": {
-      "type": "string"
-    },
-    "proveedor_nombre": {
-      "type": "string"
-    },
     "meses_garantia": {
-      "type": "number"
+      "type": "number",
+      "description": "Meses de garant\u00eda del equipo"
     },
-    "requiere_mantenimiento": {
-      "type": "boolean",
-      "default": true
+    "frecuencia_mantenimientos": {
+      "type": "number",
+      "description": "N\u00famero de mantenimientos por a\u00f1o"
     },
-    "frecuencia_mantenimiento": {
+    "estado": {
       "type": "string",
       "enum": [
-        "Diario",
-        "Semanal",
-        "Mensual",
-        "Trimestral",
-        "Semestral",
-        "Anual"
-      ]
+        "Operativo",
+        "En mantenimiento",
+        "Fuera de servicio",
+        "Dado de baja"
+      ],
+      "default": "Operativo"
     },
-    "ultimo_mantenimiento": {
-      "type": "string",
-      "format": "date"
-    },
-    "proximo_mantenimiento": {
-      "type": "string",
-      "format": "date"
-    },
-    "protocolo_limpieza": {
-      "type": "string"
-    },
-    "frecuencia_limpieza": {
-      "type": "string"
-    },
-    "metodo_limpieza": {
-      "type": "string"
-    },
-    "desinfectante": {
-      "type": "string"
-    },
-    "ultima_limpieza": {
-      "type": "string",
-      "format": "date"
-    },
-    "responsable_limpieza": {
+    "ubicacion": {
       "type": "string"
     },
     "notas": {
@@ -221,13 +109,16 @@
       }
     },
     "tenant_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID del tenant"
     },
     "empresa_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID de la empresa"
     },
     "sede_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID de la sede"
     },
     "creado_por": {
       "type": "string"
