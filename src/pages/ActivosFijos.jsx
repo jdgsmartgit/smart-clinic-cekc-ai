@@ -133,7 +133,7 @@ export default function ActivosFijos() {
                     {filtered.map(a => (
                       <tr key={a.id} className="border-b border-slate-50 hover:bg-slate-50">
                         <td className="py-3 px-4">
-                          <p className="font-medium text-slate-800">{a.nombre}</p>
+                          <button onClick={() => navigate(`/ActivoDetalle?id=${a.id}`)} className="font-medium text-teal-700 hover:text-teal-900 hover:underline text-left">{a.nombre}</button>
                           <p className="text-xs text-slate-400">{[a.marca, a.modelo].filter(Boolean).join(" · ")}</p>
                           {a.proveedor_nombre && <p className="text-xs text-slate-400">{a.proveedor_nombre}</p>}
                         </td>
