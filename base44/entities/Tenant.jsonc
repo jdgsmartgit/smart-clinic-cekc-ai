@@ -6,12 +6,12 @@
       "type": "string",
       "description": "Nombre del cliente/cl\u00ednica"
     },
+    "slug": {
+      "type": "string",
+      "description": "Identificador \u00fanico URL-friendly generado autom\u00e1ticamente"
+    },
     "ciudad": {
       "type": "string"
-    },
-    "fecha_creacion": {
-      "type": "string",
-      "format": "date"
     },
     "estado": {
       "type": "string",
@@ -25,6 +25,10 @@
     "telefono": {
       "type": "string"
     },
+    "whatsapp": {
+      "type": "string",
+      "description": "WhatsApp de contacto del administrador"
+    },
     "email_contacto": {
       "type": "string",
       "format": "email"
@@ -32,11 +36,12 @@
     "plan": {
       "type": "string",
       "enum": [
+        "Trial",
         "B\u00e1sico",
         "Profesional",
         "Empresarial"
       ],
-      "default": "B\u00e1sico"
+      "default": "Trial"
     },
     "logo_url": {
       "type": "string",
@@ -46,7 +51,31 @@
       "type": "string",
       "description": "NIT o identificaci\u00f3n fiscal"
     },
+    "trial_inicio": {
+      "type": "string",
+      "description": "Fecha inicio del trial (ISO)"
+    },
+    "trial_fin": {
+      "type": "string",
+      "description": "Fecha fin del trial (ISO)"
+    },
+    "onboarding_completado": {
+      "type": "boolean",
+      "default": false
+    },
     "notas": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
       "type": "string"
     }
   },

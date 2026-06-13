@@ -48,6 +48,7 @@ import { useTenant } from '@/lib/TenantContext';
 import { PortalPatientProvider } from '@/lib/PortalPatientContext';
 import PortalAuthGuard from '@/components/patient-portal/PortalAuthGuard';
 import PortalLogin from './pages/patient-portal/PortalLogin';
+import Registro from './pages/Registro';
 import { PermisosProvider } from '@/lib/PermisosContext';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -91,6 +92,7 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
+      <Route path="/Registro" element={<Registro />} />
       <Route path="/Onboarding" element={<Onboarding />} />
       <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
       <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />

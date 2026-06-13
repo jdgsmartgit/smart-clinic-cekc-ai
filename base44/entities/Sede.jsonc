@@ -38,6 +38,18 @@
       "type": "boolean",
       "default": false,
       "description": "Indica si es la sede principal"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
     }
   },
   "required": [
