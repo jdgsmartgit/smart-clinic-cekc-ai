@@ -27,7 +27,7 @@ const CAT_COLORS = {
   "Protocolo": "bg-orange-100 text-orange-700",
 };
 
-const emptyForm = { nombre: "", categoria: "Otro", fecha_documento: "", fecha_vencimiento: "", version: "1.0", notas: "" };
+const emptyForm = { nombre: "", categoria: "Otro", fecha_documento: "", fecha_vencimiento: "", version: "1.0", notas: "", link_externo: "" };
 
 export default function TabDocumentos({ activoId, activoNombre }) {
   const queryClient = useQueryClient();
@@ -67,8 +67,10 @@ export default function TabDocumentos({ activoId, activoNombre }) {
     mutationFn: async (data) => {
       const user = await base44.auth.me();
       const now = new Date().toLocaleString("es-CO", { timeZone: config.zona_horaria || "America/Bogota" }).slice(0, 16);
+      // Si no hay archivo subido pero hay link externo, usar el link como url
+      const docFile = fileData || (data.link_externo ? { url: data.link_externo, nombre_archivo: data.link_externo, tipo_mime: "text/url" } : null);
       return base44.entities.DocumentoActivo.create({
-        ...data, ...fileData, ...scopeData(),
+        ...data, ...docFile, ...scopeData(),
         activo_id: activoId, activo_nombre: activoNombre,
         creado_por: user?.full_name || user?.email, fecha_creacion: now,
         modificado_por: user?.full_name || user?.email, fecha_modificacion: now,
@@ -194,6 +196,23 @@ export default function TabDocumentos({ activoId, activoNombre }) {
             </div>
             <input ref={fileRef} type="file" className="hidden" onChange={handleFileSelect} />
 
+            {/* Separator */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 border-t border-slate-200" />
+              <span className="text-xs text-slate-400 font-medium">O ingresa un link</span>
+              <div className="flex-1 border-t border-slate-200" />
+            </div>
+
+            <div>
+              <Label className="text-xs font-medium text-slate-600">Link / URL del documento</Label>
+              <Input
+                value={dForm.link_externo}
+                onChange={e => setDForm(p => ({ ...p, link_externo: e.target.value }))}
+                placeholder="https://drive.google.com/..."
+                className="mt-1.5 rounded-xl h-10"
+              />
+            </div>
+
             <div>
               <Label className="text-xs font-medium text-slate-600">Nombre del documento *</Label>
               <Input value={dForm.nombre} onChange={e => setDForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1.5 rounded-xl h-10" />
@@ -217,7 +236,7 @@ export default function TabDocumentos({ activoId, activoNombre }) {
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={() => setShowDrawer(false)} className="flex-1 rounded-xl">Cancelar</Button>
-              <Button onClick={() => saveMutation.mutate(dForm)} disabled={saveMutation.isPending || !dForm.nombre || !fileData} className="flex-1 bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+              <Button onClick={() => saveMutation.mutate(dForm)} disabled={saveMutation.isPending || !dForm.nombre || (!fileData && !dForm.link_externo)} className="flex-1 bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Guardar"}
               </Button>
             </div>
