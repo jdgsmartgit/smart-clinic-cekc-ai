@@ -1,0 +1,90 @@
+{
+  "name": "LimpiezaActivo",
+  "type": "object",
+  "properties": {
+    "activo_id": {
+      "type": "string",
+      "description": "ID del activo fijo"
+    },
+    "activo_nombre": {
+      "type": "string"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "hora": {
+      "type": "string",
+      "description": "Hora del registro HH:MM"
+    },
+    "protocolo": {
+      "type": "string",
+      "description": "Protocolo de limpieza aplicado"
+    },
+    "tipo_desinfeccion": {
+      "type": "string",
+      "enum": [
+        "Limpieza b\u00e1sica",
+        "Desinfecci\u00f3n de bajo nivel",
+        "Desinfecci\u00f3n de nivel medio",
+        "Desinfecci\u00f3n de alto nivel",
+        "Esterilizaci\u00f3n"
+      ],
+      "default": "Desinfecci\u00f3n de bajo nivel"
+    },
+    "producto_usado": {
+      "type": "string",
+      "description": "Producto/desinfectante utilizado"
+    },
+    "concentracion": {
+      "type": "string",
+      "description": "Concentraci\u00f3n del producto"
+    },
+    "tiempo_contacto_min": {
+      "type": "number",
+      "description": "Tiempo de contacto en minutos"
+    },
+    "responsable_nombre": {
+      "type": "string"
+    },
+    "observaciones": {
+      "type": "string"
+    },
+    "adjunto_url": {
+      "type": "string"
+    },
+    "adjunto_nombre": {
+      "type": "string"
+    },
+    "conforme": {
+      "type": "boolean",
+      "default": true,
+      "description": "\u00bfEl proceso fue conforme al protocolo?"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo_id",
+    "fecha"
+  ]
+}

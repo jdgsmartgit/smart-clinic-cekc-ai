@@ -1,0 +1,89 @@
+{
+  "name": "DocumentoActivo",
+  "type": "object",
+  "properties": {
+    "activo_id": {
+      "type": "string",
+      "description": "ID del activo fijo"
+    },
+    "activo_nombre": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string",
+      "enum": [
+        "Factura",
+        "Garant\u00eda",
+        "Manual t\u00e9cnico",
+        "Manual usuario",
+        "Registro INVIMA",
+        "Certificado calibraci\u00f3n",
+        "Protocolo",
+        "Mantenimiento",
+        "Fotograf\u00eda",
+        "Otro"
+      ],
+      "default": "Otro"
+    },
+    "nombre": {
+      "type": "string",
+      "description": "Nombre descriptivo del documento"
+    },
+    "nombre_archivo": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "description": "URL del documento"
+    },
+    "tipo_mime": {
+      "type": "string"
+    },
+    "tamano_kb": {
+      "type": "number"
+    },
+    "version": {
+      "type": "string",
+      "default": "1.0"
+    },
+    "fecha_documento": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del documento (expedici\u00f3n)"
+    },
+    "fecha_vencimiento": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de vencimiento (si aplica)"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo_id",
+    "nombre",
+    "url"
+  ]
+}

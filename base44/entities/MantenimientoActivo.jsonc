@@ -1,0 +1,97 @@
+{
+  "name": "MantenimientoActivo",
+  "type": "object",
+  "properties": {
+    "activo_id": {
+      "type": "string",
+      "description": "ID del activo fijo"
+    },
+    "activo_nombre": {
+      "type": "string",
+      "description": "Nombre del activo (desnormalizado)"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha del mantenimiento"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Preventivo",
+        "Correctivo",
+        "Calibraci\u00f3n",
+        "Verificaci\u00f3n",
+        "Otro"
+      ],
+      "default": "Preventivo"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del mantenimiento realizado"
+    },
+    "tecnico_nombre": {
+      "type": "string",
+      "description": "Nombre del t\u00e9cnico"
+    },
+    "empresa_tecnico": {
+      "type": "string",
+      "description": "Empresa del t\u00e9cnico"
+    },
+    "resultado": {
+      "type": "string",
+      "enum": [
+        "Satisfactorio",
+        "Con observaciones",
+        "Requiere seguimiento",
+        "Fuera de servicio"
+      ],
+      "default": "Satisfactorio"
+    },
+    "costo": {
+      "type": "number",
+      "description": "Costo del mantenimiento"
+    },
+    "proxima_fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha pr\u00f3ximo mantenimiento"
+    },
+    "observaciones": {
+      "type": "string"
+    },
+    "evidencia_url": {
+      "type": "string",
+      "description": "URL de documento o foto de evidencia"
+    },
+    "evidencia_nombre": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo_id",
+    "fecha",
+    "tipo"
+  ]
+}

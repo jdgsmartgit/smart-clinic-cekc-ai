@@ -5,8 +5,16 @@
     "nombre": {
       "type": "string"
     },
+    "codigo_interno": {
+      "type": "string",
+      "description": "C\u00f3digo interno autogenerado"
+    },
     "categoria": {
       "type": "string"
+    },
+    "tipo_equipo": {
+      "type": "string",
+      "description": "Tipo espec\u00edfico de equipo"
     },
     "marca": {
       "type": "string"
@@ -17,9 +25,16 @@
     "serial": {
       "type": "string"
     },
+    "fabricante": {
+      "type": "string"
+    },
     "invima": {
       "type": "string",
       "description": "Registro INVIMA del equipo"
+    },
+    "clasificacion_sanitaria": {
+      "type": "string",
+      "description": "Clase I, II, III"
     },
     "proveedor_nombre": {
       "type": "string",
@@ -43,6 +58,23 @@
       "type": "number",
       "description": "N\u00famero de mantenimientos por a\u00f1o"
     },
+    "tipo_mantenimiento": {
+      "type": "string",
+      "enum": [
+        "Preventivo",
+        "Correctivo",
+        "Ambos"
+      ],
+      "default": "Preventivo"
+    },
+    "ultimo_mantenimiento": {
+      "type": "string",
+      "format": "date"
+    },
+    "proximo_mantenimiento": {
+      "type": "string",
+      "format": "date"
+    },
     "estado": {
       "type": "string",
       "enum": [
@@ -56,8 +88,43 @@
     "ubicacion": {
       "type": "string"
     },
+    "responsable_nombre": {
+      "type": "string",
+      "description": "Responsable del activo"
+    },
+    "voltaje": {
+      "type": "string",
+      "description": "Voltaje requerido"
+    },
+    "potencia_watts": {
+      "type": "number",
+      "description": "Potencia en Watts"
+    },
+    "frecuencia_hz": {
+      "type": "string",
+      "description": "Frecuencia el\u00e9ctrica"
+    },
+    "consumo_electrico": {
+      "type": "string"
+    },
+    "contraindicaciones": {
+      "type": "string"
+    },
+    "recomendaciones_fabricante": {
+      "type": "string"
+    },
+    "protocolo_limpieza": {
+      "type": "string"
+    },
+    "frecuencia_limpieza": {
+      "type": "string"
+    },
     "notas": {
       "type": "string"
+    },
+    "foto_url": {
+      "type": "string",
+      "description": "URL de foto principal del equipo"
     },
     "docs_factura": {
       "type": "boolean",
