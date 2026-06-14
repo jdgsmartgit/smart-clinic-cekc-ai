@@ -97,7 +97,7 @@ export default function Layout({ children, currentPageName }) {
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-200 to-teal-200 flex items-center justify-center">
               <Heart className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-slate-800 text-sm hidden sm:block">KC Estética</span>
+            <span className="font-semibold text-slate-800 text-sm hidden sm:block">Smart Clinik</span>
           </div>
           <SedeSelector />
         </div>
@@ -146,7 +146,7 @@ export default function Layout({ children, currentPageName }) {
               </div>
               {!collapsed && (
                 <div>
-                  <h1 className="font-bold text-slate-800 leading-tight">Smart Clinic</h1>
+                  <h1 className="font-bold text-slate-800 leading-tight">Smart Clinik</h1>
                   <p className="text-xs text-slate-500">ERP</p>
                 </div>
               )}

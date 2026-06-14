@@ -25,7 +25,7 @@ const PLANES = [
 ];
 
 const TESTIMONIOS = [
-  { nombre: "Dra. María López", clinica: "Centro Estético Vida", texto: "Clinick Happy transformó la forma en que gestionamos nuestra clínica. Ahora todo está en un solo lugar.", estrellas: 5 },
+  { nombre: "Dra. María López", clinica: "Centro Estético Vida", texto: "Smart Clinik transformó la forma en que gestionamos nuestra clínica. Ahora todo está en un solo lugar.", estrellas: 5 },
   { nombre: "Dr. Carlos Ruiz", clinica: "Clínica Renovar", texto: "El módulo de historia clínica es increíblemente completo. Nuestros pacientes notan la diferencia.", estrellas: 5 },
   { nombre: "Andrea Gómez", clinica: "Spa & Bienestar", texto: "La facturación y el POS nos ahorraron horas de trabajo manual. Totalmente recomendado.", estrellas: 5 },
 ];
@@ -81,7 +81,7 @@ export default function Landing() {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-300 to-teal-400 flex items-center justify-center shadow">
               <Heart className="w-5 h-5 text-white" />
             </div>
-            <span className="font-bold text-slate-800 text-lg">Clinick Happy <span className="text-teal-600 font-semibold">ERP</span></span>
+            <span className="font-bold text-slate-800 text-lg">Smart Clinik <span className="text-teal-600 font-semibold">ERP</span></span>
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => scrollTo("planes")} className="text-sm text-slate-600 hover:text-slate-900 hidden md:block">Planes</button>
@@ -231,7 +231,7 @@ export default function Landing() {
             <Globe className="w-8 h-8 text-white" />
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">¿Quieres verlo en acción?</h2>
-          <p className="text-slate-400 mb-8">Explora la demo pública y descubre todas las funcionalidades de Clinick Happy ERP</p>
+          <p className="text-slate-400 mb-8">Explora la demo pública y descubre todas las funcionalidades de Smart Clinik ERP</p>
           <Button size="lg" className="rounded-2xl bg-white text-slate-900 hover:bg-slate-100 px-10 gap-2 text-base font-bold" onClick={() => base44.auth.redirectToLogin()}>
             Ver Demo <ArrowRight className="w-4 h-4" />
           </Button>
@@ -291,7 +291,7 @@ export default function Landing() {
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-300 to-teal-400 flex items-center justify-center">
                 <Heart className="w-5 h-5 text-white" />
               </div>
-              <span className="font-bold text-white text-lg">Clinick Happy <span className="text-teal-400">ERP</span></span>
+              <span className="font-bold text-white text-lg">Smart Clinik <span className="text-teal-400">ERP</span></span>
             </div>
             <div className="flex flex-wrap items-center gap-6 text-sm text-slate-400">
               {["Privacidad", "Términos", "Contacto", "Soporte"].map(l => (
@@ -300,7 +300,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="border-t border-slate-800 mt-8 pt-6 text-center text-xs text-slate-600">
-            © {new Date().getFullYear()} Clinick Happy ERP. Todos los derechos reservados.
+            © {new Date().getFullYear()} Smart Clinik ERP. Todos los derechos reservados.
           </div>
         </div>
       </footer>
