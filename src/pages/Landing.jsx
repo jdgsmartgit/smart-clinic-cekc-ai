@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ const TESTIMONIOS = [
 ];
 
 export default function Landing() {
+  const navigate = useNavigate();
   const [showRegister, setShowRegister] = useState(false);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ nombre_clinica: "", nombre_admin: "", email: "", telefono: "", ciudad: "", password: "" });
@@ -85,7 +87,7 @@ export default function Landing() {
             <button onClick={() => scrollTo("planes")} className="text-sm text-slate-600 hover:text-slate-900 hidden md:block">Planes</button>
             <button onClick={() => scrollTo("demo")} className="text-sm text-slate-600 hover:text-slate-900 hidden md:block">Demo</button>
             <Button variant="outline" size="sm" className="rounded-xl" onClick={() => base44.auth.redirectToLogin()}>Iniciar sesión</Button>
-            <Button size="sm" className="rounded-xl bg-teal-600 hover:bg-teal-700" onClick={() => { setShowRegister(true); scrollTo("registro"); }}>Crear cuenta</Button>
+            <Button size="sm" className="rounded-xl bg-teal-600 hover:bg-teal-700" onClick={() => navigate('/Registro')}>Crear cuenta</Button>
           </div>
         </div>
       </nav>
@@ -104,7 +106,7 @@ export default function Landing() {
             Crea tu clínica digital en minutos. Historia clínica, ventas, agenda e inventario en una sola plataforma.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" className="rounded-2xl bg-teal-600 hover:bg-teal-700 text-white px-8 gap-2 text-base" onClick={() => { setShowRegister(true); setTimeout(() => scrollTo("registro"), 100); }}>
+            <Button size="lg" className="rounded-2xl bg-teal-600 hover:bg-teal-700 text-white px-8 gap-2 text-base" onClick={() => navigate('/Registro')}>
               Crear cuenta gratis <ArrowRight className="w-4 h-4" />
             </Button>
             <Button size="lg" variant="outline" className="rounded-2xl px-8 gap-2 text-base" onClick={() => base44.auth.redirectToLogin()}>
@@ -270,7 +272,7 @@ export default function Landing() {
         <div className="max-w-2xl mx-auto text-center">
           <h2 className="text-4xl font-extrabold text-slate-900 mb-4">Empieza hoy tu clínica digital</h2>
           <p className="text-slate-500 mb-8 text-lg">Sin instalaciones. Sin complicaciones. Listo en minutos.</p>
-          <Button size="lg" className="rounded-2xl bg-teal-600 hover:bg-teal-700 text-white px-10 gap-2 text-base font-bold" onClick={() => { setShowRegister(true); setTimeout(() => scrollTo("registro"), 100); }}>
+          <Button size="lg" className="rounded-2xl bg-teal-600 hover:bg-teal-700 text-white px-10 gap-2 text-base font-bold" onClick={() => navigate('/Registro')}>
             Crear cuenta gratis <ArrowRight className="w-4 h-4" />
           </Button>
           <div className="flex items-center justify-center gap-6 mt-8 text-sm text-slate-400">
