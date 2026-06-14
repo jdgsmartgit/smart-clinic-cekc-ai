@@ -92,7 +92,6 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
-      <Route path="/Registro" element={<Registro />} />
       <Route path="/Onboarding" element={<Onboarding />} />
       <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
       <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
@@ -107,7 +106,7 @@ const AuthenticatedApp = () => {
       <Route path="/Gastos" element={<PortalGuard><LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper></PortalGuard>} />
       <Route path="/Compras" element={<PortalGuard><LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper></PortalGuard>} />
       <Route path="/FinanciacionExterna" element={<PortalGuard><LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Landing" element={<PortalGuard><Landing /></PortalGuard>} />
+
       <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
       <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
       <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
@@ -154,8 +153,17 @@ const PortalRoutes = () => (
   </Routes>
 );
 
+const PublicRoutes = () => (
+  <Routes>
+    <Route path="/Landing" element={<Landing />} />
+    <Route path="/Registro" element={<Registro />} />
+  </Routes>
+);
+
 function App() {
-  const isPortalRoute = window.location.pathname.startsWith('/portal');
+  const pathname = window.location.pathname;
+  const isPortalRoute = pathname.startsWith('/portal');
+  const isPublicRoute = pathname === '/Landing' || pathname === '/Registro';
 
   return (
     <QueryClientProvider client={queryClientInstance}>
@@ -165,6 +173,8 @@ function App() {
         <Router>
           {isPortalRoute ? (
             <PortalRoutes />
+          ) : isPublicRoute ? (
+            <PublicRoutes />
           ) : (
             <AuthProvider>
               <PermisosProvider>
