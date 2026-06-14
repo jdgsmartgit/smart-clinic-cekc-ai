@@ -18,7 +18,6 @@ import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
 import Compras from './pages/Compras';
 import FinanciacionExterna from './pages/FinanciacionExterna';
-import Landing from './pages/Landing';
 import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
@@ -155,7 +154,6 @@ const PortalRoutes = () => (
 
 const PublicRoutes = () => (
   <Routes>
-    <Route path="/Landing" element={<Landing />} />
     <Route path="/Registro" element={<Registro />} />
   </Routes>
 );
@@ -163,7 +161,7 @@ const PublicRoutes = () => (
 function App() {
   const pathname = window.location.pathname;
   const isPortalRoute = pathname.startsWith('/portal');
-  const isPublicRoute = pathname === '/Landing' || pathname === '/Registro';
+  const isPublicRoute = pathname === '/Registro';
 
   return (
     <QueryClientProvider client={queryClientInstance}>
