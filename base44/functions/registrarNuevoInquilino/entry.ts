@@ -27,16 +27,19 @@ Deno.serve(async (req) => {
       return Response.json({ error: "Campos requeridos: nombre_completo, email, nombre_negocio" }, { status: 400 });
     }
 
-    // Zona horaria Colombia
-    const ahora = new Date().toLocaleString("es-CO", { timeZone: "America/Bogota" }).slice(0, 16);
-    const hoy = new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota" }).split("/").reverse().join("-");
+    // Zona horaria Colombia — formato ISO yyyy-MM-dd HH:mm
+    const now = new Date();
+    const bogotaOffset = -5 * 60; // UTC-5
+    const localMs = now.getTime() + bogotaOffset * 60 * 1000;
+    const localDate = new Date(localMs);
+    const pad = (n) => String(n).padStart(2, "0");
+    const ahora = `${localDate.getUTCFullYear()}-${pad(localDate.getUTCMonth() + 1)}-${pad(localDate.getUTCDate())} ${pad(localDate.getUTCHours())}:${pad(localDate.getUTCMinutes())}`;
 
-    // Calcular fechas del trial (30 días)
-    const fechaInicio = new Date();
-    const fechaFin = new Date(fechaInicio);
-    fechaFin.setDate(fechaFin.getDate() + 30);
-    const trialInicio = fechaInicio.toISOString().split("T")[0];
-    const trialFin = fechaFin.toISOString().split("T")[0];
+    // Calcular fechas del trial (30 días) en formato ISO date
+    const fechaFin = new Date(localMs);
+    fechaFin.setUTCDate(fechaFin.getUTCDate() + 30);
+    const trialInicio = `${localDate.getUTCFullYear()}-${pad(localDate.getUTCMonth() + 1)}-${pad(localDate.getUTCDate())}`;
+    const trialFin = `${fechaFin.getUTCFullYear()}-${pad(fechaFin.getUTCMonth() + 1)}-${pad(fechaFin.getUTCDate())}`;
 
     // --- Generar slug único ---
     const slugBase = generarSlug(nombre_negocio);
