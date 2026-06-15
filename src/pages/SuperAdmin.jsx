@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe } from "lucide-react";
+import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe, ShieldOff } from "lucide-react";
+import { format } from "date-fns";
 
 const estadoColor = { Activo: "bg-green-100 text-green-700", Inactivo: "bg-slate-100 text-slate-500", Suspendido: "bg-red-100 text-red-600", Activa: "bg-green-100 text-green-700" };
 
@@ -58,6 +59,22 @@ export default function SuperAdmin() {
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [selectedEmpresa, setSelectedEmpresa] = useState(null);
   const [modal, setModal] = useState(null); // { type, data }
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    base44.auth.me().then(u => { setCurrentUser(u); setAuthLoading(false); }).catch(() => setAuthLoading(false));
+  }, []);
+
+  const now = () => format(new Date(), "yyyy-MM-dd HH:mm");
+
+  // Guarda los campos de auditoría según si es creación o edición
+  const withAudit = (data, isEdit = false) => {
+    if (isEdit) {
+      return { ...data, modificado_por: currentUser?.email || "", fecha_modificacion: now() };
+    }
+    return { ...data, creado_por: currentUser?.email || "", fecha_creacion: now(), modificado_por: currentUser?.email || "", fecha_modificacion: now() };
+  };
 
   const { data: tenants = [] } = useQuery({ queryKey: ["sa_tenants"], queryFn: () => base44.entities.Tenant.list("-created_date", 200) });
   const { data: allEmpresas = [] } = useQuery({ queryKey: ["sa_all_empresas"], queryFn: () => base44.entities.Empresa.list("-created_date", 200) });
@@ -80,19 +97,19 @@ export default function SuperAdmin() {
   });
 
   const saveTenant = useMutation({
-    mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, d) : base44.entities.Tenant.create(d),
+    mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, withAudit(d, true)) : base44.entities.Tenant.create(withAudit(d)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); toast.success("Tenant guardado"); setModal(null); },
   });
   const saveEmpresa = useMutation({
-    mutationFn: d => d.id ? base44.entities.Empresa.update(d.id, d) : base44.entities.Empresa.create({ ...d, tenant_id: selectedTenant.id }),
+    mutationFn: d => d.id ? base44.entities.Empresa.update(d.id, withAudit(d, true)) : base44.entities.Empresa.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); toast.success("Empresa guardada"); setModal(null); },
   });
   const saveSede = useMutation({
-    mutationFn: d => d.id ? base44.entities.Sede.update(d.id, d) : base44.entities.Sede.create({ ...d, empresa_id: selectedEmpresa.id, tenant_id: selectedTenant.id }),
+    mutationFn: d => d.id ? base44.entities.Sede.update(d.id, withAudit(d, true)) : base44.entities.Sede.create(withAudit({ ...d, empresa_id: selectedEmpresa.id, tenant_id: selectedTenant.id })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); toast.success("Sede guardada"); setModal(null); },
   });
   const saveUsuario = useMutation({
-    mutationFn: d => d.id ? base44.entities.UsuarioTenant.update(d.id, d) : base44.entities.UsuarioTenant.create({ ...d, tenant_id: selectedTenant.id }),
+    mutationFn: d => d.id ? base44.entities.UsuarioTenant.update(d.id, withAudit(d, true)) : base44.entities.UsuarioTenant.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
   });
   const deleteTenant = useMutation({ mutationFn: id => base44.entities.Tenant.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant eliminado"); } });
@@ -132,6 +149,23 @@ export default function SuperAdmin() {
     { key: "telefono", label: "Teléfono" },
     { key: "rol", label: "Rol", options: ["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
   ];
+
+  // Guard: solo admins pueden ver este módulo
+  if (authLoading) return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-500 rounded-full animate-spin" />
+    </div>
+  );
+
+  if (!currentUser || currentUser.role !== "admin") return (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center p-8">
+      <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center">
+        <ShieldOff className="w-8 h-8 text-red-400" />
+      </div>
+      <h2 className="text-xl font-bold text-slate-800">Acceso Restringido</h2>
+      <p className="text-sm text-slate-500 max-w-sm">Este módulo es exclusivo para administradores de la plataforma. Tu cuenta no tiene los permisos necesarios.</p>
+    </div>
+  );
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
