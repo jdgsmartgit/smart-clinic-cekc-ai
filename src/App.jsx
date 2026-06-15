@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import PageNotFound from './lib/PageNotFound';
@@ -178,32 +178,34 @@ const PublicRoutes = () => (
   </Routes>
 );
 
-function App() {
-  const pathname = window.location.pathname;
+const RootRouter = () => {
+  const { pathname } = useLocation();
+  const lc = pathname.toLowerCase();
   const isPortalRoute = pathname.startsWith('/portal');
-  const pathnameLC = pathname.toLowerCase();
-  const isPublicRoute = pathnameLC === '/registro' || pathnameLC === '/login';
+  const isPublicRoute = lc === '/registro' || lc === '/login';
 
+  if (isPortalRoute) return <PortalRoutes />;
+  if (isPublicRoute) return <PublicRoutes />;
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
+  );
+};
+
+function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
       <RegionalProvider>
-      <PortalPatientProvider>
-        <Router>
-          {isPortalRoute ? (
-            <PortalRoutes />
-          ) : isPublicRoute ? (
-            <PublicRoutes />
-          ) : (
-            <AuthProvider>
-              <AuthenticatedApp />
-            </AuthProvider>
-          )}
-        </Router>
-        <Toaster />
-      </PortalPatientProvider>
+        <PortalPatientProvider>
+          <Router>
+            <RootRouter />
+          </Router>
+          <Toaster />
+        </PortalPatientProvider>
       </RegionalProvider>
     </QueryClientProvider>
-  )
+  );
 }
 
 export default App
