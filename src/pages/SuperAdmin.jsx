@@ -234,7 +234,7 @@ export default function SuperAdmin() {
     { key: "nombre", label: "Nombre", required: true },
     { key: "email", label: "Email", required: true },
     { key: "telefono", label: "Teléfono" },
-    { key: "rol", label: "Rol", options: ["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
+    { key: "rol", label: "Rol", options: ["admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
   ];
 
   // --- GUARDS ---
