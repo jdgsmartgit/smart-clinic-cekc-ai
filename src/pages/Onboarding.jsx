@@ -50,14 +50,20 @@ export default function Onboarding() {
       });
 
       // 3. Vincular UsuarioTenant con el nuevo Tenant + Empresa
-      const uts = await base44.entities.UsuarioTenant.filter({ email: user.email });
+      // Buscar primero por user_id, luego por email
+      let uts = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
+      if (uts.length === 0) {
+        uts = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
+      }
       if (uts.length > 0) {
         await base44.entities.UsuarioTenant.update(uts[0].id, {
+          user_id: user.id,
           tenant_id: nuevoTenant.id,
           empresa_id: nuevaEmpresa.id,
         });
       } else {
         await base44.entities.UsuarioTenant.create({
+          user_id: user.id,
           email: user.email,
           nombre: user.full_name || user.email,
           tenant_id: nuevoTenant.id,
@@ -93,9 +99,13 @@ export default function Onboarding() {
 
       // Actualizar UsuarioTenant con empresa y sede
       const user = await base44.auth.me();
-      const uts = await base44.entities.UsuarioTenant.filter({ email: user.email });
-      if (uts.length > 0) {
-        await base44.entities.UsuarioTenant.update(uts[0].id, {
+      let uts2 = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
+      if (uts2.length === 0) {
+        uts2 = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
+      }
+      if (uts2.length > 0) {
+        await base44.entities.UsuarioTenant.update(uts2[0].id, {
+          user_id: user.id,
           empresa_id: created.empresa.id,
           sede_id: nuevaSede.id,
         });

@@ -98,8 +98,11 @@ export function TenantProvider({ children }) {
     setContexto(nuevoContexto);
   }, []);
 
-  // needsOnboarding: tiene tenant pero aún no tiene empresa configurada
-  const needsOnboarding = !loading && !!usuarioTenant?.tenant_id && !usuarioTenant?.empresa_id;
+  // needsOnboarding: tiene tenant_id asignado pero sin empresa todavía, Y el tenant está activo
+  const needsOnboarding = !loading
+    && !!usuarioTenant?.tenant_id
+    && !usuarioTenant?.empresa_id
+    && (contexto.tenant === null || contexto.tenant?.estado === "Activo");
 
   // isSuperAdmin: admin de Base44 sin UsuarioTenant asignado
   const isSuperAdmin = !loading && contexto.tenant === null && contexto.empresa === null && usuarioTenant === null;
