@@ -129,6 +129,9 @@
     "document_number"
   ],
   "rls": {
+    "read": true,
+    "create": true,
+    "update": true,
     "delete": {
       "user_condition": {
         "role": "admin"
