@@ -136,8 +136,24 @@ const AuthenticatedApp = () => {
 };
 
 
-const PortalRoutes = () => (
+
+const LoginRedirect = () => {
+  useEffect(() => {
+    base44.auth.redirectToLogin(window.location.origin + '/');
+  }, []);
+  return (
+    <div className="fixed inset-0 flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-500 rounded-full animate-spin" />
+    </div>
+  );
+};
+
+const RootRouter = () => (
   <Routes>
+    <Route path="/Registro" element={<Registro />} />
+    <Route path="/registro" element={<Registro />} />
+    <Route path="/login" element={<LoginRedirect />} />
+    <Route path="/Login" element={<LoginRedirect />} />
     <Route path="/portal/login" element={<PortalLogin />} />
     <Route path="/portal/invitacion" element={<PortalInvitacion />} />
     <Route path="/portal" element={<PortalAuthGuard><PatientPortalLayout /></PortalAuthGuard>}>
@@ -155,43 +171,13 @@ const PortalRoutes = () => (
       <Route path="fidelizacion" element={<PatientFidelizacion />} />
       <Route path="documentos" element={<PatientDocumentos />} />
     </Route>
+    <Route path="/*" element={
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
+    } />
   </Routes>
 );
-
-const LoginRedirect = () => {
-  useEffect(() => {
-    base44.auth.redirectToLogin(window.location.origin + '/');
-  }, []);
-  return (
-    <div className="fixed inset-0 flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-500 rounded-full animate-spin" />
-    </div>
-  );
-};
-
-const PublicRoutes = () => (
-  <Routes>
-    <Route path="/Registro" element={<Registro />} />
-    <Route path="/registro" element={<Registro />} />
-    <Route path="/login" element={<LoginRedirect />} />
-    <Route path="/Login" element={<LoginRedirect />} />
-  </Routes>
-);
-
-const RootRouter = () => {
-  const { pathname } = useLocation();
-  const lc = pathname.toLowerCase();
-  const isPortalRoute = pathname.startsWith('/portal');
-  const isPublicRoute = lc === '/registro' || lc === '/login';
-
-  if (isPortalRoute) return <PortalRoutes />;
-  if (isPublicRoute) return <PublicRoutes />;
-  return (
-    <AuthProvider>
-      <AuthenticatedApp />
-    </AuthProvider>
-  );
-};
 
 function App() {
   return (
