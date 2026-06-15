@@ -4,6 +4,8 @@ import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
 import PageNotFound from './lib/PageNotFound';
 import PatientProfile from './pages/PatientProfile';
 import Services from './pages/Services';
@@ -156,17 +158,31 @@ const PortalRoutes = () => (
   </Routes>
 );
 
+const LoginRedirect = () => {
+  useEffect(() => {
+    base44.auth.redirectToLogin(window.location.origin + '/');
+  }, []);
+  return (
+    <div className="fixed inset-0 flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-500 rounded-full animate-spin" />
+    </div>
+  );
+};
+
 const PublicRoutes = () => (
   <Routes>
     <Route path="/Registro" element={<Registro />} />
     <Route path="/registro" element={<Registro />} />
+    <Route path="/login" element={<LoginRedirect />} />
+    <Route path="/Login" element={<LoginRedirect />} />
   </Routes>
 );
 
 function App() {
   const pathname = window.location.pathname;
   const isPortalRoute = pathname.startsWith('/portal');
-  const isPublicRoute = pathname.toLowerCase() === '/registro';
+  const pathnameLC = pathname.toLowerCase();
+  const isPublicRoute = pathnameLC === '/registro' || pathnameLC === '/login';
 
   return (
     <QueryClientProvider client={queryClientInstance}>

@@ -76,8 +76,8 @@ export default function Registro() {
           <p className="text-xs text-slate-400">
             Revisa tu bandeja de entrada (y carpeta de spam).
           </p>
-          <Button onClick={() => navigate("/Landing")} variant="outline" className="rounded-xl w-full mt-2">
-            Volver al inicio
+          <Button onClick={() => base44.auth.redirectToLogin(window.location.origin + '/')} variant="outline" className="rounded-xl w-full mt-2">
+            Iniciar sesión
           </Button>
         </div>
       </div>
@@ -165,9 +165,12 @@ export default function Registro() {
 
         <p className="text-center text-xs text-slate-400">
           ¿Ya tienes cuenta?{" "}
-          <Link to="/Landing" className="text-teal-600 hover:underline font-medium">
+          <button
+            onClick={() => base44.auth.redirectToLogin(window.location.origin + '/')}
+            className="text-teal-600 hover:underline font-medium"
+          >
             Inicia sesión
-          </Link>
+          </button>
         </p>
 
         <p className="text-center text-xs text-slate-300 leading-relaxed">
