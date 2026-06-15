@@ -159,13 +159,14 @@ const PortalRoutes = () => (
 const PublicRoutes = () => (
   <Routes>
     <Route path="/Registro" element={<Registro />} />
+    <Route path="/registro" element={<Registro />} />
   </Routes>
 );
 
 function App() {
   const pathname = window.location.pathname;
   const isPortalRoute = pathname.startsWith('/portal');
-  const isPublicRoute = pathname === '/Registro';
+  const isPublicRoute = pathname.toLowerCase() === '/registro';
 
   return (
     <QueryClientProvider client={queryClientInstance}>
