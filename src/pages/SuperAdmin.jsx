@@ -76,25 +76,45 @@ export default function SuperAdmin() {
     return { ...data, creado_por: currentUser?.email || "", fecha_creacion: now(), modificado_por: currentUser?.email || "", fecha_modificacion: now() };
   };
 
-  const { data: tenants = [] } = useQuery({ queryKey: ["sa_tenants"], queryFn: () => base44.entities.Tenant.list("-created_date", 200) });
-  const { data: allEmpresas = [] } = useQuery({ queryKey: ["sa_all_empresas"], queryFn: () => base44.entities.Empresa.list("-created_date", 200) });
-  const { data: allSedes = [] } = useQuery({ queryKey: ["sa_all_sedes"], queryFn: () => base44.entities.Sede.list("-created_date", 200) });
-  const { data: allUsuarios = [] } = useQuery({ queryKey: ["sa_all_usuarios"], queryFn: () => base44.entities.UsuarioTenant.list("-created_date", 500) });
-  const { data: empresas = [] } = useQuery({
-    queryKey: ["sa_empresas", selectedTenant?.id],
-    queryFn: () => selectedTenant ? base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }) : [],
+  const PAGE_SIZE = 50;
+  const [tenantPage, setTenantPage] = useState(1);
+  const [empresaPage, setEmpresaPage] = useState(1);
+  const [sedePage, setSedePage] = useState(1);
+  const [usuarioPage, setUsuarioPage] = useState(1);
+
+  // Tenants paginados acumulados
+  const { data: tenantsPage = [], isFetching: fetchingTenants } = useQuery({
+    queryKey: ["sa_tenants", tenantPage],
+    queryFn: () => base44.entities.Tenant.list("-created_date", PAGE_SIZE * tenantPage),
+  });
+  const tenants = tenantsPage;
+  const tenantHasMore = tenantsPage.length === PAGE_SIZE * tenantPage;
+
+  // Empresas globales para stats
+  const { data: allEmpresas = [] } = useQuery({ queryKey: ["sa_all_empresas"], queryFn: () => base44.entities.Empresa.list("-created_date", 5000) });
+  const { data: allSedes = [] } = useQuery({ queryKey: ["sa_all_sedes"], queryFn: () => base44.entities.Sede.list("-created_date", 5000) });
+  const { data: allUsuarios = [] } = useQuery({ queryKey: ["sa_all_usuarios"], queryFn: () => base44.entities.UsuarioTenant.list("-created_date", 5000) });
+
+  const { data: empresas = [], isFetching: fetchingEmpresas } = useQuery({
+    queryKey: ["sa_empresas", selectedTenant?.id, empresaPage],
+    queryFn: () => selectedTenant ? base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * empresaPage) : [],
     enabled: !!selectedTenant,
   });
-  const { data: sedes = [] } = useQuery({
-    queryKey: ["sa_sedes", selectedEmpresa?.id],
-    queryFn: () => selectedEmpresa ? base44.entities.Sede.filter({ empresa_id: selectedEmpresa.id }) : [],
+  const empresaHasMore = empresas.length === PAGE_SIZE * empresaPage;
+
+  const { data: sedes = [], isFetching: fetchingSedes } = useQuery({
+    queryKey: ["sa_sedes", selectedEmpresa?.id, sedePage],
+    queryFn: () => selectedEmpresa ? base44.entities.Sede.filter({ empresa_id: selectedEmpresa.id }, "-created_date", PAGE_SIZE * sedePage) : [],
     enabled: !!selectedEmpresa,
   });
-  const { data: usuarios = [] } = useQuery({
-    queryKey: ["sa_usuarios", selectedTenant?.id],
-    queryFn: () => selectedTenant ? base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }) : [],
+  const sedeHasMore = sedes.length === PAGE_SIZE * sedePage;
+
+  const { data: usuarios = [], isFetching: fetchingUsuarios } = useQuery({
+    queryKey: ["sa_usuarios", selectedTenant?.id, usuarioPage],
+    queryFn: () => selectedTenant ? base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * usuarioPage) : [],
     enabled: !!selectedTenant,
   });
+  const usuarioHasMore = usuarios.length === PAGE_SIZE * usuarioPage;
 
   const saveTenant = useMutation({
     mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, withAudit(d, true)) : base44.entities.Tenant.create(withAudit(d)),
@@ -211,7 +231,7 @@ export default function SuperAdmin() {
               return (
               <div
                 key={t.id}
-                onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); }}
+                onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); setEmpresaPage(1); setUsuarioPage(1); }}
                 className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedTenant?.id === t.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
               >
                 <div className="min-w-0">
@@ -235,6 +255,11 @@ export default function SuperAdmin() {
               </div>
             )})}
             {tenants.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin tenants</p>}
+            {tenantHasMore && (
+              <button onClick={() => setTenantPage(p => p + 1)} disabled={fetchingTenants} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
+                {fetchingTenants ? "Cargando..." : `Cargar más`}
+              </button>
+            )}
           </div>
         </div>
 
@@ -256,7 +281,7 @@ export default function SuperAdmin() {
             {selectedTenant && empresas.map(e => (
               <div
                 key={e.id}
-                onClick={() => setSelectedEmpresa(e)}
+                onClick={() => { setSelectedEmpresa(e); setSedePage(1); }}
                 className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedEmpresa?.id === e.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
               >
                 <div className="min-w-0">
@@ -275,6 +300,11 @@ export default function SuperAdmin() {
               </div>
             ))}
             {selectedTenant && empresas.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin empresas</p>}
+            {empresaHasMore && (
+              <button onClick={() => setEmpresaPage(p => p + 1)} disabled={fetchingEmpresas} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
+                {fetchingEmpresas ? "Cargando..." : "Cargar más"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -310,6 +340,11 @@ export default function SuperAdmin() {
               </div>
             ))}
             {selectedEmpresa && sedes.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin sedes</p>}
+            {sedeHasMore && (
+              <button onClick={() => setSedePage(p => p + 1)} disabled={fetchingSedes} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
+                {fetchingSedes ? "Cargando..." : "Cargar más"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -349,6 +384,11 @@ export default function SuperAdmin() {
               </div>
             ))}
             {usuarios.length === 0 && <p className="text-xs text-slate-400 text-center py-6">Sin usuarios asignados</p>}
+            {usuarioHasMore && (
+              <button onClick={() => setUsuarioPage(p => p + 1)} disabled={fetchingUsuarios} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
+                {fetchingUsuarios ? "Cargando..." : "Cargar más"}
+              </button>
+            )}
           </div>
         </div>
       )}
