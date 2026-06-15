@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 
 const TenantContext = createContext(null);
@@ -8,26 +8,73 @@ export function TenantProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [usuarioTenant, setUsuarioTenant] = useState(null);
 
+  const cargarContexto = useCallback(async (ut) => {
+    const [tenantData, empresaData] = await Promise.all([
+      ut.tenant_id ? base44.entities.Tenant.filter({ id: ut.tenant_id }, null, 1) : Promise.resolve([]),
+      ut.empresa_id ? base44.entities.Empresa.filter({ id: ut.empresa_id }, null, 1) : Promise.resolve([]),
+    ]);
+    const tenant = tenantData[0] || null;
+    const empresa = empresaData[0] || null;
+
+    // Validar que el tenant esté activo
+    if (tenant && tenant.estado !== "Activo") {
+      console.warn("TenantContext: tenant suspendido o inactivo", tenant.estado);
+    }
+
+    // Resolver sede: fija en UsuarioTenant > guardada en localStorage > null
+    let sede = null;
+    if (ut.sede_id) {
+      const sedeData = await base44.entities.Sede.filter({ id: ut.sede_id }, null, 1);
+      sede = sedeData[0] || null;
+    } else if (empresa) {
+      const savedSedeId = localStorage.getItem(`sede_${empresa.id}`);
+      if (savedSedeId) {
+        const sedeData = await base44.entities.Sede.filter({ id: savedSedeId }, null, 1);
+        sede = sedeData[0] || null;
+      }
+    }
+
+    setContexto({ tenant, empresa, sede });
+  }, []);
+
   useEffect(() => {
     const initContext = async () => {
       try {
         const user = await base44.auth.me();
         if (!user) { setLoading(false); return; }
 
-        // superadmin nativo de Base44 sin UsuarioTenant → acceso total
-        if (user.role === "admin") {
-          const registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id });
-          if (registros.length === 0) { setLoading(false); return; }
-          const ut = registros[0];
-          setUsuarioTenant(ut);
-          await _cargarContexto(ut);
-        } else {
-          const registros = await base44.entities.UsuarioTenant.filter({ email: user.email });
-          if (registros.length > 0) {
-            setUsuarioTenant(registros[0]);
-            await _cargarContexto(registros[0]);
-          }
+        // Buscar por user_id primero, luego por email como fallback
+        let registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
+        if (registros.length === 0) {
+          registros = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
         }
+
+        if (registros.length === 0) {
+          // Admin puro de Base44 sin UsuarioTenant → acceso total (SuperAdmin)
+          setLoading(false);
+          return;
+        }
+
+        const ut = registros[0];
+
+        // Sincronizar user_id si no está guardado o es distinto
+        if (ut.user_id !== user.id) {
+          await base44.entities.UsuarioTenant.update(ut.id, {
+            user_id: user.id,
+            modificado_por: user.email,
+            fecha_modificacion: (() => {
+              const now = new Date();
+              const ms = now.getTime() + (-5 * 60 * 60 * 1000);
+              const d = new Date(ms);
+              const p = n => String(n).padStart(2, "0");
+              return `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+            })(),
+          });
+          ut.user_id = user.id;
+        }
+
+        setUsuarioTenant(ut);
+        await cargarContexto(ut);
       } catch (e) {
         console.warn("TenantContext init error:", e);
       } finally {
@@ -35,35 +82,13 @@ export function TenantProvider({ children }) {
       }
     };
 
-    const _cargarContexto = async (ut) => {
-      const [tenants, empresas] = await Promise.all([
-        ut.tenant_id ? base44.entities.Tenant.filter({ id: ut.tenant_id }) : Promise.resolve([]),
-        ut.empresa_id ? base44.entities.Empresa.filter({ id: ut.empresa_id }) : Promise.resolve([]),
-      ]);
-      const tenant = tenants[0] || null;
-      const empresa = empresas[0] || null;
-
-      // Restaurar sede desde localStorage si no hay sede_id fija en UsuarioTenant
-      const savedSedeId = localStorage.getItem(`sede_${ut.empresa_id || "global"}`);
-      let sede = null;
-      if (ut.sede_id) {
-        const sedes = await base44.entities.Sede.filter({ id: ut.sede_id });
-        sede = sedes[0] || null;
-      } else if (savedSedeId && empresa) {
-        const sedes = await base44.entities.Sede.filter({ id: savedSedeId });
-        sede = sedes[0] || null;
-      }
-
-      setContexto({ tenant, empresa, sede });
-    };
-
     initContext();
-  }, []);
+  }, [cargarContexto]);
 
   // Persiste la selección de sede en localStorage
-  const setContextoWithPersist = (nuevoContexto) => {
+  const setContextoWithPersist = useCallback((nuevoContexto) => {
     if (nuevoContexto.empresa) {
-      const key = `sede_${nuevoContexto.empresa.id || "global"}`;
+      const key = `sede_${nuevoContexto.empresa.id}`;
       if (nuevoContexto.sede) {
         localStorage.setItem(key, nuevoContexto.sede.id);
       } else {
@@ -71,34 +96,39 @@ export function TenantProvider({ children }) {
       }
     }
     setContexto(nuevoContexto);
-  };
+  }, []);
 
-  // needsOnboarding: el usuario tiene tenant_id asignado pero aún no tiene empresa configurada
+  // needsOnboarding: tiene tenant pero aún no tiene empresa configurada
   const needsOnboarding = !loading && !!usuarioTenant?.tenant_id && !usuarioTenant?.empresa_id;
 
-  // isSuperAdmin: no tiene ningún contexto asignado (Base44 admin puro)
-  const isSuperAdmin = !loading && contexto.tenant === null && contexto.empresa === null;
+  // isSuperAdmin: admin de Base44 sin UsuarioTenant asignado
+  const isSuperAdmin = !loading && contexto.tenant === null && contexto.empresa === null && usuarioTenant === null;
+
+  // tenantSuspendido: el tenant existe pero está inactivo/suspendido
+  const tenantSuspendido = !loading && contexto.tenant && contexto.tenant.estado !== "Activo";
 
   // Filtro para aislar datos por sede/empresa/tenant activo
-  const filtroSede = () => {
+  const filtroSede = useCallback(() => {
     if (contexto.sede) return { sede_id: contexto.sede.id };
     if (contexto.empresa) return { empresa_id: contexto.empresa.id };
     if (contexto.tenant) return { tenant_id: contexto.tenant.id };
     return {};
-  };
+  }, [contexto]);
 
   // Inyecta los 3 campos de scope en creaciones/actualizaciones
-  const scopeData = () => ({
+  const scopeData = useCallback(() => ({
     tenant_id: contexto.tenant?.id || null,
     empresa_id: contexto.empresa?.id || null,
     sede_id: contexto.sede?.id || null,
-  });
+  }), [contexto]);
 
   return (
     <TenantContext.Provider value={{
       ...contexto,
+      usuarioTenant,
       isSuperAdmin,
       needsOnboarding,
+      tenantSuspendido,
       loading,
       setContexto: setContextoWithPersist,
       filtroSede,
