@@ -103,6 +103,14 @@
       "type": "string",
       "description": "\u00daltimo usuario que modific\u00f3 el tratamiento"
     },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de \u00faltima modificaci\u00f3n"
+    },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
@@ -120,5 +128,15 @@
     "patient_id",
     "treatment_name",
     "treatment_type"
-  ]
+  ],
+  "rls": {
+    "read": true,
+    "create": true,
+    "update": true,
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }
