@@ -4,12 +4,23 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe, ShieldOff } from "lucide-react";
-import { format } from "date-fns";
+import { useTenant } from "@/lib/TenantContext";
 
-const estadoColor = { Activo: "bg-green-100 text-green-700", Inactivo: "bg-slate-100 text-slate-500", Suspendido: "bg-red-100 text-red-600", Activa: "bg-green-100 text-green-700" };
+const estadoColor = {
+  Activo: "bg-green-100 text-green-700",
+  Inactivo: "bg-slate-100 text-slate-500",
+  Suspendido: "bg-red-100 text-red-600",
+  Activa: "bg-green-100 text-green-700",
+};
+
+const nowBogota = () => {
+  const ms = Date.now() + (-5 * 60 * 60 * 1000);
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+};
 
 function FormModal({ title, fields, initial, onSave, onClose, saving }) {
   const [form, setForm] = useState(initial || {});
@@ -56,25 +67,14 @@ function FormModal({ title, fields, initial, onSave, onClose, saving }) {
 
 export default function SuperAdmin() {
   const qc = useQueryClient();
-  const [selectedTenant, setSelectedTenant] = useState(null);
-  const [selectedEmpresa, setSelectedEmpresa] = useState(null);
-  const [modal, setModal] = useState(null); // { type, data }
+  const { usuarioTenant, isSuperAdmin, loading: tenantLoading } = useTenant();
+
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  useEffect(() => {
-    base44.auth.me().then(u => { setCurrentUser(u); setAuthLoading(false); }).catch(() => setAuthLoading(false));
-  }, []);
-
-  const now = () => format(new Date(), "yyyy-MM-dd HH:mm");
-
-  // Guarda los campos de auditoría según si es creación o edición
-  const withAudit = (data, isEdit = false) => {
-    if (isEdit) {
-      return { ...data, modificado_por: currentUser?.email || "", fecha_modificacion: now() };
-    }
-    return { ...data, creado_por: currentUser?.email || "", fecha_creacion: now(), modificado_por: currentUser?.email || "", fecha_modificacion: now() };
-  };
+  const [selectedTenant, setSelectedTenant] = useState(null);
+  const [selectedEmpresa, setSelectedEmpresa] = useState(null);
+  const [modal, setModal] = useState(null);
 
   const PAGE_SIZE = 50;
   const [tenantPage, setTenantPage] = useState(1);
@@ -82,61 +82,128 @@ export default function SuperAdmin() {
   const [sedePage, setSedePage] = useState(1);
   const [usuarioPage, setUsuarioPage] = useState(1);
 
-  // Tenants paginados acumulados
-  const { data: tenantsPage = [], isFetching: fetchingTenants } = useQuery({
+  useEffect(() => {
+    base44.auth.me()
+      .then(u => { setCurrentUser(u); setAuthLoading(false); })
+      .catch(() => setAuthLoading(false));
+  }, []);
+
+  // Determinar el tenant_id que este usuario puede ver:
+  // - SuperAdmin puro (sin usuarioTenant): puede ver y seleccionar todos los tenants
+  // - Admin_tenant (tiene usuarioTenant.tenant_id): solo su propio tenant
+  const scopedTenantId = usuarioTenant?.tenant_id || null;
+
+  // Si es admin_tenant, auto-seleccionar su tenant cuando cargue
+  const { data: ownTenant } = useQuery({
+    queryKey: ["sa_own_tenant", scopedTenantId],
+    queryFn: () => base44.entities.Tenant.filter({ id: scopedTenantId }, null, 1),
+    enabled: !!scopedTenantId && !tenantLoading,
+    select: data => data[0] || null,
+  });
+
+  useEffect(() => {
+    if (ownTenant && !selectedTenant) {
+      setSelectedTenant(ownTenant);
+    }
+  }, [ownTenant, selectedTenant]);
+
+  const withAudit = (data, isEdit = false) => {
+    const ts = nowBogota();
+    const by = currentUser?.email || "";
+    if (isEdit) return { ...data, modificado_por: by, fecha_modificacion: ts };
+    return { ...data, creado_por: by, fecha_creacion: ts, modificado_por: by, fecha_modificacion: ts };
+  };
+
+  // --- QUERIES ---
+  // Tenants: solo si es SuperAdmin puro
+  const { data: allTenants = [], isFetching: fetchingTenants } = useQuery({
     queryKey: ["sa_tenants", tenantPage],
     queryFn: () => base44.entities.Tenant.list("-created_date", PAGE_SIZE * tenantPage),
+    enabled: isSuperAdmin && !tenantLoading,
   });
-  const tenants = tenantsPage;
-  const tenantHasMore = tenantsPage.length === PAGE_SIZE * tenantPage;
+  const tenants = isSuperAdmin ? allTenants : (ownTenant ? [ownTenant] : []);
+  const tenantHasMore = isSuperAdmin && allTenants.length === PAGE_SIZE * tenantPage;
 
-  // Empresas globales para stats
-  const { data: allEmpresas = [] } = useQuery({ queryKey: ["sa_all_empresas"], queryFn: () => base44.entities.Empresa.list("-created_date", 5000) });
-  const { data: allSedes = [] } = useQuery({ queryKey: ["sa_all_sedes"], queryFn: () => base44.entities.Sede.list("-created_date", 5000) });
-  const { data: allUsuarios = [] } = useQuery({ queryKey: ["sa_all_usuarios"], queryFn: () => base44.entities.UsuarioTenant.list("-created_date", 5000) });
+  // Stats: scoped por tenant si no es superadmin
+  const empresasFilter = scopedTenantId ? { tenant_id: scopedTenantId } : null;
+  const { data: allEmpresas = [] } = useQuery({
+    queryKey: ["sa_all_empresas", scopedTenantId],
+    queryFn: () => empresasFilter
+      ? base44.entities.Empresa.filter(empresasFilter, "-created_date", 5000)
+      : base44.entities.Empresa.list("-created_date", 5000),
+    enabled: !tenantLoading,
+  });
+  const { data: allSedes = [] } = useQuery({
+    queryKey: ["sa_all_sedes", scopedTenantId],
+    queryFn: () => scopedTenantId
+      ? base44.entities.Sede.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
+      : base44.entities.Sede.list("-created_date", 5000),
+    enabled: !tenantLoading,
+  });
+  const { data: allUsuarios = [] } = useQuery({
+    queryKey: ["sa_all_usuarios", scopedTenantId],
+    queryFn: () => scopedTenantId
+      ? base44.entities.UsuarioTenant.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
+      : base44.entities.UsuarioTenant.list("-created_date", 5000),
+    enabled: !tenantLoading,
+  });
 
   const { data: empresas = [], isFetching: fetchingEmpresas } = useQuery({
     queryKey: ["sa_empresas", selectedTenant?.id, empresaPage],
-    queryFn: () => selectedTenant ? base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * empresaPage) : [],
+    queryFn: () => base44.entities.Empresa.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * empresaPage),
     enabled: !!selectedTenant,
   });
   const empresaHasMore = empresas.length === PAGE_SIZE * empresaPage;
 
   const { data: sedes = [], isFetching: fetchingSedes } = useQuery({
     queryKey: ["sa_sedes", selectedEmpresa?.id, sedePage],
-    queryFn: () => selectedEmpresa ? base44.entities.Sede.filter({ empresa_id: selectedEmpresa.id }, "-created_date", PAGE_SIZE * sedePage) : [],
+    queryFn: () => base44.entities.Sede.filter({ empresa_id: selectedEmpresa.id }, "-created_date", PAGE_SIZE * sedePage),
     enabled: !!selectedEmpresa,
   });
   const sedeHasMore = sedes.length === PAGE_SIZE * sedePage;
 
   const { data: usuarios = [], isFetching: fetchingUsuarios } = useQuery({
     queryKey: ["sa_usuarios", selectedTenant?.id, usuarioPage],
-    queryFn: () => selectedTenant ? base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * usuarioPage) : [],
+    queryFn: () => base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * usuarioPage),
     enabled: !!selectedTenant,
   });
   const usuarioHasMore = usuarios.length === PAGE_SIZE * usuarioPage;
 
+  // --- MUTATIONS ---
   const saveTenant = useMutation({
     mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, withAudit(d, true)) : base44.entities.Tenant.create(withAudit(d)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); toast.success("Tenant guardado"); setModal(null); },
   });
   const saveEmpresa = useMutation({
     mutationFn: d => d.id ? base44.entities.Empresa.update(d.id, withAudit(d, true)) : base44.entities.Empresa.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); toast.success("Empresa guardada"); setModal(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); qc.invalidateQueries({ queryKey: ["sa_all_empresas"] }); toast.success("Empresa guardada"); setModal(null); },
   });
   const saveSede = useMutation({
     mutationFn: d => d.id ? base44.entities.Sede.update(d.id, withAudit(d, true)) : base44.entities.Sede.create(withAudit({ ...d, empresa_id: selectedEmpresa.id, tenant_id: selectedTenant.id })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); toast.success("Sede guardada"); setModal(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); qc.invalidateQueries({ queryKey: ["sa_all_sedes"] }); toast.success("Sede guardada"); setModal(null); },
   });
   const saveUsuario = useMutation({
     mutationFn: d => d.id ? base44.entities.UsuarioTenant.update(d.id, withAudit(d, true)) : base44.entities.UsuarioTenant.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
   });
-  const deleteTenant = useMutation({ mutationFn: id => base44.entities.Tenant.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant eliminado"); } });
-  const deleteEmpresa = useMutation({ mutationFn: id => base44.entities.Empresa.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); setSelectedEmpresa(null); } });
-  const deleteSede = useMutation({ mutationFn: id => base44.entities.Sede.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["sa_sedes"] }) });
-  const deleteUsuario = useMutation({ mutationFn: id => base44.entities.UsuarioTenant.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["sa_usuarios"] }) });
+  const deleteTenant = useMutation({
+    mutationFn: id => base44.entities.Tenant.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant eliminado"); },
+  });
+  const deleteEmpresa = useMutation({
+    mutationFn: id => base44.entities.Empresa.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); qc.invalidateQueries({ queryKey: ["sa_all_empresas"] }); setSelectedEmpresa(null); },
+  });
+  const deleteSede = useMutation({
+    mutationFn: id => base44.entities.Sede.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); qc.invalidateQueries({ queryKey: ["sa_all_sedes"] }); },
+  });
+  const deleteUsuario = useMutation({
+    mutationFn: id => base44.entities.UsuarioTenant.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); },
+  });
 
+  // --- FIELD CONFIGS ---
   const tenantFields = [
     { key: "nombre_clinica", label: "Nombre clínica", required: true },
     { key: "nit", label: "NIT" },
@@ -170,20 +237,22 @@ export default function SuperAdmin() {
     { key: "rol", label: "Rol", options: ["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
   ];
 
-  // Guard: solo admins pueden ver este módulo
-  if (authLoading) return (
+  // --- GUARDS ---
+  if (authLoading || tenantLoading) return (
     <div className="flex items-center justify-center min-h-[60vh]">
       <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-500 rounded-full animate-spin" />
     </div>
   );
 
-  if (!currentUser || currentUser.role !== "admin") return (
+  // Solo pueden entrar: superadmin puro (role=admin sin tenant) o admin con rol superadmin/admin_tenant en UsuarioTenant
+  const rolPermitido = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
+  if (!currentUser || currentUser.role !== "admin" || !rolPermitido) return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center p-8">
       <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center">
         <ShieldOff className="w-8 h-8 text-red-400" />
       </div>
       <h2 className="text-xl font-bold text-slate-800">Acceso Restringido</h2>
-      <p className="text-sm text-slate-500 max-w-sm">Este módulo es exclusivo para administradores de la plataforma. Tu cuenta no tiene los permisos necesarios.</p>
+      <p className="text-sm text-slate-500 max-w-sm">Este módulo es exclusivo para administradores de la plataforma.</p>
     </div>
   );
 
@@ -194,74 +263,83 @@ export default function SuperAdmin() {
           <Globe className="w-5 h-5 text-purple-600" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Administración Multi-Tenant</h1>
-          <p className="text-sm text-slate-500">Gestión global de clientes, empresas y sedes</p>
+          <h1 className="text-xl font-bold text-slate-800">
+            {isSuperAdmin ? "Administración Multi-Tenant" : `Administración — ${ownTenant?.nombre_clinica || ""}`}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {isSuperAdmin ? "Gestión global de clientes, empresas y sedes" : "Gestión de empresas y sedes de tu tenant"}
+          </p>
         </div>
       </div>
 
-      {/* Stats globales */}
+      {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Tenants", value: tenants.length, color: "bg-purple-50 text-purple-700", sub: `${tenants.filter(t => t.estado === 'Activo').length} activos` },
-          { label: "Empresas", value: allEmpresas.length, color: "bg-teal-50 text-teal-700", sub: `${allEmpresas.filter(e => e.estado === 'Activa').length} activas` },
-          { label: "Sedes", value: allSedes.length, color: "bg-rose-50 text-rose-700", sub: `${allSedes.filter(s => s.estado === 'Activa').length} activas` },
-          { label: "Usuarios", value: allUsuarios.length, color: "bg-blue-50 text-blue-700", sub: `${allUsuarios.filter(u => u.activo !== false).length} activos` },
+          { label: isSuperAdmin ? "Tenants" : "Tu Tenant", value: isSuperAdmin ? tenants.length : 1, color: "text-purple-700", sub: isSuperAdmin ? `${tenants.filter(t => t.estado === "Activo").length} activos` : ownTenant?.estado || "" },
+          { label: "Empresas", value: allEmpresas.length, color: "text-teal-700", sub: `${allEmpresas.filter(e => e.estado === "Activa").length} activas` },
+          { label: "Sedes", value: allSedes.length, color: "text-rose-700", sub: `${allSedes.filter(s => s.estado === "Activa").length} activas` },
+          { label: "Usuarios", value: allUsuarios.length, color: "text-blue-700", sub: `${allUsuarios.filter(u => u.activo !== false).length} activos` },
         ].map(stat => (
           <div key={stat.label} className="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
             <p className="text-xs text-slate-500 font-medium">{stat.label}</p>
-            <p className={`text-2xl font-bold mt-1 ${stat.color.split(' ')[1]}`}>{stat.value}</p>
+            <p className={`text-2xl font-bold mt-1 ${stat.color}`}>{stat.value}</p>
             <p className="text-xs text-slate-400 mt-0.5">{stat.sub}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Tenants */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
-            <span className="font-semibold text-sm text-slate-700 flex items-center gap-2"><Globe className="w-4 h-4 text-purple-500" /> Tenants ({tenants.length})</span>
-            <Button size="sm" onClick={() => setModal({ type: "tenant" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
-              <Plus className="w-3 h-3 mr-1" /> Nuevo
-            </Button>
-          </div>
-          <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
-            {tenants.map(t => {
-              const tEmpresas = allEmpresas.filter(e => e.tenant_id === t.id).length;
-              const tUsuarios = allUsuarios.filter(u => u.tenant_id === t.id).length;
-              return (
-              <div
-                key={t.id}
-                onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); setEmpresaPage(1); setUsuarioPage(1); }}
-                className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedTenant?.id === t.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-sm text-slate-800 truncate">{t.nombre_clinica}</p>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${estadoColor[t.estado] || ""}`}>{t.estado}</span>
-                    <span className="text-xs text-slate-400">{t.plan}</span>
-                    <span className="text-xs text-slate-300">·</span>
-                    <span className="text-xs text-slate-400">{tEmpresas} emp · {tUsuarios} usr</span>
+      <div className={`grid grid-cols-1 gap-4 ${isSuperAdmin ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+        {/* Tenants — solo visible para superadmin puro */}
+        {isSuperAdmin && (
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+              <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-purple-500" /> Tenants ({tenants.length})
+              </span>
+              <Button size="sm" onClick={() => setModal({ type: "tenant" })} className="h-7 px-2 bg-teal-500 hover:bg-teal-600 text-white text-xs">
+                <Plus className="w-3 h-3 mr-1" /> Nuevo
+              </Button>
+            </div>
+            <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+              {tenants.map(t => {
+                const tEmpresas = allEmpresas.filter(e => e.tenant_id === t.id).length;
+                const tUsuarios = allUsuarios.filter(u => u.tenant_id === t.id).length;
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => { setSelectedTenant(t); setSelectedEmpresa(null); setEmpresaPage(1); setUsuarioPage(1); }}
+                    className={`flex items-center justify-between px-4 py-3 cursor-pointer transition-colors ${selectedTenant?.id === t.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-slate-800 truncate">{t.nombre_clinica}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${estadoColor[t.estado] || ""}`}>{t.estado}</span>
+                        <span className="text-xs text-slate-400">{t.plan}</span>
+                        <span className="text-xs text-slate-300">·</span>
+                        <span className="text-xs text-slate-400">{tEmpresas} emp · {tUsuarios} usr</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0 ml-2">
+                      <button onClick={e => { e.stopPropagation(); setModal({ type: "tenant", data: t }); }} className="p-1 hover:bg-white rounded-lg">
+                        <Pencil className="w-3 h-3 text-slate-400" />
+                      </button>
+                      <button onClick={e => { e.stopPropagation(); if (confirm("¿Eliminar tenant?")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                        <Trash2 className="w-3 h-3 text-red-400" />
+                      </button>
+                      <ChevronRight className="w-3 h-3 text-slate-300" />
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0 ml-2">
-                  <button onClick={e => { e.stopPropagation(); setModal({ type: "tenant", data: t }); }} className="p-1 hover:bg-white rounded-lg">
-                    <Pencil className="w-3 h-3 text-slate-400" />
-                  </button>
-                  <button onClick={e => { e.stopPropagation(); if (confirm("¿Eliminar tenant?")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-red-50 rounded-lg">
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                  </button>
-                  <ChevronRight className="w-3 h-3 text-slate-300" />
-                </div>
-              </div>
-            )})}
-            {tenants.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin tenants</p>}
-            {tenantHasMore && (
-              <button onClick={() => setTenantPage(p => p + 1)} disabled={fetchingTenants} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
-                {fetchingTenants ? "Cargando..." : `Cargar más`}
-              </button>
-            )}
+                );
+              })}
+              {tenants.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Sin tenants</p>}
+              {tenantHasMore && (
+                <button onClick={() => setTenantPage(p => p + 1)} disabled={fetchingTenants} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
+                  {fetchingTenants ? "Cargando..." : "Cargar más"}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Empresas */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -394,7 +472,7 @@ export default function SuperAdmin() {
       )}
 
       {/* Modals */}
-      {modal?.type === "tenant" && (
+      {modal?.type === "tenant" && isSuperAdmin && (
         <FormModal title={modal.data ? "Editar Tenant" : "Nuevo Tenant"} fields={tenantFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveTenant.mutate} saving={saveTenant.isPending} />
       )}
       {modal?.type === "empresa" && (
