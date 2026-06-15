@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 
 const TenantContext = createContext(null);
 
-export function TenantProvider({ children }) {
+export function TenantProvider({ children, authenticatedUser }) {
   const [contexto, setContexto] = useState({ tenant: null, empresa: null, sede: null });
   const [loading, setLoading] = useState(true);
   const [usuarioTenant, setUsuarioTenant] = useState(null);
@@ -16,12 +16,10 @@ export function TenantProvider({ children }) {
     const tenant = tenantData[0] || null;
     const empresa = empresaData[0] || null;
 
-    // Validar que el tenant esté activo
     if (tenant && tenant.estado !== "Activo") {
       console.warn("TenantContext: tenant suspendido o inactivo", tenant.estado);
     }
 
-    // Resolver sede: fija en UsuarioTenant > guardada en localStorage > null
     let sede = null;
     if (ut.sede_id) {
       const sedeData = await base44.entities.Sede.filter({ id: ut.sede_id }, null, 1);
@@ -40,7 +38,8 @@ export function TenantProvider({ children }) {
   useEffect(() => {
     const initContext = async () => {
       try {
-        const user = await base44.auth.me();
+        // Usar el user ya autenticado si se pasó como prop, sino obtenerlo
+        const user = authenticatedUser || await base44.auth.me();
         if (!user) { setLoading(false); return; }
 
         // Buscar por user_id primero, luego por email como fallback
@@ -83,7 +82,7 @@ export function TenantProvider({ children }) {
     };
 
     initContext();
-  }, [cargarContexto]);
+  }, [authenticatedUser, cargarContexto]);
 
   // Persiste la selección de sede en localStorage
   const setContextoWithPersist = useCallback((nuevoContexto) => {

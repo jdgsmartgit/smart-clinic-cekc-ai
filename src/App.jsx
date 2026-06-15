@@ -65,10 +65,47 @@ const OnboardingGuard = ({ children }) => {
   return children;
 };
 
-const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+const AppRoutes = () => (
+  <Routes>
+    <Route path="/Onboarding" element={<Onboarding />} />
+    <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
+    <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
+    <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
+    <Route path="/ActivoDetalle" element={<PortalGuard><ActivoDetalle /></PortalGuard>} />
+    <Route path="/Personal" element={<PortalGuard><LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Reportes" element={<PortalGuard><LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Configuracion" element={<PortalGuard><LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Ventas" element={<PortalGuard><LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Gastos" element={<PortalGuard><LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper></PortalGuard>} />
+    <Route path="/Compras" element={<PortalGuard><LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper></PortalGuard>} />
+    <Route path="/FinanciacionExterna" element={<PortalGuard><LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper></PortalGuard>} />
+    <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
+    <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
+    <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
+    <Route path="/SuperAdmin" element={<PortalGuard><LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper></PortalGuard>} />
+    <Route path="/" element={<PortalGuard><OnboardingGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></OnboardingGuard></PortalGuard>} />
+    {Object.entries(Pages).map(([path, Page]) => (
+      <Route
+        key={path}
+        path={`/${path}`}
+        element={
+          <PortalGuard>
+            <LayoutWrapper currentPageName={path}>
+              <Page />
+            </LayoutWrapper>
+          </PortalGuard>
+        }
+      />
+    ))}
+    <Route path="*" element={<PageNotFound />} />
+  </Routes>
+);
 
-  // Show loading spinner while checking app public settings or auth
+const AuthenticatedApp = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
+
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
       <div className="fixed inset-0 flex items-center justify-center">
@@ -77,55 +114,22 @@ const AuthenticatedApp = () => {
     );
   }
 
-  // Handle authentication errors
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
     } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
       navigateToLogin();
       return null;
     }
   }
 
-  // Render the main app
   return (
-    <Routes>
-      <Route path="/Onboarding" element={<Onboarding />} />
-      <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
-      <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
-      <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
-      <Route path="/ActivoDetalle" element={<PortalGuard><ActivoDetalle /></PortalGuard>} />
-      <Route path="/Personal" element={<PortalGuard><LayoutWrapper currentPageName="Personal"><Personal /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Reportes" element={<PortalGuard><LayoutWrapper currentPageName="Reportes"><Reportes /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Configuracion" element={<PortalGuard><LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Ventas" element={<PortalGuard><LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Gastos" element={<PortalGuard><LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper></PortalGuard>} />
-      <Route path="/Compras" element={<PortalGuard><LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper></PortalGuard>} />
-      <Route path="/FinanciacionExterna" element={<PortalGuard><LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper></PortalGuard>} />
-
-      <Route path="/TransaccionesProducto" element={<PortalGuard><TransaccionesProducto /></PortalGuard>} />
-      <Route path="/Formularios" element={<PortalGuard><LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper></PortalGuard>} />
-      <Route path="/PortalAdmin" element={<PortalGuard><LayoutWrapper currentPageName="PortalAdmin"><PortalAdmin /></LayoutWrapper></PortalGuard>} />
-      <Route path="/SuperAdmin" element={<PortalGuard><LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper></PortalGuard>} />
-      <Route path="/" element={<PortalGuard><OnboardingGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></OnboardingGuard></PortalGuard>} />
-      {Object.entries(Pages).map(([path, Page]) => (
-        <Route
-          key={path}
-          path={`/${path}`}
-          element={
-            <PortalGuard>
-              <LayoutWrapper currentPageName={path}>
-                <Page />
-              </LayoutWrapper>
-            </PortalGuard>
-          }
-        />
-      ))}
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
+    <TenantProvider authenticatedUser={user}>
+      <PermisosProvider>
+        <NavigationTracker />
+        <AppRoutes />
+      </PermisosProvider>
+    </TenantProvider>
   );
 };
 
@@ -166,7 +170,6 @@ function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
       <RegionalProvider>
-      <TenantProvider>
       <PortalPatientProvider>
         <Router>
           {isPortalRoute ? (
@@ -175,16 +178,12 @@ function App() {
             <PublicRoutes />
           ) : (
             <AuthProvider>
-              <PermisosProvider>
-                <NavigationTracker />
-                <AuthenticatedApp />
-              </PermisosProvider>
+              <AuthenticatedApp />
             </AuthProvider>
           )}
         </Router>
         <Toaster />
       </PortalPatientProvider>
-      </TenantProvider>
       </RegionalProvider>
     </QueryClientProvider>
   )
