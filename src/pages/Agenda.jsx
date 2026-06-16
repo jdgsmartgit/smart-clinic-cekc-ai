@@ -584,29 +584,24 @@ export default function Agenda() {
   const [showProfPicker, setShowProfPicker] = useState(false);
 
   const { data: citas = [] } = useQuery({
-    queryKey: ["citas", JSON.stringify(filtro), empresa?.id],
+    queryKey: ["citas", JSON.stringify(filtro)],
     queryFn: async () => {
-      if (!Object.keys(filtro).length) return base44.entities.Cita.list("-fecha");
-      // Si el filtro es por sede, también traer citas de la empresa completa
-      // (citas antiguas o sin sede_id asignado siguen siendo visibles)
-      if (filtro.sede_id && empresa?.id) {
-        const [porSede, porEmpresa] = await Promise.all([
-          base44.entities.Cita.filter(filtro, "-fecha"),
-          base44.entities.Cita.filter({ empresa_id: empresa.id }, "-fecha"),
-        ]);
-        const map = new Map();
-        [...porSede, ...porEmpresa].forEach(c => map.set(c.id, c));
-        return Array.from(map.values());
+      // El RLS ya garantiza que solo se ven citas del tenant actual.
+      // Siempre traemos todas las citas del tenant para no perder citas
+      // antiguas que no tengan sede_id asignado.
+      if (filtro.empresa_id) {
+        // Filtrar por empresa; citas sin sede_id también son visibles
+        return base44.entities.Cita.filter({ empresa_id: filtro.empresa_id }, "-fecha");
       }
-      return base44.entities.Cita.filter(filtro, "-fecha");
+      return base44.entities.Cita.list("-fecha");
     },
     enabled: !tenantLoading,
   });
 
   const { data: empleados = [] } = useQuery({
-    queryKey: ["empleados", JSON.stringify(filtro)],
-    queryFn: () => Object.keys(filtro).length
-      ? base44.entities.Empleado.filter({ ...filtro, estado: "Activo" })
+    queryKey: ["empleados", filtro.empresa_id],
+    queryFn: () => filtro.empresa_id
+      ? base44.entities.Empleado.filter({ empresa_id: filtro.empresa_id, estado: "Activo" })
       : base44.entities.Empleado.filter({ estado: "Activo" }),
     enabled: !tenantLoading,
   });

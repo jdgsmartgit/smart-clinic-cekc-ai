@@ -35,10 +35,15 @@ export default function NuevaCitaForm({ open, onClose }) {
     return `${bog.getFullYear()}-${p(bog.getMonth()+1)}-${p(bog.getDate())} ${p(bog.getHours())}:${p(bog.getMinutes())}`;
   };
 
+  const { filtroSede } = useTenant();
+  const filtro = filtroSede();
+
   // All patients
   const { data: empleados = [] } = useQuery({
-    queryKey: ["empleados"],
-    queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
+    queryKey: ["empleados", filtro.empresa_id],
+    queryFn: () => filtro.empresa_id
+      ? base44.entities.Empleado.filter({ empresa_id: filtro.empresa_id, estado: "Activo" })
+      : base44.entities.Empleado.filter({ estado: "Activo" })
   });
 
   const { data: pacientes = [] } = useQuery({
