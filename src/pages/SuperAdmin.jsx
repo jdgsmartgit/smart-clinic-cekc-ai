@@ -67,7 +67,7 @@ function FormModal({ title, fields, initial, onSave, onClose, saving }) {
 
 export default function SuperAdmin() {
   const qc = useQueryClient();
-  const { usuarioTenant, isSuperAdmin, loading: tenantLoading } = useTenant();
+  const { usuarioTenant, isSuperAdmin, loading: tenantLoading, tenant: contextTenant } = useTenant();
 
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -93,19 +93,15 @@ export default function SuperAdmin() {
   // - Admin_tenant (tiene usuarioTenant.tenant_id): solo su propio tenant
   const scopedTenantId = usuarioTenant?.tenant_id || null;
 
-  // Si es admin_tenant, auto-seleccionar su tenant cuando cargue
-  const { data: ownTenant } = useQuery({
-    queryKey: ["sa_own_tenant", scopedTenantId],
-    queryFn: () => base44.entities.Tenant.filter({ id: scopedTenantId }, null, 1),
-    enabled: !!scopedTenantId && !tenantLoading,
-    select: data => data[0] || null,
-  });
+  // Para admin_tenant: usar el tenant que ya cargó el TenantContext directamente
+  const ownTenant = contextTenant || null;
 
+  // Auto-seleccionar el propio tenant cuando cargue (para admin_tenant)
   useEffect(() => {
-    if (ownTenant && !selectedTenant) {
+    if (!isSuperAdmin && ownTenant && !selectedTenant) {
       setSelectedTenant(ownTenant);
     }
-  }, [ownTenant, selectedTenant]);
+  }, [isSuperAdmin, ownTenant, selectedTenant]);
 
   const withAudit = (data, isEdit = false) => {
     const ts = nowBogota();
@@ -125,27 +121,28 @@ export default function SuperAdmin() {
   const tenantHasMore = isSuperAdmin && allTenants.length === PAGE_SIZE * tenantPage;
 
   // Stats: scoped por tenant si no es superadmin
-  const empresasFilter = scopedTenantId ? { tenant_id: scopedTenantId } : null;
+  // Para admin_tenant esperamos a que el contexto haya cargado el tenant (ownTenant disponible)
+  const statsEnabled = !tenantLoading && (isSuperAdmin || !!scopedTenantId);
   const { data: allEmpresas = [] } = useQuery({
     queryKey: ["sa_all_empresas", scopedTenantId],
-    queryFn: () => empresasFilter
-      ? base44.entities.Empresa.filter(empresasFilter, "-created_date", 5000)
+    queryFn: () => scopedTenantId
+      ? base44.entities.Empresa.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
       : base44.entities.Empresa.list("-created_date", 5000),
-    enabled: !tenantLoading,
+    enabled: statsEnabled,
   });
   const { data: allSedes = [] } = useQuery({
     queryKey: ["sa_all_sedes", scopedTenantId],
     queryFn: () => scopedTenantId
       ? base44.entities.Sede.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
       : base44.entities.Sede.list("-created_date", 5000),
-    enabled: !tenantLoading,
+    enabled: statsEnabled,
   });
   const { data: allUsuarios = [] } = useQuery({
     queryKey: ["sa_all_usuarios", scopedTenantId],
     queryFn: () => scopedTenantId
       ? base44.entities.UsuarioTenant.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
       : base44.entities.UsuarioTenant.list("-created_date", 5000),
-    enabled: !tenantLoading,
+    enabled: statsEnabled,
   });
 
   const { data: empresas = [], isFetching: fetchingEmpresas } = useQuery({
@@ -264,10 +261,10 @@ export default function SuperAdmin() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">
-            {isSuperAdmin ? "Administración Multi-Tenant" : `Administración — ${ownTenant?.nombre_clinica || ""}`}
+            {isSuperAdmin ? "Administración Multi-Tenant" : `Mi Tenant — ${ownTenant?.nombre_clinica || "Cargando..."}`}
           </h1>
           <p className="text-sm text-slate-500">
-            {isSuperAdmin ? "Gestión global de clientes, empresas y sedes" : "Gestión de empresas y sedes de tu tenant"}
+            {isSuperAdmin ? "Gestión global de clientes, empresas y sedes" : "Gestión de empresas, sedes y usuarios de tu tenant"}
           </p>
         </div>
       </div>
@@ -288,9 +285,9 @@ export default function SuperAdmin() {
         ))}
       </div>
 
-      <div className={`grid grid-cols-1 gap-4 ${isSuperAdmin ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
-        {/* Tenants — solo visible para superadmin puro */}
-        {isSuperAdmin && (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Tenants — lista completa para superadmin, card de solo lectura para admin_tenant */}
+        {isSuperAdmin ? (
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
               <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
@@ -336,6 +333,32 @@ export default function SuperAdmin() {
                 <button onClick={() => setTenantPage(p => p + 1)} disabled={fetchingTenants} className="w-full py-2 text-xs text-teal-600 hover:bg-teal-50 font-medium transition-colors">
                   {fetchingTenants ? "Cargando..." : "Cargar más"}
                 </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Card de info del propio tenant para admin_tenant */
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div className="flex items-center px-4 py-3 border-b border-slate-100 bg-slate-50">
+              <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-purple-500" /> Mi Tenant
+              </span>
+            </div>
+            <div className="p-4">
+              {ownTenant ? (
+                <div className="space-y-2">
+                  <p className="font-semibold text-slate-800">{ownTenant.nombre_clinica}</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-xs px-2 py-0.5 rounded-md font-medium ${estadoColor[ownTenant.estado] || ""}`}>{ownTenant.estado}</span>
+                    <span className="text-xs bg-purple-50 text-purple-600 px-2 py-0.5 rounded-md">{ownTenant.plan}</span>
+                  </div>
+                  {ownTenant.ciudad && <p className="text-xs text-slate-500">{ownTenant.ciudad}</p>}
+                  {ownTenant.email_contacto && <p className="text-xs text-slate-500">{ownTenant.email_contacto}</p>}
+                  {ownTenant.telefono && <p className="text-xs text-slate-500">{ownTenant.telefono}</p>}
+                  <p className="text-xs text-slate-400 pt-1">ID: <span className="font-mono text-slate-600">{ownTenant.id}</span></p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400 text-center py-4">Cargando tenant...</p>
               )}
             </div>
           </div>
