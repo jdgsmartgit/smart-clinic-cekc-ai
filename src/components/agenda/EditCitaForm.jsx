@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +16,16 @@ import { toast } from "sonner";
 
 export default function EditCitaForm({ cita, open, onClose }) {
   const { config: regionalConfig } = useRegional();
+  const { scopeData } = useTenant();
   const queryClient = useQueryClient();
   const [form, setForm] = useState({});
+
+  const nowTs = () => {
+    const now = new Date();
+    const bog = new Date(now.toLocaleString("en-US", { timeZone: "America/Bogota" }));
+    const p = n => String(n).padStart(2, "0");
+    return `${bog.getFullYear()}-${p(bog.getMonth()+1)}-${p(bog.getDate())} ${p(bog.getHours())}:${p(bog.getMinutes())}`;
+  };
 
   useEffect(() => {
     if (cita) setForm({ ...cita });
@@ -74,9 +83,15 @@ export default function EditCitaForm({ cita, open, onClose }) {
     }
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateMutation.mutate(form);
+    const user = await base44.auth.me().catch(() => null);
+    updateMutation.mutate({
+      ...form,
+      ...scopeData(),
+      modificado_por: user?.email || user?.full_name || "",
+      fecha_modificacion: nowTs(),
+    });
   };
 
   if (!cita) return null;

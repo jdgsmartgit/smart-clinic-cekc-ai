@@ -14,9 +14,11 @@ const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado
 
 import { fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 
 export default function NuevaCitaForm({ open, onClose }) {
   const { config: regionalConfig } = useRegional();
+  const { scopeData } = useTenant();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
@@ -24,6 +26,14 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [selectedPaciente, setSelectedPaciente] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  // Timestamp auditoría Colombia
+  const nowTs = () => {
+    const now = new Date();
+    const bog = new Date(now.toLocaleString("en-US", { timeZone: "America/Bogota" }));
+    const p = n => String(n).padStart(2, "0");
+    return `${bog.getFullYear()}-${p(bog.getMonth()+1)}-${p(bog.getDate())} ${p(bog.getHours())}:${p(bog.getMinutes())}`;
+  };
 
   // All patients
   const { data: empleados = [] } = useQuery({
@@ -128,13 +138,14 @@ export default function NuevaCitaForm({ open, onClose }) {
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedPaciente) { toast.error("Selecciona un paciente"); return; }
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
     if (!form.fecha) { toast.error("Selecciona una fecha"); return; }
     if (!form.hora) { toast.error("Selecciona una hora"); return; }
     const esValoracion = !!selectedPlan._esValoracion;
+    const user = await base44.auth.me().catch(() => null);
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
@@ -146,6 +157,9 @@ export default function NuevaCitaForm({ open, onClose }) {
       profesional: form.profesional,
       estado: form.estado,
       notas: form.notas,
+      ...scopeData(),
+      creado_por: user?.email || user?.full_name || "",
+      fecha_creacion: nowTs(),
     });
   };
 

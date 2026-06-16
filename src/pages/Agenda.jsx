@@ -573,7 +573,7 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
 // ── MAIN ─────────────────────────────────────────────────────────────────
 export default function Agenda() {
   const queryClient = useQueryClient();
-  const { filtroSede, loading: tenantLoading } = useTenant();
+  const { filtroSede, loading: tenantLoading, empresa } = useTenant();
   const filtro = filtroSede();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState("semana");
@@ -584,10 +584,22 @@ export default function Agenda() {
   const [showProfPicker, setShowProfPicker] = useState(false);
 
   const { data: citas = [] } = useQuery({
-    queryKey: ["citas", JSON.stringify(filtro)],
-    queryFn: () => Object.keys(filtro).length
-      ? base44.entities.Cita.filter(filtro, "-fecha")
-      : base44.entities.Cita.list("-fecha"),
+    queryKey: ["citas", JSON.stringify(filtro), empresa?.id],
+    queryFn: async () => {
+      if (!Object.keys(filtro).length) return base44.entities.Cita.list("-fecha");
+      // Si el filtro es por sede, también traer citas de la empresa completa
+      // (citas antiguas o sin sede_id asignado siguen siendo visibles)
+      if (filtro.sede_id && empresa?.id) {
+        const [porSede, porEmpresa] = await Promise.all([
+          base44.entities.Cita.filter(filtro, "-fecha"),
+          base44.entities.Cita.filter({ empresa_id: empresa.id }, "-fecha"),
+        ]);
+        const map = new Map();
+        [...porSede, ...porEmpresa].forEach(c => map.set(c.id, c));
+        return Array.from(map.values());
+      }
+      return base44.entities.Cita.filter(filtro, "-fecha");
+    },
     enabled: !tenantLoading,
   });
 
