@@ -573,7 +573,7 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
 // ── MAIN ─────────────────────────────────────────────────────────────────
 export default function Agenda() {
   const queryClient = useQueryClient();
-  const { filtroSede } = useTenant();
+  const { filtroSede, loading: tenantLoading } = useTenant();
   const filtro = filtroSede();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState("semana");
@@ -584,15 +584,19 @@ export default function Agenda() {
   const [showProfPicker, setShowProfPicker] = useState(false);
 
   const { data: citas = [] } = useQuery({
-    queryKey: ["citas", filtro],
+    queryKey: ["citas", JSON.stringify(filtro)],
     queryFn: () => Object.keys(filtro).length
       ? base44.entities.Cita.filter(filtro, "-fecha")
-      : base44.entities.Cita.list("-fecha")
+      : base44.entities.Cita.list("-fecha"),
+    enabled: !tenantLoading,
   });
 
   const { data: empleados = [] } = useQuery({
-    queryKey: ["empleados", filtro],
-    queryFn: () => base44.entities.Empleado.filter({ ...filtro, estado: "Activo" })
+    queryKey: ["empleados", JSON.stringify(filtro)],
+    queryFn: () => Object.keys(filtro).length
+      ? base44.entities.Empleado.filter({ ...filtro, estado: "Activo" })
+      : base44.entities.Empleado.filter({ estado: "Activo" }),
+    enabled: !tenantLoading,
   });
 
   const updateMutation = useMutation({
@@ -746,7 +750,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className="overflow-auto max-h-[680px]">
+        <div className={view === "dia" ? "" : "overflow-auto max-h-[680px]"}>
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "dia" && (
