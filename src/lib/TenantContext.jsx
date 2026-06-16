@@ -118,11 +118,12 @@ export function TenantProvider({ children, authenticatedUser }) {
   }, [contexto]);
 
   // Inyecta los 3 campos de scope en creaciones/actualizaciones
+  // Usa el objeto resuelto si está disponible; sino cae al usuarioTenant como fuente de verdad
   const scopeData = useCallback(() => ({
-    tenant_id: contexto.tenant?.id || null,
-    empresa_id: contexto.empresa?.id || null,
-    sede_id: contexto.sede?.id || null,
-  }), [contexto]);
+    tenant_id: contexto.tenant?.id || usuarioTenant?.tenant_id || null,
+    empresa_id: contexto.empresa?.id || usuarioTenant?.empresa_id || null,
+    sede_id: contexto.sede?.id || usuarioTenant?.sede_id || null,
+  }), [contexto, usuarioTenant]);
 
   return (
     <TenantContext.Provider value={{
