@@ -129,33 +129,9 @@
     "document_number"
   ],
   "rls": {
-    "create": {
-      "data.tenant_id": "{{user.data.tenant_id}}"
-    },
-    "read": {
-      "$or": [
-        {
-          "data.tenant_id": "{{user.data.tenant_id}}"
-        },
-        {
-          "id": "{{user.data.patient_id}}"
-        }
-      ]
-    },
-    "update": {
-      "data.tenant_id": "{{user.data.tenant_id}}"
-    },
-    "delete": {
-      "$and": [
-        {
-          "data.tenant_id": "{{user.data.tenant_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
-    }
+    "create": null,
+    "read": null,
+    "update": null,
+    "delete": null
   }
 }
