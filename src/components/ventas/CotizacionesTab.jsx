@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CotizacionVistaPrevia from "./CotizacionVistaPrevia";
 import { toast } from "sonner";
+import { useTenant } from "@/lib/TenantContext";
 
 // fmt se define por componente usando useRegional (ver dentro de cada función)
 
@@ -453,6 +454,7 @@ export default function CotizacionesTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
+  const { scopeData } = useTenant();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -578,7 +580,8 @@ export default function CotizacionesTab() {
         iva: 0,
         total,
         comentarios: cot.notas,
-        estado: "Completada"
+        estado: "Completada",
+        ...scopeData()
       });
 
       // PASO 2: INMEDIATAMENTE marcar cotización como Convertido_OV (antes de cualquier otra operación)
@@ -600,7 +603,8 @@ export default function CotizacionesTab() {
           descuento_valor: l.descuento_valor,
           cargos_linea: l.cargos_linea,
           notas: l.nota_linea,
-          subtotal: (l.precio_unitario || 0) * (l.cantidad || 1)
+          subtotal: (l.precio_unitario || 0) * (l.cantidad || 1),
+          ...scopeData()
         });
       }
 
@@ -609,6 +613,7 @@ export default function CotizacionesTab() {
       const factura = await base44.entities.Factura.create({
         numero: facNumero,
         orden_id: ov.id,
+        orden_numero: ovNumero,
         cliente_id: cot.cliente_id || null,
         cliente_nombre: cot.cliente_nombre || "Cliente de Paso",
         fecha: hoy,
@@ -619,7 +624,8 @@ export default function CotizacionesTab() {
         estado_factura: "Facturada",
         estado_pago: estadoPago,
         saldo: saldoInicial,
-        notas: cot.notas || ""
+        notas: cot.notas || "",
+        ...scopeData()
       });
 
       // PASO 5: Registrar transacciones de pago
@@ -639,7 +645,8 @@ export default function CotizacionesTab() {
               monto: pago.monto,
               referencia: pago.referencia || "",
               fecha: fechaHoraLocal,
-              secuencia: idx + 1
+              secuencia: idx + 1,
+              ...scopeData()
             });
           }
         }

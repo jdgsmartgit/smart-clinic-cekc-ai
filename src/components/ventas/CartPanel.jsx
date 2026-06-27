@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EditLineaDialog from "./EditLineaDialog";
 import { toast } from "sonner";
+import { useTenant } from "@/lib/TenantContext";
 
 function calcDescLinea(item) {
   if (item.descuento_tipo === "Porcentaje") return (item.precio * item.cantidad) * (item.descuento_valor || 0) / 100;
@@ -26,6 +27,7 @@ export default function CartPanel({
   propina, setPropina, ovNumero, fechaVenta, onGuardarCotizacion, onNext, pacientes, onShowArticulos
 }) {
   const { config: regionalConfig } = useRegional();
+  const { scopeData } = useTenant();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
@@ -110,7 +112,8 @@ export default function CartPanel({
       subtotal,
       total,
       notas: comentario,
-      creado_por: usuarioActual
+      creado_por: usuarioActual,
+      ...scopeData()
     });
     // 2. Crear líneas de cotización como entidad separada
     for (let i = 0; i < items.length; i++) {
@@ -133,7 +136,8 @@ export default function CartPanel({
         cargos_linea: it.cargos_linea || 0,
         subtotal_linea: subtotalLinea,
         precio_total: subtotalLinea,
-        nota_linea: it.notas || ""
+        nota_linea: it.notas || "",
+        ...scopeData()
       });
     }
     qc.invalidateQueries(["cotizaciones"]);
