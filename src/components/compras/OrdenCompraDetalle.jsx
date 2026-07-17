@@ -14,6 +14,7 @@ import NuevoProductoModal from "./NuevoProductoModal";
 import GastoForm from "@/components/gastos/GastoForm";
 import { fmtMonto, fmtFecha } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 
 const ESTADO_STYLE = {
   BORRADOR: "bg-slate-100 text-slate-600",
@@ -29,6 +30,8 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
+  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [oc, setOc] = useState(null);
   const [lineas, setLineas] = useState([]);
   const [form, setForm] = useState({ fecha: new Date().toISOString().split("T")[0], proveedor_id: "", proveedor_nombre: "", notas: "" });
@@ -116,10 +119,10 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     setSaving(true);
     const prov = proveedores.find(p => p.id === form.proveedor_id);
     const creado_por = user?.full_name || user?.email || "";
-    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "BORRADOR", estado_devolucion: "NINGUNA", creado_por };
+    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "BORRADOR", estado_devolucion: "NINGUNA", creado_por, ...tenantScope };
     const nuevaOC = await base44.entities.OrdenCompra.create(ocData);
     for (const l of lineas) {
-      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal });
+      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...tenantScope });
     }
     await b44.functions.invoke("recalcularOrdenado", {});
     qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
@@ -134,10 +137,10 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     setSaving(true);
     const prov = proveedores.find(p => p.id === form.proveedor_id);
     const creado_por = user?.full_name || user?.email || "";
-    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "POR_RECIBIR", estado_devolucion: "NINGUNA", creado_por };
+    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "POR_RECIBIR", estado_devolucion: "NINGUNA", creado_por, ...tenantScope };
     const nuevaOC = await base44.entities.OrdenCompra.create(ocData);
     for (const l of lineas) {
-      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal });
+      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...tenantScope });
     }
     await b44.functions.invoke("recalcularOrdenado", {});
     qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
@@ -192,6 +195,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
             precio_unitario: l.costo_unitario || 0,
             precio_total: recibida * (l.costo_unitario || 0),
             creado_por: mod,
+            ...tenantScope,
           });
         }
       }

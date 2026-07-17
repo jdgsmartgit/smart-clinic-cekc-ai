@@ -10,7 +10,10 @@ Deno.serve(async (req) => {
       lineas,
       usuario,
       tipo_forzado,
-      fecha_override
+      fecha_override,
+      tenant_id,
+      empresa_id,
+      sede_id
     } = await req.json();
 
     if (!tipo_movimiento || !documento || !lineas || lineas.length === 0) {
@@ -57,7 +60,10 @@ Deno.serve(async (req) => {
         precio_unitario: Number(linea.precio_unitario || 0),
         precio_total: Number(linea.cantidad || 0) * Number(linea.precio_unitario || 0),
         creado_por: usuario,
-        modificado_por: usuario
+        modificado_por: usuario,
+        tenant_id: tenant_id || null,
+        empresa_id: empresa_id || null,
+        sede_id: sede_id || null
       };
 
       transacciones.push(tx);
