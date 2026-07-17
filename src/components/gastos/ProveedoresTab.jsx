@@ -16,8 +16,14 @@ const empty = { nombre: "", nit: "", contacto: "", telefono: "", email: "", dire
 
 export default function ProveedoresTab() {
   const qc = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
-  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const { tenant, empresa, sede, usuarioTenant, scopeData } = useTenant();
+  // Marca temporal regional (America/Bogota, UTC-5) en formato YYYY-MM-DD HH:MM
+  const nowLocal = () => {
+    const d = new Date(Date.now() + (-5 * 60 * 60 * 1000));
+    const p = n => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  };
+  const autor = usuarioTenant?.email || "";
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
@@ -33,7 +39,9 @@ export default function ProveedoresTab() {
   const openEdit = (p) => { setForm(p); setEditing(p.id); setShowForm(true); };
 
   const saveMutation = useMutation({
-    mutationFn: () => editing ? base44.entities.Proveedor.update(editing, form) : base44.entities.Proveedor.create({ ...form, ...tenantScope }),
+    mutationFn: () => editing
+      ? base44.entities.Proveedor.update(editing, { ...form, ...scopeData(), modificado_por: autor, fecha_modificacion: nowLocal() })
+      : base44.entities.Proveedor.create({ ...form, ...scopeData(), creado_por: autor, fecha_creacion: nowLocal() }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["proveedores"] }); toast.success(editing ? "Proveedor actualizado" : "Proveedor creado"); setShowForm(false); },
     onError: () => toast.error("Error al guardar"),
   });
