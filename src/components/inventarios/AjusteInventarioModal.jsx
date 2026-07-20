@@ -31,8 +31,17 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
   const [motivo, setMotivo] = useState("");
   const [notas, setNotas] = useState("");
   const [autorizadoPor, setAutorizadoPor] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
 
   const producto = items.find(i => i.id === productoId);
+  const itemsOrdenados = [...items].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }));
+  const itemsFiltrados = busqueda.trim()
+    ? itemsOrdenados.filter(i =>
+        (i.nombre || "").toLowerCase().includes(busqueda.toLowerCase()) ||
+        (i.codigo || "").toLowerCase().includes(busqueda.toLowerCase())
+      )
+    : itemsOrdenados;
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -109,18 +118,33 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
           {/* Producto */}
           <div>
             <Label className="text-xs">Producto *</Label>
-            <Select value={productoId} onValueChange={setProductoId}>
-              <SelectTrigger className="mt-1 rounded-xl">
-                <SelectValue placeholder="Seleccionar producto..." />
-              </SelectTrigger>
-              <SelectContent>
-                {items.map(i => (
-                  <SelectItem key={i.id} value={i.id}>
-                    {i.nombre} {i.codigo ? `(${i.codigo})` : ""} — Stock: {i.stock_actual ?? 0}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="relative mt-1">
+              <Input
+                value={productoId ? (producto ? `${producto.nombre}${producto.codigo ? ` (${producto.codigo})` : ""}` : busqueda) : busqueda}
+                onChange={e => { setBusqueda(e.target.value); setProductoId(""); setShowDropdown(true); }}
+                onFocus={() => setShowDropdown(true)}
+                onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                placeholder="Escribe para buscar producto..."
+                className="rounded-xl"
+              />
+              {showDropdown && (
+                <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto">
+                  {itemsFiltrados.length === 0 ? (
+                    <div className="px-4 py-3 text-sm text-slate-400">Sin resultados</div>
+                  ) : itemsFiltrados.map(i => (
+                    <button
+                      key={i.id}
+                      type="button"
+                      onMouseDown={() => { setProductoId(i.id); setBusqueda(""); setShowDropdown(false); }}
+                      className="w-full text-left px-4 py-2 text-sm hover:bg-slate-50 flex items-center justify-between"
+                    >
+                      <span>{i.nombre}{i.codigo ? <span className="text-slate-400 ml-1">({i.codigo})</span> : ""}</span>
+                      <span className="text-xs text-slate-400 ml-2">Stock: {i.stock_actual ?? 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Tipo de ajuste */}
