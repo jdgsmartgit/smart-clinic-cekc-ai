@@ -10,6 +10,10 @@
       "type": "string",
       "description": "ID del plan de tratamiento"
     },
+    "cita_id": {
+      "type": "string",
+      "description": "ID de la cita sincronizada"
+    },
     "session_date": {
       "type": "string",
       "format": "date",
@@ -68,11 +72,11 @@
     },
     "fecha_creacion": {
       "type": "string",
-      "description": "Fecha y hora de creaci\u00f3n"
+      "description": "Fecha y hora de creaci\u00f3n regional"
     },
     "fecha_modificacion": {
       "type": "string",
-      "description": "Fecha y hora de \u00faltima modificaci\u00f3n"
+      "description": "Fecha y hora de \u00faltima modificaci\u00f3n regional"
     },
     "tenant_id": {
       "type": "string",

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, User, Loader2, Info, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 
-const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado: "Pendiente", notas: "" };
+const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado: "Pendiente", notas: "", numero_sesion: "" };
 
 import { fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
@@ -58,30 +58,36 @@ export default function NuevaCitaForm({ open, onClose }) {
     enabled: !!selectedPaciente
   });
 
-  // Todas las citas del paciente → contar sesiones reales por plan
-  const { data: todasCitasPaciente = [], isLoading: loadingCitas } = useQuery({
+  // Evolución por Sesión es la fuente de verdad del progreso.
+  const { data: sesionesPaciente = [], isLoading: loadingSesiones } = useQuery({
+    queryKey: ["sesiones_paciente", selectedPaciente?.id],
+    queryFn: () => base44.entities.SessionEvolution.filter({ patient_id: selectedPaciente.id }),
+    enabled: !!selectedPaciente
+  });
+
+  const { data: todasCitasPaciente = [] } = useQuery({
     queryKey: ["citas_paciente", selectedPaciente?.id],
     queryFn: () => base44.entities.Cita.filter({ paciente_id: selectedPaciente.id }),
     enabled: !!selectedPaciente
   });
 
-  // Mapa planId → sesiones efectivas
-  // Reglas: Cancelada nunca cuenta. Reprogramada solo cuenta si cita_realizada === true.
-  const sesionesXPlan = useMemo(() => {
-    const map = {};
-    todasCitasPaciente.forEach(c => {
-      if (!c.treatment_plan_id) return;
-      if (c.estado === "Cancelada") return;
-      if (c.estado === "Reprogramada" && !c.cita_realizada) return;
-      map[c.treatment_plan_id] = (map[c.treatment_plan_id] || 0) + 1;
-    });
+  const sesionesXPlan = useMemo(() => sesionesPaciente.reduce((map, session) => {
+    map[session.treatment_plan_id] = (map[session.treatment_plan_id] || 0) + 1;
     return map;
-  }, [todasCitasPaciente]);
+  }, {}), [sesionesPaciente]);
 
-  const proximaSesion = useMemo(() => {
-    if (!selectedPlan || selectedPlan._esValoracion) return null;
-    return (sesionesXPlan[selectedPlan.id] || 0) + 1;
-  }, [sesionesXPlan, selectedPlan]);
+  const sugerenciaSesion = useMemo(() => {
+    if (!selectedPlan || selectedPlan._esValoracion) return { numero: null, pendiente: false };
+    const tomadas = sesionesPaciente.filter(s => s.treatment_plan_id === selectedPlan.id);
+    const numerosTomados = new Set(tomadas.map(s => s.session_number));
+    const pendientes = todasCitasPaciente
+      .filter(c => c.treatment_plan_id === selectedPlan.id && ['Inasistencia', 'Reprogramada'].includes(c.estado) && !c.cita_realizada && c.numero_sesion && !numerosTomados.has(c.numero_sesion))
+      .map(c => c.numero_sesion)
+      .sort((a, b) => a - b);
+    return { numero: pendientes[0] || Math.max(0, ...tomadas.map(s => s.session_number || 0)) + 1, pendiente: pendientes.length > 0 };
+  }, [sesionesPaciente, todasCitasPaciente, selectedPlan]);
+
+  const proximaSesion = sugerenciaSesion.numero;
 
   const filteredPacientes = useMemo(() => {
     if (!search.trim()) return pacientes;
@@ -120,7 +126,7 @@ export default function NuevaCitaForm({ open, onClose }) {
 
   const handleSelectPlan = (planId) => {
     const valoracion = VALORACIONES.find(v => v.id === planId);
-    if (valoracion) { setSelectedPlan(valoracion); return; }
+    if (valoracion) { setSelectedPlan(valoracion); setForm(p => ({ ...p, numero_sesion: "" })); return; }
     const plan = tratamientos.find(t => t.id === planId);
     if (!plan) return;
     // Bloquear planes finalizados
@@ -131,6 +137,7 @@ export default function NuevaCitaForm({ open, onClose }) {
       return;
     }
     setSelectedPlan(plan);
+    setForm(p => ({ ...p, numero_sesion: "" }));
   };
 
   const handleClose = () => {
@@ -155,7 +162,7 @@ export default function NuevaCitaForm({ open, onClose }) {
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
       servicio: selectedPlan.treatment_name,
-      ...(!esValoracion && { treatment_plan_id: selectedPlan.id, numero_sesion: proximaSesion }),
+      ...(!esValoracion && { treatment_plan_id: selectedPlan.id, numero_sesion: parseInt(form.numero_sesion || proximaSesion) }),
       fecha: form.fecha,
       hora: form.hora,
       duracion: form.duracion,
@@ -301,20 +308,16 @@ export default function NuevaCitaForm({ open, onClose }) {
           {selectedPlan && !selectedPlan._esValoracion && (
             <div>
               <Label>Número de Sesión</Label>
-              {loadingCitas ? (
+              {loadingSesiones ? (
                 <div className="flex items-center gap-2 mt-1 text-sm text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando sesión...</div>
               ) : (
                 <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
-                  <span className="text-2xl font-bold text-teal-700">{proximaSesion}</span>
+                  <Input type="number" min="1" value={form.numero_sesion || proximaSesion || ""} onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value }))} className="w-20 bg-white text-center font-bold text-teal-700" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-teal-800">Sesión #{proximaSesion}</p>
-                    <p className="text-xs text-teal-600">
-                      {proximaSesion - 1} sesiones tomadas
-                      {selectedPlan.total_sessions ? ` de ${selectedPlan.total_sessions} totales` : ""}
-                      {selectedPlan.total_sessions ? ` · Faltan ${Math.max(0, selectedPlan.total_sessions - (proximaSesion - 1))}` : ""}
-                    </p>
+                    <p className="text-sm font-medium text-teal-800">Sesión #{form.numero_sesion || proximaSesion}</p>
+                    <p className="text-xs text-teal-600">{sugerenciaSesion.pendiente ? "Sesión pendiente sugerida; puedes confirmarla o ajustarla." : "Sugerida según las evoluciones registradas."}</p>
                   </div>
-                  <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">Automático</Badge>
+                  <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">{sugerenciaSesion.pendiente ? "Pendiente" : "Sugerida"}</Badge>
                 </div>
               )}
             </div>
@@ -372,7 +375,7 @@ export default function NuevaCitaForm({ open, onClose }) {
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
-            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingCitas && !selectedPlan?._esValoracion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingSesiones && !selectedPlan?._esValoracion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
               {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Guardar Cita
             </Button>

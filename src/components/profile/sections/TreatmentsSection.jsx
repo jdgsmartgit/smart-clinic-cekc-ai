@@ -223,6 +223,7 @@ function InsumosTabContent({ session, onAbrirGestion, onFinalizar, isNewSession 
 
 function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
   const queryClient = useQueryClient();
+  const { scopeData } = useTenant();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
   const [deleteSessionId, setDeleteSessionId] = useState(null);
@@ -338,12 +339,20 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
         observed_changes: data.observed_changes,
         post_session_recommendations: data.post_session_recommendations,
         professional_name: data.professional_name,
-        professional_signature: data.professional_signature
+        professional_signature: data.professional_signature,
+        ...scopeData()
       };
+      const user = await base44.auth.me();
+      const timestamp = formatBogota(new Date(), "yyyy-MM-dd HH:mm");
+      sessionPayload.creado_por = isEdit ? editingSession.session.creado_por : (user.full_name || user.email || "");
+      sessionPayload.fecha_creacion = isEdit ? editingSession.session.fecha_creacion : timestamp;
+      sessionPayload.modificado_por = user.full_name || user.email || "";
+      sessionPayload.fecha_modificacion = timestamp;
       const session = isEdit ?
       await base44.entities.SessionEvolution.update(editingSession.session.id, sessionPayload) :
       await base44.entities.SessionEvolution.create(sessionPayload);
       const sessionId = isEdit ? editingSession.session.id : session.id;
+      await base44.functions.invoke("sincronizarSesionCita", { action: "registrarEvolucion", session_id: sessionId });
       // Handle measurements
       const measurementFields = { weight: data.m_weight, height: data.m_height, neck: data.m_neck, busto: data.m_busto,
         perimetro_muneca: data.m_perimetro_muneca, arm_right: data.m_arm_right, arm_left: data.m_arm_left,
@@ -443,8 +452,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
         });
       }
 
-      // 4. Eliminar la sesión
-      await base44.entities.SessionEvolution.delete(id);
+      // 4. Eliminar la sesión y restaurar la cita vinculada
+      await base44.functions.invoke("sincronizarSesionCita", { action: "eliminarEvolucion", session_id: id });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });

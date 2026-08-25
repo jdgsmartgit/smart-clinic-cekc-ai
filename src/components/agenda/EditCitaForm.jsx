@@ -36,10 +36,10 @@ export default function EditCitaForm({ cita, open, onClose }) {
     queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
   });
 
-  // Citas del paciente para calcular progreso real del plan
-  const { data: citasPaciente = [], isLoading: loadingProgreso } = useQuery({
-    queryKey: ["citas_paciente_edit", cita?.paciente_id],
-    queryFn: () => base44.entities.Cita.filter({ paciente_id: cita.paciente_id }),
+  // Evolución por Sesión es la fuente de verdad del progreso del tratamiento.
+  const { data: sesionesPlan = [], isLoading: loadingProgreso } = useQuery({
+    queryKey: ["sesiones_plan_edit", cita?.treatment_plan_id],
+    queryFn: () => base44.entities.SessionEvolution.filter({ treatment_plan_id: cita.treatment_plan_id, patient_id: cita.paciente_id }),
     enabled: !!cita?.paciente_id && !!cita?.treatment_plan_id
   });
 
@@ -51,21 +51,21 @@ export default function EditCitaForm({ cita, open, onClose }) {
   });
   const plan = planData?.[0] || null;
 
-  // Sesiones efectivas del plan actual (excluye Cancelada; Reprogramada solo si cita_realizada)
-  const sesionesEfectivas = useMemo(() => {
-    if (!cita?.treatment_plan_id) return null;
-    return citasPaciente.filter(c => {
-      if (c.treatment_plan_id !== cita.treatment_plan_id) return false;
-      if (c.estado === "Cancelada") return false;
-      if (c.estado === "Reprogramada" && !c.cita_realizada) return false;
-      return true;
-    }).length;
-  }, [citasPaciente, cita?.treatment_plan_id]);
+  const sesionesEfectivas = useMemo(() => cita?.treatment_plan_id ? sesionesPlan.length : null, [sesionesPlan, cita?.treatment_plan_id]);
 
   const updateMutation = useMutation({
-    mutationFn: (data) => base44.entities.Cita.update(cita.id, data),
+    mutationFn: async (data) => {
+      const updated = await base44.entities.Cita.update(cita.id, data);
+      if (['Inasistencia', 'Reprogramada'].includes(data.estado) && data.cita_realizada && data.treatment_plan_id && data.numero_sesion) {
+        await base44.functions.invoke("sincronizarSesionCita", { action: "citaRealizada", cita_id: cita.id });
+      }
+      return updated;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["sesiones_plan_edit"] });
+      queryClient.invalidateQueries({ queryKey: ["treatments"] });
       toast.success("Cita actualizada");
       onClose();
     },
@@ -176,8 +176,8 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
           {/* Cita realizada */}
           {(() => {
-            const estadosNoRealizados = ["Cancelada", "Inasistencia", "Reprogramada"];
-            const habilitado = estadosNoRealizados.includes(form.estado);
+            const estadosEspeciales = ["Inasistencia", "Reprogramada"];
+            const habilitado = estadosEspeciales.includes(form.estado);
             return (
               <div className={`flex items-center gap-3 p-3 rounded-xl border ${habilitado ? "bg-blue-50 border-blue-200" : "bg-slate-50 border-slate-100 opacity-50"}`}>
                 <Checkbox
@@ -192,8 +192,8 @@ export default function EditCitaForm({ cita, open, onClose }) {
                   </Label>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {habilitado
-                      ? "Marcar si la sesión fue efectivamente realizada (contará en el plan de tratamiento)"
-                      : "Solo disponible cuando el estado es Cancelada, Inasistencia o Reprogramada"}
+                      ? "Marcar para crear su evolución y contar la sesión en el plan de tratamiento"
+                      : "Solo disponible cuando el estado es Inasistencia o Reprogramada"}
                   </p>
                 </div>
               </div>

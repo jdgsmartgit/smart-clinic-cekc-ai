@@ -14,6 +14,10 @@
     "treatment_plan_id": {
       "type": "string"
     },
+    "session_evolution_id": {
+      "type": "string",
+      "description": "Evoluci\u00f3n por sesi\u00f3n vinculada a esta cita"
+    },
     "fecha": {
       "type": "string",
       "format": "date"
@@ -39,6 +43,10 @@
       ],
       "default": "Pendiente"
     },
+    "estado_previo_sincronizacion": {
+      "type": "string",
+      "description": "Estado de la cita antes de sincronizarla desde una evoluci\u00f3n"
+    },
     "numero_sesion": {
       "type": "number"
     },
@@ -48,7 +56,7 @@
     "cita_realizada": {
       "type": "boolean",
       "default": false,
-      "description": "Indica si la cita fue efectivamente realizada (cuenta para el contador de sesiones del plan)"
+      "description": "Indica si la cita fue efectivamente realizada y tiene evoluci\u00f3n registrada"
     },
     "sede_id": {
       "type": "string",
@@ -68,7 +76,7 @@
     },
     "fecha_creacion": {
       "type": "string",
-      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora de creaci\u00f3n regional"
     },
     "modificado_por": {
       "type": "string",
@@ -76,7 +84,7 @@
     },
     "fecha_modificacion": {
       "type": "string",
-      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n regional"
     }
   },
   "required": [
