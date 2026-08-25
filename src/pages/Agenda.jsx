@@ -757,7 +757,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className={view === "dia" ? "" : "overflow-auto max-h-[680px]"}>
+        <div className={view === "dia" ? "" : "overflow-auto max-h-[780px]"}>
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
           {view === "dia" && (
