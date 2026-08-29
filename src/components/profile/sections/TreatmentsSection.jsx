@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import heic2any from "heic2any";
 import { useTenant } from "@/lib/TenantContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -232,6 +233,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const [insumoSession, setInsumoSession] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const previewObjectUrlRef = useRef(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [deletePhotoId, setDeletePhotoId] = useState(null);
@@ -281,6 +283,24 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
     photo_date: formatBogota(new Date(), "yyyy-MM-dd"),
     body_area: "", notes: "", image_consent: false
   });
+
+  const resetPhotoForm = () => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
+      previewObjectUrlRef.current = null;
+    }
+    setPreviewUrl(null);
+    setPhotoForm({ photo_url: "", photo_type: "", photo_date: formatBogota(new Date(), "yyyy-MM-dd"), body_area: "", notes: "", image_consent: false });
+  };
+
+  const handlePhotoDialogChange = (open) => {
+    setPhotoDialogOpen(open);
+    if (!open) resetPhotoForm();
+  };
+
+  useEffect(() => () => {
+    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
+  }, []);
 
   const openEditSession = async (session) => {
     // Load existing measurement for this session if any
@@ -472,8 +492,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
       toast.success("Foto guardada");
       setPhotoDialogOpen(false);
-      setPhotoForm({ photo_url: "", photo_type: "", photo_date: formatBogota(new Date(), "yyyy-MM-dd"), body_area: "", notes: "", image_consent: false });
-      setPreviewUrl(null);
+      resetPhotoForm();
       onPhotosUpdate?.();
     },
     onError: () => toast.error("Error al guardar")
@@ -504,14 +523,35 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
     setUploading(true);
+    let localPreviewUrl = null;
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const isHeic = file.type === "image/heic" || file.type === "image/heif" || /\.hei[cf]$/i.test(file.name);
+      let imageFile = file;
+      if (isHeic) {
+        const conversion = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+        const jpegBlob = Array.isArray(conversion) ? conversion[0] : conversion;
+        imageFile = new File([jpegBlob], file.name.replace(/\.hei[cf]$/i, ".jpg"), { type: "image/jpeg" });
+      }
+
+      if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
+      localPreviewUrl = URL.createObjectURL(imageFile);
+      previewObjectUrlRef.current = localPreviewUrl;
+      setPreviewUrl(localPreviewUrl);
+
+      const { file_url } = await base44.integrations.Core.UploadFile({ file: imageFile });
       setPhotoForm((p) => ({ ...p, photo_url: file_url }));
-      setPreviewUrl(file_url);
       toast.success("Imagen subida");
-    } catch {toast.error("Error al subir la imagen");} finally
-    {setUploading(false);}
+    } catch {
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+      if (previewObjectUrlRef.current === localPreviewUrl) previewObjectUrlRef.current = null;
+      setPreviewUrl(null);
+      toast.error("No se pudo procesar o subir la imagen");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
   };
 
   const sortedSessions = [...sessions].sort((a, b) => new Date(b.session_date) - new Date(a.session_date));
@@ -836,7 +876,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Registro Fotográfico</h4>
-            <Dialog open={photoDialogOpen} onOpenChange={setPhotoDialogOpen}>
+            <Dialog open={photoDialogOpen} onOpenChange={handlePhotoDialogChange}>
               <DialogTrigger asChild>
                 <Button className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">
                   <Plus className="w-4 h-4 mr-1" />Agregar Foto
@@ -852,7 +892,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                     <div className="relative">
                           <img src={previewUrl} alt="Preview" className="w-full h-48 object-cover rounded-xl" />
                           <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-8 w-8"
-                      onClick={() => {setPreviewUrl(null);setPhotoForm((p) => ({ ...p, photo_url: "" }));}}>
+                      onClick={resetPhotoForm}>
                             <X className="w-4 h-4" />
                           </Button>
                         </div> :
@@ -902,7 +942,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                     <Switch checked={photoForm.image_consent} onCheckedChange={(v) => setPhotoForm((p) => ({ ...p, image_consent: v }))} />
                   </div>
                   <div className="flex justify-end gap-3">
-                    <Button type="button" variant="outline" onClick={() => setPhotoDialogOpen(false)} className="rounded-xl">Cancelar</Button>
+                    <Button type="button" variant="outline" onClick={() => handlePhotoDialogChange(false)} className="rounded-xl">Cancelar</Button>
                     <Button type="submit" disabled={photoMutation.isPending || !photoForm.photo_url} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                       {photoMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                       Guardar
