@@ -4,7 +4,6 @@ import { base44 } from "@/api/base44Client";
 import { useRegional } from "@/lib/RegionalContext";
 import { useTenant } from "@/lib/TenantContext";
 import { fmtFecha } from "@/utils/formatDate";
-import { toBogota } from "@/utils/timezone";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -29,9 +28,12 @@ const FRECUENCIAS = [
 function fechaLocalBogota(iso) {
   if (!iso) return null;
   try {
-    const d = toBogota(iso);
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Bogota",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(iso));
   } catch {
     return null;
   }
@@ -175,18 +177,15 @@ export default function ReporteClientes() {
     return pacientes;
   }, [pacientes, sede, empresa, tenant, isSuperAdmin]);
 
-  // Filtra por rango de fechas y agrupa por frecuencia
+  // Filtra por rango de fechas (comparación de strings YYYY-MM-DD) y agrupa por frecuencia
   const datosAgrupados = useMemo(() => {
-    const inicio = fechaInicial ? new Date(fechaInicial + "T00:00:00") : null;
-    const fin = fechaFinal ? new Date(fechaFinal + "T23:59:59") : null;
-
     const grupos = {};
     pacientesFiltradosScope.forEach((pac) => {
       const fechaLocal = fechaLocalBogota(pac.created_date);
       if (!fechaLocal) return;
-      const fechaObj = new Date(fechaLocal + "T00:00:00");
-      if (inicio && fechaObj < inicio) return;
-      if (fin && fechaObj > fin) return;
+      // Filtro por rango: ambos son strings "YYYY-MM-DD", la comparación lexicográfica equivale a la cronológica
+      if (fechaInicial && fechaLocal < fechaInicial) return;
+      if (fechaFinal && fechaLocal > fechaFinal) return;
       const clave = claveGrupo(fechaLocal, frecuencia);
       if (!clave) return;
       if (!grupos[clave]) grupos[clave] = { clave, cantidad: 0, pacientes: [] };
