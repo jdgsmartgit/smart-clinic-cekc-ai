@@ -5,7 +5,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { useTenant } from "@/lib/TenantContext";
 import { fmtFecha } from "@/utils/formatDate";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import {
   Users, Download, ChevronDown, FileText, Loader2, Calendar, TrendingUp,
@@ -200,10 +200,31 @@ export default function ReporteClientes() {
   const promedio = datosAgrupados.length > 0 ? Math.round(totalNuevos / datosAgrupados.length) : 0;
   const maxGrupo = datosAgrupados.reduce((m, g) => Math.max(m, g.cantidad), 0);
 
-  const chartData = datosAgrupados.map((g) => ({
-    etiqueta: etiquetaGrupo(g.clave, frecuencia),
-    cantidad: g.cantidad,
-  }));
+  // Calcula porcentaje por periodo y línea de tendencia (regresión lineal)
+  const chartData = useMemo(() => {
+    const total = totalNuevos;
+    const n = datosAgrupados.length;
+    const base = datosAgrupados.map((g, i) => ({
+      etiqueta: etiquetaGrupo(g.clave, frecuencia),
+      cantidad: g.cantidad,
+      porcentaje: total > 0 ? +((g.cantidad / total) * 100).toFixed(1) : 0,
+    }));
+
+    if (n < 2) return base;
+
+    // Regresión lineal simple: y = a*x + b
+    const sumX = (n * (n - 1)) / 2;
+    const sumX2 = (n * (n - 1) * (2 * n - 1)) / 6;
+    const sumY = datosAgrupados.reduce((s, g) => s + g.cantidad, 0);
+    const sumXY = datosAgrupados.reduce((s, g, i) => s + i * g.cantidad, 0);
+    const a = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+    const b = (sumY - a * sumX) / n;
+
+    return base.map((d, i) => ({
+      ...d,
+      tendencia: Math.max(0, +(a * i + b).toFixed(1)),
+    }));
+  }, [datosAgrupados, totalNuevos, frecuencia]);
 
   // Exportar CSV
   const exportCSV = () => {
@@ -359,17 +380,33 @@ export default function ReporteClientes() {
             No hay datos para el periodo seleccionado
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+          <ResponsiveContainer width="100%" height={340}>
+            <ComposedChart data={chartData} margin={{ top: 10, right: 50, left: 0, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="etiqueta" tick={{ fontSize: 11 }} interval="preserveStartEnd" angle={chartData.length > 12 ? -35 : 0} textAnchor={chartData.length > 12 ? "end" : "middle"} height={chartData.length > 12 ? 60 : 30} />
-              <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+              <YAxis yAxisId="left" tick={{ fontSize: 12 }} allowDecimals={false} />
+              <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} tickFormatter={(v) => `${v}%`} />
               <Tooltip
-                formatter={(v) => [`${v} clientes`, "Nuevos"]}
+                formatter={(value, name) => {
+                  if (name === "porcentaje") return [`${value}%`, "% del total"];
+                  if (name === "tendencia") return [value, "Tendencia general"];
+                  return [`${value} clientes`, "Nuevos"];
+                }}
                 contentStyle={{ borderRadius: "12px", border: "1px solid #e2e8f0", fontSize: "12px" }}
               />
-              <Bar dataKey="cantidad" fill="#7EB8B6" radius={[6, 6, 0, 0]} />
-            </BarChart>
+              <Legend
+                formatter={(value) => {
+                  if (value === "cantidad") return "Clientes nuevos";
+                  if (value === "porcentaje") return "% del total";
+                  if (value === "tendencia") return "Tendencia general";
+                  return value;
+                }}
+                wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+              />
+              <Bar yAxisId="left" dataKey="cantidad" fill="#7EB8B6" radius={[6, 6, 0, 0]} />
+              <Line yAxisId="right" type="monotone" dataKey="porcentaje" stroke="#f43f5e" strokeWidth={2} dot={{ r: 3 }} />
+              <Line yAxisId="left" type="monotone" dataKey="tendencia" stroke="#6366f1" strokeWidth={2} strokeDasharray="6 4" dot={false} />
+            </ComposedChart>
           </ResponsiveContainer>
         )}
       </div>
