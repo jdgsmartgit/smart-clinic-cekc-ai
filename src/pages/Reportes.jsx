@@ -6,6 +6,7 @@ import { TrendingUp, Users, Calendar, Package, Loader2, Receipt, Layers, BarChar
 import ReporteGastos from "@/components/gastos/ReporteGastos";
 import ReporteServicios from "@/components/reportes/ReporteServicios";
 import ReporteBalance from "@/components/reportes/ReporteBalance";
+import ReporteClientes from "@/components/reportes/ReporteClientes";
 
 const COLORS = ["#7EB8B6","#F8A4B8","#6B9FD4","#F8C470","#A78BFA"];
 
@@ -54,10 +55,12 @@ export default function Reportes() {
         <button onClick={() => setSeccion("gastos")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "gastos" ? "bg-red-50 text-red-700" : "text-slate-500 hover:bg-slate-50"}`}><Receipt className="w-4 h-4" /> Gastos</button>
         <button onClick={() => setSeccion("servicios")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "servicios" ? "bg-teal-50 text-teal-700" : "text-slate-500 hover:bg-slate-50"}`}><Layers className="w-4 h-4" /> Servicios</button>
         <button onClick={() => setSeccion("balance")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "balance" ? "bg-teal-50 text-teal-700" : "text-slate-500 hover:bg-slate-50"}`}><BarChart2 className="w-4 h-4" /> Balance</button>
+        <button onClick={() => setSeccion("clientes")} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${seccion === "clientes" ? "bg-teal-50 text-teal-700" : "text-slate-500 hover:bg-slate-50"}`}><Users className="w-4 h-4" /> Clientes</button>
       </div>
       {seccion === "gastos" && <div className="pb-6"><ReporteGastos /></div>}
       {seccion === "servicios" && <div className="pb-6"><ReporteServicios /></div>}
       {seccion === "balance" && <div className="pb-6"><ReporteBalance /></div>}
+      {seccion === "clientes" && <div className="pb-6"><ReporteClientes /></div>}
       {seccion === "general" && <>
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Reportes</h1>
