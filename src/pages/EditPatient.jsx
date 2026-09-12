@@ -46,6 +46,7 @@ export default function EditPatient() {
     phone: "",
     whatsapp: "",
     email: "",
+    perfil_social: "",
     address: "",
     occupation: "",
     marital_status: "",
@@ -76,6 +77,7 @@ export default function EditPatient() {
         phone: patient.phone || "",
         whatsapp: patient.whatsapp || "",
         email: patient.email || "",
+        perfil_social: patient.perfil_social || "",
         address: patient.address || "",
         occupation: patient.occupation || "",
         marital_status: patient.marital_status || "",
@@ -397,6 +399,16 @@ export default function EditPatient() {
                   type="email"
                   value={formData.email}
                   onChange={(e) => handleChange("email", e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-slate-700">Perfil Social</Label>
+                <Input
+                  value={formData.perfil_social}
+                  onChange={(e) => handleChange("perfil_social", e.target.value)}
+                  placeholder="Ej: @usuario_instagram"
                   className="rounded-xl"
                 />
               </div>

@@ -52,6 +52,10 @@
       "format": "email",
       "description": "Correo electr\u00f3nico"
     },
+    "perfil_social": {
+      "type": "string",
+      "description": "Perfil social (Instagram, Facebook, etc.)"
+    },
     "address": {
       "type": "string",
       "description": "Direcci\u00f3n"

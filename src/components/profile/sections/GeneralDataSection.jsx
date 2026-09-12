@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { User, MapPin, Briefcase, Heart, Phone, Building2, StickyNote } from "lucide-react";
+import { User, MapPin, Briefcase, Heart, Phone, Building2, StickyNote, AtSign } from "lucide-react";
 import { differenceInYears, format } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -67,6 +67,7 @@ export default function GeneralDataSection({ patient }) {
           <InfoItem label="Teléfono" value={patient.phone} icon={Phone} />
           <InfoItem label="WhatsApp" value={patient.whatsapp} />
           <InfoItem label="Correo Electrónico" value={patient.email} />
+          <InfoItem label="Perfil Social" value={patient.perfil_social} icon={AtSign} />
           <div className="md:col-span-2 lg:col-span-3">
             <InfoItem label="Dirección" value={patient.address} icon={MapPin} />
           </div>

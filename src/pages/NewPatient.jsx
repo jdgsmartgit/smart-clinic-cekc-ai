@@ -38,6 +38,7 @@ export default function NewPatient() {
     phone: "",
     whatsapp: "",
     email: "",
+    perfil_social: "",
     address: "",
     occupation: "",
     marital_status: "",
@@ -306,6 +307,17 @@ export default function NewPatient() {
                   value={formData.email}
                   onChange={(e) => handleChange("email", e.target.value)}
                   placeholder="Ej: paciente@email.com"
+                  className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="perfil_social" className="text-slate-700">Perfil Social</Label>
+                <Input
+                  id="perfil_social"
+                  value={formData.perfil_social}
+                  onChange={(e) => handleChange("perfil_social", e.target.value)}
+                  placeholder="Ej: @usuario_instagram"
                   className="rounded-xl"
                 />
               </div>
