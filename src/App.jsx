@@ -51,6 +51,7 @@ import PortalAuthGuard from '@/components/patient-portal/PortalAuthGuard';
 import PortalLogin from './pages/patient-portal/PortalLogin';
 import Registro from './pages/Registro';
 import { PermisosProvider } from '@/lib/PermisosContext';
+import OAuthConsent from './pages/OAuthConsent';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -154,6 +155,7 @@ const RootRouter = () => (
     <Route path="/registro" element={<Registro />} />
     <Route path="/login" element={<LoginRedirect />} />
     <Route path="/Login" element={<LoginRedirect />} />
+    <Route path="/oauth/consent" element={<OAuthConsent />} />
     <Route path="/portal/login" element={<PortalLogin />} />
     <Route path="/portal/invitacion" element={<PortalInvitacion />} />
     <Route path="/portal" element={<PortalAuthGuard><PatientPortalLayout /></PortalAuthGuard>}>
