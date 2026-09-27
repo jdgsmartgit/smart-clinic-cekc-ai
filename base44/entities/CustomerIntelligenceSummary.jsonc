@@ -1,0 +1,117 @@
+{
+  "name": "CustomerIntelligenceSummary",
+  "type": "object",
+  "properties": {
+    "fecha_calculo": {
+      "type": "string"
+    },
+    "version_modelo": {
+      "type": "string",
+      "default": "ICP 1.0"
+    },
+    "total_clientes": {
+      "type": "number"
+    },
+    "total_ordenes": {
+      "type": "number"
+    },
+    "ingresos_totales": {
+      "type": "number"
+    },
+    "clientes_recurrentes": {
+      "type": "number"
+    },
+    "clientes_una_compra": {
+      "type": "number"
+    },
+    "ticket_promedio_global": {
+      "type": "number"
+    },
+    "clientes_femenino": {
+      "type": "number"
+    },
+    "clientes_masculino": {
+      "type": "number"
+    },
+    "clientes_sexo_sin_dato": {
+      "type": "number"
+    },
+    "clientes_con_edad": {
+      "type": "number"
+    },
+    "edad_promedio": {
+      "type": "number"
+    },
+    "edad_mediana": {
+      "type": "number"
+    },
+    "rango_edad_principal": {
+      "type": "string"
+    },
+    "sexo_principal": {
+      "type": "string"
+    },
+    "ingresos_servicios": {
+      "type": "number"
+    },
+    "ingresos_productos": {
+      "type": "number"
+    },
+    "penetracion_productos": {
+      "type": "number"
+    },
+    "top20_clientes": {
+      "type": "number"
+    },
+    "top20_ingresos": {
+      "type": "number"
+    },
+    "top20_participacion_ingresos": {
+      "type": "number"
+    },
+    "top20_sexo_principal": {
+      "type": "string"
+    },
+    "top20_rango_edad_principal": {
+      "type": "string"
+    },
+    "rfm_champions": {
+      "type": "number"
+    },
+    "rfm_leales": {
+      "type": "number"
+    },
+    "rfm_potenciales": {
+      "type": "number"
+    },
+    "rfm_riesgo": {
+      "type": "number"
+    },
+    "rfm_baja_actividad": {
+      "type": "number"
+    },
+    "servicios_principales": {
+      "type": "object"
+    },
+    "segmentos_valor": {
+      "type": "object"
+    },
+    "rango_edad_distribucion": {
+      "type": "object"
+    },
+    "icp_primario": {
+      "type": "object"
+    },
+    "notas_calidad_datos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "fecha_calculo",
+    "total_clientes",
+    "total_ordenes"
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "name": "CustomerIntelligence",
+  "type": "object",
+  "properties": {
+    "cliente_id": {
+      "type": "string"
+    },
+    "cliente_nombre": {
+      "type": "string"
+    },
+    "sexo": {
+      "type": "string"
+    },
+    "edad": {
+      "type": "number"
+    },
+    "rango_edad": {
+      "type": "string"
+    },
+    "total_compras": {
+      "type": "number",
+      "default": 0
+    },
+    "numero_ordenes": {
+      "type": "number",
+      "default": 0
+    },
+    "ticket_promedio": {
+      "type": "number",
+      "default": 0
+    },
+    "primera_compra": {
+      "type": "string"
+    },
+    "ultima_compra": {
+      "type": "string"
+    },
+    "recencia_dias": {
+      "type": "number"
+    },
+    "dias_actividad": {
+      "type": "number",
+      "default": 0
+    },
+    "tipo_cliente": {
+      "type": "string"
+    },
+    "rfm_recencia": {
+      "type": "number"
+    },
+    "rfm_frecuencia": {
+      "type": "number"
+    },
+    "rfm_monetario": {
+      "type": "number"
+    },
+    "rfm_score": {
+      "type": "number"
+    },
+    "segmento_rfm": {
+      "type": "string"
+    },
+    "servicio_principal": {
+      "type": "string"
+    },
+    "gasto_servicios": {
+      "type": "number",
+      "default": 0
+    },
+    "gasto_productos": {
+      "type": "number",
+      "default": 0
+    },
+    "numero_servicios": {
+      "type": "number",
+      "default": 0
+    },
+    "numero_productos": {
+      "type": "number",
+      "default": 0
+    },
+    "compra_producto": {
+      "type": "boolean",
+      "default": false
+    },
+    "segmento_valor": {
+      "type": "string"
+    },
+    "es_top_20_valor": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_calculo": {
+      "type": "string"
+    },
+    "version_modelo": {
+      "type": "string",
+      "default": "ICP 1.0"
+    }
+  },
+  "required": [
+    "cliente_id",
+    "cliente_nombre",
+    "total_compras"
+  ]
+}

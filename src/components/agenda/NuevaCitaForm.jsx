@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Search, User, Loader2, Info, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 
@@ -25,6 +26,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [selectedPaciente, setSelectedPaciente] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [verTodos, setVerTodos] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
   // Timestamp auditoría Colombia
@@ -56,6 +58,13 @@ export default function NuevaCitaForm({ open, onClose }) {
     queryKey: ["tratamientos_paciente", selectedPaciente?.id],
     queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: selectedPaciente.id }),
     enabled: !!selectedPaciente
+  });
+
+  // Catálogo de servicios disponibles para venta (solo al activar "ver todos")
+  const { data: serviciosCatalogo = [] } = useQuery({
+    queryKey: ["servicios_catalogo"],
+    queryFn: () => base44.entities.Servicio.list("nombre"),
+    enabled: verTodos
   });
 
   // Evolución por Sesión es la fuente de verdad del progreso.
@@ -124,9 +133,16 @@ export default function NuevaCitaForm({ open, onClose }) {
     { id: "valoracion_facial", treatment_name: "Valoración Facial", treatment_type: "Facial", total_sessions: 1, completed_sessions: 0, _esValoracion: true },
   ];
 
+  const handleToggleVerTodos = (valor) => {
+    setVerTodos(valor);
+    if (!valor && selectedPlan?._esServicio) setSelectedPlan(null);
+  };
+
   const handleSelectPlan = (planId) => {
     const valoracion = VALORACIONES.find(v => v.id === planId);
     if (valoracion) { setSelectedPlan(valoracion); setForm(p => ({ ...p, numero_sesion: "" })); return; }
+    const servicio = serviciosCatalogo.find(s => s.id === planId);
+    if (servicio) { setSelectedPlan({ ...servicio, treatment_name: servicio.nombre, _esServicio: true }); setForm(p => ({ ...p, numero_sesion: "" })); return; }
     const plan = tratamientos.find(t => t.id === planId);
     if (!plan) return;
     // Bloquear planes finalizados
@@ -145,6 +161,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     setShowList(false);
     setSelectedPaciente(null);
     setSelectedPlan(null);
+    setVerTodos(false);
     setForm(emptyForm);
     setCitaCreada(null);
     onClose();
@@ -157,12 +174,13 @@ export default function NuevaCitaForm({ open, onClose }) {
     if (!form.fecha) { toast.error("Selecciona una fecha"); return; }
     if (!form.hora) { toast.error("Selecciona una hora"); return; }
     const esValoracion = !!selectedPlan._esValoracion;
+    const esServicio = !!selectedPlan._esServicio;
     const user = await base44.auth.me().catch(() => null);
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
       servicio: selectedPlan.treatment_name,
-      ...(!esValoracion && { treatment_plan_id: selectedPlan.id, numero_sesion: parseInt(form.numero_sesion || proximaSesion) }),
+      ...(!esValoracion && !esServicio && { treatment_plan_id: selectedPlan.id, numero_sesion: parseInt(form.numero_sesion || proximaSesion) }),
       fecha: form.fecha,
       hora: form.hora,
       duracion: form.duracion,
@@ -240,27 +258,25 @@ export default function NuevaCitaForm({ open, onClose }) {
             ) : loadingTrat ? (
               <div className="flex items-center gap-2 mt-1 text-sm text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Cargando tratamientos...</div>
             ) : (
-              <>{tratamientos.length === 0 && (
+              <>{tratamientos.length === 0 && !verTodos && (
                 <div className="mt-1 mb-2 flex items-center gap-2 p-2.5 bg-amber-50 rounded-xl">
                   <Info className="w-4 h-4 text-amber-500 shrink-0" />
-                  <p className="text-xs text-amber-700">Sin tratamientos activos. Puedes agendar una valoración.</p>
+                  <p className="text-xs text-amber-700">Sin tratamientos vigentes. Puedes agendar una valoración o activar "Ver todos los tratamientos".</p>
                 </div>
               )}
+              <div className="flex items-center justify-between gap-3 p-3 mb-2 bg-slate-50 border border-slate-200 rounded-xl">
+                <div className="min-w-0">
+                  <Label htmlFor="ver_todos" className="cursor-pointer font-medium text-slate-700">Ver todos los tratamientos</Label>
+                  <p className="text-xs text-slate-400 mt-0.5">Permite agendar un servicio disponible para venta aunque no esté facturado.</p>
+                </div>
+                <Switch id="ver_todos" checked={verTodos} onCheckedChange={handleToggleVerTodos} />
+              </div>
               <Select value={selectedPlan?.id || ""} onValueChange={handleSelectPlan}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar servicio..." /></SelectTrigger>
                 <SelectContent>
-                  <div className="px-2 py-1.5 text-xs font-semibold text-slate-400">Valoraciones</div>
-                  <SelectItem value="valoracion_corporal">
-                    <span className="font-medium">Valoración Corporal</span>
-                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
-                  </SelectItem>
-                  <SelectItem value="valoracion_facial">
-                    <span className="font-medium">Valoración Facial</span>
-                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
-                  </SelectItem>
                   {tratamientos.length > 0 && (
                     <>
-                      <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Tratamientos del paciente</div>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-slate-400">Tratamientos vigentes</div>
                       {[...tratamientos]
                         .sort((a, b) => {
                           // Activos primero, finalizados al final
@@ -299,13 +315,41 @@ export default function NuevaCitaForm({ open, onClose }) {
                       }
                     </>
                   )}
+                  {verTodos && serviciosCatalogo.length > 0 && (
+                    <>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
+                      {[...serviciosCatalogo]
+                        .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
+                        .map(s => (
+                          <SelectItem key={s.id} value={s.id}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-medium">{s.nombre}</span>
+                              <span className="text-slate-400 text-xs">
+                                {s.tipo_servicio}
+                                {" · "}
+                                <span className="text-amber-600 font-semibold">Sin facturar</span>
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                    </>
+                  )}
+                  <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Valoraciones</div>
+                  <SelectItem value="valoracion_corporal">
+                    <span className="font-medium">Valoración Corporal</span>
+                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
+                  </SelectItem>
+                  <SelectItem value="valoracion_facial">
+                    <span className="font-medium">Valoración Facial</span>
+                    <span className="text-slate-400 ml-2 text-xs">· Valoración</span>
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </>)}
           </div>
 
           {/* Número de sesión automático */}
-          {selectedPlan && !selectedPlan._esValoracion && (
+          {selectedPlan && !selectedPlan._esValoracion && !selectedPlan._esServicio && (
             <div>
               <Label>Número de Sesión</Label>
               {loadingSesiones ? (
@@ -375,7 +419,7 @@ export default function NuevaCitaForm({ open, onClose }) {
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
-            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingSesiones && !selectedPlan?._esValoracion)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingSesiones && !selectedPlan?._esValoracion && !selectedPlan?._esServicio)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
               {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Guardar Cita
             </Button>

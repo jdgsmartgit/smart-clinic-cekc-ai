@@ -12,13 +12,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+
+const VALORACIONES = [
+  { id: "valoracion_corporal", nombre: "Valoración Corporal" },
+  { id: "valoracion_facial", nombre: "Valoración Facial" },
+];
 
 export default function EditCitaForm({ cita, open, onClose }) {
   const { config: regionalConfig } = useRegional();
   const { scopeData } = useTenant();
   const queryClient = useQueryClient();
   const [form, setForm] = useState({});
+  const [verTodos, setVerTodos] = useState(false);
 
   const nowTs = () => {
     const now = new Date();
@@ -36,22 +43,54 @@ export default function EditCitaForm({ cita, open, onClose }) {
     queryFn: () => base44.entities.Empleado.filter({ estado: "Activo" })
   });
 
+  // Planes de tratamiento del paciente para poder cambiar el tratamiento de la cita
+  const { data: planesPaciente = [] } = useQuery({
+    queryKey: ["planes_cita_edit", cita?.paciente_id],
+    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: cita.paciente_id }),
+    enabled: !!cita?.paciente_id
+  });
+
+  // Catálogo de servicios disponibles para venta (solo al activar "ver todos")
+  const { data: serviciosCatalogo = [] } = useQuery({
+    queryKey: ["servicios_catalogo"],
+    queryFn: () => base44.entities.Servicio.list("nombre"),
+    enabled: verTodos
+  });
+
   // Evolución por Sesión es la fuente de verdad del progreso del tratamiento.
   const { data: sesionesPlan = [], isLoading: loadingProgreso } = useQuery({
-    queryKey: ["sesiones_plan_edit", cita?.treatment_plan_id],
-    queryFn: () => base44.entities.SessionEvolution.filter({ treatment_plan_id: cita.treatment_plan_id, patient_id: cita.paciente_id }),
-    enabled: !!cita?.paciente_id && !!cita?.treatment_plan_id
+    queryKey: ["sesiones_plan_edit", form.treatment_plan_id],
+    queryFn: () => base44.entities.SessionEvolution.filter({ treatment_plan_id: form.treatment_plan_id, patient_id: cita.paciente_id }),
+    enabled: !!cita?.paciente_id && !!form.treatment_plan_id
   });
 
-  // Plan de tratamiento para saber total de sesiones
-  const { data: planData } = useQuery({
-    queryKey: ["plan_edit", cita?.treatment_plan_id],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ id: cita.treatment_plan_id }),
-    enabled: !!cita?.treatment_plan_id
-  });
-  const plan = planData?.[0] || null;
+  const plan = useMemo(() => planesPaciente.find(p => p.id === form.treatment_plan_id) || null, [planesPaciente, form.treatment_plan_id]);
 
-  const sesionesEfectivas = useMemo(() => cita?.treatment_plan_id ? sesionesPlan.length : null, [sesionesPlan, cita?.treatment_plan_id]);
+  const sesionesEfectivas = useMemo(() => form.treatment_plan_id ? sesionesPlan.length : null, [sesionesPlan, form.treatment_plan_id]);
+
+  const valorSeleccionado = useMemo(() => {
+    if (form.treatment_plan_id) return form.treatment_plan_id;
+    const valoracion = VALORACIONES.find(v => v.nombre === form.servicio);
+    if (valoracion) return valoracion.id;
+    const servicio = serviciosCatalogo.find(s => s.nombre === form.servicio);
+    return servicio?.id || "";
+  }, [form.treatment_plan_id, form.servicio, serviciosCatalogo]);
+
+  const handleToggleVerTodos = (valor) => {
+    setVerTodos(valor);
+    if (!valor && serviciosCatalogo.some(s => s.nombre === form.servicio)) {
+      setForm(p => ({ ...p, servicio: "", treatment_plan_id: null, numero_sesion: "" }));
+    }
+  };
+
+  const handleSelectTratamiento = (id) => {
+    const valoracion = VALORACIONES.find(v => v.id === id);
+    if (valoracion) { setForm(p => ({ ...p, servicio: valoracion.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
+    const servicio = serviciosCatalogo.find(s => s.id === id);
+    if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
+    const planSel = planesPaciente.find(p => p.id === id);
+    if (planSel) setForm(p => ({ ...p, servicio: planSel.treatment_name, treatment_plan_id: planSel.id }));
+  };
 
   const updateMutation = useMutation({
     mutationFn: async (data) => {
@@ -107,15 +146,66 @@ export default function EditCitaForm({ cita, open, onClose }) {
           </div>
           <div>
             <Label>Servicio / Tratamiento</Label>
-            <Input value={form.servicio || ""} disabled className="mt-1 rounded-xl bg-slate-50" />
+            <div className="flex items-center justify-between gap-3 p-3 mt-1 mb-2 bg-slate-50 border border-slate-200 rounded-xl">
+              <div className="min-w-0">
+                <Label htmlFor="ver_todos_edit" className="cursor-pointer font-medium text-slate-700">Ver todos los tratamientos</Label>
+                <p className="text-xs text-slate-400 mt-0.5">Permite seleccionar un servicio disponible para venta aunque no esté facturado.</p>
+              </div>
+              <Switch id="ver_todos_edit" checked={verTodos} onCheckedChange={handleToggleVerTodos} />
+            </div>
+            <Select value={valorSeleccionado} onValueChange={handleSelectTratamiento}>
+              <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar servicio..." /></SelectTrigger>
+              <SelectContent>
+                {planesPaciente.length > 0 && (
+                  <>
+                    <div className="px-2 py-1.5 text-xs font-semibold text-slate-400">Tratamientos vigentes</div>
+                    {[...planesPaciente]
+                      .sort((a, b) => (a.treatment_name || "").localeCompare(b.treatment_name || "", "es", { sensitivity: "base" }))
+                      .map(t => (
+                        <SelectItem key={t.id} value={t.id}>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{t.treatment_name}</span>
+                            <span className="text-slate-400 text-xs">{t.treatment_type}{t.status ? ` · ${t.status}` : ""}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                  </>
+                )}
+                {verTodos && serviciosCatalogo.length > 0 && (
+                  <>
+                    <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
+                    {[...serviciosCatalogo]
+                      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
+                      .map(s => (
+                        <SelectItem key={s.id} value={s.id}>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{s.nombre}</span>
+                            <span className="text-slate-400 text-xs">
+                              {s.tipo_servicio}
+                              {" · "}
+                              <span className="text-amber-600 font-semibold">Sin facturar</span>
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                  </>
+                )}
+                <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Valoraciones</div>
+                {VALORACIONES.map(v => (
+                  <SelectItem key={v.id} value={v.id}>{v.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <div>
-            <Label>Número de Sesión</Label>
-            <Input value={form.numero_sesion ? `Sesión #${form.numero_sesion}` : "—"} disabled className="mt-1 rounded-xl bg-slate-50" />
-          </div>
+          {form.treatment_plan_id && (
+            <div>
+              <Label>Número de Sesión</Label>
+              <Input type="number" min="1" value={form.numero_sesion || ""} onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value ? parseInt(e.target.value) : "" }))} className="mt-1 rounded-xl" />
+            </div>
+          )}
 
           {/* Progreso del plan de tratamiento */}
-          {cita?.treatment_plan_id && plan && sesionesEfectivas !== null && (
+          {form.treatment_plan_id && plan && sesionesEfectivas !== null && (
             <div>
               <Label>Progreso del Tratamiento</Label>
               {loadingProgreso ? (
@@ -229,7 +319,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             </Button>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={updateMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+              <Button type="submit" disabled={updateMutation.isPending || !form.servicio} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 Guardar Cambios
               </Button>
