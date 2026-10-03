@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { fmtMonto, fmtFechaHora } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import InsumoDocumentoDialog from "./InsumoDocumentoDialog";
 
 const TIPO_MOV_LINKS = {
   "Orden de Compra": "/Compras",
@@ -16,6 +17,7 @@ const TIPO_MOV_LINKS = {
   "Devolución de OV": "/Ventas",
   "Devolución de OC": "/Compras",
   "Ajuste de Inventario": null,
+  "Orden Insumo": null,
 };
 
 const TIPO_MOV_COLORS = {
@@ -26,6 +28,7 @@ const TIPO_MOV_COLORS = {
   "Devolución de OV": "bg-green-100 text-green-700",
   "Devolución de OC": "bg-red-100 text-red-700",
   "Ajuste de Inventario": "bg-slate-100 text-slate-600",
+  "Orden Insumo": "bg-indigo-100 text-indigo-700",
 };
 
 export default function TransaccionesInventarioTab() {
@@ -34,6 +37,7 @@ export default function TransaccionesInventarioTab() {
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("Todos");
   const [filtroMovimiento, setFiltroMovimiento] = useState("Todos");
+  const [docInsumo, setDocInsumo] = useState(null);
 
   const { data: transacciones = [], isLoading } = useQuery({
     queryKey: ["transacciones_inventario"],
@@ -143,7 +147,15 @@ export default function TransaccionesInventarioTab() {
                     </td>
                     <td className="px-3 py-2.5">
                       {t.documento ? (
-                        link ? (
+                        t.tipo_movimiento === "Orden Insumo" ? (
+                          <button
+                            type="button"
+                            onClick={() => setDocInsumo(t.documento)}
+                            className="font-mono text-teal-700 font-semibold hover:underline text-xs"
+                          >
+                            {t.documento}
+                          </button>
+                        ) : link ? (
                           <a href={link} target="_blank" rel="noopener noreferrer"
                             className="font-mono text-teal-700 font-semibold hover:underline flex items-center gap-1 text-xs">
                             {t.documento} <ExternalLink className="w-3 h-3 opacity-60" />
@@ -172,6 +184,13 @@ export default function TransaccionesInventarioTab() {
           </table>
         )}
       </div>
+
+      {/* Detalle del documento de insumos */}
+      <InsumoDocumentoDialog
+        open={!!docInsumo}
+        onClose={() => setDocInsumo(null)}
+        documento={docInsumo}
+      />
     </div>
   );
 }

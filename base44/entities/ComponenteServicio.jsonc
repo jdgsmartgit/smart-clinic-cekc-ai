@@ -1,0 +1,69 @@
+{
+  "name": "ComponenteServicio",
+  "type": "object",
+  "properties": {
+    "sesion_id": {
+      "type": "string",
+      "description": "ID de SesionServicio"
+    },
+    "servicio_id": {
+      "type": "string",
+      "description": "ID del Servicio"
+    },
+    "numero_sesion": {
+      "type": "number",
+      "description": "N\u00famero de sesi\u00f3n dentro del servicio"
+    },
+    "enfoque": {
+      "type": "string",
+      "description": "Enfoque de la sesi\u00f3n"
+    },
+    "procedimiento": {
+      "type": "string",
+      "description": "Procedimiento realizado"
+    },
+    "recurso_cabina": {
+      "type": "string",
+      "description": "Recurso de cabina requerido"
+    },
+    "equipo": {
+      "type": "string",
+      "description": "Equipo utilizado"
+    },
+    "tiempo_minutos": {
+      "type": "number",
+      "description": "Tiempo del componente en minutos"
+    },
+    "valor_unitario": {
+      "type": "number",
+      "description": "Valor unitario del componente"
+    },
+    "cantidad": {
+      "type": "number",
+      "default": 1,
+      "description": "Cantidad del componente"
+    },
+    "costo_total": {
+      "type": "number",
+      "description": "Costo total del componente"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    }
+  },
+  "required": [
+    "sesion_id",
+    "servicio_id",
+    "numero_sesion",
+    "procedimiento"
+  ]
+}
