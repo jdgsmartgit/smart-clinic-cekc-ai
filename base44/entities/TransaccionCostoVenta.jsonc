@@ -1,0 +1,188 @@
+{
+  "name": "TransaccionCostoVenta",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario de la transacci\u00f3n de costo"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede donde se gener\u00f3 el costo de venta"
+    },
+    "orden_venta_id": {
+      "type": "string",
+      "description": "ID de la OrdenVenta que origina el costo"
+    },
+    "factura_id": {
+      "type": "string",
+      "description": "ID de la Factura asociada, si corresponde. Null cuando a\u00fan no existe factura."
+    },
+    "linea_orden_id": {
+      "type": "string",
+      "description": "ID de la LineaOrden vendida"
+    },
+    "servicio_id": {
+      "type": "string",
+      "description": "ID del servicio/tratamiento vendido. Null si la l\u00ednea no es de servicio."
+    },
+    "producto_id": {
+      "type": "string",
+      "description": "ID del producto vendido. Null si la l\u00ednea no es de producto."
+    },
+    "cliente_id": {
+      "type": "string",
+      "description": "ID del paciente/cliente para trazabilidad"
+    },
+    "cliente_nombre": {
+      "type": "string",
+      "description": "Nombre del paciente/cliente para trazabilidad"
+    },
+    "fecha_transaccion": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de la transacci\u00f3n de costo (YYYY-MM-DD)"
+    },
+    "costo_directo_unitario": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Costo directo est\u00e1ndar unitario aplicado. Null si no estaba configurado (nunca se asume 0)."
+    },
+    "cantidad": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Cantidad vendida a la que corresponde el costo"
+    },
+    "costo_directo_total": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Costo directo total de la l\u00ednea (costo_directo_unitario \u00d7 cantidad)"
+    },
+    "total_costo_servicio_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: total_costo_servicio vigente al momento de la venta"
+    },
+    "total_costo_servicio_m_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: total_costo_servicio_m vigente al momento de la venta"
+    },
+    "tipo_costeo_snapshot": {
+      "type": "string",
+      "enum": [
+        "CALCULADO",
+        "MANUAL"
+      ],
+      "description": "SNAPSHOT: origen del costo directo aplicado"
+    },
+    "costo_insumos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: componente de costo directo por insumos"
+    },
+    "costo_productos_consumidos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: componente de costo directo por productos consumidos"
+    },
+    "costo_mano_obra_directa_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: componente de costo directo por mano de obra directa"
+    },
+    "costo_equipos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: componente de costo directo por equipos"
+    },
+    "costo_recursos_cabina_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: componente de costo directo por recursos f\u00edsicos de cabina"
+    },
+    "costo_otro_directo_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: otros costos directos atribuibles"
+    },
+    "costo_indirecto_asignado_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo indirecto asignado (concepto distinto del costo directo)"
+    },
+    "costo_completo_unitario_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo unitario + costo indirecto asignado unitario"
+    },
+    "version_costeo_snapshot": {
+      "type": "number",
+      "description": "SNAPSHOT: versi\u00f3n del esquema/regla de costeo usada"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "REGISTRADO",
+        "ANULADO"
+      ],
+      "default": "PENDIENTE",
+      "description": "Estado de control de la transacci\u00f3n de costo de venta"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Clave \u00fanica de la operaci\u00f3n comercial (ej. orden_venta_id + linea_orden_id) para evitar duplicar transacciones de costo"
+    },
+    "creado_en": {
+      "type": "string",
+      "description": "Fecha y hora regional (YYYY-MM-DD HH:MM) de creaci\u00f3n t\u00e9cnica del registro"
+    },
+    "actualizado_en": {
+      "type": "string",
+      "description": "Fecha y hora regional (YYYY-MM-DD HH:MM) de la \u00faltima actualizaci\u00f3n t\u00e9cnica del registro"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que gener\u00f3 la transacci\u00f3n de costo"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el registro"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "orden_venta_id",
+    "linea_orden_id",
+    "fecha_transaccion",
+    "cantidad",
+    "idempotency_key"
+  ],
+  "rls": {
+    "read": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "create": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "update": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "delete": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    }
+  }
+}

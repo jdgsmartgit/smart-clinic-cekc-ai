@@ -38,6 +38,35 @@
       "default": false,
       "description": "Indica si el servicio es invasivo"
     },
+    "total_costo_servicio": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Costo est\u00e1ndar total calculado autom\u00e1ticamente del servicio/tratamiento. Null cuando el servicio no tiene costeo calculado."
+    },
+    "total_costo_servicio_m": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Costo est\u00e1ndar total ingresado manualmente. Respaldo cuando no existe un costo calculado v\u00e1lido. Null = no configurado."
+    },
+    "costo_directo_venta": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Costo directo est\u00e1ndar efectivo usado para la venta. Se selecciona entre total_costo_servicio (precedencia) y total_costo_servicio_m. Null si ninguno est\u00e1 configurado. Un 0 expl\u00edcito es v\u00e1lido."
+    },
+    "tipo_costeo": {
+      "type": "string",
+      "enum": [
+        "CALCULADO",
+        "MANUAL",
+        "NO_CONFIGURADO"
+      ],
+      "default": "NO_CONFIGURADO",
+      "description": "Origen del costo directo efectivo: CALCULADO (de total_costo_servicio), MANUAL (de total_costo_servicio_m), NO_CONFIGURADO (sin costo disponible)."
+    },
+    "version_costeo": {
+      "type": "number",
+      "description": "Versi\u00f3n del esquema/regla de costeo con la que se calcul\u00f3 el costo est\u00e1ndar"
+    },
     "creado_por": {
       "type": "string",
       "description": "Usuario que cre\u00f3 el servicio"

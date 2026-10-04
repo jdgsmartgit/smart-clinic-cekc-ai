@@ -11,6 +11,14 @@
     "nombre": {
       "type": "string"
     },
+    "servicio_id": {
+      "type": "string",
+      "description": "ID del servicio vendido cuando la l\u00ednea es de tipo Servicio o Sesi\u00f3n Individual (relaci\u00f3n requerida por el costeo est\u00e1ndar)"
+    },
+    "producto_id": {
+      "type": "string",
+      "description": "ID del producto vendido cuando la l\u00ednea es de tipo Producto (relaci\u00f3n requerida por el costeo est\u00e1ndar)"
+    },
     "tipo": {
       "type": "string",
       "enum": [
@@ -56,6 +64,82 @@
     },
     "subtotal": {
       "type": "number"
+    },
+    "costo_directo_unitario_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo est\u00e1ndar unitario vigente al momento de la venta. Null si el servicio no ten\u00eda costeo configurado."
+    },
+    "tipo_costeo_snapshot": {
+      "type": "string",
+      "enum": [
+        "CALCULADO",
+        "MANUAL"
+      ],
+      "description": "SNAPSHOT: origen del costo directo usado (CALCULADO = total_costo_servicio, MANUAL = total_costo_servicio_m)"
+    },
+    "total_costo_servicio_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: total_costo_servicio del servicio al momento de la venta"
+    },
+    "total_costo_servicio_m_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: total_costo_servicio_m del servicio al momento de la venta"
+    },
+    "costo_insumos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo de insumos incluido en el costo est\u00e1ndar"
+    },
+    "costo_productos_consumidos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo de productos consumidos incluido en el costo est\u00e1ndar"
+    },
+    "costo_mano_obra_directa_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo de mano de obra directa incluido en el costo est\u00e1ndar"
+    },
+    "costo_equipos_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo de equipos incluido en el costo est\u00e1ndar"
+    },
+    "costo_recursos_cabina_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo de recursos f\u00edsicos de cabina incluido en el costo est\u00e1ndar"
+    },
+    "costo_otro_directo_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: otros costos directos atribuibles incluidos en el costo est\u00e1ndar"
+    },
+    "costo_indirecto_asignado_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo indirecto asignado unitario (arriendo, energ\u00eda general, administraci\u00f3n operativa y similares). Concepto separado del costo directo."
+    },
+    "costo_completo_unitario_snapshot": {
+      "type": "number",
+      "minimum": 0,
+      "description": "SNAPSHOT: costo directo unitario + costo indirecto asignado unitario"
+    },
+    "version_costeo_snapshot": {
+      "type": "number",
+      "description": "SNAPSHOT: versi\u00f3n del esquema/regla de costeo usada para generar el snapshot"
+    },
+    "fecha_snapshot_costeo": {
+      "type": "string",
+      "description": "SNAPSHOT: fecha y hora regional (YYYY-MM-DD HH:MM) en que se gener\u00f3 el snapshot de costeo"
+    },
+    "snapshot_costeo_generado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si el snapshot de costeo ya fue generado para esta l\u00ednea"
     },
     "tenant_id": {
       "type": "string",
