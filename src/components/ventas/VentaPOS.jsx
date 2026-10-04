@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
+import { useRegional } from "@/lib/RegionalContext";
+import { generarSnapshotsCosteoOrden } from "@/lib/snapshotCosteoLineaOrden";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -17,6 +19,7 @@ function calcDescLinea(item) {
 export default function VentaPOS() {
   const queryClient = useQueryClient();
   const { sede, empresa, tenant, scopeData } = useTenant();
+  const { config: regionalConfig } = useRegional();
   const [currentUser, setCurrentUser] = useState(null);
   const [step, setStep] = useState(0);
 
@@ -90,7 +93,25 @@ export default function VentaPOS() {
       const ovData = { numero: freshOvNum, fecha_venta: fechaVentaGuardado, cliente_id: cliente?.id || null, cliente_nombre: cliente ? `${cliente.first_name} ${cliente.last_name}` : "Cliente de Paso", subtotal_sin_descuento: subtotalSinDesc, descuento_lineas: descLineas, cargos_lineas: cargosLineas, descuento_global: descGlobalMonto, cargos_global: cargosGlobalMonto, propina, subtotal, iva: totalImpuestos, total, comentarios: comentario, estado };
       const ov = await base44.entities.OrdenVenta.create({ ...ovData, ...scopeData() });
       for (const it of items) {
-        await base44.entities.LineaOrden.create({ orden_id: ov.id, codigo: it.codigo, nombre: it.nombre, tipo: it.tipo, precio: it.precio, cantidad: it.cantidad, descuento_tipo: it.descuento_tipo, descuento_valor: it.descuento_valor, descuento_autorizado: it.descuento_autorizado, cargos_linea: it.cargos_linea, vendedor: it.vendedor, notas: it.notas, subtotal: it.subtotal || it.precio * it.cantidad, ...scopeData() });
+        const esServicio = ["Servicio", "Sesión Individual"].includes(it.tipo);
+        await base44.entities.LineaOrden.create({
+          orden_id: ov.id,
+          codigo: it.codigo,
+          nombre: it.nombre,
+          tipo: it.tipo,
+          servicio_id: esServicio ? it.id : null,
+          producto_id: it.tipo === "Producto" ? it.id : null,
+          precio: it.precio,
+          cantidad: it.cantidad,
+          descuento_tipo: it.descuento_tipo,
+          descuento_valor: it.descuento_valor,
+          descuento_autorizado: it.descuento_autorizado,
+          cargos_linea: it.cargos_linea,
+          vendedor: it.vendedor,
+          notas: it.notas,
+          subtotal: it.subtotal || it.precio * it.cantidad,
+          ...scopeData(),
+        });
       }
       return ov;
     }
@@ -147,6 +168,7 @@ export default function VentaPOS() {
     setOrdenCreada(ov);
     const fac = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
+    await generarSnapshotsCosteoOrden({ ordenId: ov.id, configRegional: regionalConfig });
     await crearPlanesTratamiento(cliente, items);
 
     // Descontar stock de productos de inventario (ids con prefijo inv_)
