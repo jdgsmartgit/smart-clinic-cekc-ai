@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
 import { useRegional } from "@/lib/RegionalContext";
 import { generarSnapshotsCosteoOrden } from "@/lib/snapshotCosteoLineaOrden";
+import { registrarCostosVentaOrden } from "@/lib/transaccionCostoVenta";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -169,6 +170,14 @@ export default function VentaPOS() {
     const fac = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
     await generarSnapshotsCosteoOrden({ ordenId: ov.id, configRegional: regionalConfig });
+    await registrarCostosVentaOrden({
+      ordenId: ov.id,
+      factura: fac,
+      cliente,
+      autor: currentUser?.full_name || currentUser?.email || "POS",
+      configRegional: regionalConfig,
+      scope: scopeData(),
+    });
     await crearPlanesTratamiento(cliente, items);
 
     // Descontar stock de productos de inventario (ids con prefijo inv_)
