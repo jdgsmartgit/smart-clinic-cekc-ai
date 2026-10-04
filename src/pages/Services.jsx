@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useTenant } from "@/lib/TenantContext";
+import { useRegional } from "@/lib/RegionalContext";
+import {
+  sumarCostoComponentes,
+  resumirCostosServicio,
+  persistirCostoEstandar,
+  sesionProductosId,
+} from "@/lib/costeoServicio";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
@@ -317,7 +324,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
     });
   };
 
-  const totalSesion = componentes.reduce((s, c) => s + (c.costo_total || 0), 0);
+  const totalSesion = sumarCostoComponentes(componentes);
 
   return (
     <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -460,7 +467,7 @@ function ProductosServicio({ servicioId }) {
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
 
-  const virtualSesionId = `prod_${servicioId}`;
+  const virtualSesionId = sesionProductosId(servicioId);
 
   const { data: productos = [] } = useQuery({
     queryKey: ["productos_servicio", servicioId],
@@ -517,7 +524,7 @@ function ProductosServicio({ servicioId }) {
     updateMutation.mutate({ id: editingId, data: { tipo_componente: editForm.tipo_componente, nombre_componente: editForm.nombre_componente, cantidad: cant, valor_unitario: val, costo_total: cant * val } });
   };
 
-  const costoProductos = productos.reduce((s, p) => s + (p.costo_total || 0), 0);
+  const costoProductos = sumarCostoComponentes(productos);
 
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
@@ -674,18 +681,20 @@ function ProductosServicio({ servicioId }) {
 // ─── ServiceDetail ────────────────────────────────────────────────────────────
 function ServiceDetail({ servicio, onBack }) {
   const queryClient = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const { config } = useRegional();
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const persistidoRef = useRef(null);
   const [showSesionForm, setShowSesionForm] = useState(false);
   const [sesionForm, setSesionForm] = useState({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
 
-  const { data: sesiones = [] } = useQuery({
+  const { data: sesiones = [], isSuccess: sesionesListas } = useQuery({
     queryKey: ["sesiones", servicio.id],
     queryFn: () => base44.entities.SesionServicio.filter({ servicio_id: servicio.id })
   });
 
   // Load all componentes to calculate total
-  const { data: allComponentes = [] } = useQuery({
+  const { data: allComponentes = [], isFetched: componentesListos } = useQuery({
     queryKey: ["componentes_all", servicio.id],
     queryFn: async () => {
       if (!sesiones.length) return [];
@@ -695,21 +704,16 @@ function ServiceDetail({ servicio, onBack }) {
     enabled: sesiones.length > 0
   });
 
-  const { data: productosServicio = [] } = useQuery({
+  const { data: productosServicio = [], isSuccess: productosListos } = useQuery({
     queryKey: ["productos_servicio", servicio.id],
-    queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: `prod_${servicio.id}` })
+    queryFn: () => base44.entities.ComponenteSesion.filter({ sesion_id: sesionProductosId(servicio.id) })
   });
 
-  const costoSesiones = allComponentes.reduce((s, c) => s + (c.costo_total || 0), 0);
-  const costoProductos = productosServicio.reduce((s, c) => s + (c.costo_total || 0), 0);
-  const costoTotal = costoSesiones + costoProductos;
-
-  // Totales por categoría (tipo_componente dentro de sesiones)
-  const totalesPorCategoria = allComponentes.reduce((acc, c) => {
-    const cat = c.tipo_componente || "Sin categoría";
-    acc[cat] = (acc[cat] || 0) + (c.costo_total || 0);
-    return acc;
-  }, {});
+  // Resultado del cálculo existente (sesiones + productos), reutilizado tal cual
+  const { costoSesiones, costoProductos, costoTotal, totalesPorCategoria } = resumirCostosServicio({
+    componentes: allComponentes,
+    productos: productosServicio,
+  });
 
   // Orden personalizable de tarjetas de categoría
   const categoriaKeys = Object.keys(totalesPorCategoria).filter(k => totalesPorCategoria[k] > 0);
@@ -757,6 +761,25 @@ function ServiceDetail({ servicio, onBack }) {
       duracion_minutos: sesionForm.duracion_minutos ? parseInt(sesionForm.duracion_minutos) : undefined
     });
   };
+
+  // Persistencia del costeo estándar: se ejecuta cuando el resultado del cálculo
+  // existente ya está disponible (al abrir el servicio y tras cada cambio de
+  // sesiones, componentes o productos). Idempotente: solo escribe si cambió.
+  useEffect(() => {
+    if (!sesionesListas || !productosListos) return;
+    if (sesiones.length > 0 && !componentesListos) return;
+    const firma = String(costoTotal);
+    if (persistidoRef.current === firma) return;
+    persistidoRef.current = firma;
+    persistirCostoEstandar({
+      servicio,
+      costoTotal,
+      autor: usuarioTenant?.nombre || usuarioTenant?.email,
+      cfg: config,
+    }).then((cambio) => {
+      if (cambio) queryClient.invalidateQueries({ queryKey: ["servicios"] });
+    });
+  }, [sesionesListas, productosListos, componentesListos, sesiones.length, costoTotal, servicio.id]);
 
   const sorted = [...sesiones].sort((a, b) => a.numero_sesion - b.numero_sesion);
 
