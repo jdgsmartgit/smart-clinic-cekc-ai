@@ -46,11 +46,11 @@ export function resumirCostosServicio({ componentes = [], productos = [] }) {
 }
 
 // Traduce el resultado del motor existente a los campos de Servicio.
-// Nunca asume 0: solo un total > 0 es un costo calculado válido. El costo manual
-// es exclusivamente respaldo y jamás se suma al calculado.
+// Cualquier valor numérico, incluido 0, es un costo válido. Null representa la
+// ausencia de costo. El costo manual es exclusivamente respaldo y jamás se suma.
 export function resolverCostoEstandar({ totalCalculado, costoManual }) {
-  const calculado = typeof totalCalculado === "number" && totalCalculado > 0 ? totalCalculado : null;
-  const manual = typeof costoManual === "number" && costoManual > 0 ? costoManual : null;
+  const calculado = typeof totalCalculado === "number" ? totalCalculado : null;
+  const manual = typeof costoManual === "number" ? costoManual : null;
   return {
     total_costo_servicio: calculado,
     costo_directo_venta: calculado !== null ? calculado : manual,
