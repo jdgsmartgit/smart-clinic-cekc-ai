@@ -6,6 +6,7 @@ import {
   resumirCostosServicio,
   persistirCostoEstandar,
   sesionProductosId,
+  fechaHoraRegional,
 } from "@/lib/costeoServicio";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
@@ -259,7 +260,8 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
 function SesionCard({ sesion, onDeleteSesion }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const { config } = useRegional();
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [expanded, setExpanded] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -687,6 +689,7 @@ function ServiceDetail({ servicio, onBack }) {
   const persistidoRef = useRef(null);
   const [showSesionForm, setShowSesionForm] = useState(false);
   const [sesionForm, setSesionForm] = useState({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
+  const [costoManual, setCostoManual] = useState(servicio.total_costo_servicio_m ?? "");
 
   const { data: sesiones = [], isSuccess: sesionesListas } = useQuery({
     queryKey: ["sesiones", servicio.id],
@@ -752,6 +755,18 @@ function ServiceDetail({ servicio, onBack }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] })
   });
 
+  const actualizarCostoManualMutation = useMutation({
+    mutationFn: () => base44.entities.Servicio.update(servicio.id, {
+      total_costo_servicio_m: costoManual === "" ? null : Number(costoManual),
+      modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
+      fecha_modificacion: fechaHoraRegional(config),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["servicios"] });
+      toast.success("Costo manual actualizado");
+    }
+  });
+
   const handleAddSesion = (e) => {
     e.preventDefault();
     addSesionMutation.mutate({
@@ -804,6 +819,21 @@ function ServiceDetail({ servicio, onBack }) {
               );
             })()}
             {servicio.numero_sesiones && <span className="text-sm text-slate-500">{servicio.numero_sesiones} sesiones</span>}
+          </div>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+            <div className="rounded-xl border border-teal-100 bg-teal-50 px-3 py-2">
+              <p className="text-xs font-medium text-teal-700">Costo Calculado</p>
+              <p className="text-lg font-semibold text-teal-900">{fmt(costoTotal)}</p>
+            </div>
+            <div className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-2">
+              <Label className="text-xs font-medium text-violet-700">Costo Manual</Label>
+              <div className="mt-1 flex gap-2">
+                <Input type="number" min="0" step="0.01" value={costoManual} onChange={e => setCostoManual(e.target.value)} className="h-8 bg-white" placeholder="Sin configurar" />
+                <Button type="button" size="sm" onClick={() => actualizarCostoManualMutation.mutate()} disabled={actualizarCostoManualMutation.isPending} className="h-8 bg-violet-500 hover:bg-violet-600 text-white">
+                  {actualizarCostoManualMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Actualizar"}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -954,12 +984,13 @@ function ServiceDetail({ servicio, onBack }) {
 // ─── Services (main page) ─────────────────────────────────────────────────────
 export default function Services() {
   const queryClient = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const { config } = useRegional();
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "" });
+  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "" });
   const [search, setSearch] = useState("");
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
@@ -991,11 +1022,11 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", is_invasive: false });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "", is_invasive: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", is_invasive: s.is_invasive || false });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
     setShowForm(true);
   };
 
@@ -1008,7 +1039,10 @@ export default function Services() {
       precio: form.precio ? parseFloat(form.precio) : undefined,
       duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
       numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
-      is_invasive: form.is_invasive || false
+      total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
+      is_invasive: form.is_invasive || false,
+      modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
+      fecha_modificacion: fechaHoraRegional(config)
     });
   };
 
@@ -1094,6 +1128,16 @@ export default function Services() {
               <div>
                 <Label>N° de sesiones</Label>
                 <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-xl border border-teal-100 bg-teal-50 p-3">
+                <Label className="text-teal-800">Costo Calculado</Label>
+                <p className="mt-1 text-lg font-semibold text-teal-900">{fmt(editingId ? servicios.find(s => s.id === editingId)?.total_costo_servicio : null)}</p>
+              </div>
+              <div>
+                <Label>Costo Manual</Label>
+                <Input type="number" min="0" step="0.01" value={form.total_costo_servicio_m} onChange={e => setForm(p => ({ ...p, total_costo_servicio_m: e.target.value }))} className="mt-1 rounded-xl" placeholder="Sin configurar" />
               </div>
             </div>
             <div className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-xl">
