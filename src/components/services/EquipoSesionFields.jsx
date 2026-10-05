@@ -4,11 +4,13 @@ import { useTenant } from "@/lib/TenantContext";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+const CATEGORIAS_EQUIPO_SESION = ["Equipamiento estético", "Equipamiento médico"];
+
 const moneda = (valor) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2 }).format(valor || 0);
 
 export default function EquipoSesionFields({ form, onChange }) {
   const { tenant, empresa, sede } = useTenant();
-  const query = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id, estado: "Operativo" };
+  const query = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id, estado: "Operativo", categoria: { $in: CATEGORIAS_EQUIPO_SESION } };
   const { data: activos = [], isLoading } = useQuery({ queryKey: ["activos_operativos_sede", query.tenant_id, query.empresa_id, query.sede_id], queryFn: async () => { const page = await base44.entities.ActivoFijo.filter(query, { sort: "nombre", limit: 100 }); return page.items ?? page; }, enabled: Boolean(query.tenant_id && query.empresa_id && query.sede_id) });
   const activo = activos.find((item) => item.id === form.activo_fijo_id);
   const cantidad = Number(form.cantidad) || 1;

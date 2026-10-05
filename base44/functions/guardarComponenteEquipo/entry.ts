@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { fechaHoraRegional } from '../../shared/costoMinutoActivo.ts';
+import { CATEGORIAS_EQUIPO_SESION } from '../../shared/categoriasEquipo.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -8,7 +9,7 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'No autorizado' }, { status: 401 });
     const { componenteId, sesionId, activoFijoId, cantidad, tiempoMinutos, configuracionRegional } = await req.json();
     if (!activoFijoId || typeof activoFijoId !== 'string' || !/^[a-f0-9]{24}$/i.test(activoFijoId)) return Response.json({ error: 'Seleccione un activo válido' }, { status: 422 });
-    const activos = await base44.asServiceRole.entities.ActivoFijo.filter({ id: activoFijoId, estado: 'Operativo' }, { limit: 1 });
+    const activos = await base44.asServiceRole.entities.ActivoFijo.filter({ id: activoFijoId, estado: 'Operativo', categoria: { $in: CATEGORIAS_EQUIPO_SESION } }, { limit: 1 });
     const activo = activos.items?.[0];
     if (!activo) return Response.json({ error: 'Seleccione un activo operativo disponible' }, { status: 422 });
     const usuarios = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, { limit: 1 });
