@@ -55,9 +55,6 @@
     "otros_costos_iniciales": {
       "type": "number"
     },
-    "mantenimiento_estimado_vida_util": {
-      "type": "number"
-    },
     "otros_costos_propiedad": {
       "type": "number"
     },
