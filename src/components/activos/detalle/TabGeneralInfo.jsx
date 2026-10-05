@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
 import { useRegional } from "@/lib/RegionalContext";
@@ -26,6 +27,12 @@ const STATE_COLORS = {
   "En mantenimiento": "bg-amber-100 text-amber-700",
   "Fuera de servicio": "bg-red-100 text-red-700",
   "Dado de baja": "bg-slate-100 text-slate-500"
+};
+
+const TONOS = {
+  slate: { box: "bg-slate-50 border-slate-100", label: "text-slate-500", value: "text-slate-700" },
+  amber: { box: "bg-amber-50 border-amber-100", label: "text-amber-500", value: "text-amber-700" },
+  teal: { box: "bg-teal-50 border-teal-100", label: "text-teal-600", value: "text-teal-800" },
 };
 
 export default function TabGeneralInfo({ form, onChange, activo, mode }) {
@@ -57,15 +64,28 @@ export default function TabGeneralInfo({ form, onChange, activo, mode }) {
     return v / u;
   })();
 
-  // Valor residual estimado
-  const valorResidual = (() => {
+  // Valor en libros actual (dato calculado, no editable; no es el valor residual económico del TCO)
+  const valorEnLibros = (() => {
     if (!depAnual || !form.fecha_adquisicion) return null;
     const inicio = new Date(form.fecha_adquisicion);
     const hoy = new Date();
     const añosTranscurridos = (hoy - inicio) / (1000 * 60 * 60 * 24 * 365.25);
-    const residual = Number(form.valor_adquisicion) - depAnual * añosTranscurridos;
-    return Math.max(0, residual);
+    const enLibros = Number(form.valor_adquisicion) - depAnual * añosTranscurridos;
+    return Math.max(0, enLibros);
   })();
+
+  // Mantenimiento histórico acumulado (misma consulta del cálculo del costo por minuto)
+  const { data: mantenimientoAcumulado = 0 } = useQuery({
+    queryKey: ["mantenimiento_acumulado_activo", activo?.id],
+    queryFn: async () => {
+      const res = await base44.entities.MantenimientoActivo.aggregate({
+        query: { activo_id: activo.id, tenant_id: activo.tenant_id, empresa_id: activo.empresa_id, sede_id: activo.sede_id, costo: { $exists: true } },
+        sum: ["costo"],
+      });
+      return res?.rows?.[0]?.sum_costo ?? 0;
+    },
+    enabled: !!activo?.id,
+  });
 
   const fmt = (n) => n?.toLocaleString("es-CO", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
@@ -217,9 +237,9 @@ export default function TabGeneralInfo({ form, onChange, activo, mode }) {
           </div>
 
           <div className="mt-5 border-t border-slate-100 pt-5 space-y-4">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Costos de propiedad</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Costos adicionales</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[['costo_instalacion','Costo de instalación'],['costo_adecuacion','Costo de adecuación'],['otros_costos_iniciales','Otros costos iniciales'],['otros_costos_propiedad','Otros costos de propiedad'],['valor_residual','Valor residual']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta} ($)</Label><Input type="number" min="0" value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="0" /></div>)}
+              {[['costo_instalacion','Costo de instalación'],['costo_adecuacion','Costo de adecuación'],['otros_costos_iniciales','Otros costos iniciales'],['otros_costos_propiedad','Otros costos de propiedad']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta} ($)</Label><Input type="number" min="0" value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="0" /></div>)}
             </div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide pt-2">Parámetros operativos</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -227,27 +247,29 @@ export default function TabGeneralInfo({ form, onChange, activo, mode }) {
             </div>
           </div>
 
-          {(activo?.tco !== null && activo?.tco !== undefined) ? <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><p className="text-xs text-slate-500">TCO</p><p className="text-lg font-bold text-slate-700">${fmt(activo.tco)}</p></div><div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><p className="text-xs text-slate-500">Minutos productivos</p><p className="text-lg font-bold text-slate-700">{fmt(activo.minutos_productivos_vida_util)}</p></div><div className="bg-teal-50 border border-teal-100 rounded-xl p-3 text-center"><p className="text-xs text-teal-600">Costo por minuto</p><p className="text-lg font-bold text-teal-800">${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(activo.costo_minuto)}</p></div></div> : <p className="mt-4 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3">Complete todos los costos de propiedad y parámetros operativos para calcular el costo por minuto.</p>}
-
-          {/* Depreciación */}
-          {depAnual !== null && (
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 text-center">
-                <p className="text-xs text-amber-500 font-medium uppercase tracking-wide mb-1">Dep. anual</p>
-                <p className="text-lg font-bold text-amber-700">${fmt(depAnual)}</p>
+          <div className="mt-5 border-t border-slate-100 pt-5">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Cálculos</p>
+            {activo?.tco !== null && activo?.tco !== undefined ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { label: "Mantenimiento acumulado", value: `$${fmt(mantenimientoAcumulado)}`, tono: "slate" },
+                  { label: "TCO", value: `$${fmt(activo.tco)}`, tono: "slate" },
+                  depAnual !== null && { label: "Depreciación anual", value: `$${fmt(depAnual)}`, tono: "amber" },
+                  depAnual !== null && { label: "Depreciación mensual", value: `$${fmt(depAnual / 12)}`, tono: "amber" },
+                  valorEnLibros !== null && { label: "Valor en libros actual", value: `$${fmt(valorEnLibros)}`, tono: "teal" },
+                  { label: "Minutos productivos", value: fmt(activo.minutos_productivos_vida_util), tono: "slate" },
+                  { label: "Costo por minuto", value: `$${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(activo.costo_minuto)}`, tono: "teal" },
+                ].filter(Boolean).map((c) => (
+                  <div key={c.label} className={`border rounded-xl p-3 text-center ${TONOS[c.tono].box}`}>
+                    <p className={`text-xs font-medium uppercase tracking-wide mb-1 ${TONOS[c.tono].label}`}>{c.label}</p>
+                    <p className={`text-lg font-bold ${TONOS[c.tono].value}`}>{c.value}</p>
+                  </div>
+                ))}
               </div>
-              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 text-center">
-                <p className="text-xs text-amber-500 font-medium uppercase tracking-wide mb-1">Dep. mensual</p>
-                <p className="text-lg font-bold text-amber-700">${fmt(depAnual / 12)}</p>
-              </div>
-              {valorResidual !== null && (
-                <div className="bg-teal-50 border border-teal-100 rounded-xl p-3 text-center">
-                  <p className="text-xs text-teal-500 font-medium uppercase tracking-wide mb-1">Valor residual</p>
-                  <p className="text-lg font-bold text-teal-700">${fmt(valorResidual)}</p>
-                </div>
-              )}
-            </div>
-          )}
+            ) : (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3">Complete los costos adicionales y los parámetros operativos para calcular el TCO y el costo por minuto.</p>
+            )}
+          </div>
         </div>
 
         {/* === Card: Notas === */}

@@ -15,10 +15,12 @@ export default async function(req: Request): Promise<Response> {
     if (usuarioTenant && (scope.tenant_id !== usuarioTenant.tenant_id || scope.empresa_id !== usuarioTenant.empresa_id || scope.sede_id !== usuarioTenant.sede_id)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
     const mantenimiento = activoId ? await base44.asServiceRole.entities.MantenimientoActivo.aggregate({ query: { activo_id: activoId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id, costo: { $exists: true } }, sum: ['costo'] }) : { rows: [] };
     const mantenimientoAcumulado = mantenimiento.rows?.[0]?.sum_costo ?? 0;
-    const calculo = calcularCostoMinutoActivo({ ...datos, mantenimiento_acumulado: mantenimientoAcumulado });
+    // Conserva el valor residual económico ya persistido en el activo; si no existe, se usa 0.
+    const residualEconomico = Number.isFinite(datos?.valor_residual) ? datos.valor_residual : (Number.isFinite(existente?.valor_residual) ? existente.valor_residual : 0);
+    const calculo = calcularCostoMinutoActivo({ ...datos, mantenimiento_acumulado: mantenimientoAcumulado, valor_residual: residualEconomico });
     if (dryRun) return Response.json({ calculo, mantenimiento_acumulado: mantenimientoAcumulado });
     const ahora = fechaHoraRegional(configuracionRegional);
-    const payload = { ...datos, ...scope, tco: calculo.tco, minutos_productivos_vida_util: calculo.minutos_productivos_vida_util, costo_minuto: calculo.costo_minuto, fecha_calculo_costo_minuto: ahora, version_calculo_costo_minuto: VERSION_CALCULO_COSTO_MINUTO, modificado_por: user.full_name || user.email || 'Sistema', fecha_modificacion: ahora };
+    const payload = { ...datos, valor_residual: residualEconomico, ...scope, tco: calculo.tco, minutos_productivos_vida_util: calculo.minutos_productivos_vida_util, costo_minuto: calculo.costo_minuto, fecha_calculo_costo_minuto: ahora, version_calculo_costo_minuto: VERSION_CALCULO_COSTO_MINUTO, modificado_por: user.full_name || user.email || 'Sistema', fecha_modificacion: ahora };
     let activo;
     if (existente) activo = await base44.asServiceRole.entities.ActivoFijo.update(activoId, payload);
     else activo = await base44.asServiceRole.entities.ActivoFijo.create({ ...payload, creado_por: user.full_name || user.email || 'Sistema', fecha_creacion: ahora });
