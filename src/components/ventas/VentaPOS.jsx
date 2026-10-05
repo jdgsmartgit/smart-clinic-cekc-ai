@@ -5,6 +5,7 @@ import { useTenant } from "@/lib/TenantContext";
 import { useRegional } from "@/lib/RegionalContext";
 import { generarSnapshotsCosteoOrden } from "@/lib/snapshotCosteoLineaOrden";
 import { registrarCostosVentaOrden } from "@/lib/transaccionCostoVenta";
+import { validarVentaConsolidadaPersistida } from "@/lib/validacionVentaConsolidada";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -130,10 +131,12 @@ export default function VentaPOS() {
       const usuarioActual = currentUser?.full_name || currentUser?.email || "Desconocido";
       const fac = await base44.entities.Factura.create({ numero: freshFacNum, fecha_venta: fechaHoraLocal, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, subtotal, iva: totalImpuestos, total, saldo: Math.max(0, total - totalPagado), estado_factura: "Facturada", estado_pago: estadoPago, fecha_creacion: fechaHoraLocal, creado_por: usuarioActual, fecha_modificacion: fechaHoraLocal, modificado_por: usuarioActual, sede_id: sede?.id || null, empresa_id: empresa?.id || null, tenant_id: tenant?.id || null });
       const fechaHoraPago = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+      const pagosPersistidos = [];
       for (const [idx, pago] of pagos.entries()) {
-        await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia, fecha: fechaHoraPago, secuencia: idx + 1, ...scopeData() });
+        const pagoPersistido = await base44.entities.TransaccionPago.create({ factura_id: fac.id, factura_numero: fac.numero, orden_id: ov.id, orden_numero: ov.numero, cliente_id: cliente?.id || null, cliente_nombre: ov.cliente_nombre, metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia, fecha: fechaHoraPago, secuencia: idx + 1, ...scopeData() });
+        pagosPersistidos.push(pagoPersistido);
       }
-      return fac;
+      return { factura: fac, pagoIds: pagosPersistidos.map((pago) => pago.id) };
     }
   });
 
@@ -167,17 +170,26 @@ export default function VentaPOS() {
   const handleCompletarVenta = async (pagos) => {
     const ov = await guardarOrden.mutateAsync("Completada");
     setOrdenCreada(ov);
-    const fac = await guardarFactura.mutateAsync({ ov, pagos });
+    const { factura: fac, pagoIds } = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
+    const validacionVenta = await validarVentaConsolidadaPersistida({ ordenId: ov.id, facturaId: fac.id, pagoIds });
+    if (!validacionVenta.valida) {
+      console.warn("Costo de venta no registrado:", validacionVenta.motivo);
+      toast.error(validacionVenta.motivo);
+      return;
+    }
     await generarSnapshotsCosteoOrden({ ordenId: ov.id, configRegional: regionalConfig });
-    await registrarCostosVentaOrden({
+    const resultadoCosto = await registrarCostosVentaOrden({
       ordenId: ov.id,
       factura: fac,
-      cliente,
+      pagoIds,
       autor: currentUser?.full_name || currentUser?.email || "POS",
       configRegional: regionalConfig,
-      scope: scopeData(),
     });
+    if (!resultadoCosto?.exito) {
+      console.warn("Costo de venta no registrado:", resultadoCosto?.motivo);
+      toast.error(resultadoCosto?.motivo || "No fue posible registrar el costo de venta.");
+    }
     await crearPlanesTratamiento(cliente, items);
 
     // Descontar stock de productos de inventario (ids con prefijo inv_)
