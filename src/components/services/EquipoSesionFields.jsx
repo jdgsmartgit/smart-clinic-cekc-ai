@@ -10,8 +10,21 @@ const moneda = (valor) => new Intl.NumberFormat("es-CO", { style: "currency", cu
 
 export default function EquipoSesionFields({ form, onChange }) {
   const { tenant, empresa, sede } = useTenant();
-  const query = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id, estado: "Operativo", categoria: { $in: CATEGORIAS_EQUIPO_SESION } };
-  const { data: activos = [], isLoading } = useQuery({ queryKey: ["activos_operativos_sede", query.tenant_id, query.empresa_id, query.sede_id], queryFn: async () => { const page = await base44.entities.ActivoFijo.filter(query, { sort: "nombre", limit: 100 }); return page.items ?? page; }, enabled: Boolean(query.tenant_id && query.empresa_id && query.sede_id) });
+  const query = {
+    ...(tenant?.id && { tenant_id: tenant.id }),
+    ...(empresa?.id && { empresa_id: empresa.id }),
+    ...(sede?.id && { sede_id: sede.id }),
+    estado: "Operativo",
+    categoria: { $in: CATEGORIAS_EQUIPO_SESION },
+  };
+  const { data: activos = [], isLoading } = useQuery({
+    queryKey: ["activos_operativos_sede", tenant?.id, empresa?.id, sede?.id || "todas"],
+    queryFn: async () => {
+      const page = await base44.entities.ActivoFijo.filter(query, { sort: "nombre", limit: 100 });
+      return page.items ?? page;
+    },
+    enabled: Boolean(tenant?.id && empresa?.id),
+  });
   const activo = activos.find((item) => item.id === form.activo_fijo_id);
   const cantidad = Number(form.cantidad) || 1;
   const tiempo = Number(form.tiempo_minutos) || 0;
