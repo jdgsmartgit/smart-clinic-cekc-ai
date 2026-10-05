@@ -1,0 +1,25 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { fechaHoraRegional } from '../../shared/costoMinutoActivo.ts';
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'No autorizado' }, { status: 401 });
+    const { componenteId, sesionId, activoFijoId, cantidad, tiempoMinutos, configuracionRegional } = await req.json();
+    if (!activoFijoId || typeof activoFijoId !== 'string' || !/^[a-f0-9]{24}$/i.test(activoFijoId)) return Response.json({ error: 'Seleccione un activo válido' }, { status: 422 });
+    const activos = await base44.asServiceRole.entities.ActivoFijo.filter({ id: activoFijoId, estado: 'Operativo' }, { limit: 1 });
+    const activo = activos.items?.[0];
+    if (!activo) return Response.json({ error: 'Seleccione un activo operativo disponible' }, { status: 422 });
+    const usuarios = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, { limit: 1 });
+    const usuarioTenant = usuarios.items?.[0] || null;
+    if (usuarioTenant && (activo.tenant_id !== usuarioTenant.tenant_id || activo.empresa_id !== usuarioTenant.empresa_id || activo.sede_id !== usuarioTenant.sede_id)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
+    if (typeof activo.costo_minuto !== 'number') return Response.json({ error: 'El activo no tiene costo por minuto calculado' }, { status: 422 });
+    if (!(Number(tiempoMinutos) > 0)) return Response.json({ error: 'Ingrese un tiempo de uso mayor a cero' }, { status: 422 });
+    const ahora = fechaHoraRegional(configuracionRegional);
+    const unidades = Number(cantidad) > 0 ? Number(cantidad) : 1;
+    const payload = { sesion_id: sesionId, tipo_componente: 'Equipo', tipo_costo_directo: 'EQUIPO', nombre_componente: activo.nombre, activo_fijo_id: activo.id, activo_fijo_nombre_snapshot: activo.nombre, activo_fijo_codigo_snapshot: activo.codigo_interno || null, costo_minuto_snapshot: activo.costo_minuto, cantidad: unidades, tiempo_minutos: Number(tiempoMinutos), valor_unitario: activo.costo_minuto, costo_total: unidades * Number(tiempoMinutos) * activo.costo_minuto, tenant_id: activo.tenant_id, empresa_id: activo.empresa_id, sede_id: activo.sede_id, modificado_por: user.full_name || user.email || 'Sistema', fecha_modificacion: ahora };
+    const componente = componenteId ? await base44.asServiceRole.entities.ComponenteSesion.update(componenteId, payload) : await base44.asServiceRole.entities.ComponenteSesion.create({ ...payload, creado_por: user.full_name || user.email || 'Sistema', fecha_creacion: ahora });
+    return Response.json({ componente });
+  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+}

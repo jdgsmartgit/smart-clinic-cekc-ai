@@ -30,6 +30,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import EquipoSesionFields from "@/components/services/EquipoSesionFields";
+import ReporteMigracionEquipos from "@/components/services/ReporteMigracionEquipos";
 
 const TIPO_COLORS = {
   Corporal: "bg-blue-100 text-blue-700",
@@ -146,6 +148,7 @@ function useTiposComponente() {
 function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, dragProps, isDragging }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
+  const { config } = useRegional();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     tipo_componente: comp.tipo_componente || "",
@@ -153,10 +156,13 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
     cantidad: comp.cantidad != null ? String(comp.cantidad) : "",
     valor_unitario: comp.valor_unitario != null ? String(comp.valor_unitario) : "",
     tiempo_minutos: comp.tiempo_minutos != null ? String(comp.tiempo_minutos) : "",
+    activo_fijo_id: comp.activo_fijo_id || "",
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data) => base44.entities.ComponenteSesion.update(comp.id, data),
+    mutationFn: (data) => data.esEquipo
+      ? base44.functions.invoke("guardarComponenteEquipo", { componenteId: comp.id, sesionId: comp.sesion_id, activoFijoId: data.activo_fijo_id, cantidad: data.cantidad, tiempoMinutos: data.tiempo_minutos, configuracionRegional: config }).then((response) => response.data.componente)
+      : base44.entities.ComponenteSesion.update(comp.id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["componentes", comp.sesion_id] });
       queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
@@ -169,13 +175,12 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
   const handleSave = () => {
     const cant = parseFloat(form.cantidad) || 0;
     const val = parseFloat(form.valor_unitario) || 0;
-    updateMutation.mutate({
-      tipo_componente: form.tipo_componente,
-      nombre_componente: form.nombre_componente,
-      cantidad: cant,
-      valor_unitario: val,
-      costo_total: cant * val,
-      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined,
+    if (form.tipo_componente === "Equipo" && (!form.activo_fijo_id || !(Number(form.tiempo_minutos) > 0))) {
+      toast.error("Seleccione un activo operativo e ingrese el tiempo de uso");
+      return;
+    }
+    updateMutation.mutate(form.tipo_componente === "Equipo" ? { esEquipo: true, activo_fijo_id: form.activo_fijo_id, cantidad: cant || 1, tiempo_minutos: Number(form.tiempo_minutos) } : {
+      tipo_componente: form.tipo_componente, nombre_componente: form.nombre_componente, cantidad: cant, valor_unitario: val, costo_total: cant * val, tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined,
     });
   };
 
@@ -190,16 +195,9 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
           </Select>
         </td>
         <td className="py-1.5 px-2">
-          {form.tipo_componente === "Insumo" ? (
-            <InsumoAutocomplete
-              value={form.nombre_componente}
-              onChange={v => setForm(p => ({ ...p, nombre_componente: v }))}
-              onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))}
-              className="h-7 text-xs rounded-lg"
-            />
-          ) : (
-            <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />
-          )}
+          {form.tipo_componente === "Equipo" ? <EquipoSesionFields form={form} onChange={(updates) => setForm(p => ({ ...p, ...updates }))} /> : form.tipo_componente === "Insumo" ? (
+            <InsumoAutocomplete value={form.nombre_componente} onChange={v => setForm(p => ({ ...p, nombre_componente: v }))} onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))} className="h-7 text-xs rounded-lg" />
+          ) : <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />}
         </td>
         <td className="py-1.5 px-2">
           <Input type="number" step="0.01" value={form.cantidad} onChange={e => setForm(p => ({ ...p, cantidad: e.target.value }))} className="h-7 text-xs rounded-lg text-right w-20" />
@@ -265,7 +263,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [expanded, setExpanded] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+  const [form, setForm] = useState({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "", activo_fijo_id: "" });
   const [orderedIds, setOrderedIds] = useState(null);
 
   const { data: componentes = [] } = useQuery({
@@ -293,12 +291,14 @@ function SesionCard({ sesion, onDeleteSesion }) {
   };
 
   const addMutation = useMutation({
-    mutationFn: (data) => base44.entities.ComponenteSesion.create({ ...data, ...tenantScope }),
+    mutationFn: (data) => data.esEquipo
+      ? base44.functions.invoke("guardarComponenteEquipo", { sesionId: sesion.id, activoFijoId: data.activo_fijo_id, cantidad: data.cantidad, tiempoMinutos: data.tiempo_minutos, configuracionRegional: config }).then((response) => response.data.componente)
+      : base44.entities.ComponenteSesion.create({ ...data, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["componentes", sesion.id] });
       queryClient.invalidateQueries({ queryKey: ["componentes_all"] });
       setShowForm(false);
-      setForm({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "" });
+      setForm({ tipo_componente: "", nombre_componente: "", cantidad: "", valor_unitario: "", tiempo_minutos: "", activo_fijo_id: "" });
       toast.success("Componente agregado");
     }
   });
@@ -315,15 +315,12 @@ function SesionCard({ sesion, onDeleteSesion }) {
     e.preventDefault();
     const cant = parseFloat(form.cantidad) || 0;
     const val = parseFloat(form.valor_unitario) || 0;
-    addMutation.mutate({
-      sesion_id: sesion.id,
-      tipo_componente: form.tipo_componente,
-      nombre_componente: form.nombre_componente,
-      cantidad: cant,
-      valor_unitario: val,
-      costo_total: cant * val,
-      tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined
-    });
+    if (form.tipo_componente === "Equipo") {
+      if (!form.activo_fijo_id || !(Number(form.tiempo_minutos) > 0)) { toast.error("Seleccione un activo operativo e ingrese el tiempo de uso"); return; }
+      addMutation.mutate({ esEquipo: true, activo_fijo_id: form.activo_fijo_id, cantidad: cant || 1, tiempo_minutos: Number(form.tiempo_minutos) });
+      return;
+    }
+    addMutation.mutate({ sesion_id: sesion.id, tipo_componente: form.tipo_componente, nombre_componente: form.nombre_componente, cantidad: cant, valor_unitario: val, costo_total: cant * val, tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined });
   };
 
   const totalSesion = sumarCostoComponentes(componentes);
@@ -407,17 +404,7 @@ function SesionCard({ sesion, onDeleteSesion }) {
                   </Select>
                 </div>
                 <div className="md:col-span-2">
-                  <Label className="text-xs">Nombre *</Label>
-                  {form.tipo_componente === "Insumo" ? (
-                    <InsumoAutocomplete
-                      value={form.nombre_componente}
-                      onChange={v => setForm(p => ({ ...p, nombre_componente: v }))}
-                      onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))}
-                      className="mt-1 h-8 text-sm rounded-lg"
-                    />
-                  ) : (
-                    <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Ej: Quemador de grasa" />
-                  )}
+                  {form.tipo_componente === "Equipo" ? <EquipoSesionFields form={form} onChange={(updates) => setForm(p => ({ ...p, ...updates }))} /> : <><Label className="text-xs">Nombre *</Label>{form.tipo_componente === "Insumo" ? <InsumoAutocomplete value={form.nombre_componente} onChange={v => setForm(p => ({ ...p, nombre_componente: v }))} onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))} className="mt-1 h-8 text-sm rounded-lg" /> : <Input required value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="mt-1 h-8 text-sm rounded-lg" placeholder="Ej: Quemador de grasa" />}</>}
                 </div>
                 <div>
                   <Label className="text-xs">Cantidad</Label>
@@ -935,9 +922,7 @@ function ServiceDetail({ servicio, onBack }) {
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-800">Configuración de Sesiones</h3>
-          <Button size="sm" onClick={() => setShowSesionForm(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl">
-            <Plus className="w-4 h-4 mr-1" /> Nueva Sesión
-          </Button>
+          <div className="flex items-center gap-2"><ReporteMigracionEquipos /><Button size="sm" onClick={() => setShowSesionForm(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl"><Plus className="w-4 h-4 mr-1" /> Nueva Sesión</Button></div>
         </div>
 
         {showSesionForm && (

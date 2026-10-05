@@ -3,8 +3,7 @@
   "type": "object",
   "properties": {
     "sesion_id": {
-      "type": "string",
-      "description": "ID de la sesi\u00f3n (SesionServicio) o sesi\u00f3n virtual de productos del servicio (prod_<servicio_id>)"
+      "type": "string"
     },
     "tipo_componente": {
       "type": "string",
@@ -13,8 +12,7 @@
         "Equipo",
         "Insumo",
         "Otro"
-      ],
-      "description": "Tipo de componente (clasificaci\u00f3n operativa heredada, se conserva por compatibilidad hist\u00f3rica)"
+      ]
     },
     "tipo_costo_directo": {
       "type": "string",
@@ -25,56 +23,57 @@
         "EQUIPO",
         "RECURSO_CABINA",
         "OTRO_DIRECTO"
-      ],
-      "description": "Clasificaci\u00f3n normalizada de costo directo. Null cuando el componente a\u00fan no ha sido clasificado. Recurso solo se traduce a RECURSO_CABINA cuando representa un recurso f\u00edsico de cabina (camilla, cabina, mobiliario operativo) y se clasifica expl\u00edcitamente; actividades como fotograf\u00edas, peso y medidas o alistamiento no se interpretan autom\u00e1ticamente como recurso f\u00edsico."
+      ]
     },
     "nombre_componente": {
-      "type": "string",
-      "description": "Nombre del componente"
+      "type": "string"
     },
     "cantidad": {
-      "type": "number",
-      "description": "Cantidad"
+      "type": "number"
     },
     "valor_unitario": {
-      "type": "number",
-      "description": "Valor unitario"
+      "type": "number"
     },
     "costo_total": {
-      "type": "number",
-      "description": "Costo total (cantidad \u00d7 valor_unitario)"
+      "type": "number"
     },
     "tiempo_minutos": {
+      "type": "number"
+    },
+    "activo_fijo_id": {
+      "type": "string",
+      "description": "Activo fijo seleccionado para un componente EQUIPO"
+    },
+    "activo_fijo_nombre_snapshot": {
+      "type": "string"
+    },
+    "activo_fijo_codigo_snapshot": {
+      "type": "string"
+    },
+    "costo_minuto_snapshot": {
       "type": "number",
-      "description": "Tiempo en minutos"
+      "minimum": 0
     },
     "creado_por": {
-      "type": "string",
-      "description": "Usuario que cre\u00f3 el componente"
+      "type": "string"
     },
     "fecha_creacion": {
-      "type": "string",
-      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "type": "string"
     },
     "modificado_por": {
-      "type": "string",
-      "description": "Usuario que modific\u00f3 el componente por \u00faltima vez"
+      "type": "string"
     },
     "fecha_modificacion": {
-      "type": "string",
-      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "type": "string"
     },
     "tenant_id": {
-      "type": "string",
-      "description": "ID del tenant"
+      "type": "string"
     },
     "empresa_id": {
-      "type": "string",
-      "description": "ID de la empresa"
+      "type": "string"
     },
     "sede_id": {
-      "type": "string",
-      "description": "ID de la sede"
+      "type": "string"
     }
   },
   "required": [

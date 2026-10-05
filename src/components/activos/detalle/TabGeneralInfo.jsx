@@ -216,6 +216,19 @@ export default function TabGeneralInfo({ form, onChange, activo, mode }) {
             </div>
           </div>
 
+          <div className="mt-5 border-t border-slate-100 pt-5 space-y-4">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Costos de propiedad</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[['costo_instalacion','Costo de instalación'],['costo_adecuacion','Costo de adecuación'],['otros_costos_iniciales','Otros costos iniciales'],['mantenimiento_estimado_vida_util','Mantenimiento estimado vida útil'],['otros_costos_propiedad','Otros costos de propiedad'],['valor_residual','Valor residual']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta} ($)</Label><Input type="number" min="0" value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="0" /></div>)}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide pt-2">Parámetros operativos</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[['dias_operativos_mes','Días operativos / mes'],['horas_disponibles_dia','Horas disponibles / día'],['factor_utilizacion','Factor de utilización (%)']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta}</Label><Input type="number" min="0" max={campo === 'factor_utilizacion' ? '100' : undefined} value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="Requerido" /></div>)}
+            </div>
+          </div>
+
+          {(activo?.tco !== null && activo?.tco !== undefined) ? <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><p className="text-xs text-slate-500">TCO</p><p className="text-lg font-bold text-slate-700">${fmt(activo.tco)}</p></div><div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><p className="text-xs text-slate-500">Minutos productivos</p><p className="text-lg font-bold text-slate-700">{fmt(activo.minutos_productivos_vida_util)}</p></div><div className="bg-teal-50 border border-teal-100 rounded-xl p-3 text-center"><p className="text-xs text-teal-600">Costo por minuto</p><p className="text-lg font-bold text-teal-800">${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(activo.costo_minuto)}</p></div></div> : <p className="mt-4 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3">Complete todos los costos de propiedad y parámetros operativos para calcular el costo por minuto.</p>}
+
           {/* Depreciación */}
           {depAnual !== null && (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">

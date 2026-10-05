@@ -13,8 +13,7 @@
       "type": "string"
     },
     "tipo_equipo": {
-      "type": "string",
-      "description": "Tipo espec\u00edfico de equipo"
+      "type": "string"
     },
     "marca": {
       "type": "string"
@@ -29,16 +28,13 @@
       "type": "string"
     },
     "invima": {
-      "type": "string",
-      "description": "Registro INVIMA del equipo"
+      "type": "string"
     },
     "clasificacion_sanitaria": {
-      "type": "string",
-      "description": "Clase I, II, III"
+      "type": "string"
     },
     "proveedor_nombre": {
-      "type": "string",
-      "description": "Nombre del proveedor"
+      "type": "string"
     },
     "fecha_adquisicion": {
       "type": "string",
@@ -50,13 +46,58 @@
     "vida_util_a\u00f1os": {
       "type": "number"
     },
-    "meses_garantia": {
+    "costo_instalacion": {
+      "type": "number"
+    },
+    "costo_adecuacion": {
+      "type": "number"
+    },
+    "otros_costos_iniciales": {
+      "type": "number"
+    },
+    "mantenimiento_estimado_vida_util": {
+      "type": "number"
+    },
+    "otros_costos_propiedad": {
+      "type": "number"
+    },
+    "valor_residual": {
+      "type": "number"
+    },
+    "dias_operativos_mes": {
+      "type": "number"
+    },
+    "horas_disponibles_dia": {
+      "type": "number"
+    },
+    "factor_utilizacion": {
       "type": "number",
-      "description": "Meses de garant\u00eda del equipo"
+      "minimum": 0,
+      "maximum": 100
+    },
+    "tco": {
+      "type": "number",
+      "minimum": 0
+    },
+    "minutos_productivos_vida_util": {
+      "type": "number",
+      "minimum": 0
+    },
+    "costo_minuto": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fecha_calculo_costo_minuto": {
+      "type": "string"
+    },
+    "version_calculo_costo_minuto": {
+      "type": "number"
+    },
+    "meses_garantia": {
+      "type": "number"
     },
     "frecuencia_mantenimientos": {
-      "type": "number",
-      "description": "N\u00famero de mantenimientos por a\u00f1o"
+      "type": "number"
     },
     "tipo_mantenimiento": {
       "type": "string",
@@ -89,20 +130,16 @@
       "type": "string"
     },
     "responsable_nombre": {
-      "type": "string",
-      "description": "Responsable del activo"
+      "type": "string"
     },
     "voltaje": {
-      "type": "string",
-      "description": "Voltaje requerido"
+      "type": "string"
     },
     "potencia_watts": {
-      "type": "number",
-      "description": "Potencia en Watts"
+      "type": "number"
     },
     "frecuencia_hz": {
-      "type": "string",
-      "description": "Frecuencia el\u00e9ctrica"
+      "type": "string"
     },
     "consumo_electrico": {
       "type": "string"
@@ -123,8 +160,7 @@
       "type": "string"
     },
     "foto_url": {
-      "type": "string",
-      "description": "URL de foto principal del equipo"
+      "type": "string"
     },
     "docs_factura": {
       "type": "boolean",
@@ -156,7 +192,6 @@
     },
     "archivos_documentos": {
       "type": "array",
-      "description": "URLs de documentos subidos del equipo",
       "items": {
         "type": "object",
         "properties": {
@@ -176,16 +211,13 @@
       }
     },
     "tenant_id": {
-      "type": "string",
-      "description": "ID del tenant"
+      "type": "string"
     },
     "empresa_id": {
-      "type": "string",
-      "description": "ID de la empresa"
+      "type": "string"
     },
     "sede_id": {
-      "type": "string",
-      "description": "ID de la sede"
+      "type": "string"
     },
     "creado_por": {
       "type": "string"

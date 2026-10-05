@@ -46,6 +46,8 @@ const empty = {
   marca: "", modelo: "", serial: "", fabricante: "",
   invima: "", clasificacion_sanitaria: "", proveedor_nombre: "",
   fecha_adquisicion: "", valor_adquisicion: "", vida_util_años: "",
+  costo_instalacion: "", costo_adecuacion: "", otros_costos_iniciales: "", mantenimiento_estimado_vida_util: "", otros_costos_propiedad: "", valor_residual: "",
+  dias_operativos_mes: "", horas_disponibles_dia: "", factor_utilizacion: "",
   meses_garantia: "", frecuencia_mantenimientos: "",
   tipo_mantenimiento: "Preventivo", ultimo_mantenimiento: "", proximo_mantenimiento: "",
   estado: "Operativo", ubicacion: "", responsable_nombre: "",
@@ -117,6 +119,8 @@ export default function ActivoDetalle() {
         fecha_adquisicion: a.fecha_adquisicion || "",
         valor_adquisicion: a.valor_adquisicion || "",
         vida_util_años: a.vida_util_años || "",
+        costo_instalacion: a.costo_instalacion ?? "", costo_adecuacion: a.costo_adecuacion ?? "", otros_costos_iniciales: a.otros_costos_iniciales ?? "", mantenimiento_estimado_vida_util: a.mantenimiento_estimado_vida_util ?? "", otros_costos_propiedad: a.otros_costos_propiedad ?? "", valor_residual: a.valor_residual ?? "",
+        dias_operativos_mes: a.dias_operativos_mes ?? "", horas_disponibles_dia: a.horas_disponibles_dia ?? "", factor_utilizacion: a.factor_utilizacion ?? "",
         meses_garantia: a.meses_garantia || "",
         frecuencia_mantenimientos: a.frecuencia_mantenimientos || "",
         tipo_mantenimiento: a.tipo_mantenimiento || "Preventivo",
@@ -168,29 +172,16 @@ export default function ActivoDetalle() {
       const user = await base44.auth.me();
       const now = new Date().toLocaleString("es-CO", { timeZone: config.zona_horaria || "America/Bogota" }).slice(0, 16);
       const scope = scopeData();
-      const payload = {
-        ...data,
-        ...scope,
-        modificado_por: user?.full_name || user?.email || "Sistema",
-        fecha_modificacion: now,
-        valor_adquisicion: Number(data.valor_adquisicion) || undefined,
-        vida_util_años: Number(data.vida_util_años) || undefined,
-        meses_garantia: Number(data.meses_garantia) || undefined,
-        frecuencia_mantenimientos: Number(data.frecuencia_mantenimientos) || undefined,
-        potencia_watts: Number(data.potencia_watts) || undefined,
-      };
-      if (mode === "create") {
-        payload.creado_por = user?.full_name || user?.email || "Sistema";
-        payload.fecha_creacion = now;
-        // Generar código interno
-        if (!payload.codigo_interno) {
-          const sigla = (payload.categoria || "ACT").substring(0, 3).toUpperCase();
-          payload.codigo_interno = `${sigla}-${Date.now().toString().slice(-5)}`;
-        }
-        return base44.entities.ActivoFijo.create(payload);
-      } else {
-        return base44.entities.ActivoFijo.update(activoId, payload);
+      const camposNumericos = ["valor_adquisicion", "vida_util_años", "costo_instalacion", "costo_adecuacion", "otros_costos_iniciales", "mantenimiento_estimado_vida_util", "otros_costos_propiedad", "valor_residual", "dias_operativos_mes", "horas_disponibles_dia", "factor_utilizacion", "meses_garantia", "frecuencia_mantenimientos", "potencia_watts"];
+      const payload = { ...data, ...scope };
+      camposNumericos.forEach((campo) => { payload[campo] = data[campo] === "" ? null : Number(data[campo]); });
+      if (!payload.codigo_interno) {
+        const sigla = (payload.categoria || "ACT").substring(0, 3).toUpperCase();
+        payload.codigo_interno = `${sigla}-${Date.now().toString().slice(-5)}`;
       }
+      const response = await base44.functions.invoke("recalcularCostoMinutoActivo", { activoId: mode === "edit" ? activoId : null, datos: payload, configuracionRegional: config });
+      if (response.data?.calculo?.residualExcedeCostos) toast.warning("El valor residual supera los costos acumulados; el TCO se guardó en 0");
+      return response.data.activo;
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["activos"] });
