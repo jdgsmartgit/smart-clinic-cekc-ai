@@ -8,7 +8,7 @@ export function calcularCostoMinutoActivo(datos) {
   const dias = numero(datos.dias_operativos_mes);
   const horas = numero(datos.horas_disponibles_dia);
   const utilizacion = numero(datos.factor_utilizacion);
-  const costos = ["valor_adquisicion", "costo_instalacion", "costo_adecuacion", "otros_costos_iniciales", "mantenimiento_estimado_vida_util", "otros_costos_propiedad", "valor_residual"];
+  const costos = ["valor_adquisicion", "costo_instalacion", "costo_adecuacion", "otros_costos_iniciales", "mantenimiento_acumulado", "otros_costos_propiedad", "valor_residual"];
   const faltanCostos = costos.filter((campo) => numero(datos[campo]) === null);
   if (faltanCostos.length) faltantes.push(...faltanCostos);
   if (!(vidaUtil > 0)) faltantes.push("vida_util_años");
@@ -16,7 +16,7 @@ export function calcularCostoMinutoActivo(datos) {
   if (!(horas > 0)) faltantes.push("horas_disponibles_dia");
   if (!(utilizacion > 0 && utilizacion <= 100)) faltantes.push("factor_utilizacion");
   if (faltanCostos.length) return { tco: null, minutos_productivos_vida_util: null, costo_minuto: null, faltantes, residualExcedeCostos: false };
-  const costosAntesResidual = numero(datos.valor_adquisicion) + numero(datos.costo_instalacion) + numero(datos.costo_adecuacion) + numero(datos.otros_costos_iniciales) + numero(datos.mantenimiento_estimado_vida_util) + numero(datos.otros_costos_propiedad);
+  const costosAntesResidual = numero(datos.valor_adquisicion) + numero(datos.costo_instalacion) + numero(datos.costo_adecuacion) + numero(datos.otros_costos_iniciales) + numero(datos.mantenimiento_acumulado) + numero(datos.otros_costos_propiedad);
   const residualExcedeCostos = numero(datos.valor_residual) > costosAntesResidual;
   const tco = Math.max(0, costosAntesResidual - numero(datos.valor_residual));
   if (faltantes.length) return { tco, minutos_productivos_vida_util: null, costo_minuto: null, faltantes, residualExcedeCostos };

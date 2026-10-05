@@ -219,7 +219,7 @@ export default function TabGeneralInfo({ form, onChange, activo, mode }) {
           <div className="mt-5 border-t border-slate-100 pt-5 space-y-4">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Costos de propiedad</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[['costo_instalacion','Costo de instalación'],['costo_adecuacion','Costo de adecuación'],['otros_costos_iniciales','Otros costos iniciales'],['mantenimiento_estimado_vida_util','Mantenimiento estimado vida útil'],['otros_costos_propiedad','Otros costos de propiedad'],['valor_residual','Valor residual']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta} ($)</Label><Input type="number" min="0" value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="0" /></div>)}
+              {[['costo_instalacion','Costo de instalación'],['costo_adecuacion','Costo de adecuación'],['otros_costos_iniciales','Otros costos iniciales'],['otros_costos_propiedad','Otros costos de propiedad'],['valor_residual','Valor residual']].map(([campo, etiqueta]) => <div key={campo}><Label className="text-xs font-medium text-slate-600">{etiqueta} ($)</Label><Input type="number" min="0" value={form[campo]} onChange={e => onChange({ [campo]: e.target.value })} className="mt-1.5 rounded-xl h-10" placeholder="0" /></div>)}
             </div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide pt-2">Parámetros operativos</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
