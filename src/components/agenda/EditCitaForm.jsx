@@ -74,9 +74,20 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   const sesionesEfectivas = useMemo(() => form.treatment_plan_id ? sesionesPlan.length : null, [sesionesPlan, form.treatment_plan_id]);
 
+  const totalSesionesPlan = plan?.total_sessions || 0;
+  const esTratamientoCompletado = useMemo(() => {
+    if (!plan) return false;
+    if (plan.status === "Completado") return true;
+    if (totalSesionesPlan > 0 && (sesionesEfectivas || 0) >= totalSesionesPlan) return true;
+    return false;
+  }, [plan, totalSesionesPlan, sesionesEfectivas]);
+
   // Cálculo de la próxima sesión sugerida para este plan
   const sugerenciaSesion = useMemo(() => {
     if (!form.treatment_plan_id || !plan) return null;
+    // Si el tratamiento ya está completado, no hay más citas ni sugerencia
+    if (esTratamientoCompletado) return null;
+
     const tomadas = sesionesPlan.filter(s => s.treatment_plan_id === form.treatment_plan_id);
     const numerosTomados = new Set(tomadas.map(s => s.session_number));
     const pendientes = todasCitasPaciente
@@ -85,8 +96,10 @@ export default function EditCitaForm({ cita, open, onClose }) {
       .sort((a, b) => a - b);
     
     const maxTomada = Math.max(0, ...tomadas.map(s => s.session_number || 0));
-    return pendientes[0] || (maxTomada + 1);
-  }, [sesionesPlan, todasCitasPaciente, form.treatment_plan_id, plan, cita?.id]);
+    const siguiente = pendientes[0] || (maxTomada + 1);
+    if (totalSesionesPlan > 0 && siguiente > totalSesionesPlan) return null;
+    return siguiente;
+  }, [sesionesPlan, todasCitasPaciente, form.treatment_plan_id, plan, cita?.id, esTratamientoCompletado, totalSesionesPlan]);
 
   const valorSeleccionado = useMemo(() => {
     if (form.treatment_plan_id) return form.treatment_plan_id;
@@ -164,7 +177,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
     const numSesionFinal = form.treatment_plan_id
       ? (form.numero_sesion !== undefined && form.numero_sesion !== ""
           ? parseInt(form.numero_sesion)
-          : (sugerenciaSesion || null))
+          : (esTratamientoCompletado ? null : (sugerenciaSesion || null)))
       : null;
 
     updateMutation.mutate({
@@ -254,7 +267,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
             <div>
               <div className="flex items-center justify-between">
                 <Label>Número de Sesión</Label>
-                {sugerenciaSesion && Number(form.numero_sesion) !== sugerenciaSesion && (
+                {!esTratamientoCompletado && sugerenciaSesion && Number(form.numero_sesion) !== sugerenciaSesion && (
                   <button
                     type="button"
                     onClick={() => setForm(p => ({ ...p, numero_sesion: sugerenciaSesion }))}
@@ -264,30 +277,52 @@ export default function EditCitaForm({ cita, open, onClose }) {
                   </button>
                 )}
               </div>
-              <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
-                <Input
-                  type="number"
-                  min="1"
-                  value={form.numero_sesion ?? sugerenciaSesion ?? ""}
-                  onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value ? parseInt(e.target.value) : "" }))}
-                  className="w-20 bg-white text-center font-bold text-teal-700"
-                />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-teal-800">
-                    Sesión #{form.numero_sesion ?? sugerenciaSesion ?? "—"}
-                  </p>
-                  <p className="text-xs text-teal-600">
-                    {sugerenciaSesion
-                      ? `Calculada a partir de las evoluciones registradas (${sesionesEfectivas || 0} tomadas).`
-                      : "Sugerida según las evoluciones registradas."}
-                  </p>
-                </div>
-                {sugerenciaSesion && (
-                  <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">
-                    {Number(form.numero_sesion) === sugerenciaSesion ? "Sugerida" : `Siguiente: #${sugerenciaSesion}`}
+              {esTratamientoCompletado ? (
+                <div className="mt-1 flex items-center gap-3 p-3 bg-slate-100 border border-slate-200 rounded-xl">
+                  <Input
+                    type="number"
+                    disabled
+                    value={form.numero_sesion || ""}
+                    className="w-20 bg-slate-200/60 text-center font-bold text-slate-500 cursor-not-allowed"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-slate-700">
+                      {form.numero_sesion ? `Sesión #${form.numero_sesion}` : "Tratamiento completado"}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Este tratamiento ya ha completado todas sus sesiones programadas ({sesionesEfectivas || totalSesionesPlan}/{totalSesionesPlan}). No se admiten nuevas sesiones.
+                    </p>
+                  </div>
+                  <Badge className="ml-auto bg-emerald-100 text-emerald-800 text-xs">
+                    Completado
                   </Badge>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
+                  <Input
+                    type="number"
+                    min="1"
+                    value={form.numero_sesion ?? sugerenciaSesion ?? ""}
+                    onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value ? parseInt(e.target.value) : "" }))}
+                    className="w-20 bg-white text-center font-bold text-teal-700"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-teal-800">
+                      Sesión #{form.numero_sesion ?? sugerenciaSesion ?? "—"}
+                    </p>
+                    <p className="text-xs text-teal-600">
+                      {sugerenciaSesion
+                        ? `Calculada a partir de las evoluciones registradas (${sesionesEfectivas || 0} tomadas).`
+                        : "Sugerida según las evoluciones registradas."}
+                    </p>
+                  </div>
+                  {sugerenciaSesion && (
+                    <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">
+                      {Number(form.numero_sesion) === sugerenciaSesion ? "Sugerida" : `Siguiente: #${sugerenciaSesion}`}
+                    </Badge>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

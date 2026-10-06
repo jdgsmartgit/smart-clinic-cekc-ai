@@ -85,16 +85,35 @@ export default function NuevaCitaForm({ open, onClose }) {
     return map;
   }, {}), [sesionesPaciente]);
 
+  const totalSesionesPlan = selectedPlan?.total_sessions || 0;
+  const tomadasPlan = useMemo(() => {
+    if (!selectedPlan) return 0;
+    return sesionesPaciente.filter(s => s.treatment_plan_id === selectedPlan.id).length;
+  }, [sesionesPaciente, selectedPlan]);
+
+  const esPlanCompletado = useMemo(() => {
+    if (!selectedPlan || selectedPlan._esValoracion || selectedPlan._esServicio) return false;
+    if (selectedPlan.status === "Completado") return true;
+    if (totalSesionesPlan > 0 && tomadasPlan >= totalSesionesPlan) return true;
+    return false;
+  }, [selectedPlan, totalSesionesPlan, tomadasPlan]);
+
   const sugerenciaSesion = useMemo(() => {
-    if (!selectedPlan || selectedPlan._esValoracion) return { numero: null, pendiente: false };
+    if (!selectedPlan || selectedPlan._esValoracion || selectedPlan._esServicio || esPlanCompletado) {
+      return { numero: null, pendiente: false };
+    }
     const tomadas = sesionesPaciente.filter(s => s.treatment_plan_id === selectedPlan.id);
     const numerosTomados = new Set(tomadas.map(s => s.session_number));
     const pendientes = todasCitasPaciente
       .filter(c => c.treatment_plan_id === selectedPlan.id && ['Inasistencia', 'Reprogramada'].includes(c.estado) && !c.cita_realizada && c.numero_sesion && !numerosTomados.has(c.numero_sesion))
       .map(c => c.numero_sesion)
       .sort((a, b) => a - b);
-    return { numero: pendientes[0] || Math.max(0, ...tomadas.map(s => s.session_number || 0)) + 1, pendiente: pendientes.length > 0 };
-  }, [sesionesPaciente, todasCitasPaciente, selectedPlan]);
+    const siguiente = pendientes[0] || Math.max(0, ...tomadas.map(s => s.session_number || 0)) + 1;
+    if (totalSesionesPlan > 0 && siguiente > totalSesionesPlan) {
+      return { numero: null, pendiente: false };
+    }
+    return { numero: siguiente, pendiente: pendientes.length > 0 };
+  }, [sesionesPaciente, todasCitasPaciente, selectedPlan, esPlanCompletado, totalSesionesPlan]);
 
   const proximaSesion = sugerenciaSesion.numero;
 
@@ -176,6 +195,10 @@ export default function NuevaCitaForm({ open, onClose }) {
     if (!form.hora) { toast.error("Selecciona una hora"); return; }
     const esValoracion = !!selectedPlan._esValoracion;
     const esServicio = !!selectedPlan._esServicio;
+    if (!esValoracion && !esServicio && esPlanCompletado) {
+      toast.error("No se puede agendar citas para un tratamiento que ya está completado.");
+      return;
+    }
     const user = await base44.auth.me().catch(() => null);
     createMutation.mutate({
       paciente_id: selectedPaciente.id,
@@ -358,14 +381,40 @@ export default function NuevaCitaForm({ open, onClose }) {
               <Label>Número de Sesión</Label>
               {loadingSesiones ? (
                 <div className="flex items-center gap-2 mt-1 text-sm text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando sesión...</div>
+              ) : esPlanCompletado ? (
+                <div className="mt-1 flex items-center gap-3 p-3 bg-slate-100 border border-slate-200 rounded-xl">
+                  <Input
+                    type="number"
+                    disabled
+                    value=""
+                    placeholder="—"
+                    className="w-20 bg-slate-200/60 text-center font-bold text-slate-500 cursor-not-allowed"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-slate-700">Tratamiento finalizado</p>
+                    <p className="text-xs text-slate-500">
+                      Se han completado todas las sesiones ({tomadasPlan}/{totalSesionesPlan}). No es posible agendar nuevas sesiones.
+                    </p>
+                  </div>
+                  <Badge className="ml-auto bg-emerald-100 text-emerald-800 text-xs">Completado</Badge>
+                </div>
               ) : (
                 <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
-                  <Input type="number" min="1" value={form.numero_sesion || proximaSesion || ""} onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value }))} className="w-20 bg-white text-center font-bold text-teal-700" />
+                  <Input
+                    type="number"
+                    min="1"
+                    max={totalSesionesPlan || undefined}
+                    value={form.numero_sesion || proximaSesion || ""}
+                    onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value }))}
+                    className="w-20 bg-white text-center font-bold text-teal-700"
+                  />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-teal-800">Sesión #{form.numero_sesion || proximaSesion}</p>
+                    <p className="text-sm font-medium text-teal-800">Sesión #{form.numero_sesion || proximaSesion || "—"}</p>
                     <p className="text-xs text-teal-600">{sugerenciaSesion.pendiente ? "Sesión pendiente sugerida; puedes confirmarla o ajustarla." : "Sugerida según las evoluciones registradas."}</p>
                   </div>
-                  <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">{sugerenciaSesion.pendiente ? "Pendiente" : "Sugerida"}</Badge>
+                  {proximaSesion && (
+                    <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">{sugerenciaSesion.pendiente ? "Pendiente" : "Sugerida"}</Badge>
+                  )}
                 </div>
               )}
             </div>
@@ -424,7 +473,7 @@ export default function NuevaCitaForm({ open, onClose }) {
           </div>
           <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
             <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl">Cancelar</Button>
-            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || (loadingSesiones && !selectedPlan?._esValoracion && !selectedPlan?._esServicio)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+            <Button type="submit" disabled={createMutation.isPending || !selectedPaciente || !selectedPlan || esPlanCompletado || (loadingSesiones && !selectedPlan?._esValoracion && !selectedPlan?._esServicio)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
               {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Guardar Cita
             </Button>
