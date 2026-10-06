@@ -110,6 +110,14 @@ export default function EditCitaForm({ cita, open, onClose }) {
     if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
     const planSel = planesPaciente.find(p => p.id === id);
     if (planSel) {
+      // Si el plan a seleccionar no es el plan original de esta cita y ya está finalizado, bloquear
+      const tomadas = todasCitasPaciente ? sesionesPlan.filter(s => s.treatment_plan_id === planSel.id).length : 0;
+      const total = planSel.total_sessions || 0;
+      const esCompletado = (total > 0 && tomadas >= total) || planSel.status === "Completado";
+      if (esCompletado && cita?.treatment_plan_id !== planSel.id) {
+        toast.warning("Este tratamiento ya está completado y finalizado.");
+        return;
+      }
       setForm(p => ({
         ...p,
         servicio: planSel.treatment_name,
@@ -199,14 +207,21 @@ export default function EditCitaForm({ cita, open, onClose }) {
                     <div className="px-2 py-1.5 text-xs font-semibold text-slate-400">Tratamientos vigentes</div>
                     {[...planesPaciente]
                       .sort((a, b) => (a.treatment_name || "").localeCompare(b.treatment_name || "", "es", { sensitivity: "base" }))
-                      .map(t => (
-                        <SelectItem key={t.id} value={t.id}>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{t.treatment_name}</span>
-                            <span className="text-slate-400 text-xs">{t.treatment_type}{t.status ? ` · ${t.status}` : ""}</span>
-                          </div>
-                        </SelectItem>
-                      ))}
+                      .map(t => {
+                        const esCompletado = t.status === "Completado" || (t.total_sessions > 0 && (t.completed_sessions || 0) >= t.total_sessions);
+                        const disabled = esCompletado && cita?.treatment_plan_id !== t.id;
+                        return (
+                          <SelectItem key={t.id} value={t.id} disabled={disabled} className={disabled ? "opacity-50 cursor-not-allowed" : ""}>
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{t.treatment_name}</span>
+                                {esCompletado && <span className="text-[10px] font-bold bg-slate-200 text-slate-600 rounded px-1 py-0.5">FINALIZADO</span>}
+                              </div>
+                              <span className="text-slate-400 text-xs">{t.treatment_type}{t.status ? ` · ${t.status}` : ""}</span>
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
                   </>
                 )}
                 {verTodos && serviciosCatalogo.length > 0 && (

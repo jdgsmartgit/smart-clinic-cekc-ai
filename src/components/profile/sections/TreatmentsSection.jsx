@@ -654,8 +654,8 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
             <TabsContent value="general">
               <form onSubmit={(e) => {
                   e.preventDefault();
-                  if (!editingSession && treatment.total_sessions && sessions.length >= treatment.total_sessions) {
-                    toast.error(`Este tratamiento tiene un límite de ${treatment.total_sessions} sesiones. Ya se registraron ${sessions.length}.`);
+                  if (!editingSession && ((treatment.total_sessions && sessions.length >= treatment.total_sessions) || treatment.status === "Completado")) {
+                    toast.error(`Este tratamiento ya está completado (${sessions.length}/${treatment.total_sessions || sessions.length} sesiones). Está bloqueado para nuevas sesiones.`);
                     return;
                   }
                   sessionMutation.mutate(sessionForm);
@@ -798,9 +798,10 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h4 className="font-semibold text-slate-800">Evolución por Sesión</h4>
-            {treatment.total_sessions && sessions.length >= treatment.total_sessions ? (
-              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-medium">
-                Límite alcanzado ({sessions.length}/{treatment.total_sessions})
+            {(treatment.total_sessions && sessions.length >= treatment.total_sessions) || treatment.status === "Completado" ? (
+              <span className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5">
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                Tratamiento completado ({sessions.length}/{treatment.total_sessions || sessions.length})
               </span>
             ) : (
               <Button onClick={() => setSessionDialogOpen(true)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl" size="sm">

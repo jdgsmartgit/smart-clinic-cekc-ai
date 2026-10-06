@@ -148,7 +148,8 @@ export default function NuevaCitaForm({ open, onClose }) {
     // Bloquear planes finalizados
     const tomadas = sesionesXPlan[plan.id] || 0;
     const total = plan.total_sessions || 0;
-    if (total > 0 && tomadas >= total) {
+    const completadoPorEstado = plan.status === "Completado";
+    if ((total > 0 && tomadas >= total) || completadoPorEstado) {
       toast.warning("Este tratamiento ya está finalizado (todas las sesiones completadas)");
       return;
     }
@@ -283,15 +284,15 @@ export default function NuevaCitaForm({ open, onClose }) {
                       {[...tratamientos]
                         .sort((a, b) => {
                           // Activos primero, finalizados al final
-                          const aFin = (sesionesXPlan[a.id] || 0) >= (a.total_sessions || 0) && a.total_sessions > 0;
-                          const bFin = (sesionesXPlan[b.id] || 0) >= (b.total_sessions || 0) && b.total_sessions > 0;
+                          const aFin = ((sesionesXPlan[a.id] || 0) >= (a.total_sessions || 0) && a.total_sessions > 0) || a.status === "Completado";
+                          const bFin = ((sesionesXPlan[b.id] || 0) >= (b.total_sessions || 0) && b.total_sessions > 0) || b.status === "Completado";
                           if (aFin !== bFin) return aFin ? 1 : -1;
                           return (a.created_date || "").localeCompare(b.created_date || "");
                         })
                         .map(t => {
                           const tomadas = sesionesXPlan[t.id] || 0;
                           const total = t.total_sessions || 0;
-                          const finalizado = total > 0 && tomadas >= total;
+                          const finalizado = (total > 0 && tomadas >= total) || t.status === "Completado";
                           const fechaInicio = t.start_date || t.created_date
                             ? new Date(t.start_date || t.created_date).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" })
                             : null;

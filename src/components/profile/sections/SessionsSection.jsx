@@ -100,6 +100,13 @@ export default function SessionsSection({ patientId, sessions = [], treatments =
       };
       const session = await base44.entities.SessionEvolution.create(cleanData);
 
+      // Sincronizar cita y actualizar estado del plan de tratamiento
+      try {
+        await base44.functions.invoke("sincronizarSesionCita", { action: "registrarEvolucion", session_id: session.id });
+      } catch (err) {
+        console.error("Error sincronizando sesión con cita:", err);
+      }
+
       // Guardar medidas si hay algún valor
       const hasMeasures = Object.entries(measures).some(
         ([k, v]) => k !== "measurement_date" && k !== "observations" && v !== ""
@@ -143,6 +150,14 @@ export default function SessionsSection({ patientId, sessions = [], treatments =
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const currTreatment = getCurrentTreatment();
+    if (currTreatment?.total_sessions) {
+      const tomadas = sessions.filter(s => s.treatment_plan_id === currTreatment.id).length;
+      if (tomadas >= currTreatment.total_sessions || currTreatment.status === "Completado") {
+        toast.error(`Este tratamiento ya está completado (${tomadas}/${currTreatment.total_sessions} sesiones). No se pueden agregar más sesiones.`);
+        return;
+      }
+    }
     saveMutation.mutate(formData);
   };
 
@@ -236,9 +251,18 @@ export default function SessionsSection({ patientId, sessions = [], treatments =
                           <SelectValue placeholder="Seleccionar tratamiento" />
                         </SelectTrigger>
                         <SelectContent>
-                          {treatments.map((t) => (
-                            <SelectItem key={t.id} value={t.id}>{t.treatment_name}</SelectItem>
-                          ))}
+                          {treatments.map((t) => {
+                            const tomadas = sessions.filter(s => s.treatment_plan_id === t.id).length;
+                            const finalizado = (t.total_sessions > 0 && tomadas >= t.total_sessions) || t.status === "Completado";
+                            return (
+                              <SelectItem key={t.id} value={t.id} disabled={finalizado} className={finalizado ? "opacity-50 cursor-not-allowed" : ""}>
+                                <div className="flex items-center justify-between gap-2 w-full">
+                                  <span>{t.treatment_name}</span>
+                                  {finalizado && <span className="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-bold">COMPLETADO</span>}
+                                </div>
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                     </div>

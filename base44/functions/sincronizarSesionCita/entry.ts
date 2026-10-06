@@ -14,8 +14,13 @@ async function recalcularPlan(base44, planId, usuario, timestamp) {
   const plan = await base44.asServiceRole.entities.TreatmentPlan.filter({ id: planId }, null, 1);
   if (!plan[0]) return;
   const sesiones = await base44.asServiceRole.entities.SessionEvolution.filter({ treatment_plan_id: planId }, '-session_date', 5000);
+  const total = plan[0].total_sessions || 0;
+  const completed = sesiones.length;
+  const nuevoEstado = (total > 0 && completed >= total) ? 'Completado' : (plan[0].status === 'Completado' ? 'Activo' : plan[0].status);
+  
   await base44.asServiceRole.entities.TreatmentPlan.update(planId, {
-    completed_sessions: sesiones.length,
+    completed_sessions: completed,
+    status: nuevoEstado,
     modificado_por: usuario,
     fecha_modificacion: timestamp
   });
