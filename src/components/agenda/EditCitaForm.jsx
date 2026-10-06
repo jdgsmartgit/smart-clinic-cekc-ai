@@ -59,14 +59,34 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   // Evolución por Sesión es la fuente de verdad del progreso del tratamiento.
   const { data: sesionesPlan = [], isLoading: loadingProgreso } = useQuery({
-    queryKey: ["sesiones_plan_edit", form.treatment_plan_id],
+    queryKey: ["sesiones_plan_edit", form.treatment_plan_id, cita?.paciente_id],
     queryFn: () => base44.entities.SessionEvolution.filter({ treatment_plan_id: form.treatment_plan_id, patient_id: cita.paciente_id }),
     enabled: !!cita?.paciente_id && !!form.treatment_plan_id
+  });
+
+  const { data: todasCitasPaciente = [] } = useQuery({
+    queryKey: ["citas_paciente_edit", cita?.paciente_id],
+    queryFn: () => base44.entities.Cita.filter({ paciente_id: cita.paciente_id }),
+    enabled: !!cita?.paciente_id
   });
 
   const plan = useMemo(() => planesPaciente.find(p => p.id === form.treatment_plan_id) || null, [planesPaciente, form.treatment_plan_id]);
 
   const sesionesEfectivas = useMemo(() => form.treatment_plan_id ? sesionesPlan.length : null, [sesionesPlan, form.treatment_plan_id]);
+
+  // Cálculo de la próxima sesión sugerida para este plan
+  const sugerenciaSesion = useMemo(() => {
+    if (!form.treatment_plan_id || !plan) return null;
+    const tomadas = sesionesPlan.filter(s => s.treatment_plan_id === form.treatment_plan_id);
+    const numerosTomados = new Set(tomadas.map(s => s.session_number));
+    const pendientes = todasCitasPaciente
+      .filter(c => c.id !== cita?.id && c.treatment_plan_id === form.treatment_plan_id && ['Inasistencia', 'Reprogramada'].includes(c.estado) && !c.cita_realizada && c.numero_sesion && !numerosTomados.has(c.numero_sesion))
+      .map(c => c.numero_sesion)
+      .sort((a, b) => a - b);
+    
+    const maxTomada = Math.max(0, ...tomadas.map(s => s.session_number || 0));
+    return pendientes[0] || (maxTomada + 1);
+  }, [sesionesPlan, todasCitasPaciente, form.treatment_plan_id, plan, cita?.id]);
 
   const valorSeleccionado = useMemo(() => {
     if (form.treatment_plan_id) return form.treatment_plan_id;
@@ -89,7 +109,15 @@ export default function EditCitaForm({ cita, open, onClose }) {
     const servicio = serviciosCatalogo.find(s => s.id === id);
     if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
     const planSel = planesPaciente.find(p => p.id === id);
-    if (planSel) setForm(p => ({ ...p, servicio: planSel.treatment_name, treatment_plan_id: planSel.id }));
+    if (planSel) {
+      setForm(p => ({
+        ...p,
+        servicio: planSel.treatment_name,
+        treatment_plan_id: planSel.id,
+        // Si cambia de tratamiento, limpiar número para que tome la sugerencia del nuevo plan
+        numero_sesion: p.treatment_plan_id === planSel.id ? p.numero_sesion : ""
+      }));
+    }
   };
 
   const updateMutation = useMutation({
@@ -125,8 +153,15 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const user = await base44.auth.me().catch(() => null);
+    const numSesionFinal = form.treatment_plan_id
+      ? (form.numero_sesion !== undefined && form.numero_sesion !== ""
+          ? parseInt(form.numero_sesion)
+          : (sugerenciaSesion || null))
+      : null;
+
     updateMutation.mutate({
       ...form,
+      numero_sesion: numSesionFinal,
       ...scopeData(),
       modificado_por: user?.email || user?.full_name || "",
       fecha_modificacion: nowTs(),
@@ -202,8 +237,42 @@ export default function EditCitaForm({ cita, open, onClose }) {
           </div>
           {form.treatment_plan_id && (
             <div>
-              <Label>Número de Sesión</Label>
-              <Input type="number" min="1" value={form.numero_sesion || ""} onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value ? parseInt(e.target.value) : "" }))} className="mt-1 rounded-xl" />
+              <div className="flex items-center justify-between">
+                <Label>Número de Sesión</Label>
+                {sugerenciaSesion && Number(form.numero_sesion) !== sugerenciaSesion && (
+                  <button
+                    type="button"
+                    onClick={() => setForm(p => ({ ...p, numero_sesion: sugerenciaSesion }))}
+                    className="text-xs text-teal-600 hover:text-teal-700 font-medium underline"
+                  >
+                    Usar siguiente sugerida (#{sugerenciaSesion})
+                  </button>
+                )}
+              </div>
+              <div className="mt-1 flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-xl">
+                <Input
+                  type="number"
+                  min="1"
+                  value={form.numero_sesion ?? sugerenciaSesion ?? ""}
+                  onChange={e => setForm(p => ({ ...p, numero_sesion: e.target.value ? parseInt(e.target.value) : "" }))}
+                  className="w-20 bg-white text-center font-bold text-teal-700"
+                />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-teal-800">
+                    Sesión #{form.numero_sesion ?? sugerenciaSesion ?? "—"}
+                  </p>
+                  <p className="text-xs text-teal-600">
+                    {sugerenciaSesion
+                      ? `Calculada a partir de las evoluciones registradas (${sesionesEfectivas || 0} tomadas).`
+                      : "Sugerida según las evoluciones registradas."}
+                  </p>
+                </div>
+                {sugerenciaSesion && (
+                  <Badge className="ml-auto bg-teal-200 text-teal-800 text-xs">
+                    {Number(form.numero_sesion) === sugerenciaSesion ? "Sugerida" : `Siguiente: #${sugerenciaSesion}`}
+                  </Badge>
+                )}
+              </div>
             </div>
           )}
 
