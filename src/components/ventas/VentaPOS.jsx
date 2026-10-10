@@ -145,26 +145,15 @@ export default function VentaPOS() {
     setStep(1);
   };
 
-  const crearPlanesTratamiento = async (cliente, itemsVendidos) => {
-    if (!cliente) return;
-    const serviciosVendidos = itemsVendidos.filter(i => i.tipo === "Servicio");
-    const today = new Date().toISOString().split("T")[0];
-    for (const item of serviciosVendidos) {
-      const servicioRef = servicios.find(s => s.id === item.id);
-      await base44.entities.TreatmentPlan.create({
-        patient_id: cliente.id,
-        treatment_name: item.nombre,
-        treatment_type: servicioRef?.tipo_servicio || "Combinado",
-        total_sessions: servicioRef?.numero_sesiones || item.cantidad || 1,
-        start_date: today,
-        status: "Activo",
-        completed_sessions: 0,
-        origen: "Venta",
-        creado_por: currentUser?.full_name || currentUser?.email || "",
-        modificado_por: currentUser?.full_name || currentUser?.email || "",
-        ...scopeData(),
-      });
+  const crearPlanesDesdeFactura = async (fac) => {
+    const payload = { facturaId: fac.id, autor: currentUser?.full_name || currentUser?.email || "POS", zonaHoraria: regionalConfig?.zona_horaria };
+    for (let intento = 0; intento < 3; intento++) {
+      try {
+        const res = await base44.functions.invoke("crearPlanesDesdeFactura", payload);
+        if (res?.data?.success) return;
+      } catch (e) { /* reintenta */ }
     }
+    toast.error("No se pudieron crear los planes de tratamiento. Reintente desde la factura.");
   };
 
   const handleCompletarVenta = async (pagos) => {
@@ -172,6 +161,8 @@ export default function VentaPOS() {
     setOrdenCreada(ov);
     const { factura: fac, pagoIds } = await guardarFactura.mutateAsync({ ov, pagos });
     setFacturaCreada(fac);
+    // Planes de tratamiento: independiente del costeo, idempotente por factura+línea
+    await crearPlanesDesdeFactura(fac);
     const validacionVenta = await validarVentaConsolidadaPersistida({ ordenId: ov.id, facturaId: fac.id, pagoIds });
     if (!validacionVenta.valida) {
       console.warn("Costo de venta no registrado:", validacionVenta.motivo);
@@ -190,7 +181,6 @@ export default function VentaPOS() {
       console.warn("Costo de venta no registrado:", resultadoCosto?.motivo);
       toast.error(resultadoCosto?.motivo || "No fue posible registrar el costo de venta.");
     }
-    await crearPlanesTratamiento(cliente, items);
 
     // Descontar stock de productos de inventario (ids con prefijo inv_)
     const productosInventario = items.filter(i => i.tipo === "Producto" && String(i.id).startsWith("inv_"));

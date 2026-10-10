@@ -95,6 +95,14 @@
       "default": "Manual",
       "description": "Origen del tratamiento"
     },
+    "factura_id": {
+      "type": "string",
+      "description": "ID de la factura que origin\u00f3 el plan"
+    },
+    "linea_orden_id": {
+      "type": "string",
+      "description": "ID de la l\u00ednea de orden que origin\u00f3 el plan (idempotencia por l\u00ednea)"
+    },
     "creado_por": {
       "type": "string",
       "description": "Usuario que cre\u00f3 el tratamiento"
