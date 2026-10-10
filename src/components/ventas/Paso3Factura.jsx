@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, Mail, MessageCircle, Printer, FileDown, ArrowLeft, PartyPopper } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AvisoCosteoIncompleto from "./AvisoCosteoIncompleto";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -11,7 +12,7 @@ const OPCIONES = [
   { key: "pdf", label: "Descargar PDF", icon: FileDown, color: "text-purple-600 bg-purple-50 border-purple-200" },
 ];
 
-export default function Paso3Factura({ factura, orden, cliente, totales, onFinish }) {
+export default function Paso3Factura({ factura, orden, cliente, totales, onFinish, resultadoCosto, costeando, onReintentarCosto }) {
   const [seleccionados, setSeleccionados] = useState([]);
   const toggle = (key) => setSeleccionados(p => p.includes(key) ? p.filter(k => k !== key) : [...p, key]);
 
@@ -26,6 +27,8 @@ export default function Paso3Factura({ factura, orden, cliente, totales, onFinis
         <p className="text-slate-500 text-sm">Orden <strong className="text-teal-600">{orden?.numero}</strong> · Factura <strong className="text-teal-600">{factura?.numero}</strong></p>
         <p className="text-2xl font-bold text-teal-700">{fmt(totales?.total)}</p>
       </div>
+
+      <AvisoCosteoIncompleto resultadoCosto={resultadoCosto} costeando={costeando} onReintentar={onReintentarCosto} />
 
       {/* Resumen */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">

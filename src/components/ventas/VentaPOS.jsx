@@ -39,6 +39,9 @@ export default function VentaPOS() {
   const [propina, setPropina] = useState(0);
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [facturaCreada, setFacturaCreada] = useState(null);
+  const [resultadoCosto, setResultadoCosto] = useState(null);
+  const [costoPendiente, setCostoPendiente] = useState(null);
+  const [costeando, setCosteando] = useState(false);
   const getFechaBogota = () => new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" });
   const fechaVenta = getFechaBogota();
 
@@ -156,6 +159,35 @@ export default function VentaPOS() {
     toast.error("No se pudieron crear los planes de tratamiento. Reintente desde la factura.");
   };
 
+  // Costeo aislado: nunca lanza ni bloquea la confirmación de la venta
+  const intentarCosteo = async ({ ordenId, factura, pagoIds }) => {
+    setCosteando(true);
+    try {
+      const validacion = await validarVentaConsolidadaPersistida({ ordenId, facturaId: factura.id, pagoIds });
+      if (!validacion.valida) {
+        setResultadoCosto({ exito: false, motivo: validacion.motivo, incompletas: [] });
+        return;
+      }
+      const sinSnapshot = await generarSnapshotsCosteoOrden({ ordenId, configRegional: regionalConfig });
+      const res = await registrarCostosVentaOrden({
+        ordenId, factura, pagoIds,
+        autor: currentUser?.full_name || currentUser?.email || "POS",
+        configRegional: regionalConfig,
+      });
+      const incompletas = [...(res?.incompletas || [])];
+      sinSnapshot.forEach((s) => { if (!incompletas.some((i) => i.lineaId === s.lineaId)) incompletas.push(s); });
+      const exito = !!res?.exito && incompletas.length === 0;
+      setResultadoCosto({ exito, motivo: res?.motivo, incompletas });
+    } catch (e) {
+      console.warn("Costo de venta no registrado:", e);
+      setResultadoCosto({ exito: false, motivo: "No fue posible registrar el costo de venta (error o interrupción de red).", incompletas: [] });
+    } finally {
+      setCosteando(false);
+    }
+  };
+
+  const reintentarCosteo = () => costoPendiente && intentarCosteo(costoPendiente);
+
   const handleCompletarVenta = async (pagos) => {
     const ov = await guardarOrden.mutateAsync("Completada");
     setOrdenCreada(ov);
@@ -163,24 +195,8 @@ export default function VentaPOS() {
     setFacturaCreada(fac);
     // Planes de tratamiento: independiente del costeo, idempotente por factura+línea
     await crearPlanesDesdeFactura(fac);
-    const validacionVenta = await validarVentaConsolidadaPersistida({ ordenId: ov.id, facturaId: fac.id, pagoIds });
-    if (!validacionVenta.valida) {
-      console.warn("Costo de venta no registrado:", validacionVenta.motivo);
-      toast.error(validacionVenta.motivo);
-      return;
-    }
-    await generarSnapshotsCosteoOrden({ ordenId: ov.id, configRegional: regionalConfig });
-    const resultadoCosto = await registrarCostosVentaOrden({
-      ordenId: ov.id,
-      factura: fac,
-      pagoIds,
-      autor: currentUser?.full_name || currentUser?.email || "POS",
-      configRegional: regionalConfig,
-    });
-    if (!resultadoCosto?.exito) {
-      console.warn("Costo de venta no registrado:", resultadoCosto?.motivo);
-      toast.error(resultadoCosto?.motivo || "No fue posible registrar el costo de venta.");
-    }
+    setCostoPendiente({ ordenId: ov.id, factura: fac, pagoIds });
+    await intentarCosteo({ ordenId: ov.id, factura: fac, pagoIds });
 
     // Descontar stock de productos de inventario (ids con prefijo inv_)
     const productosInventario = items.filter(i => i.tipo === "Producto" && String(i.id).startsWith("inv_"));
@@ -216,6 +232,7 @@ export default function VentaPOS() {
     setItems([]); setCliente(null); setComentario(""); setDescGlobal(0); setCargosGlobal(0);
     setDescGlobalPct(0); setCargosGlobalPct(0); setPropina(0);
     setOrdenCreada(null); setFacturaCreada(null);
+    setResultadoCosto(null); setCostoPendiente(null);
     setStep(0);
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "citas"] });
   };
@@ -253,7 +270,7 @@ export default function VentaPOS() {
 
   if (step === 2) return (
     <div className="overflow-y-auto h-[calc(100vh-120px)]">
-      <Paso3Factura factura={facturaCreada} orden={ordenCreada} cliente={cliente} totales={totales} onFinish={resetCart} />
+      <Paso3Factura factura={facturaCreada} orden={ordenCreada} cliente={cliente} totales={totales} onFinish={resetCart} resultadoCosto={resultadoCosto} costeando={costeando} onReintentarCosto={reintentarCosteo} />
     </div>
   );
 }

@@ -41,18 +41,52 @@ export function construirSnapshotCosteoLinea({ linea, servicio, configRegional }
   };
 }
 
-/** Persiste solo snapshots nuevos de líneas de servicio ya confirmadas. */
-export async function generarSnapshotsCosteoOrden({ ordenId, configRegional }) {
-  const lineas = await base44.entities.LineaOrden.filter({ orden_id: ordenId });
-  const lineasServicio = lineas.filter((linea) =>
-    !linea.snapshot_costeo_generado &&
-    ["Servicio", "Sesión Individual"].includes(linea.tipo) &&
-    linea.servicio_id
-  );
+/** Snapshot de producto de inventario: costo promedio actual (precio_compra). */
+export function construirSnapshotCosteoProducto({ linea, inventario, configRegional }) {
+  if (linea.snapshot_costeo_generado || !inventario) return null;
+  if (!esNumero(inventario.precio_compra) || inventario.precio_compra < 0) return null;
+  return {
+    costo_directo_unitario_snapshot: inventario.precio_compra,
+    tipo_costeo_snapshot: "CALCULADO",
+    total_costo_servicio_snapshot: null,
+    total_costo_servicio_m_snapshot: null,
+    costo_productos_consumidos_snapshot: inventario.precio_compra,
+    costo_completo_unitario_snapshot: null,
+    version_costeo_snapshot: null,
+    fecha_snapshot_costeo: fechaHoraRegional(configRegional),
+    snapshot_costeo_generado: true,
+  };
+}
 
-  for (const linea of lineasServicio) {
-    const servicio = await base44.entities.Servicio.get(linea.servicio_id);
-    const snapshot = construirSnapshotCosteoLinea({ linea, servicio, configRegional });
-    if (snapshot) await base44.entities.LineaOrden.update(linea.id, snapshot);
+const invId = (id) => String(id || "").replace(/^inv_/, "");
+
+/**
+ * Persiste snapshots nuevos de líneas de servicio y producto de inventario.
+ * Devuelve las líneas que no pudieron costearse (resultado incompleto, sin lanzar).
+ */
+export async function generarSnapshotsCosteoOrden({ ordenId, configRegional }) {
+  const incompletas = [];
+  const lineas = await base44.entities.LineaOrden.filter({ orden_id: ordenId }, { limit: 5000 });
+  const items = Array.isArray(lineas) ? lineas : lineas.items || [];
+
+  for (const linea of items) {
+    if (linea.snapshot_costeo_generado) continue;
+    try {
+      let snapshot = null;
+      if (["Servicio", "Sesión Individual"].includes(linea.tipo) && linea.servicio_id) {
+        const servicio = await base44.entities.Servicio.get(linea.servicio_id);
+        snapshot = construirSnapshotCosteoLinea({ linea, servicio, configRegional });
+      } else if (linea.tipo === "Producto" && linea.producto_id) {
+        const inventario = await base44.entities.Inventario.get(invId(linea.producto_id));
+        snapshot = construirSnapshotCosteoProducto({ linea, inventario, configRegional });
+      }
+      if (snapshot) await base44.entities.LineaOrden.update(linea.id, snapshot);
+      else if (["Servicio", "Sesión Individual", "Producto"].includes(linea.tipo)) {
+        incompletas.push({ lineaId: linea.id, nombre: linea.nombre, motivo: "Costo no configurado" });
+      }
+    } catch (e) {
+      incompletas.push({ lineaId: linea.id, nombre: linea.nombre, motivo: "Error generando snapshot de costeo" });
+    }
   }
+  return incompletas;
 }

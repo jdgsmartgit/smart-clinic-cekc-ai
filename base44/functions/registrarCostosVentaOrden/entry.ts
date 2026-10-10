@@ -58,11 +58,25 @@ export default async function(req) {
       return Response.json({ exito: false, motivo: 'No están persistidos todos los pagos requeridos para la factura.' }, { status: 409 });
     }
 
-    const lineas = await obtenerItems(base44.entities.LineaOrden.filter({ orden_id: ordenId }, { limit: 5000 }));
+    const lineasTodas = await obtenerItems(base44.entities.LineaOrden.filter({ orden_id: ordenId }, { limit: 5000 }));
+    const lineas = lineasTodas.filter((l) => ['Servicio', 'Sesión Individual', 'Producto'].includes(l.tipo));
     const creadas = [];
     const ignoradas = [];
+    const incompletas = [];
+    const ctx = (r) => `${r?.tenant_id || ''}|${r?.empresa_id || ''}|${r?.sede_id || ''}`;
+    const coherenteCon = (a, b) => ctx(a) === ctx(b);
+    if (!coherenteCon(ordenVenta, factura)) {
+      return Response.json({ exito: false, motivo: 'Tenant, empresa o sede no coinciden entre la orden y la factura.', creadas, ignoradas, incompletas: lineas.map((l) => ({ lineaId: l.id, nombre: l.nombre, motivo: 'Contexto orden/factura incoherente' })) }, { status: 409 });
+    }
     for (const linea of lineas) {
-      const motivo = validarLinea(linea);
+      let motivo = validarLinea(linea);
+      if (!motivo && !coherenteCon(ordenVenta, linea)) motivo = 'Tenant, empresa o sede de la línea no coinciden con la orden';
+      if (!motivo && linea.tipo === 'Producto') {
+        const inv = await base44.entities.Inventario.get(String(linea.producto_id).replace(/^inv_/, '')).catch(() => null);
+        if (!inv) motivo = 'Producto de inventario no encontrado';
+        else if (!coherenteCon(ordenVenta, inv)) motivo = 'Tenant, empresa o sede del producto no coinciden con la orden';
+      }
+      if (motivo) incompletas.push({ lineaId: linea.id, nombre: linea.nombre, motivo });
       if (motivo) {
         ignoradas.push({ lineaId: linea.id, motivo });
         continue;
@@ -118,7 +132,10 @@ export default async function(req) {
       creadas.push(nueva);
     }
 
-    return Response.json({ exito: true, creadas, ignoradas });
+    if (incompletas.length > 0) {
+      return Response.json({ exito: false, parcial: true, motivo: `${incompletas.length} línea(s) sin costo registrado.`, creadas, ignoradas, incompletas });
+    }
+    return Response.json({ exito: true, creadas, ignoradas, incompletas });
   } catch (error) {
     console.error('Error registrando costos de venta:', error);
     return Response.json({ error: error.message }, { status: 500 });
