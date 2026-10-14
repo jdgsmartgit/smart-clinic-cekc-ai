@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "../../utils";
 import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -82,6 +84,7 @@ export default function FacturaDetalle({ factura, onClose }) {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
@@ -194,7 +197,21 @@ export default function FacturaDetalle({ factura, onClose }) {
           <div>
             <DialogTitle className="text-xl font-bold text-teal-700">{factura.numero}</DialogTitle>
             <div className="flex items-center gap-2 text-sm text-slate-500 flex-wrap">
-              <span>{factura.cliente_nombre || "Sin cliente"}</span>
+              {factura.cliente_id ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    navigate(createPageUrl(`PatientProfile?id=${factura.cliente_id}`));
+                  }}
+                  className="text-teal-700 hover:text-teal-900 hover:underline underline-offset-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-sm"
+                  title="Consultar perfil del paciente"
+                >
+                  {factura.cliente_nombre || "Ver paciente"}
+                </button>
+              ) : (
+                <span>{factura.cliente_nombre || "Sin cliente"}</span>
+              )}
               <span>·</span>
               {editandoFechaRegistro ? (
                 <div className="flex items-center gap-1">
