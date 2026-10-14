@@ -22,40 +22,59 @@ Deno.serve(async (req) => {
     const usuario = autor || user.full_name || user.email || 'Sistema';
 
     const lineas = await db.LineaOrden.filter({ orden_id: factura.orden_id }, '-created_date', 500);
-    const servicios = lineas.filter((l) => l.tipo === 'Servicio');
+    // El POS trata Servicio y Sesión Individual como servicios vendibles.
+    const servicios = lineas.filter((l) => ['Servicio', 'Sesión Individual'].includes(l.tipo));
+    if (servicios.length === 0) {
+      return Response.json({ success: true, creados: 0, existentes: 0, totalServicios: 0, faltantes: [], motivo: 'sin_servicios' });
+    }
 
     let creados = 0;
     let existentes = 0;
+    const faltantes = [];
     for (const linea of servicios) {
-      const previos = await db.TreatmentPlan.filter({ factura_id: factura.id, linea_orden_id: linea.id }, '-created_date', 1);
-      if (previos.length > 0) { existentes++; continue; }
+      try {
+        const previos = await db.TreatmentPlan.filter({ factura_id: factura.id, linea_orden_id: linea.id }, '-created_date', 1);
+        if (previos.length > 0) { existentes++; continue; }
 
-      const servicio = linea.servicio_id ? (await db.Servicio.filter({ id: linea.servicio_id }))?.[0] : null;
-      await db.TreatmentPlan.create({
-        patient_id: factura.cliente_id,
-        treatment_name: linea.nombre,
-        treatment_type: servicio?.tipo_servicio === 'Corporal' ? 'Corporal'
-          : servicio?.tipo_servicio === 'Facial' ? 'Facial'
-          : servicio?.tipo_servicio === 'Medico' ? 'Médico-estético' : 'Combinado',
-        total_sessions: servicio?.numero_sesiones || linea.cantidad || 1,
-        start_date: hoy,
-        status: 'Activo',
-        completed_sessions: 0,
-        origen: 'Venta',
-        factura_id: factura.id,
-        linea_orden_id: linea.id,
-        creado_por: usuario,
-        modificado_por: usuario,
-        fecha_creacion: ahora,
-        fecha_modificacion: ahora,
-        tenant_id: linea.tenant_id || factura.tenant_id || null,
-        empresa_id: linea.empresa_id || factura.empresa_id || null,
-        sede_id: linea.sede_id || factura.sede_id || null,
-      });
-      creados++;
+        const servicio = linea.servicio_id ? (await db.Servicio.filter({ id: linea.servicio_id }))?.[0] : null;
+        await db.TreatmentPlan.create({
+          patient_id: factura.cliente_id,
+          treatment_name: linea.nombre,
+          treatment_type: servicio?.tipo_servicio === 'Corporal' ? 'Corporal'
+            : servicio?.tipo_servicio === 'Facial' ? 'Facial'
+            : servicio?.tipo_servicio === 'Medico' ? 'Médico-estético' : 'Combinado',
+          total_sessions: servicio?.numero_sesiones || linea.cantidad || 1,
+          start_date: hoy,
+          status: 'Activo',
+          completed_sessions: 0,
+          origen: 'Venta',
+          factura_id: factura.id,
+          linea_orden_id: linea.id,
+          creado_por: usuario,
+          modificado_por: usuario,
+          fecha_creacion: ahora,
+          fecha_modificacion: ahora,
+          tenant_id: linea.tenant_id || factura.tenant_id || null,
+          empresa_id: linea.empresa_id || factura.empresa_id || null,
+          sede_id: linea.sede_id || factura.sede_id || null,
+        });
+
+        // Confirmar persistencia antes de reportar éxito.
+        const verificados = await db.TreatmentPlan.filter({ factura_id: factura.id, linea_orden_id: linea.id }, '-created_date', 1);
+        if (verificados.length > 0) creados++;
+        else faltantes.push({ lineaId: linea.id, nombre: linea.nombre, error: 'El registro no apareció después de crearlo' });
+      } catch (lineError) {
+        faltantes.push({ lineaId: linea.id, nombre: linea.nombre, error: lineError?.message || String(lineError) });
+      }
     }
 
-    return Response.json({ success: true, creados, existentes });
+    return Response.json({
+      success: faltantes.length === 0 && (creados + existentes === servicios.length),
+      creados,
+      existentes,
+      totalServicios: servicios.length,
+      faltantes,
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
