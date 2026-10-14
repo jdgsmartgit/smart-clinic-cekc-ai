@@ -150,13 +150,27 @@ export default function VentaPOS() {
 
   const crearPlanesDesdeFactura = async (fac) => {
     const payload = { facturaId: fac.id, autor: currentUser?.full_name || currentUser?.email || "POS", zonaHoraria: regionalConfig?.zona_horaria };
+    let ultimoError = "La función no confirmó la creación de los planes.";
     for (let intento = 0; intento < 3; intento++) {
       try {
         const res = await base44.functions.invoke("crearPlanesDesdeFactura", payload);
-        if (res?.data?.success) return;
-      } catch (e) { /* reintenta */ }
+        // Compatibilidad con las formas de respuesta habituales del SDK.
+        const resultado = res?.data ?? res;
+        if (resultado?.success === true) {
+          queryClient.invalidateQueries({ queryKey: ["treatmentPlans", fac.cliente_id] });
+          queryClient.invalidateQueries({ queryKey: ["treatment-plans", fac.cliente_id] });
+          return { success: true, resultado };
+        }
+        ultimoError = resultado?.faltantes?.map((f) => f.error).filter(Boolean).join("; ")
+          || resultado?.error || resultado?.message
+          || (resultado?.motivo === "sin_servicios" ? "La orden no contiene líneas de servicio." : "Respuesta sin confirmación de éxito.");
+      } catch (e) {
+        ultimoError = e?.response?.data?.error || e?.message || String(e);
+      }
     }
-    toast.error("No se pudieron crear los planes de tratamiento. Reintente desde la factura.");
+    console.error("Error creando planes desde factura", { facturaId: fac.id, error: ultimoError });
+    toast.error(`No se pudieron confirmar los planes de tratamiento: ${ultimoError}`);
+    return { success: false, error: ultimoError };
   };
 
   // Costeo aislado: nunca lanza ni bloquea la confirmación de la venta
