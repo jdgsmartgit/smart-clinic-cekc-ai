@@ -4,12 +4,13 @@ import { createPageUrl } from "../../utils";
 import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Loader2, Pencil, Check, X } from "lucide-react";
+import { Plus, Loader2, Pencil, Check, X, ContactRound } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import PatientQuickViewSheet from "@/components/ventas/PatientQuickViewSheet";
 
 const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg-slate-100 text-slate-600", Cancelada: "bg-red-100 text-red-700", Reembolsada: "bg-purple-100 text-purple-700" };
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
@@ -88,6 +89,7 @@ export default function FacturaDetalle({ factura, onClose }) {
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
+  const [patientPanelOpen, setPatientPanelOpen] = useState(false);
   const [editandoFechaRegistro, setEditandoFechaRegistro] = useState(false);
   const [fechaRegistroEdit, setFechaRegistroEdit] = useState(factura.fecha_venta || factura.created_date?.slice(0, 10) || "");
 
@@ -211,6 +213,17 @@ export default function FacturaDetalle({ factura, onClose }) {
                 </button>
               ) : (
                 <span>{factura.cliente_nombre || "Sin cliente"}</span>
+              )}
+              {factura.cliente_id && (
+                <button
+                  type="button"
+                  onClick={() => setPatientPanelOpen(true)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  aria-label="Abrir panel de información del paciente"
+                  title="Consulta rápida del paciente"
+                >
+                  <ContactRound className="h-4 w-4" />
+                </button>
               )}
               <span>·</span>
               {editandoFechaRegistro ? (
@@ -364,6 +377,13 @@ export default function FacturaDetalle({ factura, onClose }) {
           )}
         </div>
       </div>
+      <PatientQuickViewSheet
+        open={patientPanelOpen}
+        onOpenChange={setPatientPanelOpen}
+        patientId={factura.cliente_id}
+        patientName={factura.cliente_nombre}
+        invoice={factura}
+      />
     </DialogContent>
   );
 }
