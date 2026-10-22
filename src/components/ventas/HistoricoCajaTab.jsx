@@ -10,15 +10,37 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
+function formatHoraLocal(timestamp, timeZone = "America/Bogota") {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("es-CO", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("es-CO", {
+      timeZone: "America/Bogota",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+  }
+}
+
 function CierreDetalle({ cierre, consecutivo }) {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
+  const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const estadoColor = cierre.estado === "Cuadre Exacto" ? "text-green-600" : cierre.estado === "Sobrante" ? "text-blue-600" : "text-red-600";
   return (
     <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle className="text-teal-700 font-bold">{consecutivo} · Cierre de Caja</DialogTitle>
-        <p className="text-sm text-slate-500">{cierre.fecha} · {cierre.created_date?.slice(11,16)} · {cierre.cerrado_por}</p>
+        <p className="text-sm text-slate-500">{cierre.fecha} · {formatHoraLocal(cierre.created_date, tz)} · {cierre.cerrado_por}</p>
       </DialogHeader>
       <div className="mt-3 space-y-3 text-sm">
         <div className="grid grid-cols-2 gap-3">
@@ -71,14 +93,14 @@ const ALL_COLUMNS = [
   { key: "notas", label: "Notas", numeric: false },
 ];
 
-function getColValue(c, key, consecutivoMap) {
+function getColValue(c, key, consecutivoMap, timeZone = "America/Bogota") {
   if (key === "consecutivo") return consecutivoMap[c.id] || "";
-  if (key === "fecha") return `${c.fecha} ${c.created_date?.slice(11,16) || ""}`;
+  if (key === "fecha") return `${c.fecha} ${formatHoraLocal(c.created_date, timeZone)}`.trim();
   return c[key] ?? "";
 }
 
-function FilterDropdown({ column, data, consecutivoMap, activeFilters, onFilter, onClose }) {
-  const values = [...new Set(data.map(c => String(getColValue(c, column.key, consecutivoMap) ?? "")))].sort();
+function FilterDropdown({ column, data, consecutivoMap, timeZone = "America/Bogota", activeFilters, onFilter, onClose }) {
+  const values = [...new Set(data.map(c => String(getColValue(c, column.key, consecutivoMap, timeZone) ?? "")))].sort();
   const current = activeFilters[column.key] || [];
   const [local, setLocal] = useState(current);
   const [search, setSearch] = useState("");
@@ -114,6 +136,7 @@ function FilterDropdown({ column, data, consecutivoMap, activeFilters, onFilter,
 export default function HistoricoCajaTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
+  const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [selected, setSelected] = useState(null);
@@ -160,7 +183,7 @@ export default function HistoricoCajaTab() {
     // Column filters
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue;
-      const val = String(getColValue(c, key, consecutivoMap) ?? "");
+      const val = String(getColValue(c, key, consecutivoMap, tz) ?? "");
       if (!values.includes(val)) return false;
     }
     return true;
@@ -169,8 +192,8 @@ export default function HistoricoCajaTab() {
   // Sort
   filtrados = [...filtrados].sort((a, b) => {
     const col = ALL_COLUMNS.find(c => c.key === sortKey);
-    const va = getColValue(a, sortKey, consecutivoMap);
-    const vb = getColValue(b, sortKey, consecutivoMap);
+    const va = getColValue(a, sortKey, consecutivoMap, tz);
+    const vb = getColValue(b, sortKey, consecutivoMap, tz);
     let cmp = 0;
     if (col?.numeric) cmp = Number(va) - Number(vb);
     else cmp = String(va).localeCompare(String(vb));
@@ -189,14 +212,14 @@ export default function HistoricoCajaTab() {
 
   const exportCSV = () => {
     const headers = orderedCols.map(c => c.label);
-    const rows = [headers, ...filtrados.map(c => orderedCols.map(col => getColValue(c, col.key, consecutivoMap)))];
+    const rows = [headers, ...filtrados.map(c => orderedCols.map(col => getColValue(c, col.key, consecutivoMap, tz)))];
     const csv = rows.map(r => r.join(",")).join("\n");
     const a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv); a.download = "historico-caja.csv"; a.click();
   };
 
   const exportXLS = () => {
     const headers = orderedCols.map(c => c.label);
-    const dataRows = filtrados.map(c => orderedCols.map(col => getColValue(c, col.key, consecutivoMap)));
+    const dataRows = filtrados.map(c => orderedCols.map(col => getColValue(c, col.key, consecutivoMap, tz)));
     const tableRows = [headers, ...dataRows].map(r => `<tr>${r.map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
     const html = `<html><head><meta charset="utf-8"></head><body><table>${tableRows}</table></body></html>`;
     const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
@@ -289,6 +312,7 @@ export default function HistoricoCajaTab() {
                                         column={col}
                                         data={cierres}
                                         consecutivoMap={consecutivoMap}
+                                        timeZone={tz}
                                         activeFilters={activeFilters}
                                         onFilter={handleFilter}
                                         onClose={() => setOpenFilter(null)}
@@ -320,7 +344,7 @@ export default function HistoricoCajaTab() {
                       </td>
                     );
                     if (col.key === "fecha") return (
-                      <td key={col.key} className="px-3 py-3 text-slate-700">{c.fecha} {c.created_date?.slice(11,16)}</td>
+                      <td key={col.key} className="px-3 py-3 text-slate-700">{c.fecha} {formatHoraLocal(c.created_date, tz)}</td>
                     );
                     if (col.key === "cerrado_por") return (
                       <td key={col.key} className="px-3 py-3 text-slate-600">{c.cerrado_por}</td>
