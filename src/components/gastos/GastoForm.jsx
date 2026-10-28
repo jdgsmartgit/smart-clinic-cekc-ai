@@ -157,6 +157,34 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
     toast.success("Comprobante adjuntado");
   };
 
+  const selectedCategoria = categorias.find(c => c.nombre === form.categoria);
+
+  const aplicarReglaCategoria = (nombreCategoria) => {
+    const categoria = categorias.find(c => c.nombre === nombreCategoria);
+    set("categoria", nombreCategoria || "");
+    if (!categoria) {
+      set("costeo_estado", "PENDIENTE_CLASIFICAR");
+      set("costeo_naturaleza", "");
+      set("costeo_metodo_distribucion", "");
+      set("costeo_area_id", "");
+      return;
+    }
+    const reglaActiva = categoria.costeo_estado_regla === "ACTIVA";
+    set("costeo_estado", !reglaActiva ? "PENDIENTE_CLASIFICAR" : categoria.costeo_incluir ? "INCLUIR" : "EXCLUIR");
+    set("costeo_naturaleza", ({
+      DIRECTO_SERVICIO: "DIRECTO",
+      COMPARTIDO_AREA: "INDIRECTO_COMPARTIDO",
+      EXCLUIR: "EXCLUIR",
+      REQUIERE_REVISION: "OTRO",
+    })[categoria.costeo_tipo] || "");
+    set("costeo_metodo_distribucion", ({
+      ASIGNACION_DIRECTA: "DIRECTO_AREA",
+      POR_AREA: "AREA_M2",
+      POR_MINUTOS_SESION: "MINUTOS_PRODUCTIVOS",
+    })[categoria.costeo_metodo] || "");
+    set("costeo_area_id", categoria.costeo_area_id || "");
+  };
+
   const mutation = useMutation({
     mutationFn: async () => {
       if (!form.categoria) throw new Error("La categoría es obligatoria");
@@ -211,7 +239,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
             <Label className="text-xs">Categoría *</Label>
             <SearchableInput
               value={form.categoria}
-              onChange={opt => set("categoria", typeof opt === "string" ? opt : opt?.nombre || "")}
+              onChange={opt => aplicarReglaCategoria(typeof opt === "string" ? opt : opt?.nombre || "")}
               options={categorias.filter(c => c.activa !== false).map(c => c.nombre)}
               placeholder="Buscar categoría..."
             />
@@ -266,56 +294,19 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
             </div>
           </div>
 
-          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 space-y-3">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">Clasificación para costeo</h3>
-              <p className="text-xs text-slate-500 mt-1">No modifica el registro contable. Solo los gastos clasificados como incluidos podrán considerarse en la distribución futura.</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs">Estado de costeo</Label>
-                <Select value={form.costeo_estado} onValueChange={v => set("costeo_estado", v)}>
-                  <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {estadosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 space-y-2">
+            <h3 className="text-sm font-semibold text-slate-800">Regla de costeo heredada de la categoría</h3>
+            {!selectedCategoria || selectedCategoria.costeo_estado_regla !== "ACTIVA" ? (
+              <p className="text-xs text-amber-700">Esta categoría no tiene una regla activa. El gasto quedará pendiente de clasificación para costeo.</p>
+            ) : (
+              <div className="text-xs text-slate-600 space-y-1">
+                <p><strong>Estado:</strong> {selectedCategoria.costeo_incluir ? "Incluido en costeo" : "Excluido del costeo"}</p>
+                <p><strong>Tipo:</strong> {({DIRECTO_SERVICIO:"Directo a servicio/sesión",COMPARTIDO_AREA:"Costo del área",EXCLUIR:"Excluir",REQUIERE_REVISION:"Requiere revisión"})[selectedCategoria.costeo_tipo] || "Sin clasificar"}</p>
+                <p><strong>Recurso:</strong> {({ESPACIO:"Espacio",SERVICIOS_PUBLICOS:"Servicios públicos",OTRO:"Otro",NO_APLICA:"No aplica"})[selectedCategoria.costeo_recurso] || "No definido"}</p>
+                <p><strong>Método:</strong> {({ASIGNACION_DIRECTA:"Directo al área/servicio",POR_MINUTOS_SESION:"Por minutos de sesión",POR_AREA:"Por área ocupada",NO_APLICA:"No aplica"})[selectedCategoria.costeo_metodo] || "No definido"}</p>
               </div>
-              <div>
-                <Label className="text-xs">Naturaleza</Label>
-                <Select value={form.costeo_naturaleza || "sin_clasificar"} onValueChange={v => set("costeo_naturaleza", v === "sin_clasificar" ? "" : v)}>
-                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin clasificar" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sin_clasificar">Sin clasificar</SelectItem>
-                    {naturalezasCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Método de distribución</Label>
-                <Select value={form.costeo_metodo_distribucion || "sin_metodo"} onValueChange={v => set("costeo_metodo_distribucion", v === "sin_metodo" ? "" : v)}>
-                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin definir" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sin_metodo">Sin definir</SelectItem>
-                    {metodosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Área directa (si aplica)</Label>
-                <Select value={form.costeo_area_id || "sin_area"} onValueChange={v => set("costeo_area_id", v === "sin_area" ? "" : v)}>
-                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sin_area">Sin asignar</SelectItem>
-                    {areasCosteo.map(a => <SelectItem key={a.id} value={a.id}>{a.nombre_area}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Período de costeo</Label>
-                <Input type="month" value={form.costeo_periodo} onChange={e => set("costeo_periodo", e.target.value)} className="rounded-xl" />
-              </div>
-            </div>
+            )}
+            <p className="text-xs text-slate-500">La clasificación se toma de Configuración → Categorías de Gasto. No hay que seleccionarla manualmente en cada gasto.</p>
           </div>
 
           <div>
