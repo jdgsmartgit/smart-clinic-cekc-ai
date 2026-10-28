@@ -81,23 +81,6 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
-  const areaFiltro = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id };
-  const scopeCosteoReady = Object.values(areaFiltro).every(Boolean);
-  const { data: areasCosteo = [] } = useQuery({
-    queryKey: ["areas_costeo_gastos", areaFiltro],
-    queryFn: async () => { const r = await base44.entities.ConfiguracionAreaCosteo.filter({ ...areaFiltro, activo: true }); return r.items ?? r; },
-    enabled: scopeCosteoReady,
-  });
-  const { data: reglasCosteoGasto = [] } = useQuery({
-    queryKey: ["config_costeo_gastos_form", areaFiltro],
-    queryFn: async () => { const r = await base44.entities.ConfiguracionCosteoGasto.filter({ ...areaFiltro, activo: true }, { limit: 20 }); return r.items ?? r; },
-    enabled: scopeCosteoReady,
-  });
-  const reglasCosteo = reglasCosteoGasto[0] || {};
-  const estadosCosteo = reglasCosteo.estados_costeo?.length ? reglasCosteo.estados_costeo : [{codigo:"PENDIENTE_CLASIFICAR",nombre:"Pendiente de clasificar"},{codigo:"INCLUIR",nombre:"Incluir en costeo"},{codigo:"EXCLUIR",nombre:"Excluir del costeo"}];
-  const naturalezasCosteo = reglasCosteo.naturalezas?.length ? reglasCosteo.naturalezas : [{codigo:"DIRECTO",nombre:"Costo directo"},{codigo:"INDIRECTO_COMPARTIDO",nombre:"Indirecto compartido"},{codigo:"OTRO",nombre:"Otro / requiere revisión"}];
-  const metodosCosteo = reglasCosteo.metodos_distribucion?.length ? reglasCosteo.metodos_distribucion : [{codigo:"DIRECTO_AREA",nombre:"Asignación directa a área"},{codigo:"AREA_M2",nombre:"Por metros cuadrados"},{codigo:"MINUTOS_PRODUCTIVOS",nombre:"Por minutos productivos"}];
-
   const [form, setForm] = useState({
     fecha: gasto?.fecha || todayLocal,
     categoria: gasto?.categoria || "",
