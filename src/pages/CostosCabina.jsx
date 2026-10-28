@@ -69,15 +69,16 @@ export default function CostosCabina() {
   });
   const saveConfig = useMutation({
     mutationFn: async () => {
+      const current = configForm ?? config ?? blankConfig;
       const data = {
         ...scope,
-        nombre_configuracion: configForm.nombre_configuracion || "Configuración de sede",
-        area_total_m2: Number(configForm.area_total_m2) || 0,
-        dias_operativos_mes: Number(configForm.dias_operativos_mes) || 0,
-        horas_disponibles_dia: Number(configForm.horas_disponibles_dia) || 0,
-        metodo_asignacion_costos_compartidos: configForm.metodo_asignacion_costos_compartidos || "MINUTOS_PRODUCTIVOS",
-        incluir_areas_comunes: Boolean(configForm.incluir_areas_comunes),
-        distribuir_costo_comun_entre_servicios: Boolean(configForm.distribuir_costo_comun_entre_servicios),
+        nombre_configuracion: current.nombre_configuracion || "Configuración de sede",
+        area_total_m2: Number(current.area_total_m2) || 0,
+        dias_operativos_mes: Number(current.dias_operativos_mes) || 0,
+        horas_disponibles_dia: Number(current.horas_disponibles_dia) || 0,
+        metodo_asignacion_costos_compartidos: current.metodo_asignacion_costos_compartidos || "MINUTOS_PRODUCTIVOS",
+        incluir_areas_comunes: Boolean(current.incluir_areas_comunes),
+        distribuir_costo_comun_entre_servicios: Boolean(current.distribuir_costo_comun_entre_servicios),
         activo: true,
         modificado_por: usuarioTenant?.email || "Sistema",
         fecha_modificacion: new Date().toISOString()
@@ -117,7 +118,7 @@ export default function CostosCabina() {
         <div className="flex items-center justify-between border rounded-xl px-3 py-2"><Label>Distribuir costo común entre servicios</Label><Switch checked={(configForm ?? config ?? blankConfig).distribuir_costo_comun_entre_servicios !== false} onCheckedChange={v=>setConfigForm(p=>({...((p ?? config) || blankConfig),distribuir_costo_comun_entre_servicios:v}))}/></div>
       </div>}
       <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Los gastos reales (arriendo, energía y otros) se conectarán en la fase siguiente. No se capturan aquí para evitar duplicarlos contra el módulo Gastos.</div>
-      <Button onClick={()=>{ if (!configForm) setConfigForm(config ?? blankConfig); setTimeout(()=>saveConfig.mutate(),0); }} disabled={saveConfig.isPending || loadingConfig} className="bg-teal-600 hover:bg-teal-700 text-white"><Save className="w-4 h-4 mr-2"/>Guardar parámetros</Button>
+      <Button onClick={()=>saveConfig.mutate()} disabled={saveConfig.isPending || loadingConfig} className="bg-teal-600 hover:bg-teal-700 text-white"><Save className="w-4 h-4 mr-2"/>Guardar parámetros</Button>
     </section>
     <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
       <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><MapPinned className="w-5 h-5 text-teal-600"/><h2 className="font-semibold text-slate-800">Áreas de la sede</h2></div><Button onClick={startNewArea} className="bg-teal-600 hover:bg-teal-700 text-white"><Plus className="w-4 h-4 mr-1"/>Nueva área</Button></div>
