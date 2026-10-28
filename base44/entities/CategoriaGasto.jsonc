@@ -27,6 +27,58 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "costeo_estado_regla": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "ACTIVA",
+        "INACTIVA"
+      ],
+      "default": "PENDIENTE",
+      "description": "Estado de la regla de costeo de la categor\u00eda."
+    },
+    "costeo_incluir": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si los gastos de esta categor\u00eda se consideran para costear servicios."
+    },
+    "costeo_tipo": {
+      "type": "string",
+      "enum": [
+        "DIRECTO_SERVICIO",
+        "COMPARTIDO_AREA",
+        "EXCLUIR",
+        "REQUIERE_REVISION"
+      ],
+      "default": "REQUIERE_REVISION",
+      "description": "Clasificaci\u00f3n simplificada de la categor\u00eda para costeo."
+    },
+    "costeo_metodo": {
+      "type": "string",
+      "enum": [
+        "ASIGNACION_DIRECTA",
+        "POR_MINUTOS_SESION",
+        "POR_AREA",
+        "NO_APLICA"
+      ],
+      "default": "NO_APLICA",
+      "description": "M\u00e9todo previsto para asociar el gasto al servicio o sesi\u00f3n."
+    },
+    "costeo_recurso": {
+      "type": "string",
+      "enum": [
+        "ESPACIO",
+        "SERVICIOS_PUBLICOS",
+        "OTRO",
+        "NO_APLICA"
+      ],
+      "default": "NO_APLICA",
+      "description": "Tipo de recurso limitado al alcance actual de costeo."
+    },
+    "costeo_area_id": {
+      "type": "string",
+      "description": "\u00c1rea de destino cuando se define una asignaci\u00f3n directa."
     }
   },
   "required": [
