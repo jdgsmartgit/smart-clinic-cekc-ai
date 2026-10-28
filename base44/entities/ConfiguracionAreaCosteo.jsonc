@@ -1,0 +1,67 @@
+{
+  "name": "ConfiguracionAreaCosteo",
+  "type": "object",
+  "properties": {
+    "nombre_area": {
+      "type": "string"
+    },
+    "tipo_area": {
+      "type": "string",
+      "description": "Clasificaci\u00f3n configurable del \u00e1rea, por ejemplo cabina o \u00e1rea com\u00fan"
+    },
+    "area_m2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cantidad_camillas": {
+      "type": "number",
+      "minimum": 0
+    },
+    "factor_utilizacion_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "asignar_costo_directo_area": {
+      "type": "boolean",
+      "default": true
+    },
+    "incluir_en_distribucion_comun": {
+      "type": "boolean",
+      "default": true
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre_area",
+    "tipo_area",
+    "area_m2",
+    "tenant_id",
+    "empresa_id",
+    "sede_id"
+  ]
+}

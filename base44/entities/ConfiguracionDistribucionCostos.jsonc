@@ -1,0 +1,64 @@
+{
+  "name": "ConfiguracionDistribucionCostos",
+  "type": "object",
+  "properties": {
+    "nombre_configuracion": {
+      "type": "string"
+    },
+    "area_total_m2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "dias_operativos_mes": {
+      "type": "number",
+      "minimum": 0
+    },
+    "horas_disponibles_dia": {
+      "type": "number",
+      "minimum": 0
+    },
+    "metodo_asignacion_costos_compartidos": {
+      "type": "string",
+      "default": "MINUTOS_PRODUCTIVOS"
+    },
+    "incluir_areas_comunes": {
+      "type": "boolean",
+      "default": true
+    },
+    "distribuir_costo_comun_entre_servicios": {
+      "type": "boolean",
+      "default": true
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre_configuracion",
+    "tenant_id",
+    "empresa_id",
+    "sede_id"
+  ]
+}
