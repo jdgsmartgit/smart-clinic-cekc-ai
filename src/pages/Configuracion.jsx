@@ -5,10 +5,11 @@ import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
 import PortalAdmin from "../pages/PortalAdmin";
 import SuperAdmin from "../pages/SuperAdmin";
-import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, Clock } from "lucide-react";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, Clock, MapPinned } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
+import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +68,7 @@ const CATEGORIES = [
     label: "Clínica",
     icon: FileText,
     items: [
+      { id: "datos_clinica", label: "Datos de clínica", icon: MapPinned },
       { id: "formularios_link", label: "Formularios", icon: FileText },
       { id: "tipos_formulario", label: "Tipos de Formulario", icon: Tag },
     ]
@@ -356,10 +358,11 @@ export default function Configuracion() {
         {activeTab === "financiacion_ext" && <FinanciacionExterna />}
         {activeTab === "colaboradores" && <Personal />}
         {activeTab === "formularios_link" && <Formularios />}
+        {activeTab === "datos_clinica" && <ConfiguracionDatosClinica />}
         {activeTab === "admin_portal" && <PortalAdmin />}
         {activeTab === "super_admin" && <SuperAdmin />}
 
-        {!["financiacion_ext","colaboradores","formularios_link","admin_portal","super_admin"].includes(activeTab) && (
+        {!["financiacion_ext","colaboradores","formularios_link","datos_clinica","admin_portal","super_admin"].includes(activeTab) && (
         <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
