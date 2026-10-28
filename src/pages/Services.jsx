@@ -175,11 +175,11 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
   const handleSave = () => {
     const cant = parseFloat(form.cantidad) || 0;
     const val = parseFloat(form.valor_unitario) || 0;
-    if (form.tipo_componente === "Equipo" && (!form.activo_fijo_id || !(Number(form.tiempo_minutos) > 0))) {
+    if ((form.tipo_componente === "Equipo" || (form.tipo_componente === "Recurso" && form.activo_fijo_id)) && (!form.activo_fijo_id || !(Number(form.tiempo_minutos) > 0))) {
       toast.error("Seleccione un activo operativo e ingrese el tiempo de uso");
       return;
     }
-    updateMutation.mutate(form.tipo_componente === "Equipo" ? { esEquipo: true, activo_fijo_id: form.activo_fijo_id, cantidad: cant || 1, tiempo_minutos: Number(form.tiempo_minutos) } : {
+    updateMutation.mutate((form.tipo_componente === "Equipo" || (form.tipo_componente === "Recurso" && form.activo_fijo_id)) ? { esEquipo: true, activo_fijo_id: form.activo_fijo_id, cantidad: cant || 1, tiempo_minutos: Number(form.tiempo_minutos) } : {
       tipo_componente: form.tipo_componente, nombre_componente: form.nombre_componente, cantidad: cant, valor_unitario: val, costo_total: cant * val, tiempo_minutos: form.tiempo_minutos ? parseFloat(form.tiempo_minutos) : undefined,
     });
   };
@@ -195,7 +195,7 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
           </Select>
         </td>
         <td className="py-1.5 px-2">
-          {form.tipo_componente === "Equipo" ? <EquipoSesionFields form={form} onChange={(updates) => setForm(p => ({ ...p, ...updates }))} /> : form.tipo_componente === "Insumo" ? (
+          {form.tipo_componente === "Equipo" || (form.tipo_componente === "Recurso" && form.activo_fijo_id) ? <EquipoSesionFields form={form} onChange={(updates) => setForm(p => ({ ...p, ...updates }))} /> : form.tipo_componente === "Insumo" ? (
             <InsumoAutocomplete value={form.nombre_componente} onChange={v => setForm(p => ({ ...p, nombre_componente: v }))} onSelectItem={i => setForm(p => ({ ...p, nombre_componente: i.nombre, valor_unitario: i.precio_compra != null ? String(i.precio_compra) : p.valor_unitario }))} className="h-7 text-xs rounded-lg" />
           ) : <Input value={form.nombre_componente} onChange={e => setForm(p => ({ ...p, nombre_componente: e.target.value }))} className="h-7 text-xs rounded-lg" />}
         </td>
