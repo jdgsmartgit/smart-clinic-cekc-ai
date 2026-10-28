@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
@@ -16,6 +17,7 @@ const fmt = n => new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).fo
 
 export default function CostosCabina() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { tenant, empresa, sede, usuarioTenant, scopeData } = useTenant();
   const scope = useMemo(() => ({
     tenant_id: tenant?.id || usuarioTenant?.tenant_id,
@@ -104,7 +106,7 @@ export default function CostosCabina() {
   return <div className="min-h-screen bg-slate-50 p-4 md:p-8 space-y-6">
     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div><div className="flex items-center gap-2 text-teal-700"><Calculator className="w-5 h-5"/><span className="text-xs uppercase tracking-wide font-semibold">Motor de costos</span></div><h1 className="text-2xl font-bold text-slate-800 mt-1">Áreas y costos compartidos</h1><p className="text-sm text-slate-500 mt-1">Configuración por sede. Esta pantalla define parámetros; todavía no registra gastos ni recalcula servicios.</p></div>
-      <div className="text-sm text-slate-500">{empresa?.nombre || "Empresa"} · {sede?.nombre || "Sede"}</div>
+      <div className="flex items-center gap-2"><Button variant="outline" onClick={()=>navigate("/ConfiguracionCosteoGastos")}>Configurar clasificación de gastos</Button><div className="text-sm text-slate-500">{empresa?.nombre || "Empresa"} · {sede?.nombre || "Sede"}</div></div>
     </div>
     <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
       <div className="flex items-center gap-2"><Settings2 className="w-5 h-5 text-teal-600"/><h2 className="font-semibold text-slate-800">Parámetros de distribución</h2></div>
