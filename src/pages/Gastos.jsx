@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Receipt, Tag, RefreshCw, BarChart2, List, Home } from "lucide-react";
+import { Receipt, RefreshCw, BarChart2, List, Home } from "lucide-react";
 import { Link } from "react-router-dom";
 import ListaGastosTab from "@/components/gastos/ListaGastosTab";
-import CategoriasGastoTab from "@/components/gastos/CategoriasGastoTab";
 import GastosRecurrentesTab from "@/components/gastos/GastosRecurrentesTab";
 import ReporteGastos from "@/components/gastos/ReporteGastos";
 
 const TABS = [
   { key: "lista", label: "Gastos", icon: List },
   { key: "recurrentes", label: "Recurrentes", icon: RefreshCw },
-  { key: "categorias", label: "Categorías", icon: Tag },
   { key: "reportes", label: "Reportes", icon: BarChart2 },
 ];
 
@@ -58,7 +56,6 @@ export default function Gastos() {
       <div className="flex-1 overflow-auto">
         {tab === "lista" && <ListaGastosTab userRole={userRole} />}
         {tab === "recurrentes" && <GastosRecurrentesTab />}
-        {tab === "categorias" && <CategoriasGastoTab />}
         {tab === "reportes" && <ReporteGastos />}
       </div>
     </div>
