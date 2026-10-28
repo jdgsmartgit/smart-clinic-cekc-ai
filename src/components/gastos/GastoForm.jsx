@@ -277,7 +277,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
                 <Select value={form.costeo_estado} onValueChange={v => set("costeo_estado", v)}>
                   <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {estadosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)
+                    {estadosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
