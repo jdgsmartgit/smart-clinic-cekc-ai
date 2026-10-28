@@ -82,11 +82,21 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
   const areaFiltro = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id };
+  const scopeCosteoReady = Object.values(areaFiltro).every(Boolean);
   const { data: areasCosteo = [] } = useQuery({
     queryKey: ["areas_costeo_gastos", areaFiltro],
-    queryFn: () => Object.values(areaFiltro).every(Boolean) ? base44.entities.ConfiguracionAreaCosteo.filter({ ...areaFiltro, activo: true }) : [],
-    enabled: Object.values(areaFiltro).every(Boolean),
+    queryFn: async () => { const r = await base44.entities.ConfiguracionAreaCosteo.filter({ ...areaFiltro, activo: true }); return r.items ?? r; },
+    enabled: scopeCosteoReady,
   });
+  const { data: reglasCosteoGasto = [] } = useQuery({
+    queryKey: ["config_costeo_gastos_form", areaFiltro],
+    queryFn: async () => { const r = await base44.entities.ConfiguracionCosteoGasto.filter({ ...areaFiltro, activo: true }, { limit: 20 }); return r.items ?? r; },
+    enabled: scopeCosteoReady,
+  });
+  const reglasCosteo = reglasCosteoGasto[0] || {};
+  const estadosCosteo = reglasCosteo.estados_costeo?.length ? reglasCosteo.estados_costeo : [{codigo:"PENDIENTE_CLASIFICAR",nombre:"Pendiente de clasificar"},{codigo:"INCLUIR",nombre:"Incluir en costeo"},{codigo:"EXCLUIR",nombre:"Excluir del costeo"}];
+  const naturalezasCosteo = reglasCosteo.naturalezas?.length ? reglasCosteo.naturalezas : [{codigo:"DIRECTO",nombre:"Costo directo"},{codigo:"INDIRECTO_COMPARTIDO",nombre:"Indirecto compartido"},{codigo:"OTRO",nombre:"Otro / requiere revisión"}];
+  const metodosCosteo = reglasCosteo.metodos_distribucion?.length ? reglasCosteo.metodos_distribucion : [{codigo:"DIRECTO_AREA",nombre:"Asignación directa a área"},{codigo:"AREA_M2",nombre:"Por metros cuadrados"},{codigo:"MINUTOS_PRODUCTIVOS",nombre:"Por minutos productivos"}];
 
   const [form, setForm] = useState({
     fecha: gasto?.fecha || todayLocal,
@@ -267,9 +277,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
                 <Select value={form.costeo_estado} onValueChange={v => set("costeo_estado", v)}>
                   <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PENDIENTE_CLASIFICAR">Pendiente de clasificar</SelectItem>
-                    <SelectItem value="INCLUIR">Incluir en costeo</SelectItem>
-                    <SelectItem value="EXCLUIR">Excluir del costeo</SelectItem>
+                    {estadosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)
                   </SelectContent>
                 </Select>
               </div>
@@ -279,9 +287,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
                   <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin clasificar" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="sin_clasificar">Sin clasificar</SelectItem>
-                    <SelectItem value="DIRECTO">Costo directo</SelectItem>
-                    <SelectItem value="INDIRECTO_COMPARTIDO">Indirecto compartido</SelectItem>
-                    <SelectItem value="OTRO">Otro / requiere revisión</SelectItem>
+                    {naturalezasCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -291,9 +297,7 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
                   <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin definir" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="sin_metodo">Sin definir</SelectItem>
-                    <SelectItem value="DIRECTO_AREA">Asignación directa a área</SelectItem>
-                    <SelectItem value="AREA_M2">Por metros cuadrados</SelectItem>
-                    <SelectItem value="MINUTOS_PRODUCTIVOS">Por minutos productivos</SelectItem>
+                    {metodosCosteo.map(o => <SelectItem key={o.codigo} value={o.codigo}>{o.nombre}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
