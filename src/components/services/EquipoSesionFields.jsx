@@ -22,7 +22,10 @@ export default function EquipoSesionFields({ form, onChange }) {
     ...(empresa?.id && { empresa_id: empresa.id }),
     ...(sede?.id && { sede_id: sede.id }),
     estado: "Operativo",
-    categoria: { $in: CATEGORIAS_EQUIPO_SESION },
+    $or: [
+      { categoria: { $in: CATEGORIAS_EQUIPO_SESION } },
+      { tipo_equipo: "Camilla" },
+    ],
   };
   const { data: activos = [], isLoading } = useQuery({
     queryKey: ["activos_operativos_sede", tenant?.id, empresa?.id, sede?.id || "todas"],
