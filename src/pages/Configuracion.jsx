@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { useTenant } from "@/lib/TenantContext";
 
 const CATEGORIES = [
   {
@@ -712,17 +713,48 @@ function CategoriasProductoSection() {
 
 function CategoriasGastoSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const scope = {
+    tenant_id: tenant?.id || usuarioTenant?.tenant_id || null,
+    empresa_id: empresa?.id || usuarioTenant?.empresa_id || null,
+    sede_id: sede?.id || usuarioTenant?.sede_id || null,
+  };
+  const defaults = {
+    nombre: "", descripcion: "", color: "#6B7280", activa: true,
+    costeo_estado_regla: "PENDIENTE", costeo_incluir: false,
+    costeo_tipo: "REQUIERE_REVISION", costeo_metodo: "NO_APLICA",
+    costeo_recurso: "NO_APLICA", costeo_area_id: "",
+  };
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ nombre: "", descripcion: "" });
+  const [form, setForm] = useState(null);
 
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto_cfg"], queryFn: () => base44.entities.CategoriaGasto.list("nombre") });
-  const createC = useMutation({ mutationFn: (d) => base44.entities.CategoriaGasto.create(d), onSuccess: () => {qc.invalidateQueries(["categorias_gasto_cfg"]);setEditing(null);toast.success("Categoría creada");} });
-  const updateC = useMutation({ mutationFn: ({ id, d }) => base44.entities.CategoriaGasto.update(id, d), onSuccess: () => {qc.invalidateQueries(["categorias_gasto_cfg"]);setEditing(null);toast.success("Categoría actualizada");} });
-  const deleteC = useMutation({ mutationFn: (id) => base44.entities.CategoriaGasto.delete(id), onSuccess: () => {qc.invalidateQueries(["categorias_gasto_cfg"]);toast.success("Categoría eliminada");} });
+  const { data: areasCosteo = [] } = useQuery({
+    queryKey: ["areas_costeo_categoria_gasto", scope],
+    enabled: !!(scope.tenant_id && scope.empresa_id && scope.sede_id),
+    queryFn: async () => {
+      const r = await base44.entities.ConfiguracionAreaCosteo.filter({ ...scope, activo: true });
+      return r.items ?? r;
+    },
+  });
+  const createC = useMutation({ mutationFn: (d) => base44.entities.CategoriaGasto.create({ ...d, ...scope }), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); setEditing(null); setForm(null); toast.success("Categoría creada"); }, onError: e => toast.error(e.message || "No se pudo crear la categoría") });
+  const updateC = useMutation({ mutationFn: ({ id, d }) => base44.entities.CategoriaGasto.update(id, d), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); setEditing(null); setForm(null); toast.success("Categoría actualizada"); }, onError: e => toast.error(e.message || "No se pudo actualizar la categoría") });
+  const deleteC = useMutation({ mutationFn: (id) => base44.entities.CategoriaGasto.delete(id), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); toast.success("Categoría eliminada"); }, onError: e => toast.error(e.message || "No se pudo eliminar la categoría") });
 
-  const openNew = () => {setForm({ nombre: "", descripcion: "" });setEditing("new");};
-  const openEdit = (c) => {setForm({ nombre: c.nombre, descripcion: c.descripcion || "" });setEditing(c);};
-  const save = () => editing === "new" ? createC.mutate(form) : updateC.mutate({ id: editing.id, d: form });
+  const openNew = () => { setForm({ ...defaults, ...scope }); setEditing("new"); };
+  const openEdit = (c) => { setForm({ ...defaults, ...c }); setEditing(c); };
+  const set = (key, value) => setForm(p => ({ ...p, [key]: value }));
+  const save = () => {
+    if (!form?.nombre?.trim()) return toast.error("El nombre de la categoría es obligatorio.");
+    if (form.costeo_estado_regla === "ACTIVA") {
+      if (form.costeo_incluir && form.costeo_tipo === "REQUIERE_REVISION") return toast.error("Selecciona una clasificación válida antes de activar la regla.");
+      if (form.costeo_incluir && form.costeo_metodo === "NO_APLICA") return toast.error("Selecciona un método para una categoría incluida en costeo.");
+      if (form.costeo_metodo === "ASIGNACION_DIRECTA" && !form.costeo_area_id) return toast.error("Selecciona el área para la asignación directa.");
+    }
+    const data = { ...form, nombre: form.nombre.trim(), costeo_incluir: !!form.costeo_incluir };
+    if (data.costeo_tipo === "EXCLUIR") { data.costeo_incluir = false; data.costeo_metodo = "NO_APLICA"; data.costeo_area_id = ""; }
+    return editing === "new" ? createC.mutate(data) : updateC.mutate({ id: editing.id, d: data });
+  };
 
   return (
     <div className="space-y-4">
@@ -731,19 +763,62 @@ function CategoriasGastoSection() {
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
 
-      {editing &&
+      {editing && form &&
       <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva categoría" : "Editar categoría"}</h3>
-            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+            <button onClick={() => { setEditing(null); setForm(null); }}><X className="w-4 h-4 text-slate-400" /></button>
           </div>
-          <div className="space-y-3">
-            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios públicos..." /></div>
-            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e => set("nombre", e.target.value)} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios..." /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion || ""} onChange={e => set("descripcion", e.target.value)} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+            <div>
+              <Label className="text-xs">¿Incluir en el costeo?</Label>
+              <Select value={form.costeo_incluir ? "SI" : "NO"} onValueChange={v => set("costeo_incluir", v === "SI")}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="NO">No</SelectItem><SelectItem value="SI">Sí</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Estado de la regla</Label>
+              <Select value={form.costeo_estado_regla || "PENDIENTE"} onValueChange={v => set("costeo_estado_regla", v)}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="PENDIENTE">Pendiente de configurar</SelectItem><SelectItem value="ACTIVA">Activa</SelectItem><SelectItem value="INACTIVA">Inactiva</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Clasificación</Label>
+              <Select value={form.costeo_tipo || "REQUIERE_REVISION"} onValueChange={v => set("costeo_tipo", v)}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="DIRECTO_SERVICIO">Directo a servicio/sesión</SelectItem><SelectItem value="COMPARTIDO_AREA">Costo del área</SelectItem><SelectItem value="EXCLUIR">Excluir del costeo</SelectItem><SelectItem value="REQUIERE_REVISION">Requiere revisión</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Recurso</Label>
+              <Select value={form.costeo_recurso || "NO_APLICA"} onValueChange={v => set("costeo_recurso", v)}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="ESPACIO">Espacio</SelectItem><SelectItem value="SERVICIOS_PUBLICOS">Servicios públicos</SelectItem><SelectItem value="OTRO">Otro</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Método de asignación</Label>
+              <Select value={form.costeo_metodo || "NO_APLICA"} onValueChange={v => set("costeo_metodo", v)}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="ASIGNACION_DIRECTA">Directo al área/servicio</SelectItem><SelectItem value="POR_MINUTOS_SESION">Por minutos de sesión</SelectItem><SelectItem value="POR_AREA">Por área ocupada</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
+              </Select>
+            </div>
+            {form.costeo_metodo === "ASIGNACION_DIRECTA" && <div>
+              <Label className="text-xs">Área destino *</Label>
+              <Select value={form.costeo_area_id || "sin_area"} onValueChange={v => set("costeo_area_id", v === "sin_area" ? "" : v)}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar área" /></SelectTrigger>
+                <SelectContent><SelectItem value="sin_area">Seleccionar área...</SelectItem>{areasCosteo.map(a => <SelectItem key={a.id} value={a.id}>{a.nombre_area}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>}
           </div>
+          <p className="text-xs text-slate-500">Las reglas solo preparan la clasificación. No generan distribuciones ni modifican gastos históricos.</p>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
-            <Button onClick={save} disabled={!form.nombre} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+            <Button variant="outline" onClick={() => { setEditing(null); setForm(null); }} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={save} disabled={!form.nombre?.trim() || createC.isPending || updateC.isPending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar regla</Button>
           </div>
         </div>
       }
