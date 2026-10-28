@@ -9,6 +9,7 @@ import { base44 } from '@/api/base44Client';
 import PageNotFound from './lib/PageNotFound';
 import PatientProfile from './pages/PatientProfile';
 import Services from './pages/Services';
+import CostosCabina from './pages/CostosCabina';
 import Agenda from './pages/Agenda';
 import Inventarios from './pages/Inventarios';
 import ActivosFijos from './pages/ActivosFijos';
@@ -73,6 +74,7 @@ const AppRoutes = () => (
     <Route path="/Onboarding" element={<Onboarding />} />
     <Route path="/PatientProfile" element={<PortalGuard><PatientProfile /></PortalGuard>} />
     <Route path="/Services" element={<PortalGuard><LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper></PortalGuard>} />
+    <Route path="/CostosCabina" element={<PortalGuard><LayoutWrapper currentPageName="CostosCabina"><CostosCabina /></LayoutWrapper></PortalGuard>} />
     <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
     <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
     <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
