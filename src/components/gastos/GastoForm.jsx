@@ -81,6 +81,12 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
+  const areaFiltro = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id };
+  const { data: areasCosteo = [] } = useQuery({
+    queryKey: ["areas_costeo_gastos", areaFiltro],
+    queryFn: () => Object.values(areaFiltro).every(Boolean) ? base44.entities.ConfiguracionAreaCosteo.filter({ ...areaFiltro, activo: true }) : [],
+    enabled: Object.values(areaFiltro).every(Boolean),
+  });
 
   const [form, setForm] = useState({
     fecha: gasto?.fecha || todayLocal,
@@ -93,6 +99,11 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
     metodo_pago: gasto?.metodo_pago || "Efectivo",
     estado: gasto?.estado || "Pagado",
     sede: gasto?.sede || "",
+    costeo_estado: gasto?.costeo_estado || "PENDIENTE_CLASIFICAR",
+    costeo_naturaleza: gasto?.costeo_naturaleza || "",
+    costeo_metodo_distribucion: gasto?.costeo_metodo_distribucion || "",
+    costeo_area_id: gasto?.costeo_area_id || "",
+    costeo_periodo: gasto?.costeo_periodo || "",
   });
   const [uploadingFile, setUploadingFile] = useState(false);
   const [comprobanteUrl, setComprobanteUrl] = useState(gasto?.comprobante_url || "");
@@ -109,6 +120,11 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
       metodo_pago: gasto?.metodo_pago || "Efectivo",
       estado: gasto?.estado || "Pagado",
       sede: gasto?.sede || "",
+      costeo_estado: gasto?.costeo_estado || "PENDIENTE_CLASIFICAR",
+      costeo_naturaleza: gasto?.costeo_naturaleza || "",
+      costeo_metodo_distribucion: gasto?.costeo_metodo_distribucion || "",
+      costeo_area_id: gasto?.costeo_area_id || "",
+      costeo_periodo: gasto?.costeo_periodo || "",
     });
     setComprobanteUrl(gasto?.comprobante_url || "");
   }, [gasto, open]);
@@ -237,6 +253,64 @@ export default function GastoForm({ open, onClose, gasto = null, onSaved, ordenC
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-800">Clasificación para costeo</h3>
+              <p className="text-xs text-slate-500 mt-1">No modifica el registro contable. Solo los gastos clasificados como incluidos podrán considerarse en la distribución futura.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Estado de costeo</Label>
+                <Select value={form.costeo_estado} onValueChange={v => set("costeo_estado", v)}>
+                  <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PENDIENTE_CLASIFICAR">Pendiente de clasificar</SelectItem>
+                    <SelectItem value="INCLUIR">Incluir en costeo</SelectItem>
+                    <SelectItem value="EXCLUIR">Excluir del costeo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Naturaleza</Label>
+                <Select value={form.costeo_naturaleza || "sin_clasificar"} onValueChange={v => set("costeo_naturaleza", v === "sin_clasificar" ? "" : v)}>
+                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin clasificar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sin_clasificar">Sin clasificar</SelectItem>
+                    <SelectItem value="DIRECTO">Costo directo</SelectItem>
+                    <SelectItem value="INDIRECTO_COMPARTIDO">Indirecto compartido</SelectItem>
+                    <SelectItem value="OTRO">Otro / requiere revisión</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Método de distribución</Label>
+                <Select value={form.costeo_metodo_distribucion || "sin_metodo"} onValueChange={v => set("costeo_metodo_distribucion", v === "sin_metodo" ? "" : v)}>
+                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin definir" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sin_metodo">Sin definir</SelectItem>
+                    <SelectItem value="DIRECTO_AREA">Asignación directa a área</SelectItem>
+                    <SelectItem value="AREA_M2">Por metros cuadrados</SelectItem>
+                    <SelectItem value="MINUTOS_PRODUCTIVOS">Por minutos productivos</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Área directa (si aplica)</Label>
+                <Select value={form.costeo_area_id || "sin_area"} onValueChange={v => set("costeo_area_id", v === "sin_area" ? "" : v)}>
+                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sin_area">Sin asignar</SelectItem>
+                    {areasCosteo.map(a => <SelectItem key={a.id} value={a.id}>{a.nombre_area}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Período de costeo</Label>
+                <Input type="month" value={form.costeo_periodo} onChange={e => set("costeo_periodo", e.target.value)} className="rounded-xl" />
+              </div>
             </div>
           </div>
 
