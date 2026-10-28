@@ -763,83 +763,91 @@ function CategoriasGastoSection() {
         <Button size="sm" onClick={openNew} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nueva</Button>
       </div>
 
-      {editing && form &&
-      <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nueva categoría" : "Editar categoría"}</h3>
-            <button onClick={() => { setEditing(null); setForm(null); }}><X className="w-4 h-4 text-slate-400" /></button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e => set("nombre", e.target.value)} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios..." /></div>
-            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion || ""} onChange={e => set("descripcion", e.target.value)} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
-            <div>
-              <Label className="text-xs">¿Incluir en el costeo?</Label>
-              <Select value={form.costeo_incluir ? "SI" : "NO"} onValueChange={v => set("costeo_incluir", v === "SI")}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="NO">No</SelectItem><SelectItem value="SI">Sí</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">Estado de la regla</Label>
-              <Select value={form.costeo_estado_regla || "PENDIENTE"} onValueChange={v => set("costeo_estado_regla", v)}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="PENDIENTE">Pendiente de configurar</SelectItem><SelectItem value="ACTIVA">Activa</SelectItem><SelectItem value="INACTIVA">Inactiva</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">Clasificación</Label>
-              <Select value={form.costeo_tipo || "REQUIERE_REVISION"} onValueChange={v => set("costeo_tipo", v)}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="DIRECTO_SERVICIO">Directo a servicio/sesión</SelectItem><SelectItem value="COMPARTIDO_AREA">Costo del área</SelectItem><SelectItem value="EXCLUIR">Excluir del costeo</SelectItem><SelectItem value="REQUIERE_REVISION">Requiere revisión</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">Recurso</Label>
-              <Select value={form.costeo_recurso || "NO_APLICA"} onValueChange={v => set("costeo_recurso", v)}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="ESPACIO">Espacio</SelectItem><SelectItem value="SERVICIOS_PUBLICOS">Servicios públicos</SelectItem><SelectItem value="OTRO">Otro</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">Método de asignación</Label>
-              <Select value={form.costeo_metodo || "NO_APLICA"} onValueChange={v => set("costeo_metodo", v)}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="ASIGNACION_DIRECTA">Directo al área/servicio</SelectItem><SelectItem value="POR_MINUTOS_SESION">Por minutos de sesión</SelectItem><SelectItem value="POR_AREA">Por área ocupada</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
-              </Select>
-            </div>
-            {form.costeo_metodo === "ASIGNACION_DIRECTA" && <div>
-              <Label className="text-xs">Área destino *</Label>
-              <Select value={form.costeo_area_id || "sin_area"} onValueChange={v => set("costeo_area_id", v === "sin_area" ? "" : v)}>
-                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar área" /></SelectTrigger>
-                <SelectContent><SelectItem value="sin_area">Seleccionar área...</SelectItem>{areasCosteo.map(a => <SelectItem key={a.id} value={a.id}>{a.nombre_area}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>}
-          </div>
-          <p className="text-xs text-slate-500">Las reglas solo preparan la clasificación. No generan distribuciones ni modifican gastos históricos.</p>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => { setEditing(null); setForm(null); }} className="flex-1 rounded-xl">Cancelar</Button>
-            <Button onClick={save} disabled={!form.nombre?.trim() || createC.isPending || updateC.isPending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar regla</Button>
-          </div>
-        </div>
-      }
+      {editing === "new" && form && <CategoriaGastoEditor form={form} set={set} setEditing={setEditing} setForm={setForm} areasCosteo={areasCosteo} save={save} createPending={createC.isPending} updatePending={updateC.isPending} />}
 
       <div className="space-y-2">
         {categorias.map((c) =>
-        <div key={c.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-            <div>
-              <p className="font-semibold text-slate-800 text-sm">{c.nombre}</p>
-              {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
+          <div key={c.id}>
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div>
+                <p className="font-semibold text-slate-800 text-sm">{c.nombre}</p>
+                {c.descripcion && <p className="text-xs text-slate-400 mt-0.5">{c.descripcion}</p>}
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={() => openEdit(c)} aria-label={`Editar ${c.nombre}`} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+                <button onClick={() => deleteC.mutate(c.id)} aria-label={`Eliminar ${c.nombre}`} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button onClick={() => openEdit(c)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
-              <button onClick={() => deleteC.mutate(c.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
-            </div>
+            {editing !== "new" && editing?.id === c.id && form && <CategoriaGastoEditor form={form} set={set} setEditing={setEditing} setForm={setForm} areasCosteo={areasCosteo} save={save} createPending={createC.isPending} updatePending={updateC.isPending} />}
           </div>
         )}
         {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas</p>}
       </div>
     </div>);
 
+}
+
+function CategoriaGastoEditor({ form, set, setEditing, setForm, areasCosteo, save, createPending, updatePending }) {
+  const close = () => { setEditing(null); setForm(null); };
+  return (
+    <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4 my-2">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-slate-700">{form.id ? "Editar categoría" : "Nueva categoría"}</h3>
+        <button onClick={close} aria-label="Cerrar formulario"><X className="w-4 h-4 text-slate-400" /></button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div><Label className="text-xs">Nombre *</Label><Input value={form.nombre} onChange={e => set("nombre", e.target.value)} className="mt-1 rounded-xl" placeholder="Ej: Arriendo, Servicios..." /></div>
+        <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion || ""} onChange={e => set("descripcion", e.target.value)} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+        <div>
+          <Label className="text-xs">¿Incluir en el costeo?</Label>
+          <Select value={form.costeo_incluir ? "SI" : "NO"} onValueChange={v => set("costeo_incluir", v === "SI")}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="NO">No</SelectItem><SelectItem value="SI">Sí</SelectItem></SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Estado de la regla</Label>
+          <Select value={form.costeo_estado_regla || "PENDIENTE"} onValueChange={v => set("costeo_estado_regla", v)}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="PENDIENTE">Pendiente de configurar</SelectItem><SelectItem value="ACTIVA">Activa</SelectItem><SelectItem value="INACTIVA">Inactiva</SelectItem></SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Clasificación</Label>
+          <Select value={form.costeo_tipo || "REQUIERE_REVISION"} onValueChange={v => set("costeo_tipo", v)}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="DIRECTO_SERVICIO">Directo a servicio/sesión</SelectItem><SelectItem value="COMPARTIDO_AREA">Costo del área</SelectItem><SelectItem value="EXCLUIR">Excluir del costeo</SelectItem><SelectItem value="REQUIERE_REVISION">Requiere revisión</SelectItem></SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Recurso</Label>
+          <Select value={form.costeo_recurso || "NO_APLICA"} onValueChange={v => set("costeo_recurso", v)}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="ESPACIO">Espacio</SelectItem><SelectItem value="SERVICIOS_PUBLICOS">Servicios públicos</SelectItem><SelectItem value="OTRO">Otro</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Método de asignación</Label>
+          <Select value={form.costeo_metodo || "NO_APLICA"} onValueChange={v => set("costeo_metodo", v)}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="ASIGNACION_DIRECTA">Directo al área/servicio</SelectItem><SelectItem value="POR_MINUTOS_SESION">Por minutos de sesión</SelectItem><SelectItem value="POR_AREA">Por área ocupada</SelectItem><SelectItem value="NO_APLICA">No aplica</SelectItem></SelectContent>
+          </Select>
+        </div>
+        {form.costeo_metodo === "ASIGNACION_DIRECTA" && <div>
+          <Label className="text-xs">Área destino *</Label>
+          <Select value={form.costeo_area_id || "sin_area"} onValueChange={v => set("costeo_area_id", v === "sin_area" ? "" : v)}>
+            <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar área" /></SelectTrigger>
+            <SelectContent><SelectItem value="sin_area">Seleccionar área...</SelectItem>{areasCosteo.map(a => <SelectItem key={a.id} value={a.id}>{a.nombre_area}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>}
+      </div>
+      <p className="text-xs text-slate-500">Las reglas solo preparan la clasificación. No generan distribuciones ni modifican gastos históricos.</p>
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={close} className="flex-1 rounded-xl">Cancelar</Button>
+        <Button onClick={save} disabled={!form.nombre?.trim() || createPending || updatePending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar regla</Button>
+      </div>
+    </div>
+  );
 }
 
 function FormulariosSection() {
