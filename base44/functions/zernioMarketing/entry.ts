@@ -3,6 +3,8 @@ import { secrets } from "base44:runtime";
 
 const ZERNIO_BASE = "https://zernio.com/api";
 const ALLOWED_ROLES = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
+const PERMISO_MENSAJERIA = "marketing:mensajeria";
+const ESTADOS_SEGUIMIENTO = ["Pendiente", "Resuelta"];
 const PLATAFORMAS_CONEXION = [
   "instagram", "facebook", "tiktok", "youtube", "linkedin",
   "twitter", "threads", "pinterest", "googlebusiness", "telegram", "whatsapp",
@@ -67,6 +69,60 @@ function normalizarCuenta(fila) {
   };
 }
 
+function normalizarConversacion(fila) {
+  return {
+    id: String(fila?.id || fila?._id || fila?.conversationId || ""),
+    canal: String(fila?.platform || "").toLowerCase(),
+    cuenta_id: String(fila?.accountId || ""),
+    cuenta_nombre: fila?.accountUsername || "",
+    contacto_nombre: String(fila?.participantName || fila?.whatsappUsername || fila?.participantId || "Contacto"),
+    contacto_avatar: fila?.participantPicture || "",
+    ultimo_mensaje: String(fila?.lastMessage || ""),
+    ultima_actividad: fila?.updatedTime || fila?.lastMessageAt || "",
+    es_grupo: Boolean(fila?.isGroup),
+  };
+}
+
+function normalizarMensaje(mensaje) {
+  return {
+    id: String(mensaje?.id || mensaje?._id || ""),
+    texto: String(mensaje?.message || mensaje?.text || ""),
+    propio: mensaje?.direction === "outgoing",
+    autor: mensaje?.senderName || "",
+    fecha: mensaje?.createdAt || mensaje?.sentAt || "",
+    adjuntos: (Array.isArray(mensaje?.attachments) ? mensaje.attachments : [])
+      .map((a) => ({ url: a?.url || a?.previewUrl || "", tipo: a?.type || "file" }))
+      .filter((a) => /^https:\/\//i.test(a.url)),
+  };
+}
+
+async function permisosDeUsuario(base44, user) {
+  const ids = Array.isArray(user.assigned_roles) ? user.assigned_roles.filter(Boolean) : [];
+  if (!ids.length) return [];
+  const roles = await base44.asServiceRole.entities.Role.filter({ id: { $in: ids } });
+  return [...new Set((roles || []).flatMap((rol) => rol?.permissions || []))];
+}
+
+async function cargarEquipo(base44, tenantId) {
+  const miembros = await base44.asServiceRole.entities.UsuarioTenant.filter(
+    { tenant_id: tenantId, activo: true },
+    "nombre",
+    500,
+  );
+  const mapa = new Map();
+  for (const miembro of miembros || []) {
+    const id = String(miembro.user_id || miembro.id);
+    if (mapa.has(id)) continue;
+    mapa.set(id, {
+      user_id: id,
+      nombre: miembro.nombre || miembro.email || "Miembro del equipo",
+      email: miembro.email || "",
+      rol: miembro.rol || "operador",
+    });
+  }
+  return [...mapa.values()];
+}
+
 async function cargarContexto(base44) {
   const configs = await base44.asServiceRole.entities.ConfiguracionRegional.list("created_date", 1);
   return configs?.[0] || {};
@@ -85,10 +141,19 @@ export default async function (req) {
       activo: true,
     });
     const membership = memberships?.[0];
-    if (!membership || !ALLOWED_ROLES.includes(membership.rol)) {
+    if (!membership || !membership.tenant_id) {
+      return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
+
+    const esAdmin = ALLOWED_ROLES.includes(membership.rol) || user.role === "admin";
+    const puedeMensajeria = esAdmin || (await permisosDeUsuario(base44, user)).includes(PERMISO_MENSAJERIA);
+    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list";
+    if (!esAdmin && !(accionEquipo && puedeMensajeria)) {
       return json({ error: "No tienes permisos de administración para gestionar Marketing." }, 403);
     }
-    if (!membership.tenant_id) return json({ error: "El usuario no tiene un tenant asignado." }, 403);
 
     const apiKey = secrets.get("ZERNIO_API_KEY");
     if (!apiKey) {
@@ -101,8 +166,6 @@ export default async function (req) {
 
     const configRegional = await cargarContexto(base44);
     const zonaHoraria = configRegional?.zona_horaria || "America/Bogota";
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action || "");
     const tenantId = membership.tenant_id;
     const service = base44.asServiceRole.entities.ZernioWorkspace;
     const workspaces = await service.filter({ tenant_id: tenantId });
@@ -286,11 +349,138 @@ export default async function (req) {
     }
 
     if (action === "inbox.list") {
-      const data = await zernioRequest(
-        `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=50`,
+      const params = new URLSearchParams({
+        profileId: workspace.profile_id,
+        limit: "100",
+        sortOrder: "desc",
+        status: "active",
+      });
+      const canal = String(body.canal || "").toLowerCase();
+      if (canal) params.set("platform", canal);
+      const cursor = String(body.cursor || "");
+      if (cursor) params.set("cursor", cursor);
+
+      const data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey).catch((error) => {
+        if (error.status !== 400 || !canal) throw error;
+        params.delete("platform");
+        return zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
+      });
+
+      const seguimientos = await base44.asServiceRole.entities.ZernioConversacion.filter(
+        { tenant_id: tenantId },
+        "-created_date",
+        500,
+      );
+      const mapa = new Map((seguimientos || []).map((registro) => [registro.conversacion_id, registro]));
+
+      const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
+      let conversaciones = pagina.map((conversacion) => {
+        const seguimiento = mapa.get(conversacion.id);
+        return {
+          ...conversacion,
+          estado_seguimiento: seguimiento?.estado_seguimiento || "Pendiente",
+          asignado_user_id: seguimiento?.asignado_user_id || "",
+          asignado_nombre: seguimiento?.asignado_nombre || "",
+        };
+      });
+
+      const estado = String(body.estado || "");
+      if (estado && estado !== "Todas") {
+        conversaciones = conversaciones.filter((c) => c.estado_seguimiento === estado);
+      }
+      const responsable = String(body.responsable || "");
+      if (responsable) {
+        conversaciones = conversaciones.filter((c) =>
+          responsable === "sin_asignar" ? !c.asignado_user_id : c.asignado_user_id === responsable,
+        );
+      }
+
+      const canales = [...new Set([
+        ...(workspace.plataformas_conectadas || []),
+        ...pagina.map((c) => c.canal).filter(Boolean),
+      ])];
+
+      return json({
+        conversations: conversaciones,
+        equipo: await cargarEquipo(base44, tenantId),
+        canales,
+        has_more: Boolean(data?.pagination?.hasMore),
+        next_cursor: data?.pagination?.nextCursor || "",
+        zona_horaria: zonaHoraria,
+      });
+    }
+
+    if (action === "inbox.seguimiento") {
+      const conversacionId = String(body.conversationId || "");
+      if (!conversacionId) return json({ error: "Selecciona una conversación." }, 400);
+
+      const estado = body.estado === undefined ? null : String(body.estado);
+      if (estado !== null && !ESTADOS_SEGUIMIENTO.includes(estado)) {
+        return json({ error: "Estado de seguimiento no válido." }, 400);
+      }
+
+      const inbox = await zernioRequest(
+        `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
         apiKey,
       );
-      return json({ data });
+      const conversacion = getRows(inbox, "conversations")
+        .map(normalizarConversacion)
+        .find((item) => item.id === conversacionId);
+      if (!conversacion) {
+        return json({ error: "La conversación no pertenece al perfil de marketing de este tenant." }, 403);
+      }
+
+      let asignado = null;
+      if (body.asignadoUserId !== undefined) {
+        const asignadoId = String(body.asignadoUserId || "");
+        if (!asignadoId) {
+          asignado = { user_id: "", nombre: "" };
+        } else {
+          const equipo = await cargarEquipo(base44, tenantId);
+          const miembro = equipo.find((item) => item.user_id === asignadoId);
+          if (!miembro) {
+            return json({ error: "El responsable debe ser un miembro activo de este tenant." }, 400);
+          }
+          asignado = { user_id: miembro.user_id, nombre: miembro.nombre };
+        }
+      }
+
+      const fecha = fechaHoraRegional(zonaHoraria);
+      const actor = user.email || user.id;
+      const servicio = base44.asServiceRole.entities.ZernioConversacion;
+      const existentes = await servicio.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
+
+      const cambios: Record<string, unknown> = {
+        conversacion_id: conversacionId,
+        profile_id: workspace.profile_id,
+        canal: conversacion.canal,
+        cuenta_id: conversacion.cuenta_id,
+        contacto_nombre: conversacion.contacto_nombre,
+        contacto_avatar: conversacion.contacto_avatar,
+        ultimo_mensaje: conversacion.ultimo_mensaje,
+        ultima_actividad: conversacion.ultima_actividad,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      };
+      if (estado !== null) cambios.estado_seguimiento = estado;
+      if (asignado) {
+        cambios.asignado_user_id = asignado.user_id;
+        cambios.asignado_nombre = asignado.nombre;
+      }
+
+      const seguimiento = existentes?.length
+        ? await servicio.update(existentes[0].id, cambios)
+        : await servicio.create({
+            ...cambios,
+            estado_seguimiento: cambios.estado_seguimiento || "Pendiente",
+            tenant_id: tenantId,
+            empresa_id: membership.empresa_id || "",
+            sede_id: membership.sede_id || "",
+            creado_por: actor,
+            fecha_creacion: fecha,
+          });
+
+      return json({ seguimiento });
     }
 
     if (action === "inbox.messages" || action === "inbox.send") {
@@ -307,8 +497,20 @@ export default async function (req) {
       if (!conversation) return json({ error: "La conversación no pertenece al perfil de este tenant." }, 403);
 
       if (action === "inbox.messages") {
-        const data = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, apiKey);
-        return json({ data, conversation });
+        const accountId = String(conversation.accountId || conversation.account_id || "");
+        if (!accountId) {
+          return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
+        }
+        const params = new URLSearchParams({ accountId, limit: "100", sortOrder: "asc" });
+        const data = await zernioRequest(
+          `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
+          apiKey,
+        );
+        return json({
+          messages: getRows(data, "messages").map(normalizarMensaje),
+          conversation,
+          zona_horaria: zonaHoraria,
+        });
       }
 
       const message = String(body.message || "").trim();

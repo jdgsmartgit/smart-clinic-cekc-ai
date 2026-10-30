@@ -1,11 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
+import { usePermisos } from "@/lib/PermisosContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { MessageCircle, RefreshCw, Link2, Send, CheckCircle2, Loader2, Instagram, Facebook, Youtube, Linkedin, Music2, AlertCircle, Twitter, AtSign, Pin, Store } from "lucide-react";
-import ZernioPublicaciones from "@/components/integraciones/zernio/ZernioPublicaciones";
+import {
+  MessageCircle,
+  RefreshCw,
+  Link2,
+  Send,
+  CheckCircle2,
+  Loader2,
+  Instagram,
+  Facebook,
+  Youtube,
+  Linkedin,
+  Music2,
+  AlertCircle,
+  Twitter,
+  AtSign,
+  Pin,
+  Store,
+  ShieldAlert,
+} from "lucide-react";
+import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
+
+const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 
 const PLATFORMS = [
   { id: "instagram", label: "Instagram", icon: Instagram },
@@ -29,17 +49,18 @@ const rows = (value, key) => {
   return [];
 };
 
+const mensajeError = (e) =>
+  e?.response?.data?.error || e?.message || "No fue posible consultar Zernio.";
+
 export default function ZernioMarketing() {
   const { usuarioTenant } = useTenant();
+  const { isAdmin, hasPermiso } = usePermisos();
+  const esAdminMarketing = isAdmin || ROLES_ADMIN.includes(usuarioTenant?.rol);
+  const puedeBandeja = esAdminMarketing || hasPermiso("marketing:mensajeria");
+
   const [workspace, setWorkspace] = useState(null);
   const [accounts, setAccounts] = useState([]);
-  const [conversations, setConversations] = useState([]);
-  const [selected, setSelected] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
@@ -54,18 +75,11 @@ export default function ZernioMarketing() {
       const result = await invoke(initialize ? "initialize" : "accounts.list");
       setWorkspace(result.workspace || null);
       setAccounts(rows(result.accounts || result.data, "accounts"));
-      if (result.conversations) setConversations(rows(result.conversations, "conversations"));
-      else {
-        const inbox = await invoke("inbox.list");
-        setConversations(rows(inbox.data, "conversations"));
-      }
       return true;
     } catch (e) {
-      const message = e?.response?.data?.error || e?.message || "No fue posible consultar Zernio.";
+      const message = mensajeError(e);
       setError(message);
-      if (!initialize && String(message).toLowerCase().includes("no está inicializado")) {
-        setWorkspace(null);
-      }
+      if (!initialize && String(message).toLowerCase().includes("no está inicializado")) setWorkspace(null);
       return false;
     } finally {
       setLoading(false);
@@ -73,8 +87,8 @@ export default function ZernioMarketing() {
   }, [invoke]);
 
   useEffect(() => {
-    if (usuarioTenant?.tenant_id) refresh(false);
-  }, [usuarioTenant?.tenant_id, refresh]);
+    if (usuarioTenant?.tenant_id && esAdminMarketing) refresh(false);
+  }, [usuarioTenant?.tenant_id, esAdminMarketing, refresh]);
 
   const initialize = async () => {
     const ok = await refresh(true);
@@ -88,40 +102,23 @@ export default function ZernioMarketing() {
       if (!result.authUrl) throw new Error("Zernio no devolvió el enlace de autorización.");
       window.location.assign(result.authUrl);
     } catch (e) {
-      toast.error(e?.response?.data?.error || e?.message || "No se pudo iniciar la conexión.");
+      toast.error(mensajeError(e));
     }
   };
 
-  const openConversation = async (conversation) => {
-    const id = conversation._id || conversation.id || conversation.conversationId;
-    setSelected(conversation);
-    setLoadingMessages(true);
-    try {
-      const result = await invoke("inbox.messages", { conversationId: id });
-      setMessages(rows(result.data, "messages"));
-    } catch (e) {
-      toast.error(e?.response?.data?.error || e?.message || "No se pudieron cargar los mensajes.");
-      setMessages([]);
-    } finally {
-      setLoadingMessages(false);
-    }
-  };
-
-  const send = async () => {
-    if (!selected || !draft.trim()) return;
-    const id = selected._id || selected.id || selected.conversationId;
-    setSending(true);
-    try {
-      await invoke("inbox.send", { conversationId: id, message: draft.trim() });
-      setDraft("");
-      await openConversation(selected);
-      toast.success("Mensaje enviado.");
-    } catch (e) {
-      toast.error(e?.response?.data?.error || e?.message || "No se pudo enviar el mensaje.");
-    } finally {
-      setSending(false);
-    }
-  };
+  if (!puedeBandeja) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2">
+        <h2 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-amber-500" /> Bandeja de mensajes
+        </h2>
+        <p className="text-sm text-slate-500">
+          Tu perfil no tiene el permiso de mensajería. Un administrador puede activarlo en
+          Configuración → Permisos con la opción «Acceder a la bandeja de mensajes».
+        </p>
+      </div>
+    );
+  }
 
   const connectedIds = new Set(accounts.map((a) => a.platform).filter(Boolean));
 
@@ -130,20 +127,22 @@ export default function ZernioMarketing() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
-          <p className="text-sm text-slate-500 mt-1">Conexión de canales y bandeja unificada de mensajes.</p>
+          <p className="text-sm text-slate-500 mt-1">Canales conectados y bandeja compartida de mensajes.</p>
         </div>
-        <Button variant="outline" onClick={() => refresh(false)} disabled={loading} className="rounded-xl gap-2">
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Actualizar
-        </Button>
+        {esAdminMarketing && (
+          <Button variant="outline" onClick={() => refresh(false)} disabled={loading} className="rounded-xl gap-2">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Actualizar
+          </Button>
+        )}
       </div>
 
-      {error && (
+      {error && esAdminMarketing && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
         </div>
       )}
 
-      {!workspace ? (
+      {esAdminMarketing && !workspace && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
           <h3 className="font-semibold text-slate-800">Inicializar perfil de marketing</h3>
           <p className="text-sm text-slate-500">Se creará un perfil independiente en Zernio para el tenant activo de SmartClinik.</p>
@@ -151,13 +150,17 @@ export default function ZernioMarketing() {
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Link2 className="w-4 h-4 mr-2" />} Verificar API e inicializar perfil
           </Button>
         </div>
-      ) : (
+      )}
+
+      {esAdminMarketing && workspace && (
         <>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             <div className="min-w-0">
               <p className="font-semibold text-emerald-900">Perfil conectado</p>
-              <p className="text-xs text-emerald-800">{workspace.profile_name || "Perfil Zernio"} · {accounts.length} cuenta(s) vinculada(s)</p>
+              <p className="text-xs text-emerald-800">
+                {workspace.profile_name || "Perfil Zernio"} · {accounts.length} cuenta(s) vinculada(s)
+              </p>
             </div>
           </div>
 
@@ -180,63 +183,14 @@ export default function ZernioMarketing() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-slate-400">La autorización se realiza en la plataforma correspondiente. Las funciones disponibles dependen de los permisos concedidos por cada red.</p>
-          </section>
-
-          <ZernioPublicaciones invoke={invoke} accounts={accounts} />
-
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold text-slate-800">Bandeja de mensajes</h3>
-                <p className="text-sm text-slate-500">Conversaciones de los canales compatibles.</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={async () => { const r = await invoke("inbox.list"); setConversations(rows(r.data, "conversations")); }} className="rounded-lg">
-                <RefreshCw className="w-3.5 h-3.5 mr-1" /> Recargar
-              </Button>
-            </div>
-            <div className="grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-4 min-h-[300px]">
-              <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
-                {conversations.map((c) => {
-                  const id = c._id || c.id || c.conversationId;
-                  const name = c.contact?.name || c.participant?.name || c.name || c.username || c.contactName || "Conversación";
-                  return (
-                    <button key={id} onClick={() => openConversation(c)} className={`w-full text-left p-3 hover:bg-slate-50 ${selected && (selected._id || selected.id || selected.conversationId) === id ? "bg-teal-50" : ""}`}>
-                      <p className="text-sm font-medium text-slate-800 truncate">{name}</p>
-                      <p className="text-xs text-slate-500 truncate mt-1">{c.lastMessage?.text || c.lastMessage || c.preview || "Abrir conversación"}</p>
-                    </button>
-                  );
-                })}
-                {conversations.length === 0 && <p className="p-4 text-sm text-slate-400">Todavía no hay conversaciones disponibles.</p>}
-              </div>
-              <div className="border border-slate-100 rounded-xl flex flex-col min-h-[300px]">
-                {!selected ? (
-                  <div className="flex-1 flex items-center justify-center text-sm text-slate-400">Selecciona una conversación.</div>
-                ) : (
-                  <>
-                    <div className="p-3 border-b border-slate-100 font-medium text-sm text-slate-700">{selected.contact?.name || selected.participant?.name || selected.name || "Conversación"}</div>
-                    <div className="flex-1 p-3 space-y-2 max-h-[310px] overflow-y-auto">
-                      {loadingMessages ? <Loader2 className="w-5 h-5 animate-spin text-slate-400 mx-auto" /> : messages.map((m, i) => (
-                        <div key={m._id || m.id || i} className={`max-w-[85%] rounded-xl p-2.5 text-sm ${m.direction === "outbound" || m.isFromMe || m.sender?.isOwner ? "ml-auto bg-teal-50 text-teal-950" : "bg-slate-100 text-slate-800"}`}>
-                          {m.text || m.message || m.content || "[Mensaje multimedia]"}
-                          <div className="text-[10px] opacity-60 mt-1">{m.createdAt ? new Date(m.createdAt).toLocaleString() : ""}</div>
-                        </div>
-                      ))}
-                      {!loadingMessages && messages.length === 0 && <p className="text-xs text-slate-400 text-center">No hay mensajes para mostrar.</p>}
-                    </div>
-                    <form onSubmit={(e) => { e.preventDefault(); send(); }} className="p-3 border-t border-slate-100 flex gap-2">
-                      <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Escribe una respuesta..." className="rounded-xl" />
-                      <Button type="submit" disabled={sending || !draft.trim()} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
-                        {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                      </Button>
-                    </form>
-                  </>
-                )}
-              </div>
-            </div>
+            <p className="text-xs text-slate-400">
+              La autorización se realiza en la plataforma correspondiente. Las funciones disponibles dependen de los permisos concedidos por cada red.
+            </p>
           </section>
         </>
       )}
+
+      <ZernioBandeja invoke={invoke} />
     </div>
   );
 }

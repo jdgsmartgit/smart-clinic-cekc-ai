@@ -128,6 +128,9 @@ const PERMISOS_DISPONIBLES = {
     { key: "portal:invitar", label: "Invitar pacientes" },
     { key: "portal:gestionar", label: "Gestionar accesos" },
   ],
+  "Marketing": [
+    { key: "marketing:mensajeria", label: "Acceder a la bandeja de mensajes compartida" },
+  ],
   "Configuración": [
     { key: "configuracion:ver", label: "Ver configuración" },
     { key: "configuracion:editar", label: "Editar configuración" },

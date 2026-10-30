@@ -1,0 +1,109 @@
+{
+  "name": "ZernioConversacion",
+  "type": "object",
+  "properties": {
+    "conversacion_id": {
+      "type": "string",
+      "description": "ID de la conversaci\u00f3n en Zernio"
+    },
+    "profile_id": {
+      "type": "string",
+      "description": "ID del perfil de Zernio del tenant"
+    },
+    "canal": {
+      "type": "string",
+      "description": "Canal social de la conversaci\u00f3n (instagram, facebook, whatsapp, etc.)"
+    },
+    "cuenta_id": {
+      "type": "string",
+      "description": "ID de la cuenta conectada que recibe la conversaci\u00f3n"
+    },
+    "contacto_nombre": {
+      "type": "string",
+      "description": "Nombre del contacto tal como lo reporta Zernio al momento del \u00faltimo cambio"
+    },
+    "contacto_avatar": {
+      "type": "string",
+      "description": "URL del avatar del contacto"
+    },
+    "ultimo_mensaje": {
+      "type": "string",
+      "description": "Resumen del \u00faltimo mensaje al momento del \u00faltimo cambio"
+    },
+    "ultima_actividad": {
+      "type": "string",
+      "description": "Fecha y hora ISO del \u00faltimo mensaje conocido"
+    },
+    "estado_seguimiento": {
+      "type": "string",
+      "enum": [
+        "Pendiente",
+        "Resuelta"
+      ],
+      "default": "Pendiente",
+      "description": "Estado de seguimiento compartido del equipo"
+    },
+    "asignado_user_id": {
+      "type": "string",
+      "description": "ID del miembro del tenant responsable de la conversaci\u00f3n"
+    },
+    "asignado_nombre": {
+      "type": "string",
+      "description": "Nombre del responsable para mostrar en la bandeja"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario del seguimiento"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 el registro de seguimiento"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el seguimiento"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "conversacion_id",
+    "tenant_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
