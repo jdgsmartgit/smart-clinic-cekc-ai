@@ -4,7 +4,7 @@ import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { MessageCircle, RefreshCw, Link2, Send, CheckCircle2, Loader2, Instagram, Facebook, Youtube, Linkedin, Music2, MessageSquare, AlertCircle } from "lucide-react";
+import { MessageCircle, RefreshCw, Link2, Send, CheckCircle2, Loader2, Instagram, Facebook, Youtube, Linkedin, Music2, AlertCircle } from "lucide-react";
 
 const PLATFORMS = [
   { id: "instagram", label: "Instagram", icon: Instagram },
