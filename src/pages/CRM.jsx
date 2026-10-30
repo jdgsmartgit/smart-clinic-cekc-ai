@@ -13,7 +13,7 @@ export default function CRM() {
           <p className="mt-1 text-sm text-slate-500">Gestión centralizada de conversaciones y atención comercial omnicanal.</p>
         </div>
       </header>
-      <ZernioMarketing />
+      <ZernioMarketing view="inbox" />
     </div>
   );
 }
