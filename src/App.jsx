@@ -54,6 +54,7 @@ import PortalLogin from './pages/patient-portal/PortalLogin';
 import Registro from './pages/Registro';
 import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
+import CRM from './pages/CRM';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -78,6 +79,7 @@ const AppRoutes = () => (
     <Route path="/CostosCabina" element={<PortalGuard><LayoutWrapper currentPageName="CostosCabina"><CostosCabina /></LayoutWrapper></PortalGuard>} />
     <Route path="/ConfiguracionCosteoGastos" element={<PortalGuard><LayoutWrapper currentPageName="ConfiguracionCosteoGastos"><ConfiguracionCosteoGastos /></LayoutWrapper></PortalGuard>} />
     <Route path="/Agenda" element={<PortalGuard><LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper></PortalGuard>} />
+    <Route path="/CRM" element={<PortalGuard><LayoutWrapper currentPageName="CRM"><CRM /></LayoutWrapper></PortalGuard>} />
     <Route path="/Inventarios" element={<PortalGuard><LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper></PortalGuard>} />
     <Route path="/ActivosFijos" element={<PortalGuard><LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper></PortalGuard>} />
     <Route path="/ActivoDetalle" element={<PortalGuard><ActivoDetalle /></PortalGuard>} />
