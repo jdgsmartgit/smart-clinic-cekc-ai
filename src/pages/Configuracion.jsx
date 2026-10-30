@@ -10,7 +10,6 @@ import GestionPermisosSection from "@/components/configuracion/GestionPermisosSe
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
-import ZernioMarketing from "@/components/integraciones/ZernioMarketing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -921,7 +920,13 @@ function FormulariosSection() {
 }
 
 function IntegracionesSection() {
-  return <ZernioMarketing />;
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+      <h3 className="font-semibold text-slate-800">Gestión de conversaciones y canales</h3>
+      <p className="text-sm text-slate-600">La bandeja compartida, la atención de conversaciones y la administración de canales sociales se trasladaron al módulo CRM del menú principal.</p>
+      <Link to="/CRM" className="inline-flex items-center rounded-xl bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">Abrir módulo CRM</Link>
+    </div>
+  );
 }
 
 function SimpleEntitySection({ title, queryKey, entity, namePlaceholder = "Nombre", descPlaceholder = "Descripción opcional" }) {
