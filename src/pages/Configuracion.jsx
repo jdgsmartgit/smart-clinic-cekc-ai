@@ -107,7 +107,8 @@ const CATEGORIES = [
 
 
 export default function Configuracion() {
-  const savedTab = localStorage.getItem("cfg_active_tab") || "notificaciones";
+  const urlTab = new URLSearchParams(window.location.search).get("cfg_active_tab");
+  const savedTab = urlTab || localStorage.getItem("cfg_active_tab") || "notificaciones";
   const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
   const [activeTab, setActiveTab] = useState(savedTab);
   const [openCat, setOpenCat] = useState(savedCat);

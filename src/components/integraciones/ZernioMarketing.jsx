@@ -4,7 +4,8 @@ import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { MessageCircle, RefreshCw, Link2, Send, CheckCircle2, Loader2, Instagram, Facebook, Youtube, Linkedin, Music2, AlertCircle } from "lucide-react";
+import { MessageCircle, RefreshCw, Link2, Send, CheckCircle2, Loader2, Instagram, Facebook, Youtube, Linkedin, Music2, AlertCircle, Twitter, AtSign, Pin, Store } from "lucide-react";
+import ZernioPublicaciones from "@/components/integraciones/zernio/ZernioPublicaciones";
 
 const PLATFORMS = [
   { id: "instagram", label: "Instagram", icon: Instagram },
@@ -13,6 +14,10 @@ const PLATFORMS = [
   { id: "tiktok", label: "TikTok", icon: Music2 },
   { id: "youtube", label: "YouTube", icon: Youtube },
   { id: "linkedin", label: "LinkedIn", icon: Linkedin },
+  { id: "twitter", label: "X (Twitter)", icon: Twitter },
+  { id: "threads", label: "Threads", icon: AtSign },
+  { id: "pinterest", label: "Pinterest", icon: Pin },
+  { id: "googlebusiness", label: "Google Business", icon: Store },
   { id: "telegram", label: "Telegram", icon: Send },
 ];
 
@@ -177,6 +182,8 @@ export default function ZernioMarketing() {
             </div>
             <p className="text-xs text-slate-400">La autorización se realiza en la plataforma correspondiente. Las funciones disponibles dependen de los permisos concedidos por cada red.</p>
           </section>
+
+          <ZernioPublicaciones invoke={invoke} accounts={accounts} />
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">

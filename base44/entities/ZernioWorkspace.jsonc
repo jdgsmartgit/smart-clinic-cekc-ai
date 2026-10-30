@@ -1,20 +1,26 @@
 {
+  "name": "ZernioWorkspace",
   "type": "object",
   "properties": {
     "tenant_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID del tenant propietario del perfil de marketing"
     },
     "empresa_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID de la empresa"
     },
     "sede_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID de la sede"
     },
     "profile_id": {
-      "type": "string"
+      "type": "string",
+      "description": "ID del perfil de Zernio asociado al tenant"
     },
     "profile_name": {
-      "type": "string"
+      "type": "string",
+      "description": "Nombre del perfil en Zernio"
     },
     "estado": {
       "type": "string",
@@ -23,19 +29,39 @@
         "pendiente",
         "error"
       ],
-      "default": "pendiente"
+      "default": "pendiente",
+      "description": "Estado de la conexi\u00f3n del perfil"
     },
     "fecha_conexion": {
-      "type": "string"
+      "type": "string",
+      "description": "Fecha y hora en que se vincul\u00f3 el perfil"
     },
     "ultima_sincronizacion": {
-      "type": "string"
+      "type": "string",
+      "description": "\u00daltima sincronizaci\u00f3n de cuentas con Zernio"
     },
     "plataformas_conectadas": {
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "Plataformas con al menos una cuenta vinculada"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 el registro"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el registro"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
     }
   },
   "required": [
@@ -63,6 +89,5 @@
         "role": "admin"
       }
     }
-  },
-  "name": "ZernioWorkspace"
+  }
 }
