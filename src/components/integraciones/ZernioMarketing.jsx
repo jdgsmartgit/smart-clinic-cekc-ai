@@ -54,12 +54,14 @@ export default function ZernioMarketing() {
         const inbox = await invoke("inbox.list");
         setConversations(rows(inbox.data, "conversations"));
       }
+      return true;
     } catch (e) {
       const message = e?.response?.data?.error || e?.message || "No fue posible consultar Zernio.";
       setError(message);
       if (!initialize && String(message).toLowerCase().includes("no está inicializado")) {
         setWorkspace(null);
       }
+      return false;
     } finally {
       setLoading(false);
     }
@@ -70,8 +72,8 @@ export default function ZernioMarketing() {
   }, [usuarioTenant?.tenant_id, refresh]);
 
   const initialize = async () => {
-    await refresh(true);
-    toast.success("Perfil de marketing verificado.");
+    const ok = await refresh(true);
+    if (ok) toast.success("Perfil de marketing inicializado.");
   };
 
   const connect = async (platform) => {
