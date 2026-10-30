@@ -28,6 +28,14 @@ async function zernioRequest(path, apiKey, options = {}) {
   return data;
 }
 
+function getRows(data, key) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.[key])) return data[key];
+  if (Array.isArray(data?.data?.[key])) return data.data[key];
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
 
@@ -54,9 +62,10 @@ Deno.serve(async (req) => {
     }, 424);
 
     const body = await req.json().catch(() => ({}));
-    const { action } = body;
+    const action = String(body.action || "");
     const tenantId = membership.tenant_id;
-    const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ tenant_id: tenantId });
+    const service = base44.asServiceRole.entities.ZernioWorkspace;
+    const workspaces = await service.filter({ tenant_id: tenantId });
     let workspace = workspaces?.[0] || null;
 
     if (action === "initialize") {
@@ -67,9 +76,9 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ name: profileName }),
         });
         const profile = created.profile || created.data?.profile || created;
-        const profileId = profile.id || profile._id || profile.profileId;
-        if (!profileId) return json({ error: "Zernio creó una respuesta sin profileId reconocible.", details: created }, 502);
-        workspace = await base44.asServiceRole.entities.ZernioWorkspace.create({
+        const profileId = profile._id || profile.id || profile.profileId;
+        if (!profileId) return json({ error: "Zernio no devolvió un identificador de perfil reconocible." }, 502);
+        workspace = await service.create({
           tenant_id: tenantId,
           empresa_id: membership.empresa_id || "",
           sede_id: membership.sede_id || "",
@@ -80,17 +89,29 @@ Deno.serve(async (req) => {
           plataformas_conectadas: [],
         });
       }
-      const [accounts, posts] = await Promise.all([
+      const [accounts, conversations] = await Promise.all([
         zernioRequest(`/v1/accounts?profileId=${encodeURIComponent(workspace.profile_id)}`, apiKey),
-        zernioRequest(`/v1/posts?profileId=${encodeURIComponent(workspace.profile_id)}&limit=10`, apiKey).catch(() => ({ posts: [] })),
+        zernioRequest(`/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=50`, apiKey).catch(() => ({ conversations: [] })),
       ]);
-      return json({ configured: true, workspace, accounts, posts });
+      const accountRows = getRows(accounts, "accounts");
+      const connected = [...new Set(accountRows.map((a) => a.platform).filter(Boolean))];
+      await service.update(workspace.id, {
+        plataformas_conectadas: connected,
+        ultima_sincronizacion: new Date().toISOString(),
+      });
+      return json({ configured: true, workspace: { ...workspace, plataformas_conectadas: connected }, accounts, conversations });
     }
 
     if (!workspace) return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
 
     if (action === "accounts.list") {
       const data = await zernioRequest(`/v1/accounts?profileId=${encodeURIComponent(workspace.profile_id)}`, apiKey);
+      const accountRows = getRows(data, "accounts");
+      const connected = [...new Set(accountRows.map((a) => a.platform).filter(Boolean))];
+      await service.update(workspace.id, {
+        plataformas_conectadas: connected,
+        ultima_sincronizacion: new Date().toISOString(),
+      });
       return json({ workspace, data });
     }
 
@@ -98,50 +119,12 @@ Deno.serve(async (req) => {
       const platform = String(body.platform || "").toLowerCase();
       const allowed = ["instagram", "facebook", "tiktok", "youtube", "linkedin", "twitter", "threads", "pinterest", "googlebusiness", "telegram", "whatsapp"];
       if (!allowed.includes(platform)) return json({ error: "Plataforma no admitida." }, 400);
-      const redirectUrl = new URL(req.url);
       const callback = String(body.redirectUrl || "");
-      if (!callback || !callback.startsWith("https://")) return json({ error: "Se requiere una URL de retorno HTTPS válida." }, 400);
+      if (!callback.startsWith("https://")) return json({ error: "Se requiere una URL de retorno HTTPS válida." }, 400);
       const params = new URLSearchParams({ profileId: workspace.profile_id, redirect_url: callback });
       const data = await zernioRequest(`/v1/connect/${platform}?${params.toString()}`, apiKey);
+      if (!data.authUrl) return json({ error: "Zernio no devolvió una URL de autorización.", details: data }, 502);
       return json(data);
-    }
-
-    if (action === "posts.list") {
-      const data = await zernioRequest(`/v1/posts?profileId=${encodeURIComponent(workspace.profile_id)}&limit=50`, apiKey);
-      return json({ data });
-    }
-
-    if (action === "posts.create") {
-      const content = String(body.content || "").trim();
-      const platforms = Array.isArray(body.platforms) ? body.platforms : [];
-      if (!content || !platforms.length) return json({ error: "El contenido y al menos una cuenta son obligatorios." }, 400);
-      if (content.length > 10000) return json({ error: "El contenido excede el límite permitido por esta integración." }, 400);
-      const payload = { content, platforms };
-      if (body.scheduledFor) {
-        const scheduled = new Date(body.scheduledFor);
-        if (Number.isNaN(scheduled.getTime()) || scheduled <= new Date()) return json({ error: "La fecha programada debe ser futura y válida." }, 400);
-        payload.scheduledFor = body.scheduledFor;
-        payload.timezone = String(body.timezone || "America/Bogota");
-      } else {
-        payload.publishNow = true;
-      }
-      const data = await zernioRequest("/v1/posts", apiKey, {
-        method: "POST",
-        headers: body.idempotencyKey ? { "Idempotency-Key": String(body.idempotencyKey) } : {},
-        body: JSON.stringify(payload),
-      });
-      return json({ data });
-    }
-
-    if (action === "analytics.dashboard") {
-      const fromDate = String(body.fromDate || "");
-      const toDate = String(body.toDate || "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-        return json({ error: "Indica fromDate y toDate en formato YYYY-MM-DD." }, 400);
-      }
-      const params = new URLSearchParams({ profileId: workspace.profile_id, fromDate, toDate, platform: "all" });
-      const data = await zernioRequest(`/v1/analytics/dashboard?${params.toString()}`, apiKey);
-      return json({ data });
     }
 
     if (action === "inbox.list") {
@@ -149,10 +132,28 @@ Deno.serve(async (req) => {
       return json({ data });
     }
 
-    if (action === "ads.campaigns") {
-      const accountId = String(body.accountId || "");
-      if (!accountId) return json({ error: "Selecciona una cuenta publicitaria conectada." }, 400);
-      const data = await zernioRequest(`/v1/ads/campaigns?accountId=${encodeURIComponent(accountId)}`, apiKey);
+    if (action === "inbox.messages" || action === "inbox.send") {
+      const conversationId = String(body.conversationId || "");
+      if (!conversationId) return json({ error: "Selecciona una conversación." }, 400);
+      const inbox = await zernioRequest(`/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`, apiKey);
+      const conversations = getRows(inbox, "conversations");
+      const conversation = conversations.find((item) => String(item._id || item.id || item.conversationId) === conversationId);
+      if (!conversation) return json({ error: "La conversación no pertenece al perfil de este tenant." }, 403);
+
+      if (action === "inbox.messages") {
+        const data = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, apiKey);
+        return json({ data, conversation });
+      }
+
+      const message = String(body.message || "").trim();
+      if (!message) return json({ error: "El mensaje no puede estar vacío." }, 400);
+      if (message.length > 6000) return json({ error: "El mensaje supera el límite de 6.000 caracteres." }, 400);
+      const accountId = conversation.accountId || conversation.account_id;
+      if (!accountId) return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
+      const data = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, apiKey, {
+        method: "POST",
+        body: JSON.stringify({ accountId, message }),
+      });
       return json({ data });
     }
 
