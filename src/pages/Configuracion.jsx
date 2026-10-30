@@ -10,6 +10,7 @@ import GestionPermisosSection from "@/components/configuracion/GestionPermisosSe
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
+import ZernioMarketing from "@/components/integraciones/ZernioMarketing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -919,16 +920,7 @@ function FormulariosSection() {
 }
 
 function IntegracionesSection() {
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800">Integraciones</h2>
-      <p className="text-slate-500 text-sm">Conecta servicios externos a tu plataforma.</p>
-      <div className="text-center py-12 text-slate-400">
-        <Plug className="w-12 h-12 mx-auto mb-3 text-slate-200" />
-        <p>Contenido de integraciones</p>
-      </div>
-    </div>
-  );
+  return <ZernioMarketing />;
 }
 
 function SimpleEntitySection({ title, queryKey, entity, namePlaceholder = "Nombre", descPlaceholder = "Descripción opcional" }) {
