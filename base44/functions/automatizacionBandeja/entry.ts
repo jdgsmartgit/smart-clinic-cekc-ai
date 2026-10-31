@@ -410,7 +410,6 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
       model: "openrouter/free",
       temperature: 0.4,
       max_tokens: 600,
-      response_format: { type: "json_object" },
       messages: [
         { role: "system", content: sistema },
         { role: "user", content: mensaje },
@@ -420,12 +419,17 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detalle = data?.error?.message || `OpenRouter respondió HTTP ${response.status}`;
-    throw new Error(detalle);
+    throw new Error(`OpenRouter HTTP ${response.status}: ${String(detalle).slice(0, 240)}`);
   }
-  return interpretarSalidaModelo(data);
+  if (data?.error) {
+    const codigo = texto(data.error.code);
+    const detalle = texto(data.error.message) || "OpenRouter devolvió un error sin descripción.";
+    throw new Error(`OpenRouter error${codigo ? ` (${codigo})` : ""}: ${detalle.slice(0, 220)}`);
+  }
+  return interpretarSalidaModelo(data, "OpenRouter");
 }
 
-function interpretarSalidaModelo(data) {
+function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   const eleccion = data?.choices?.[0] || {};
   const mensaje = eleccion?.message || {};
   const contenido = mensaje?.content;
@@ -477,13 +481,15 @@ function interpretarSalidaModelo(data) {
 
   const razon = texto(eleccion?.finish_reason) || "no informada";
   const tipo = Array.isArray(contenido) ? "bloques de contenido" : typeof contenido;
+  const clavesRespuesta = data && typeof data === "object" ? Object.keys(data).slice(0, 12).join(",") : "sin objeto";
+  const modelo = texto(data?.model) || "no informado";
   const detalle = !crudo
     ? "El proveedor no devolvió contenido textual."
     : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
   return {
     responder: false,
     respuesta: "",
-    motivo: `Respuesta no interpretable de OpenRouter/IA: ${detalle} Tipo=${tipo}; finish_reason=${razon}.`,
+    motivo: `Respuesta no interpretable de ${proveedor}: ${detalle} Tipo=${tipo}; finish_reason=${razon}; modelo=${modelo}; claves=${clavesRespuesta || "ninguna"}.`,
   };
 }
 
