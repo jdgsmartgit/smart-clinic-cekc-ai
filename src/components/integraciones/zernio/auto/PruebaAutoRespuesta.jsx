@@ -1,10 +1,18 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Bot, Loader2, ShieldAlert } from "lucide-react";
 
 export default function PruebaAutoRespuesta({ invoke }) {
   const [mensaje, setMensaje] = useState("Hola, ¿cuánto cuesta una limpieza facial y qué horarios tienen?");
+  const [canal, setCanal] = useState("instagram");
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState("");
@@ -16,7 +24,7 @@ export default function PruebaAutoRespuesta({ invoke }) {
     setError("");
     setResultado(null);
     try {
-      setResultado(await invoke("probar", { mensaje: texto }));
+      setResultado(await invoke("probar", { mensaje: texto, canal }));
     } catch (e) {
       setError(e?.response?.data?.error || e?.message || "No fue posible generar la prueba.");
     } finally {
@@ -33,6 +41,19 @@ export default function PruebaAutoRespuesta({ invoke }) {
       <p className="text-[11px] text-slate-500">
         Simula un mensaje entrante. La prueba no envía nada a la conversación real.
       </p>
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-slate-600">Canal que se desea simular</label>
+        <Select value={canal} onValueChange={setCanal}>
+          <SelectTrigger className="rounded-xl bg-white">
+            <SelectValue placeholder="Selecciona un canal" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="instagram">Instagram</SelectItem>
+            <SelectItem value="facebook">Facebook</SelectItem>
+            <SelectItem value="whatsapp">WhatsApp</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <Textarea
         rows={2}
         value={mensaje}
