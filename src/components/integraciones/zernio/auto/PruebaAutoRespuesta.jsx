@@ -72,6 +72,11 @@ export default function PruebaAutoRespuesta({ invoke }) {
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
               Regla: {resultado.regla?.nombre || "ninguna"}
             </span>
+            {resultado.proveedor_ia && (
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">
+                IA: {resultado.proveedor_ia} · {resultado.modelo_ia}
+              </span>
+            )}
             {resultado.escalado && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
                 <ShieldAlert className="w-3 h-3" /> Se deriva al equipo
