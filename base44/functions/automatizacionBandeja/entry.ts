@@ -409,7 +409,8 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
     body: JSON.stringify({
       model: "openrouter/free",
       temperature: 0.4,
-      max_tokens: 600,
+      max_tokens: 2000,
+      reasoning: { enabled: false },
       messages: [
         { role: "system", content: sistema },
         { role: "user", content: mensaje },
