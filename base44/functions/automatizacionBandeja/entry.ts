@@ -661,7 +661,7 @@ export default async function (req) {
     }
 
     if (action === "notion.verificar") {
-      const fuentes = (Array.isArray(body.fuentes) ? body.fuentes : []).map(texto).filter(Boolean).slice(0, 5);
+      const fuentes = (Array.isArray(body.fuentes) ? body.fuentes : []).map(texto).filter(Boolean).slice(0, MAX_NOTION_FUENTES);
       if (!fuentes.length) return json({ error: "Agrega al menos un enlace de Notion." }, 400);
       const token = await tokenNotion(base44);
       if (!token) {
