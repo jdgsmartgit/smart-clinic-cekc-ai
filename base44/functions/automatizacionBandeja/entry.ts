@@ -407,16 +407,65 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
 }
 
 function interpretarSalidaModelo(data) {
-  const crudo = data?.choices?.[0]?.message?.content || "{}";
-  try {
-    const salida = JSON.parse(crudo);
-    if (typeof salida?.responder !== "boolean" || typeof salida?.respuesta !== "string") {
-      throw new Error("Formato JSON incompleto.");
-    }
-    return salida;
-  } catch {
-    return { responder: false, respuesta: "", motivo: "El modelo devolvió una respuesta no interpretable." };
+  const eleccion = data?.choices?.[0] || {};
+  const mensaje = eleccion?.message || {};
+  const contenido = mensaje?.content;
+  let crudo = "";
+
+  if (typeof contenido === "string") {
+    crudo = contenido.trim();
+  } else if (Array.isArray(contenido)) {
+    crudo = contenido
+      .map((parte) => typeof parte === "string" ? parte : texto(parte?.text || parte?.content))
+      .filter(Boolean)
+      .join("\\n")
+      .trim();
+  } else if (contenido && typeof contenido === "object") {
+    crudo = texto(contenido.text || contenido.content);
   }
+
+  if (!crudo && typeof mensaje?.refusal === "string") {
+    return { responder: false, respuesta: "", motivo: "El proveedor rechazó la solicitud: " + mensaje.refusal.slice(0, 220) };
+  }
+
+  const candidatos = [crudo];
+  const sinMarkdown = crudo
+    .replace(/^```(?:json)?\\s*/i, "")
+    .replace(/\\s*```$/i, "")
+    .trim();
+  if (sinMarkdown && sinMarkdown !== crudo) candidatos.push(sinMarkdown);
+
+  const inicio = sinMarkdown.indexOf("{");
+  const fin = sinMarkdown.lastIndexOf("}");
+  if (inicio >= 0 && fin > inicio) {
+    candidatos.push(sinMarkdown.slice(inicio, fin + 1));
+  }
+
+  for (const candidato of candidatos) {
+    try {
+      const salida = JSON.parse(candidato);
+      if (typeof salida?.responder === "boolean" && typeof salida?.respuesta === "string") {
+        return {
+          responder: salida.responder,
+          respuesta: salida.responder ? salida.respuesta : "",
+          motivo: texto(salida.motivo) || "Decisión generada por el modelo.",
+        };
+      }
+    } catch {
+      // Intenta el siguiente formato posible sin exponer el contenido del mensaje.
+    }
+  }
+
+  const razon = texto(eleccion?.finish_reason) || "no informada";
+  const tipo = Array.isArray(contenido) ? "bloques de contenido" : typeof contenido;
+  const detalle = !crudo
+    ? "El proveedor no devolvió contenido textual."
+    : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
+  return {
+    responder: false,
+    respuesta: "",
+    motivo: `Respuesta no interpretable de OpenRouter/IA: ${detalle} Tipo=${tipo}; finish_reason=${razon}.`,
+  };
 }
 
 /* ------------------------- Procesamiento ------------------------ */
