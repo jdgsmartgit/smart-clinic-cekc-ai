@@ -15,7 +15,7 @@ const mensajeError = (e) =>
 
 export default function AutoRespuestaPanel() {
   const [config, setConfig] = useState(null);
-  const [estado, setEstado] = useState({ notion_conectado: false, ia_configurada: false, modelos: [], tonos: [] });
+  const [estado, setEstado] = useState({ notion_conectado: false, ia_configurada: false, ia_prueba_configurada: false, proveedor_prueba: "", modelos: [], tonos: [] });
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [procesando, setProcesando] = useState(false);
@@ -33,6 +33,8 @@ export default function AutoRespuestaPanel() {
       setEstado({
         notion_conectado: Boolean(result.notion_conectado),
         ia_configurada: Boolean(result.ia_configurada),
+        ia_prueba_configurada: Boolean(result.ia_prueba_configurada),
+        proveedor_prueba: result.proveedor_prueba || "",
         modelos: result.modelos || [],
         tonos: result.tonos || [],
       });
@@ -117,9 +119,14 @@ export default function AutoRespuestaPanel() {
         </div>
       </div>
 
-      {!estado.ia_configurada && !cargando && (
+      {!estado.ia_prueba_configurada && !cargando && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          Falta la clave de OpenAI. Sin ella la automatización no puede redactar respuestas.
+          No hay un proveedor de IA configurado. Agrega OPENROUTER_API_KEY para pruebas o OPENAI_API_KEY para OpenAI.
+        </div>
+      )}
+      {estado.ia_prueba_configurada && !estado.ia_configurada && !cargando && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">
+          OpenRouter está disponible para pruebas manuales. Para activar el procesamiento automático de mensajes se requiere OPENAI_API_KEY; la automatización permanece bloqueada sin esa clave.
         </div>
       )}
 
