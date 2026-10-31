@@ -418,7 +418,7 @@ function interpretarSalidaModelo(data) {
     crudo = contenido
       .map((parte) => typeof parte === "string" ? parte : texto(parte?.text || parte?.content))
       .filter(Boolean)
-      .join("\\n")
+      .join("\n")
       .trim();
   } else if (contenido && typeof contenido === "object") {
     crudo = texto(contenido.text || contenido.content);
@@ -430,8 +430,8 @@ function interpretarSalidaModelo(data) {
 
   const candidatos = [crudo];
   const sinMarkdown = crudo
-    .replace(/^```(?:json)?\\s*/i, "")
-    .replace(/\\s*```$/i, "")
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
     .trim();
   if (sinMarkdown && sinMarkdown !== crudo) candidatos.push(sinMarkdown);
 
