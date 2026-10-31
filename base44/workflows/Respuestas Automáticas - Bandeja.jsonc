@@ -1,0 +1,47 @@
+{
+  "name": "Respuestas Autom\u00e1ticas - Bandeja",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "respuestas_automaticas_bandeja",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "procesar_bandeja": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "automatizacionBandeja",
+            "args": {
+              "action": "procesar"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Procesar bandeja",
+            "description": "Eval\u00faa reglas y responde mensajes"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Cada 10 minutos revisa los mensajes entrantes de la bandeja compartida y responde autom\u00e1ticamente con ChatGPT cuando una regla del tenant coincide.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/10 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Bogota",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

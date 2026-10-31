@@ -1,0 +1,159 @@
+{
+  "name": "ConfiguracionAutoRespuesta",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario de la automatizaci\u00f3n"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "activa": {
+      "type": "boolean",
+      "default": false,
+      "description": "Interruptor global de respuestas autom\u00e1ticas del tenant"
+    },
+    "modelo": {
+      "type": "string",
+      "default": "gpt-4o-mini",
+      "description": "Modelo de ChatGPT usado para redactar las respuestas"
+    },
+    "tono": {
+      "type": "string",
+      "enum": [
+        "Cercano",
+        "Profesional",
+        "C\u00e1lido",
+        "Formal",
+        "Breve"
+      ],
+      "default": "Cercano",
+      "description": "Tono de las respuestas autom\u00e1ticas"
+    },
+    "longitud_maxima": {
+      "type": "number",
+      "default": 600,
+      "description": "M\u00e1ximo de caracteres por respuesta"
+    },
+    "instrucciones": {
+      "type": "string",
+      "description": "Reglas de negocio e indicaciones permanentes para el asistente"
+    },
+    "palabras_escalamiento": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Temas que siempre se derivan al equipo humano"
+    },
+    "usar_notion": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si se consulta la base de conocimiento de Notion"
+    },
+    "notion_fuentes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Enlaces o IDs de p\u00e1ginas y bases de Notion usadas como conocimiento"
+    },
+    "incluir_servicios": {
+      "type": "boolean",
+      "default": true,
+      "description": "Incluye el cat\u00e1logo de servicios y tarifas de la cl\u00ednica en el contexto"
+    },
+    "ultima_ejecucion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima ejecuci\u00f3n autom\u00e1tica"
+    },
+    "ultimo_resultado": {
+      "type": "string",
+      "description": "Resumen del resultado de la \u00faltima ejecuci\u00f3n"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 la configuraci\u00f3n"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 la configuraci\u00f3n"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "tenant_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

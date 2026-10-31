@@ -1,0 +1,129 @@
+{
+  "name": "ReglaAutoRespuesta",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario de la regla"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "nombre": {
+      "type": "string",
+      "description": "Nombre de la regla"
+    },
+    "palabras_clave": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Palabras o frases que activan la regla. Vac\u00edo = aplica a todos los mensajes."
+    },
+    "canales": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Canales donde aplica la regla. Vac\u00edo = todos los canales."
+    },
+    "instruccion": {
+      "type": "string",
+      "description": "Indicaci\u00f3n concreta de c\u00f3mo debe responder el asistente en esta regla"
+    },
+    "prioridad": {
+      "type": "number",
+      "default": 10,
+      "description": "Prioridad de evaluaci\u00f3n; mayor valor se eval\u00faa primero"
+    },
+    "activa": {
+      "type": "boolean",
+      "default": true,
+      "description": "Indica si la regla est\u00e1 vigente"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 la regla"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 la regla"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "nombre"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

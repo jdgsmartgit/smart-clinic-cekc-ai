@@ -24,6 +24,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
+import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 
@@ -195,6 +196,8 @@ export default function ZernioMarketing({ view = "all" }) {
       )}
 
       {view !== "channels" && <ZernioBandeja invoke={invoke} />}
+
+      {view !== "channels" && esAdminMarketing && <AutoRespuestaPanel />}
     </div>
   );
 }

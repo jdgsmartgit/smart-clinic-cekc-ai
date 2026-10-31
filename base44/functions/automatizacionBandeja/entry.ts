@@ -1,0 +1,726 @@
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { secrets } from "base44:runtime";
+import {
+  json,
+  zernioRequest,
+  getRows,
+  normalizarConversacion,
+  normalizarMensaje,
+  permisosDeUsuario,
+  fechaHoraRegional,
+} from "../../shared/zernioApi.ts";
+
+const NOTION_BASE = "https://api.notion.com/v1";
+const NOTION_VERSION = "2025-09-03";
+const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
+const PERMISO_MENSAJERIA = "marketing:mensajeria";
+const MODELOS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"];
+const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
+const MAX_CONVERSACIONES = 5;
+const PRESUPUESTO_MS = 220000;
+
+const texto = (valor) => String(valor ?? "").trim();
+
+function normalizarTexto(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+async function cargarConfigRegional(base44, tenantId) {
+  if (tenantId) {
+    const propios = await base44.asServiceRole.entities.ConfiguracionRegional.filter({ tenant_id: tenantId }, null, 1);
+    if (propios?.length) return propios[0];
+  }
+  const todos = await base44.asServiceRole.entities.ConfiguracionRegional.list("created_date", 1);
+  return todos?.[0] || {};
+}
+
+function formatearMonto(valor, regional) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return "";
+  const decimales = Number.isInteger(numero) ? 0 : 2;
+  const partes = numero.toFixed(decimales).split(".");
+  const miles = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, regional?.separador_miles || ".");
+  const decimal = partes[1] ? `${regional?.separador_decimal || ","}${partes[1]}` : "";
+  return `${regional?.simbolo_moneda || "$"}${miles}${decimal}`;
+}
+
+/* ---------------------------- Notion ---------------------------- */
+
+function idDeNotion(fuente) {
+  const limpio = texto(fuente);
+  const sinGuiones = limpio.match(/([0-9a-fA-F]{32})/);
+  if (sinGuiones) return sinGuiones[1];
+  const conGuiones = limpio.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/);
+  return conGuiones ? conGuiones[1] : "";
+}
+
+async function notionFetch(path, token, options = {}) {
+  const response = await fetch(`${NOTION_BASE}${path}`, {
+    ...options,
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Notion-Version": NOTION_VERSION,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+  if (!response.ok) {
+    const detalle = await response.text();
+    throw new Error(`Notion ${response.status}: ${detalle.slice(0, 180)}`);
+  }
+  return response.json();
+}
+
+function textoRich(rich) {
+  return (Array.isArray(rich) ? rich : []).map((item) => item?.plain_text || "").join("").trim();
+}
+
+function textoPropiedad(prop) {
+  if (!prop) return "";
+  if (prop.type === "title") return textoRich(prop.title);
+  if (prop.type === "rich_text") return textoRich(prop.rich_text);
+  if (prop.type === "number") return prop.number == null ? "" : String(prop.number);
+  if (prop.type === "select") return prop.select?.name || "";
+  if (prop.type === "status") return prop.status?.name || "";
+  if (prop.type === "multi_select") return (prop.multi_select || []).map((o) => o.name).join(", ");
+  if (prop.type === "date") return prop.date?.start || "";
+  if (prop.type === "checkbox") return prop.checkbox ? "sí" : "no";
+  if (prop.type === "url") return prop.url || "";
+  if (prop.type === "email") return prop.email || "";
+  if (prop.type === "phone_number") return prop.phone_number || "";
+  return "";
+}
+
+function tituloDePagina(pagina) {
+  const props = Object.values(pagina?.properties || {});
+  const titulo = props.find((prop) => prop?.type === "title");
+  return textoPropiedad(titulo) || "";
+}
+
+async function leerBloques(id, token, profundidad = 0) {
+  const data = await notionFetch(`/blocks/${id}/children?page_size=100`, token);
+  const lineas = [];
+  for (const bloque of data?.results || []) {
+    const tipo = String(bloque?.type || "");
+    const contenido = textoRich(bloque?.[tipo]?.rich_text);
+    if (contenido) {
+      lineas.push(tipo.startsWith("heading") ? `## ${contenido}` : tipo.startsWith("bulleted") || tipo.startsWith("numbered") ? `- ${contenido}` : contenido);
+    }
+    if (bloque?.has_children && profundidad < 2) {
+      const hijos = await leerBloques(bloque.id, token, profundidad + 1).catch(() => "");
+      if (hijos) lineas.push(hijos);
+    }
+  }
+  return lineas.join("\n").trim();
+}
+
+async function leerFuenteNotion(fuente, token) {
+  const id = idDeNotion(fuente);
+  if (!id) throw new Error("Enlace o ID de Notion no reconocido.");
+
+  const pagina = await notionFetch(`/pages/${id}`, token).catch(() => null);
+  if (pagina) {
+    const cuerpo = await leerBloques(id, token).catch(() => "");
+    return { titulo: tituloDePagina(pagina) || "Página de Notion", contenido: cuerpo, url: pagina.url || "" };
+  }
+
+  const base = await notionFetch(`/databases/${id}`, token).catch(() => null);
+  if (!base) throw new Error("La página o base de Notion no existe o no está compartida con la integración.");
+
+  const fuentes = Array.isArray(base.data_sources) ? base.data_sources : [];
+  const filas = [];
+  for (const ds of fuentes.slice(0, 2)) {
+    const consulta = await notionFetch(`/data_sources/${ds.id}/query`, token, {
+      method: "POST",
+      body: JSON.stringify({ page_size: 25 }),
+    }).catch(() => null);
+    for (const fila of consulta?.results || []) {
+      const valores = Object.values(fila?.properties || {}).map(textoPropiedad).filter(Boolean);
+      if (valores.length) filas.push(valores.join(" · "));
+    }
+  }
+  return {
+    titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`,
+    contenido: filas.join("\n").trim(),
+    url: base.url || "",
+  };
+}
+
+async function tokenNotion(base44) {
+  try {
+    const conexion = await base44.asServiceRole.connectors.getConnection("notion");
+    return conexion?.accessToken || "";
+  } catch {
+    return "";
+  }
+}
+
+async function contextoNotion(base44, config) {
+  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, 3);
+  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [] };
+
+  const token = await tokenNotion(base44);
+  if (!token) return { conectado: false, contenido: "", etiquetas: [] };
+
+  const partes = [];
+  const etiquetas = [];
+  let total = 0;
+  for (const fuente of fuentes) {
+    if (total > 7000) break;
+    const leido = await leerFuenteNotion(fuente, token).catch(() => null);
+    if (!leido?.contenido) continue;
+    const recorte = leido.contenido.slice(0, 4000);
+    partes.push(`### ${leido.titulo}\n${recorte}`);
+    etiquetas.push({ tipo: "Notion", etiqueta: leido.titulo });
+    total += recorte.length;
+  }
+  return { conectado: true, contenido: partes.join("\n\n"), etiquetas };
+}
+
+/* ------------------------ Contexto clínico ----------------------- */
+
+async function contextoClinica(base44, config, regional) {
+  try {
+    const consultaEmpresa = config?.empresa_id
+      ? { tenant_id: config.tenant_id, id: config.empresa_id }
+      : { tenant_id: config?.tenant_id };
+    const [empresas, servicios] = await Promise.all([
+      base44.asServiceRole.entities.Empresa.filter(consultaEmpresa, "nombre", 3).catch(() => []),
+      config?.incluir_servicios === false
+        ? Promise.resolve([])
+        : base44.asServiceRole.entities.Servicio.filter({ tenant_id: config.tenant_id }, "nombre", 40).catch(() => []),
+    ]);
+
+    const lineas = [];
+    for (const empresa of empresas || []) {
+      const datos = [
+        empresa?.nombre && `Clínica: ${empresa.nombre}`,
+        empresa?.ciudad && `Ciudad: ${empresa.ciudad}`,
+        empresa?.direccion && `Dirección: ${empresa.direccion}`,
+        empresa?.telefono && `Teléfono: ${empresa.telefono}`,
+        empresa?.email && `Correo: ${empresa.email}`,
+      ].filter(Boolean);
+      if (datos.length) lineas.push(datos.join(" · "));
+    }
+
+    const lista = (servicios || []).map((servicio) => {
+      const precio = formatearMonto(servicio?.precio, regional);
+      const duracion = Number(servicio?.duracion_minutos);
+      const sesiones = Number(servicio?.numero_sesiones);
+      const extras = [
+        precio ? `tarifa ${precio}` : "",
+        duracion ? `${duracion} min` : "",
+        sesiones > 1 ? `${sesiones} sesiones` : "",
+      ].filter(Boolean);
+      return `- ${servicio?.nombre}${servicio?.tipo_servicio ? ` (${servicio.tipo_servicio})` : ""}${extras.length ? `: ${extras.join(" · ")}` : ""}`;
+    });
+    if (lista.length) lineas.push(`Servicios y tarifas vigentes:\n${lista.join("\n")}`);
+
+    return lineas.join("\n\n").slice(0, 8000);
+  } catch {
+    return "";
+  }
+}
+
+/* --------------------------- Reglas ----------------------------- */
+
+function reglaAplicable(reglas, mensaje, canal) {
+  const buscado = normalizarTexto(mensaje);
+  const candidatas = (reglas || [])
+    .filter((regla) => regla?.activa !== false)
+    .filter((regla) => {
+      const canales = (Array.isArray(regla.canales) ? regla.canales : []).map((c) => String(c).toLowerCase()).filter(Boolean);
+      return canales.length === 0 || canales.includes(String(canal || "").toLowerCase());
+    })
+    .sort((a, b) => (Number(b.prioridad) || 0) - (Number(a.prioridad) || 0));
+
+  for (const regla of candidatas) {
+    const claves = (Array.isArray(regla.palabras_clave) ? regla.palabras_clave : [])
+      .map(normalizarTexto)
+      .filter((clave) => clave.length >= 3);
+    if (claves.length === 0) return regla;
+    if (claves.some((clave) => buscado.includes(clave))) return regla;
+  }
+  return null;
+}
+
+function requiereHumano(config, mensaje) {
+  const buscado = normalizarTexto(mensaje);
+  return (Array.isArray(config?.palabras_escalamiento) ? config.palabras_escalamiento : [])
+    .map(normalizarTexto)
+    .filter((palabra) => palabra.length >= 3)
+    .some((palabra) => buscado.includes(palabra));
+}
+
+/* ---------------------------- ChatGPT --------------------------- */
+
+function construirSistema({ config, regla, clinica, conocimiento }) {
+  const bloques = [];
+  bloques.push(
+    "Eres el asistente virtual de atención al cliente de una clínica de estética, spa y bienestar. Atiendes mensajes de redes sociales y WhatsApp en nombre de la clínica.",
+  );
+  bloques.push(
+    `Tono: ${config?.tono || "Cercano"}. Responde en español neutro, en primera persona del plural, de forma cordial y directa.`,
+  );
+  bloques.push(
+    `Extensión máxima: ${Number(config?.longitud_maxima) || 600} caracteres. Texto plano, sin markdown, sin encabezados y sin firma.`,
+  );
+  if (regla) {
+    bloques.push(
+      `Regla activa («${regla.nombre || "General"}»): ${texto(regla.instruccion) || "Responde la consulta con la información disponible."}`,
+    );
+  }
+  if (texto(config?.instrucciones)) {
+    bloques.push(`Indicaciones permanentes de la clínica:\n${texto(config.instrucciones)}`);
+  }
+  if (clinica) bloques.push(`INFORMACIÓN DE LA CLÍNICA (única fuente válida):\n${clinica}`);
+  if (conocimiento) bloques.push(`BASE DE CONOCIMIENTO (Notion):\n${conocimiento}`);
+  bloques.push(
+    [
+      "Reglas de decisión:",
+      "- Usa únicamente la información anterior. Nunca inventes precios, horarios, disponibilidad, promociones ni diagnósticos.",
+      "- Si la respuesta necesita un dato que no aparece en el contexto, marca responder=false.",
+      "- Si el contacto pide hablar con una persona, presenta una queja, hay una urgencia médica o pide condiciones comerciales especiales, marca responder=false.",
+      "- Si el mensaje es spam, un saludo automático o no contiene una pregunta u objetivo claro, marca responder=false.",
+      "- No entregues diagnósticos ni recomendaciones médicas personalizadas; invita a una valoración presencial cuando corresponda.",
+    ].join("\n"),
+  );
+  bloques.push(
+    'Devuelve EXCLUSIVAMENTE un JSON válido con este formato: {"responder": true o false, "respuesta": "texto para el contacto", "motivo": "explicación breve de la decisión"}. Cuando responder sea false, "respuesta" debe ser una cadena vacía.',
+  );
+  return bloques.join("\n\n");
+}
+
+function construirEntrada(mensajes, mensaje) {
+  const historial = (mensajes || [])
+    .filter((item) => item.texto)
+    .slice(-8)
+    .map((item) => `${item.propio ? "Clínica" : "Contacto"}: ${item.texto.slice(0, 400)}`)
+    .join("\n");
+  return [
+    historial ? `Historial reciente de la conversación:\n${historial}` : "",
+    `Mensaje entrante del contacto: ${mensaje}`,
+  ].filter(Boolean).join("\n\n");
+}
+
+async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    signal: AbortSignal.timeout(45000),
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: modelo,
+      temperature: 0.4,
+      max_tokens: 600,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: sistema },
+        { role: "user", content: mensaje },
+      ],
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || `OpenAI respondió HTTP ${response.status}`);
+  const crudo = data?.choices?.[0]?.message?.content || "{}";
+  try {
+    return JSON.parse(crudo);
+  } catch {
+    return { responder: false, respuesta: "", motivo: "El modelo devolvió una respuesta no interpretable." };
+  }
+}
+
+/* ------------------------- Procesamiento ------------------------ */
+
+async function cargarMensajes(conversacion, apiKey) {
+  const params = new URLSearchParams({ accountId: conversacion.cuenta_id, limit: "100", sortOrder: "asc" });
+  const data = await zernioRequest(
+    `/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages?${params.toString()}`,
+    apiKey,
+  );
+  return getRows(data, "messages").map(normalizarMensaje).filter((item) => item.id);
+}
+
+async function procesarTenant(base44, config, contexto) {
+  const { apiKeyZernio, apiKeyOpenAI, regional, zonaHoraria, actor, inicio } = contexto;
+  const tenantId = config.tenant_id;
+  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, detalle: "" };
+
+  const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ tenant_id: tenantId }, null, 1);
+  const workspace = workspaces?.[0];
+  if (!workspace?.profile_id) {
+    return { ...resumen, detalle: "Sin perfil de marketing vinculado" };
+  }
+
+  const [reglas, clinica, conocimiento] = await Promise.all([
+    base44.asServiceRole.entities.ReglaAutoRespuesta.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100),
+    contextoClinica(base44, config, regional),
+    config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ conectado: false, contenido: "", etiquetas: [] }),
+  ]);
+
+  const inbox = await zernioRequest(
+    `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=25&sortOrder=desc&status=active`,
+    apiKeyZernio,
+  );
+  const conversaciones = getRows(inbox, "conversations")
+    .map(normalizarConversacion)
+    .filter((conversacion) => conversacion.id && conversacion.cuenta_id && !conversacion.es_grupo)
+    .slice(0, MAX_CONVERSACIONES);
+
+  for (const conversacion of conversaciones) {
+    if (Date.now() - inicio > PRESUPUESTO_MS) break;
+
+    let ultimo = null;
+    let regla = null;
+    const registrar = (datos) =>
+      base44.asServiceRole.entities.RespuestaAutomatica.create({
+        tenant_id: tenantId,
+        empresa_id: config.empresa_id || "",
+        sede_id: config.sede_id || "",
+        conversacion_id: conversacion.id,
+        canal: conversacion.canal,
+        contacto_nombre: conversacion.contacto_nombre,
+        mensaje_id: ultimo?.id || "",
+        mensaje_entrante: texto(ultimo?.texto).slice(0, 2000),
+        regla_id: regla?.id || "",
+        regla_nombre: regla?.nombre || "",
+        respuesta: texto(datos.respuesta).slice(0, 4000),
+        estado: datos.estado,
+        motivo: texto(datos.motivo).slice(0, 500),
+        modelo: datos.estado === "ENVIADA" ? config.modelo || MODELOS[0] : "",
+        fuentes: datos.fuentes || [],
+        creado_por: actor,
+        fecha_creacion: fechaHoraRegional(zonaHoraria),
+      });
+
+    try {
+      const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
+      ultimo = mensajes[mensajes.length - 1];
+      if (!ultimo || ultimo.propio || !ultimo.texto) {
+        resumen.omitidas += 1;
+        continue;
+      }
+
+      const yaProcesado = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
+        { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id },
+        null,
+        1,
+      );
+      if (yaProcesado?.length) continue;
+
+      regla = reglaAplicable(reglas, ultimo.texto, conversacion.canal);
+      if (!regla) {
+        await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje." });
+        resumen.omitidas += 1;
+        continue;
+      }
+
+      if (requiereHumano(config, ultimo.texto)) {
+        await registrar({ estado: "OMITIDA", motivo: "Tema escalado al equipo humano." });
+        resumen.omitidas += 1;
+        continue;
+      }
+
+      const salida = await llamarChatGPT({
+        apiKey: apiKeyOpenAI,
+        modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
+        sistema: construirSistema({ config, regla, clinica, conocimiento: conocimiento.contenido }),
+        mensaje: construirEntrada(mensajes, ultimo.texto),
+      });
+
+      const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
+      if (salida?.responder !== true || !respuesta) {
+        await registrar({
+          estado: "OMITIDA",
+          motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.",
+        });
+        resumen.omitidas += 1;
+        continue;
+      }
+
+      await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages`, apiKeyZernio, {
+        method: "POST",
+        body: JSON.stringify({ accountId: conversacion.cuenta_id, message: respuesta }),
+      });
+
+      const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
+      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes });
+      resumen.enviadas += 1;
+    } catch (error) {
+      console.error("automatizacionBandeja:", error);
+      resumen.errores += 1;
+      await registrar({ estado: "ERROR", motivo: error?.message || "Error al procesar el mensaje." }).catch(() => null);
+    }
+  }
+
+  return resumen;
+}
+
+/* ---------------------------- Handler --------------------------- */
+
+export default async function (req) {
+  if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
+
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return json({ error: "Autenticación requerida" }, 401);
+
+    const body = await req.json().catch(() => ({}));
+    const action = texto(body.action);
+
+    const membresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id, activo: true }, null, 1);
+    const membresia = membresias?.[0] || null;
+    const esAdmin = user.role === "admin" || ROLES_ADMIN.includes(membresia?.rol);
+    const permisos = await permisosDeUsuario(base44, user);
+    const puedeBandeja = esAdmin || permisos.includes(PERMISO_MENSAJERIA);
+
+    if (!puedeBandeja) {
+      return json({ error: "No tienes permisos para gestionar la bandeja compartida." }, 403);
+    }
+
+    if (["config.save", "reglas.save", "reglas.delete"].includes(action) && !esAdmin) {
+      return json({ error: "Solo un administrador puede modificar la automatización de respuestas." }, 403);
+    }
+
+    const tenantId = membresia?.tenant_id || "";
+    const regional = await cargarConfigRegional(base44, tenantId);
+    const zonaHoraria = regional?.zona_horaria || "America/Bogota";
+    const actor = user.email || user.id;
+    const fecha = fechaHoraRegional(zonaHoraria);
+
+    const servicioConfig = base44.asServiceRole.entities.ConfiguracionAutoRespuesta;
+    const servicioReglas = base44.asServiceRole.entities.ReglaAutoRespuesta;
+    const servicioHistorial = base44.asServiceRole.entities.RespuestaAutomatica;
+
+    let apiKeyOpenAI = "";
+    try {
+      apiKeyOpenAI = secrets.get("OPENAI_API_KEY") || "";
+    } catch {
+      apiKeyOpenAI = "";
+    }
+
+    if (action === "config.get") {
+      if (!tenantId) return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
+      const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const conectadoNotion = Boolean(await tokenNotion(base44));
+      return json({
+        config: registros?.[0] || null,
+        notion_conectado: conectadoNotion,
+        ia_configurada: Boolean(apiKeyOpenAI),
+        zona_horaria: zonaHoraria,
+        modelos: MODELOS,
+        tonos: TONOS,
+      });
+    }
+
+    if (action === "config.save") {
+      if (!tenantId) return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
+      const datos = body.config || {};
+      const existentes = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const payload = {
+        tenant_id: tenantId,
+        empresa_id: membresia?.empresa_id || "",
+        sede_id: membresia?.sede_id || "",
+        activa: datos.activa === true,
+        modelo: MODELOS.includes(datos.modelo) ? datos.modelo : MODELOS[0],
+        tono: TONOS.includes(datos.tono) ? datos.tono : TONOS[0],
+        longitud_maxima: Math.min(Math.max(Number(datos.longitud_maxima) || 600, 120), 1200),
+        instrucciones: texto(datos.instrucciones).slice(0, 4000),
+        palabras_escalamiento: (Array.isArray(datos.palabras_escalamiento) ? datos.palabras_escalamiento : [])
+          .map(texto)
+          .filter(Boolean)
+          .slice(0, 40),
+        usar_notion: datos.usar_notion === true,
+        notion_fuentes: (Array.isArray(datos.notion_fuentes) ? datos.notion_fuentes : [])
+          .map(texto)
+          .filter(Boolean)
+          .slice(0, 5),
+        incluir_servicios: datos.incluir_servicios !== false,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      };
+      const config = existentes?.length
+        ? await servicioConfig.update(existentes[0].id, payload)
+        : await servicioConfig.create({ ...payload, creado_por: actor, fecha_creacion: fecha });
+      return json({ config });
+    }
+
+    if (!tenantId) {
+      return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
+    }
+
+    if (action === "reglas.list") {
+      const reglas = await servicioReglas.filter({ tenant_id: tenantId }, "-prioridad", 200);
+      return json({ reglas });
+    }
+
+    if (action === "reglas.save") {
+      const datos = body.regla || {};
+      const nombre = texto(datos.nombre);
+      if (!nombre) return json({ error: "Escribe un nombre para la regla." }, 400);
+
+      const payload = {
+        tenant_id: tenantId,
+        empresa_id: membresia?.empresa_id || "",
+        sede_id: membresia?.sede_id || "",
+        nombre: nombre.slice(0, 120),
+        palabras_clave: (Array.isArray(datos.palabras_clave) ? datos.palabras_clave : [])
+          .map(texto)
+          .filter(Boolean)
+          .slice(0, 30),
+        canales: (Array.isArray(datos.canales) ? datos.canales : []).map(texto).filter(Boolean).slice(0, 12),
+        instruccion: texto(datos.instruccion).slice(0, 2000),
+        prioridad: Math.min(Math.max(Number(datos.prioridad) || 10, 1), 999),
+        activa: datos.activa !== false,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      };
+
+      if (datos.id) {
+        const existente = await servicioReglas
+          .get(datos.id)
+          .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+        if (!existente || existente.tenant_id !== tenantId) {
+          return json({ error: "La regla no existe en este tenant." }, 404);
+        }
+        const regla = await servicioReglas.update(datos.id, payload);
+        return json({ regla });
+      }
+
+      const regla = await servicioReglas.create({ ...payload, creado_por: actor, fecha_creacion: fecha });
+      return json({ regla });
+    }
+
+    if (action === "reglas.delete") {
+      const id = texto(body.id);
+      if (!id) return json({ error: "Selecciona la regla a eliminar." }, 400);
+      const existente = await servicioReglas.get(id).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!existente || existente.tenant_id !== tenantId) {
+        return json({ error: "La regla no existe en este tenant." }, 404);
+      }
+      await servicioReglas.delete(id);
+      return json({ success: true });
+    }
+
+    if (action === "historial.list") {
+      const registros = await servicioHistorial.filter({ tenant_id: tenantId }, "-created_date", 40);
+      return json({ historial: registros || [] });
+    }
+
+    if (action === "notion.verificar") {
+      const fuentes = (Array.isArray(body.fuentes) ? body.fuentes : []).map(texto).filter(Boolean).slice(0, 5);
+      if (!fuentes.length) return json({ error: "Agrega al menos un enlace de Notion." }, 400);
+      const token = await tokenNotion(base44);
+      if (!token) {
+        return json({
+          conectado: false,
+          error: "Notion todavía no está conectado a la app.",
+          resultados: fuentes.map((fuente) => ({ fuente, ok: false, detalle: "Sin conexión con Notion." })),
+        }, 424);
+      }
+      const resultados = [];
+      for (const fuente of fuentes) {
+        try {
+          const leido = await leerFuenteNotion(fuente, token);
+          resultados.push({ fuente, ok: Boolean(leido.contenido), titulo: leido.titulo, caracteres: leido.contenido.length });
+        } catch (error) {
+          resultados.push({ fuente, ok: false, detalle: error.message });
+        }
+      }
+      return json({ conectado: true, resultados });
+    }
+
+    if (action === "probar") {
+      const mensaje = texto(body.mensaje);
+      if (!mensaje) return json({ error: "Escribe un mensaje de prueba." }, 400);
+      if (!apiKeyOpenAI) return json({ error: "Falta configurar el secreto OPENAI_API_KEY.", setupRequired: true }, 424);
+
+      const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const config = registros?.[0] || { tenant_id: tenantId };
+      const reglas = await servicioReglas.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100);
+      const regla = reglaAplicable(reglas, mensaje, texto(body.canal));
+      const [clinica, conocimiento] = await Promise.all([
+        contextoClinica(base44, config, regional),
+        config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [] }),
+      ]);
+      const salida = await llamarChatGPT({
+        apiKey: apiKeyOpenAI,
+        modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
+        sistema: construirSistema({ config, regla, clinica, conocimiento: conocimiento.contenido }),
+        mensaje: construirEntrada([], mensaje),
+      });
+      return json({
+        regla: regla ? { id: regla.id, nombre: regla.nombre } : null,
+        escalado: requiereHumano(config, mensaje),
+        resultado: salida,
+      });
+    }
+
+    if (action === "procesar") {
+      const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
+      if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
+      if (!apiKeyOpenAI) return json({ error: "Falta configurar el secreto OPENAI_API_KEY." }, 424);
+
+      const solicitado = texto(body.tenantId);
+      let configuraciones = [];
+      if (solicitado) {
+        if (!esAdmin && solicitado !== tenantId) {
+          return json({ error: "No puedes procesar la automatización de otro tenant." }, 403);
+        }
+        configuraciones = await servicioConfig.filter({ tenant_id: solicitado }, null, 1);
+        if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
+        if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
+      } else {
+        if (user.role !== "admin") {
+          return json({ error: "Solo un administrador puede procesar todos los tenants." }, 403);
+        }
+        configuraciones = await servicioConfig.filter({ activa: true }, null, 10);
+      }
+
+      const inicio = Date.now();
+      const resultados = [];
+      for (const config of configuraciones || []) {
+        if (Date.now() - inicio > PRESUPUESTO_MS) break;
+        const resumen = await procesarTenant(base44, config, {
+          apiKeyZernio,
+          apiKeyOpenAI,
+          regional,
+          zonaHoraria,
+          actor: "Sistema · Respuestas automáticas",
+          inicio,
+        });
+        resultados.push(resumen);
+        await servicioConfig
+          .update(config.id, {
+            ultima_ejecucion: fechaHoraRegional(zonaHoraria),
+            ultimo_resultado: `${resumen.enviadas} enviada(s) · ${resumen.omitidas} omitida(s)${resumen.errores ? ` · ${resumen.errores} error(es)` : ""}`,
+            modificado_por: "Sistema · Respuestas automáticas",
+            fecha_modificacion: fechaHoraRegional(zonaHoraria),
+          })
+          .catch(() => null);
+      }
+
+      return json({
+        ok: true,
+        resultados,
+        enviadas: resultados.reduce((suma, item) => suma + item.enviadas, 0),
+        omitidas: resultados.reduce((suma, item) => suma + item.omitidas, 0),
+        errores: resultados.reduce((suma, item) => suma + item.errores, 0),
+      });
+    }
+
+    return json({ error: "Acción no reconocida." }, 400);
+  } catch (error) {
+    console.error("automatizacionBandeja:", error);
+    const status = error?.status && error.status >= 400 && error.status < 600 ? error.status : 500;
+    return json({ error: error?.message || "Error al procesar las respuestas automáticas." }, status);
+  }
+}

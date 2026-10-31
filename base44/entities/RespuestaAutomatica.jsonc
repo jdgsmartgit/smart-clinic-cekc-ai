@@ -1,0 +1,163 @@
+{
+  "name": "RespuestaAutomatica",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario del registro"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede"
+    },
+    "conversacion_id": {
+      "type": "string",
+      "description": "ID de la conversaci\u00f3n en Zernio"
+    },
+    "canal": {
+      "type": "string",
+      "description": "Canal social de la conversaci\u00f3n"
+    },
+    "contacto_nombre": {
+      "type": "string",
+      "description": "Nombre del contacto al momento del registro"
+    },
+    "mensaje_id": {
+      "type": "string",
+      "description": "ID del mensaje entrante procesado (clave de idempotencia)"
+    },
+    "mensaje_entrante": {
+      "type": "string",
+      "description": "Texto del mensaje entrante procesado"
+    },
+    "regla_id": {
+      "type": "string",
+      "description": "ID de la regla aplicada"
+    },
+    "regla_nombre": {
+      "type": "string",
+      "description": "Nombre de la regla aplicada"
+    },
+    "respuesta": {
+      "type": "string",
+      "description": "Respuesta generada y enviada"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "ENVIADA",
+        "OMITIDA",
+        "ERROR"
+      ],
+      "default": "ENVIADA",
+      "description": "Resultado del procesamiento del mensaje"
+    },
+    "motivo": {
+      "type": "string",
+      "description": "Explicaci\u00f3n del resultado o del error"
+    },
+    "modelo": {
+      "type": "string",
+      "description": "Modelo de ChatGPT usado"
+    },
+    "fuentes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "etiqueta": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Fuentes de contexto usadas para redactar la respuesta"
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario o sistema que gener\u00f3 el registro"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 el registro"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "conversacion_id",
+    "estado"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
