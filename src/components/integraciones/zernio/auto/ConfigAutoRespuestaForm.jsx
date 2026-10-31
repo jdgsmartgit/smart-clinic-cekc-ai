@@ -153,12 +153,13 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
         {form.usar_notion && (
           <>
             <Textarea
-              rows={3}
+              rows={6}
               value={fuentes}
               onChange={(e) => setFuentes(e.target.value)}
-              placeholder={"Un enlace por línea\nhttps://www.notion.so/clinica/preguntas-frecuentes-..."}
+              placeholder={"Hasta 8 enlaces, uno por línea\nhttps://www.notion.so/clinica/preguntas-frecuentes-..."}
               className="rounded-xl resize-none text-xs"
             />
+            <p className="text-[11px] text-slate-500">Se procesan hasta 8 fuentes. El sistema pagina bloques y limita el contexto total para mantener controlado el tamaño enviado a ChatGPT.</p>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={verificar} disabled={verificando} className="rounded-lg gap-2">
                 {verificando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} Verificar lecturas
