@@ -229,46 +229,65 @@ async function contextoNotion(base44, config) {
 /* ------------------------ Contexto clínico ----------------------- */
 
 async function contextoClinica(base44, config, regional) {
-  try {
-    const consultaEmpresa = config?.empresa_id
-      ? { tenant_id: config.tenant_id, id: config.empresa_id }
-      : { tenant_id: config?.tenant_id };
-    const [empresas, servicios] = await Promise.all([
-      base44.asServiceRole.entities.Empresa.filter(consultaEmpresa, "nombre", 3).catch(() => []),
-      config?.incluir_servicios === false
-        ? Promise.resolve([])
-        : base44.asServiceRole.entities.Servicio.filter({ tenant_id: config.tenant_id }, "nombre", 40).catch(() => []),
-    ]);
+  const scopeServicios = { tenant_id: config?.tenant_id };
+  if (config?.empresa_id) scopeServicios.empresa_id = config.empresa_id;
+  if (config?.sede_id) scopeServicios.sede_id = config.sede_id;
 
-    const lineas = [];
-    for (const empresa of empresas || []) {
-      const datos = [
-        empresa?.nombre && `Clínica: ${empresa.nombre}`,
-        empresa?.ciudad && `Ciudad: ${empresa.ciudad}`,
-        empresa?.direccion && `Dirección: ${empresa.direccion}`,
-        empresa?.telefono && `Teléfono: ${empresa.telefono}`,
-        empresa?.email && `Correo: ${empresa.email}`,
-      ].filter(Boolean);
-      if (datos.length) lineas.push(datos.join(" · "));
-    }
+  const consultaEmpresa = config?.empresa_id
+    ? { tenant_id: config.tenant_id, id: config.empresa_id }
+    : { tenant_id: config?.tenant_id };
 
-    const lista = (servicios || []).map((servicio) => {
-      const precio = formatearMonto(servicio?.precio, regional);
-      const duracion = Number(servicio?.duracion_minutos);
-      const sesiones = Number(servicio?.numero_sesiones);
-      const extras = [
-        precio ? `tarifa ${precio}` : "",
-        duracion ? `${duracion} min` : "",
-        sesiones > 1 ? `${sesiones} sesiones` : "",
-      ].filter(Boolean);
-      return `- ${servicio?.nombre}${servicio?.tipo_servicio ? ` (${servicio.tipo_servicio})` : ""}${extras.length ? `: ${extras.join(" · ")}` : ""}`;
-    });
-    if (lista.length) lineas.push(`Servicios y tarifas vigentes:\n${lista.join("\n")}`);
+  const [resultadoEmpresas, resultadoServicios] = await Promise.all([
+    base44.asServiceRole.entities.Empresa.filter(consultaEmpresa, "nombre", 3)
+      .then((items) => ({ items: items || [], error: "" }))
+      .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando Empresa" })),
+    config?.incluir_servicios === false
+      ? Promise.resolve({ items: [], error: "", omitidos: true })
+      : base44.asServiceRole.entities.Servicio.filter(scopeServicios, "nombre", 100)
+          .then((items) => ({ items: items || [], error: "" }))
+          .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando Servicio" })),
+  ]);
 
-    return lineas.join("\n\n").slice(0, 8000);
-  } catch {
-    return "";
+  const empresas = resultadoEmpresas.items;
+  const servicios = resultadoServicios.items;
+  const lineas = [];
+  for (const empresa of empresas) {
+    const datos = [
+      empresa?.nombre && `Clínica: ${empresa.nombre}`,
+      empresa?.ciudad && `Ciudad: ${empresa.ciudad}`,
+      empresa?.direccion && `Dirección: ${empresa.direccion}`,
+      empresa?.telefono && `Teléfono: ${empresa.telefono}`,
+      empresa?.email && `Correo: ${empresa.email}`,
+    ].filter(Boolean);
+    if (datos.length) lineas.push(datos.join(" · "));
   }
+
+  const lista = servicios.map((servicio) => {
+    const precio = formatearMonto(servicio?.precio, regional);
+    const duracion = Number(servicio?.duracion_minutos);
+    const sesiones = Number(servicio?.numero_sesiones);
+    const extras = [
+      precio ? `tarifa ${precio}` : "",
+      duracion ? `${duracion} min` : "",
+      sesiones > 1 ? `${sesiones} sesiones` : "",
+    ].filter(Boolean);
+    return `- ${servicio?.nombre}${servicio?.tipo_servicio ? ` (${servicio.tipo_servicio})` : ""}${extras.length ? `: ${extras.join(" · ")}` : ""}`;
+  });
+  if (lista.length) lineas.push(`Servicios y tarifas vigentes:\n${lista.join("\n")}`);
+
+  return {
+    contenido: lineas.join("\n\n").slice(0, 8000),
+    diagnostico: {
+      empresa_id: config?.empresa_id || null,
+      sede_id: config?.sede_id || null,
+      tenant_id: config?.tenant_id || null,
+      servicios_incluidos: config?.incluir_servicios !== false,
+      servicios_recuperados: servicios.length,
+      servicios_con_precio: servicios.filter((servicio) => Number.isFinite(Number(servicio?.precio))).length,
+      consulta_servicios_error: resultadoServicios.error || null,
+      consulta_empresa_error: resultadoEmpresas.error || null,
+    },
+  };
 }
 
 /* --------------------------- Reglas ----------------------------- */
@@ -562,7 +581,7 @@ async function procesarTenant(base44, config, contexto) {
       const salida = await llamarChatGPT({
         apiKey: apiKeyOpenAI,
         modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
-        sistema: construirSistema({ config, regla, clinica, conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
 
@@ -809,7 +828,7 @@ export default async function (req) {
         config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
       ]);
       const parametrosModelo = {
-        sistema: construirSistema({ config, regla, clinica, conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
       };
       const salida = proveedorPrueba === "OpenRouter"
@@ -825,6 +844,7 @@ export default async function (req) {
         modelo_ia: proveedorPrueba === "OpenRouter" ? "openrouter/free" : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
         escalado: false,
         notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
+        catalogo: clinica.diagnostico,
         resultado: salida,
       });
     }
