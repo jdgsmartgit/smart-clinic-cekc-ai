@@ -283,7 +283,7 @@ async function contextoClinica(base44, config, regional) {
       tenant_id: config?.tenant_id || null,
       servicios_incluidos: config?.incluir_servicios !== false,
       servicios_recuperados: servicios.length,
-      servicios_con_precio: servicios.filter((servicio) => Number.isFinite(Number(servicio?.precio))).length,
+      servicios_con_precio: servicios.filter((servicio) => servicio?.precio != null && Number.isFinite(Number(servicio.precio))).length,
       consulta_servicios_error: resultadoServicios.error || null,
       consulta_empresa_error: resultadoEmpresas.error || null,
     },
