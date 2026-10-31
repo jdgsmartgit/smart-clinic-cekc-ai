@@ -422,6 +422,25 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
       temperature: 0.4,
       max_tokens: 2000,
       reasoning: { enabled: false },
+      provider: { require_parameters: true },
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "respuesta_auto_cekc",
+          strict: true,
+          schema: {
+            type: "object",
+            properties: {
+              responder: { type: "boolean" },
+              respuesta: { type: "string" },
+              motivo: { type: "string" },
+            },
+            required: ["responder", "respuesta", "motivo"],
+            additionalProperties: false,
+          },
+        },
+      },
+      plugins: [{ id: "response-healing" }],
       messages: [
         { role: "system", content: sistema },
         { role: "user", content: mensaje },
