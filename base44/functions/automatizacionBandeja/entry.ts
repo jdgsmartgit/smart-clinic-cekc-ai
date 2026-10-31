@@ -18,6 +18,11 @@ const MODELOS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"];
 const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
 const MAX_CONVERSACIONES = 5;
 const PRESUPUESTO_MS = 220000;
+const MAX_NOTION_FUENTES = 8;
+const MAX_NOTION_CARACTERES_POR_FUENTE = 4500;
+const MAX_NOTION_CARACTERES_TOTAL = 24000;
+const MAX_NOTION_PAGINAS_BLOQUES = 10;
+const MAX_NOTION_PROFUNDIDAD = 3;
 
 const texto = (valor) => String(valor ?? "").trim();
 
@@ -103,19 +108,28 @@ function tituloDePagina(pagina) {
 }
 
 async function leerBloques(id, token, profundidad = 0) {
-  const data = await notionFetch(`/blocks/${id}/children?page_size=100`, token);
   const lineas = [];
-  for (const bloque of data?.results || []) {
-    const tipo = String(bloque?.type || "");
-    const contenido = textoRich(bloque?.[tipo]?.rich_text);
-    if (contenido) {
-      lineas.push(tipo.startsWith("heading") ? `## ${contenido}` : tipo.startsWith("bulleted") || tipo.startsWith("numbered") ? `- ${contenido}` : contenido);
+  let cursor = "";
+  let paginas = 0;
+  do {
+    const query = new URLSearchParams({ page_size: "100" });
+    if (cursor) query.set("start_cursor", cursor);
+    const data = await notionFetch("/blocks/" + id + "/children?" + query.toString(), token);
+    for (const bloque of data?.results || []) {
+      const tipo = String(bloque?.type || "");
+      const contenido = textoRich(bloque?.[tipo]?.rich_text);
+      if (contenido) {
+        lineas.push(tipo.startsWith("heading") ? "## " + contenido : tipo.startsWith("bulleted") || tipo.startsWith("numbered") ? "- " + contenido : contenido);
+      }
+      if (bloque?.has_children && profundidad < MAX_NOTION_PROFUNDIDAD) {
+        const hijos = await leerBloques(bloque.id, token, profundidad + 1);
+        if (hijos) lineas.push(hijos);
+      }
     }
-    if (bloque?.has_children && profundidad < 2) {
-      const hijos = await leerBloques(bloque.id, token, profundidad + 1).catch(() => "");
-      if (hijos) lineas.push(hijos);
-    }
-  }
+    cursor = data?.has_more ? data?.next_cursor || "" : "";
+    paginas += 1;
+  } while (cursor && paginas < MAX_NOTION_PAGINAS_BLOQUES);
+  if (cursor) lineas.push("[Aviso: contenido adicional no leído por límite de paginación]");
   return lineas.join("\n").trim();
 }
 
@@ -134,15 +148,22 @@ async function leerFuenteNotion(fuente, token) {
 
   const fuentes = Array.isArray(base.data_sources) ? base.data_sources : [];
   const filas = [];
-  for (const ds of fuentes.slice(0, 2)) {
-    const consulta = await notionFetch(`/data_sources/${ds.id}/query`, token, {
-      method: "POST",
-      body: JSON.stringify({ page_size: 25 }),
-    }).catch(() => null);
-    for (const fila of consulta?.results || []) {
-      const valores = Object.values(fila?.properties || {}).map(textoPropiedad).filter(Boolean);
-      if (valores.length) filas.push(valores.join(" · "));
-    }
+  for (const ds of fuentes.slice(0, 5)) {
+    let cursor = "";
+    let paginas = 0;
+    do {
+      const consulta = await notionFetch("/data_sources/" + ds.id + "/query", token, {
+        method: "POST",
+        body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
+      });
+      for (const fila of consulta?.results || []) {
+        const valores = Object.values(fila?.properties || {}).map(textoPropiedad).filter(Boolean);
+        if (valores.length) filas.push(valores.join(" · "));
+      }
+      cursor = consulta?.has_more ? consulta?.next_cursor || "" : "";
+      paginas += 1;
+    } while (cursor && paginas < 5);
+    if (cursor) filas.push("[Aviso: base de datos truncada por límite de paginación]");
   }
   return {
     titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`,
@@ -161,25 +182,48 @@ async function tokenNotion(base44) {
 }
 
 async function contextoNotion(base44, config) {
-  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, 3);
-  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [] };
+  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, MAX_NOTION_FUENTES);
+  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] };
 
   const token = await tokenNotion(base44);
-  if (!token) return { conectado: false, contenido: "", etiquetas: [] };
+  if (!token) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentes.length, errores: ["No hay conexión OAuth disponible con Notion."] };
 
   const partes = [];
   const etiquetas = [];
+  const errores = [];
   let total = 0;
+  let truncado = false;
   for (const fuente of fuentes) {
-    if (total > 7000) break;
-    const leido = await leerFuenteNotion(fuente, token).catch(() => null);
-    if (!leido?.contenido) continue;
-    const recorte = leido.contenido.slice(0, 4000);
-    partes.push(`### ${leido.titulo}\n${recorte}`);
-    etiquetas.push({ tipo: "Notion", etiqueta: leido.titulo });
-    total += recorte.length;
+    try {
+      const leido = await leerFuenteNotion(fuente, token);
+      if (!leido?.contenido) {
+        errores.push("La fuente " + (leido?.titulo || fuente) + " no contiene texto legible.");
+        continue;
+      }
+      const disponible = Math.max(0, MAX_NOTION_CARACTERES_TOTAL - total);
+      if (!disponible) {
+        truncado = true;
+        continue;
+      }
+      const limiteFuente = Math.min(MAX_NOTION_CARACTERES_POR_FUENTE, disponible);
+      const recorte = leido.contenido.slice(0, limiteFuente);
+      if (recorte.length < leido.contenido.length) truncado = true;
+      partes.push("### " + leido.titulo + "\n" + recorte);
+      etiquetas.push({ tipo: "Notion", etiqueta: leido.titulo });
+      total += recorte.length;
+    } catch (error) {
+      errores.push("No se pudo leer " + fuente + ": " + texto(error?.message).slice(0, 180));
+    }
   }
-  return { conectado: true, contenido: partes.join("\n\n"), etiquetas };
+  return {
+    conectado: true,
+    contenido: partes.join("\n\n"),
+    etiquetas,
+    fuentes_leidas: etiquetas.length,
+    fuentes_configuradas: fuentes.length,
+    errores,
+    truncado,
+  };
 }
 
 /* ------------------------ Contexto clínico ----------------------- */
@@ -647,9 +691,24 @@ export default async function (req) {
       const config = registros?.[0] || { tenant_id: tenantId };
       const reglas = await servicioReglas.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100);
       const regla = reglaAplicable(reglas, mensaje, texto(body.canal));
+      const escalado = requiereHumano(config, mensaje);
+      if (escalado) {
+        return json({
+          regla: regla ? { id: regla.id, nombre: regla.nombre } : null,
+          escalado: true,
+          resultado: { responder: false, respuesta: "", motivo: "El mensaje debe ser atendido por el equipo humano." },
+        });
+      }
+      if (!regla) {
+        return json({
+          regla: null,
+          escalado: false,
+          resultado: { responder: false, respuesta: "", motivo: "Ninguna regla activa coincide con el mensaje; se omite la respuesta." },
+        });
+      }
       const [clinica, conocimiento] = await Promise.all([
         contextoClinica(base44, config, regional),
-        config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [] }),
+        config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
       ]);
       const salida = await llamarChatGPT({
         apiKey: apiKeyOpenAI,
@@ -658,8 +717,9 @@ export default async function (req) {
         mensaje: construirEntrada([], mensaje),
       });
       return json({
-        regla: regla ? { id: regla.id, nombre: regla.nombre } : null,
-        escalado: requiereHumano(config, mensaje),
+        regla: { id: regla.id, nombre: regla.nombre },
+        escalado: false,
+        notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
         resultado: salida,
       });
     }
