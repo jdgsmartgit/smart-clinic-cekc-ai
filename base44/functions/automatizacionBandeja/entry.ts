@@ -586,7 +586,7 @@ export default async function (req) {
         notion_fuentes: (Array.isArray(datos.notion_fuentes) ? datos.notion_fuentes : [])
           .map(texto)
           .filter(Boolean)
-          .slice(0, 5),
+          .slice(0, MAX_NOTION_FUENTES),
         incluir_servicios: datos.incluir_servicios !== false,
         modificado_por: actor,
         fecha_modificacion: fecha,
