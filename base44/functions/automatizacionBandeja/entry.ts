@@ -553,7 +553,7 @@ export default async function (req) {
       return json({ config });
     }
 
-    if (!tenantId) {
+    if (!tenantId && action !== "procesar") {
       return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
     }
 
@@ -679,7 +679,7 @@ export default async function (req) {
         if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
         if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
       } else {
-        if (user.role !== "admin") {
+        if (user.role !== "admin" && membresia) {
           return json({ error: "Solo un administrador puede procesar todos los tenants." }, 403);
         }
         configuraciones = await servicioConfig.filter({ activa: true }, null, 10);
