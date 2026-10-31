@@ -96,6 +96,25 @@ export default function PruebaAutoRespuesta({ invoke }) {
           {resultado.resultado?.motivo && (
             <p className="text-[11px] text-slate-500">Motivo: {resultado.resultado.motivo}</p>
           )}
+          {resultado.catalogo && (
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-2 space-y-1">
+              <p className="text-[11px] font-medium text-slate-700">Diagnóstico del catálogo Smart Clinik</p>
+              <p className="text-[11px] text-slate-600">
+                {resultado.catalogo.servicios_incluidos
+                  ? `${resultado.catalogo.servicios_recuperados} servicios recuperados · ${resultado.catalogo.servicios_con_precio} con precio registrado`
+                  : "La inclusión del catálogo está desactivada en la configuración."}
+              </p>
+              {resultado.catalogo.consulta_servicios_error && (
+                <p className="text-[11px] text-red-600">Error al consultar servicios: {resultado.catalogo.consulta_servicios_error}</p>
+              )}
+              {resultado.catalogo.consulta_empresa_error && (
+                <p className="text-[11px] text-red-600">Error al consultar empresa: {resultado.catalogo.consulta_empresa_error}</p>
+              )}
+              <p className="text-[10px] text-slate-500">
+                Consulta delimitada por tenant, empresa y sede.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
