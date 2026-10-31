@@ -374,9 +374,46 @@ async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error?.message || `OpenAI respondió HTTP ${response.status}`);
+  return interpretarSalidaModelo(data);
+}
+
+async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    signal: AbortSignal.timeout(45000),
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://smartclinik.com",
+      "X-Title": "Smart Clinik - Pruebas de respuestas",
+    },
+    body: JSON.stringify({
+      model: "openrouter/free",
+      temperature: 0.4,
+      max_tokens: 600,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: sistema },
+        { role: "user", content: mensaje },
+      ],
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detalle = data?.error?.message || `OpenRouter respondió HTTP ${response.status}`;
+    throw new Error(detalle);
+  }
+  return interpretarSalidaModelo(data);
+}
+
+function interpretarSalidaModelo(data) {
   const crudo = data?.choices?.[0]?.message?.content || "{}";
   try {
-    return JSON.parse(crudo);
+    const salida = JSON.parse(crudo);
+    if (typeof salida?.responder !== "boolean" || typeof salida?.respuesta !== "string") {
+      throw new Error("Formato JSON incompleto.");
+    }
+    return salida;
   } catch {
     return { responder: false, respuesta: "", motivo: "El modelo devolvió una respuesta no interpretable." };
   }
@@ -546,10 +583,16 @@ export default async function (req) {
     const servicioHistorial = base44.asServiceRole.entities.RespuestaAutomatica;
 
     let apiKeyOpenAI = "";
+    let apiKeyOpenRouter = "";
     try {
       apiKeyOpenAI = secrets.get("OPENAI_API_KEY") || "";
     } catch {
       apiKeyOpenAI = "";
+    }
+    try {
+      apiKeyOpenRouter = secrets.get("OPENROUTER_API_KEY") || "";
+    } catch {
+      apiKeyOpenRouter = "";
     }
 
     if (action === "config.get") {
@@ -560,6 +603,8 @@ export default async function (req) {
         config: registros?.[0] || null,
         notion_conectado: conectadoNotion,
         ia_configurada: Boolean(apiKeyOpenAI),
+        ia_prueba_configurada: Boolean(apiKeyOpenAI || apiKeyOpenRouter),
+        proveedor_prueba: apiKeyOpenRouter ? "OpenRouter" : apiKeyOpenAI ? "OpenAI" : "",
         zona_horaria: zonaHoraria,
         modelos: MODELOS,
         tonos: TONOS,
@@ -686,7 +731,10 @@ export default async function (req) {
     if (action === "probar") {
       const mensaje = texto(body.mensaje);
       if (!mensaje) return json({ error: "Escribe un mensaje de prueba." }, 400);
-      if (!apiKeyOpenAI) return json({ error: "Falta configurar el secreto OPENAI_API_KEY.", setupRequired: true }, 424);
+      const proveedorPrueba = apiKeyOpenRouter ? "OpenRouter" : apiKeyOpenAI ? "OpenAI" : "";
+      if (!proveedorPrueba) {
+        return json({ error: "Configura OPENROUTER_API_KEY para pruebas gratuitas o OPENAI_API_KEY para usar OpenAI.", setupRequired: true }, 424);
+      }
 
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const config = registros?.[0] || { tenant_id: tenantId };
@@ -711,14 +759,21 @@ export default async function (req) {
         contextoClinica(base44, config, regional),
         config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
       ]);
-      const salida = await llamarChatGPT({
-        apiKey: apiKeyOpenAI,
-        modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
+      const parametrosModelo = {
         sistema: construirSistema({ config, regla, clinica, conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
-      });
+      };
+      const salida = proveedorPrueba === "OpenRouter"
+        ? await llamarOpenRouter({ apiKey: apiKeyOpenRouter, ...parametrosModelo })
+        : await llamarChatGPT({
+            apiKey: apiKeyOpenAI,
+            modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
+            ...parametrosModelo,
+          });
       return json({
         regla: { id: regla.id, nombre: regla.nombre },
+        proveedor_ia: proveedorPrueba,
+        modelo_ia: proveedorPrueba === "OpenRouter" ? "openrouter/free" : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
         escalado: false,
         notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
         resultado: salida,
