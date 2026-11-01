@@ -54,8 +54,26 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const { data: serviciosCatalogo = [] } = useQuery({
     queryKey: ["servicios_catalogo"],
     queryFn: () => base44.entities.Servicio.list("nombre"),
-    enabled: verTodos
+    enabled: open && (!form.treatment_plan_id || verTodos)
   });
+  const servicioSeleccionado = useMemo(
+    () => serviciosCatalogo.find(s => s.nombre === form.servicio && !form.treatment_plan_id) || null,
+    [serviciosCatalogo, form.servicio, form.treatment_plan_id]
+  );
+  const { data: sesionesServicioEdit = [] } = useQuery({
+    queryKey: ["sesiones_servicio_edit", servicioSeleccionado?.id],
+    queryFn: () => base44.entities.SesionServicio.filter({ servicio_id: servicioSeleccionado.id }),
+    enabled: !!servicioSeleccionado?.id
+  });
+  useEffect(() => {
+    if (!servicioSeleccionado) return;
+    const numero = Number(form.numero_sesion);
+    const sesion = sesionesServicioEdit.find(s => Number(s.numero_sesion) === numero);
+    const duracionSesion = Number(sesion?.duracion_minutos);
+    const duracionGeneral = Number(servicioSeleccionado.duracion_minutos);
+    const efectiva = Number.isFinite(duracionSesion) && duracionSesion > 0 ? duracionSesion : duracionGeneral;
+    setForm(p => ({ ...p, duracion: Number.isFinite(efectiva) && efectiva > 0 ? String(efectiva) : "" }));
+  }, [servicioSeleccionado, sesionesServicioEdit, form.numero_sesion]);
 
   // Evolución por Sesión es la fuente de verdad del progreso del tratamiento.
   const { data: sesionesPlan = [], isLoading: loadingProgreso } = useQuery({
@@ -119,8 +137,8 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const handleSelectTratamiento = (id) => {
     const valoracion = VALORACIONES.find(v => v.id === id);
     if (valoracion) { setForm(p => ({ ...p, servicio: valoracion.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
-    const servicio = serviciosCatalogo.find(s => s.id === id);
-    if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
+    const servicio = serviciosCatalogo.find(s => s.id === id && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+    if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "", duracion: servicio.duracion_minutos > 0 ? String(servicio.duracion_minutos) : "" })); return; }
     const planSel = planesPaciente.find(p => p.id === id);
     if (planSel) {
       // Si el plan a seleccionar no es el plan original de esta cita y ya está finalizado, bloquear
@@ -178,7 +196,11 @@ export default function EditCitaForm({ cita, open, onClose }) {
       ? (form.numero_sesion !== undefined && form.numero_sesion !== ""
           ? parseInt(form.numero_sesion)
           : (esTratamientoCompletado ? null : (sugerenciaSesion || null)))
-      : null;
+      : (servicioSeleccionado && form.numero_sesion !== "" && form.numero_sesion != null ? Number(form.numero_sesion) : null);
+    if (servicioSeleccionado && !(Number(form.duracion) > 0)) {
+      toast.error("El servicio no tiene duración efectiva configurada. Completa su duración antes de guardar.");
+      return;
+    }
 
     updateMutation.mutate({
       ...form,
@@ -237,10 +259,10 @@ export default function EditCitaForm({ cita, open, onClose }) {
                       })}
                   </>
                 )}
-                {verTodos && serviciosCatalogo.length > 0 && (
+                {verTodos && serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO").length > 0 && (
                   <>
                     <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
-                    {[...serviciosCatalogo]
+                    {[...serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO")]
                       .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
                       .map(s => (
                         <SelectItem key={s.id} value={s.id}>
@@ -263,6 +285,15 @@ export default function EditCitaForm({ cita, open, onClose }) {
               </SelectContent>
             </Select>
           </div>
+          {servicioSeleccionado && sesionesServicioEdit.length > 0 && (
+            <div>
+              <Label>Sesión del servicio</Label>
+              <Select value={form.numero_sesion == null || form.numero_sesion === "" ? "" : String(form.numero_sesion)} onValueChange={value => setForm(p => ({ ...p, numero_sesion: Number(value) }))}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar sesión (opcional)" /></SelectTrigger>
+                <SelectContent>{[...sesionesServicioEdit].sort((a,b) => Number(a.numero_sesion) - Number(b.numero_sesion)).map(s => <SelectItem key={s.id} value={String(s.numero_sesion)}>Sesión {s.numero_sesion}{s.duracion_minutos > 0 ? ` · ${s.duracion_minutos} min` : " · usa duración general"}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
           {form.treatment_plan_id && (
             <div>
               <div className="flex items-center justify-between">
@@ -363,7 +394,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Fecha *</Label><Input required type="date" value={form.fecha || ""} onChange={e => setForm(p=>({...p, fecha: e.target.value}))} className="mt-1 rounded-xl" /></div>
             <div><Label>Hora *</Label><Input required type="time" value={form.hora || ""} onChange={e => setForm(p=>({...p, hora: e.target.value}))} className="mt-1 rounded-xl" /></div>
-            <div><Label>Duración (min)</Label><Input type="number" value={form.duracion || ""} onChange={e => setForm(p=>({...p, duracion: e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div><Label>Duración (min)</Label><Input type="number" value={form.duracion || ""} disabled={!!servicioSeleccionado} onChange={e => setForm(p=>({...p, duracion: e.target.value}))} className="mt-1 rounded-xl" />{servicioSeleccionado && <p className="text-xs text-slate-500 mt-1">Calculada desde la sesión o la duración general del servicio.</p>}</div>
             <div><Label>Estado</Label>
               <Select value={form.estado || "Pendiente"} onValueChange={v => setForm(p=>({...p, estado: v}))}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
