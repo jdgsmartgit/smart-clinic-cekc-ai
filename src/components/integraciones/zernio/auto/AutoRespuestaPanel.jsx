@@ -33,6 +33,7 @@ export default function AutoRespuestaPanel() {
       setEstado({
         notion_conectado: Boolean(result.notion_conectado),
         ia_configurada: Boolean(result.ia_configurada),
+        ia_openrouter_configurada: Boolean(result.ia_openrouter_configurada),
         ia_prueba_configurada: Boolean(result.ia_prueba_configurada),
         proveedor_prueba: result.proveedor_prueba || "",
         modelos: result.modelos || [],
