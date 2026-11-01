@@ -30,6 +30,35 @@
       "type": "string",
       "description": "ID del mensaje entrante procesado (clave de idempotencia)"
     },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Clave determinista enviada a Zernio para evitar env\u00edos duplicados"
+    },
+    "mensaje_salida_id": {
+      "type": "string",
+      "description": "Identificador del mensaje saliente devuelto por Zernio"
+    },
+    "proveedor_ia": {
+      "type": "string",
+      "enum": [
+        "OPENAI",
+        "OPENROUTER"
+      ],
+      "description": "Proveedor utilizado en el intento"
+    },
+    "intentos": {
+      "type": "number",
+      "default": 0,
+      "description": "N\u00famero de intentos realizados para el mensaje entrante"
+    },
+    "ultimo_intento": {
+      "type": "string",
+      "description": "Timestamp ISO del \u00faltimo intento"
+    },
+    "duracion_ms": {
+      "type": "number",
+      "description": "Duraci\u00f3n del procesamiento en milisegundos"
+    },
     "mensaje_entrante": {
       "type": "string",
       "description": "Texto del mensaje entrante procesado"
