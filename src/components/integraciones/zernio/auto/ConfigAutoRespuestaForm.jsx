@@ -15,6 +15,7 @@ import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
 
 const VACIA = {
   activa: false,
+  proveedor_ia: "OPENAI",
   modelo: "gpt-4o-mini",
   tono: "Cercano",
   longitud_maxima: 600,
@@ -63,6 +64,18 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
 
   return (
     <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Label className="text-xs text-slate-600">Proveedor de IA para pruebas y ejecución</Label>
+        <Select value={form.proveedor_ia || "OPENAI"} onValueChange={(valor) => set("proveedor_ia", valor)}>
+          <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="OPENAI" disabled={!estado?.ia_configurada}>OpenAI {!estado?.ia_configurada ? "(clave no configurada)" : ""}</SelectItem>
+            <SelectItem value="OPENROUTER" disabled={!estado?.ia_openrouter_configurada}>OpenRouter {!estado?.ia_openrouter_configurada ? "(clave no configurada)" : ""}</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-[11px] text-slate-500">El mismo proveedor seleccionado se utilizará en las pruebas manuales y en el workflow. OpenRouter/free puede cambiar de modelo y disponibilidad; mantén la automatización apagada hasta validar estabilidad.</p>
+      </div>
+
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs text-slate-600">Modelo de ChatGPT</Label>
