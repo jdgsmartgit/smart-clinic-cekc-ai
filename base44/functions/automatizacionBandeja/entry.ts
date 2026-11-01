@@ -9,6 +9,7 @@ import {
   permisosDeUsuario,
   fechaHoraRegional,
 } from "../../shared/zernioApi.ts";
+import { calcularDisponibilidadProfesionales } from "../../shared/availabilityEngine.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -60,6 +61,12 @@ const MESES_ES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, 
 
 function extraerFechaSolicitada(mensaje, zonaHoraria) {
   const limpio = normalizarTexto(mensaje);
+  if (/\b(hoy)\b/.test(limpio) || /\b(mañana|manana)\b/.test(limpio)) {
+    const fechaLocal = new Intl.DateTimeFormat("en-CA", { timeZone: zonaHoraria || "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const [anio, mes, dia] = fechaLocal.split("-").map(Number);
+    const incremento = /\b(mañana|manana)\b/.test(limpio) ? 1 : 0;
+    return new Date(Date.UTC(anio, mes - 1, dia + incremento)).toISOString().slice(0, 10);
+  }
   const iso = limpio.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const numerica = limpio.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](20\d{2}))?\b/);
@@ -77,54 +84,16 @@ function extraerFechaSolicitada(mensaje, zonaHoraria) {
   return "";
 }
 
-function minutosHora(hora) {
-  const match = texto(hora).match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  const h = Number(match[1]), m = Number(match[2]);
-  return h <= 23 && m <= 59 ? h * 60 + m : null;
-}
-
-function calcularDisponibilidadDia({ horario, citas, fecha, duracion }) {
-  const fechaObj = new Date(`${fecha}T12:00:00`);
-  const diaSemana = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"][fechaObj.getDay()];
-  const excepcion = (horario.excepciones || []).find((e) => e?.fecha === fecha);
-  if (excepcion?.tipo === "CERRADO") {
-    // La excepción de cierre es la fuente de verdad. Las citas existentes no habilitan
-    // agenda ni deben convertir el cierre en una inconsistencia (pueden ser registros históricos/artificio).
-    return { estado: "CERRADO", horarios: [], motivo_cierre: texto(excepcion.motivo) };
-  }
-  const base = horario.horario_semanal?.[diaSemana] || {};
-  const apertura = excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.apertura : base.apertura;
-  const cierre = excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.cierre : base.cierre;
-  const activo = excepcion?.tipo === "HORARIO_ESPECIAL" || base.activo === true;
-  const inicio = minutosHora(apertura), fin = minutosHora(cierre);
-  if (!activo || inicio == null || fin == null || fin <= inicio) return { estado: "CERRADO_O_SIN_HORARIO", horarios: [] };
-  const pausaInicio = minutosHora(base.pausa_inicio), pausaFin = minutosHora(base.pausa_fin);
-  const ocupadas = [];
-  for (const cita of citas || []) {
-    if (["Cancelada", "Reprogramada"].includes(cita.estado)) continue;
-    const start = minutosHora(cita.hora), mins = Number(cita.duracion);
-    if (start == null || !Number.isFinite(mins) || mins <= 0 || mins > 360) return { estado: "DATOS_AGENDA_INCONSISTENTES", horarios: [] };
-    ocupadas.push([start, start + mins]);
-  }
-  const horarios = [];
-  for (let slot = inicio; slot + duracion <= fin; slot += 30) {
-    const termina = slot + duracion;
-    const cruzaPausa = pausaInicio != null && pausaFin != null && slot < pausaFin && termina > pausaInicio;
-    const cruzaCita = ocupadas.some(([a, b]) => slot < b && termina > a);
-    if (!cruzaPausa && !cruzaCita) horarios.push(`${String(Math.floor(slot / 60)).padStart(2, "0")}:${String(slot % 60).padStart(2, "0")}`);
-  }
-  return { estado: "CONSULTADO", horarios };
-}
-
 async function contextoAgenda(base44, config, regional, mensaje) {
   const fecha = extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
   if (!fecha) return { contenido: "", diagnostico: { consultada: false, motivo: "No se detectó fecha concreta." } };
   if (!config?.tenant_id || !config?.empresa_id || !config?.sede_id) return { contenido: "AGENDA: falta el ámbito de sede. Pregunta la sede y no confirmes disponibilidad.", diagnostico: { consultada: false, fecha } };
-  const [citas, horarios, servicios] = await Promise.all([
-    base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha }, "hora", 300),
+  const [citas, horarios, servicios, bloqueos, profesionales] = await Promise.all([
+    base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha }, "hora", 500),
     base44.asServiceRole.entities.HorarioAtencion.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, activo: true }, "-fecha_modificacion", 1),
     base44.asServiceRole.entities.Servicio.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, ...(config.sede_id ? { sede_id: config.sede_id } : {}) }, "nombre", 500),
+    base44.asServiceRole.entities.BloqueoDisponibilidad.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "ACTIVO" }, "fecha_inicio", 500),
+    base44.asServiceRole.entities.Empleado.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "Activo" }, "nombre", 200),
   ]);
   const horario = horarios?.[0];
   if (!horario?.horario_semanal) return { contenido: `AGENDA ${fecha}: no existe horario verificable. No confirmes disponibilidad.`, diagnostico: { consultada: true, fecha, citas: citas?.length || 0, horario: false } };
@@ -161,15 +130,18 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   if (!Number.isFinite(duracion) || duracion <= 0) {
     return { contenido: `AGENDA ${fecha}: el servicio ${texto(servicioSeleccionado.nombre)} no tiene duración efectiva configurada. No calcules horarios; solicita revisión del equipo.`, diagnostico: { consultada: true, fecha, servicio_id: servicioSeleccionado.id, duracion_no_configurada: true } };
   }
-  const resultado = calcularDisponibilidadDia({ horario, citas: citasActivas, fecha, duracion });
+  const resultado = calcularDisponibilidadProfesionales({ horario, citas: citasActivas, bloqueos: bloqueos || [], profesionales: profesionales || [], fecha, duracion });
+  const resumenHorarios = (resultado.horarios || []).map((item) => `${item.hora} (${item.profesionales.map((p) => p.profesional).join(" / ")})`);
   const contenido = resultado.estado === "CONSULTADO"
-    ? `AGENDA VERIFICADA — ${fecha}. Duración considerada: ${duracion} minutos. Citas ocupadas: ${citasActivas.length}. Horarios libres: ${resultado.horarios.length ? resultado.horarios.join(", ") : "ninguno"}. Ofrece solo estas horas; no reserves.`
+    ? `AGENDA VERIFICADA — ${fecha}. Duración considerada: ${duracion} minutos. Profesionales consultados: ${resultado.profesionales_consultados}. Horarios libres por profesional: ${resumenHorarios.length ? resumenHorarios.join(", ") : "ninguno"}. Puedes ofrecer cualquier profesional que aparezca junto a cada hora. No reserves ni confirmes citas.`
     : resultado.estado === "CERRADO"
-      ? `AGENDA VERIFICADA — ${fecha}: la sede estará cerrada${resultado.motivo_cierre ? ` por ${resultado.motivo_cierre}` : ""}. No hay horarios disponibles ese día. Responde con naturalidad y pregunta qué otra fecha le gustaría consultar.`
+      ? `AGENDA VERIFICADA — ${fecha}: la sede estará cerrada${resultado.motivo_cierre ? ` por ${resultado.motivo_cierre}` : ""}. No hay horarios disponibles ese día. Pregunta qué otra fecha le gustaría consultar.`
       : resultado.estado === "CERRADO_O_SIN_HORARIO"
         ? `AGENDA — ${fecha}: sede cerrada o sin horario configurado. No confirmes disponibilidad.`
-        : `AGENDA — ${fecha}: hay una inconsistencia entre el horario de la sede y las citas registradas, o existe una cita con hora/duración inválida. No confirmes disponibilidad; requiere revisión humana.`;
-  return { contenido, diagnostico: { consultada: true, fecha, citas_consultadas: citasActivas.length, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
+        : resultado.estado === "SIN_PROFESIONALES"
+          ? `AGENDA — ${fecha}: no hay profesionales activos configurados para esta sede. No confirmes disponibilidad y solicita revisión del equipo.`
+          : `AGENDA — ${fecha}: hay datos de agenda, profesionales o bloqueos inconsistentes. No confirmes disponibilidad; requiere revisión humana.`;
+  return { contenido, diagnostico: { consultada: true, fecha, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
 }
 
 /* ---------------------------- Notion ---------------------------- */
