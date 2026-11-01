@@ -85,10 +85,11 @@ export default function HorariosAtencion() {
   }, [actual?.id, actual?.fecha_modificacion]);
 
   const guardar = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (variables = {}) => {
+      const semanaGuardar = variables.horarioOverride || semana;
       if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) throw new Error("Selecciona una sede válida.");
       for (const [key, label] of DIAS) {
-        const d = fmtDia(semana[key]);
+        const d = fmtDia(semanaGuardar[key]);
         if (d.activo) {
           if (!d.apertura || !d.cierre || d.apertura >= d.cierre) throw new Error(`Revisa el horario de ${label}: la apertura debe ser anterior al cierre.`);
           if (Boolean(d.pausa_inicio) !== Boolean(d.pausa_fin)) throw new Error(`Completa inicio y fin de la pausa de ${label}.`);
@@ -98,7 +99,7 @@ export default function HorariosAtencion() {
       const data = {
         ...scope,
         zona_horaria: zonaHoraria,
-        horario_semanal: Object.fromEntries(DIAS.map(([key]) => [key, fmtDia(semana[key])])),
+        horario_semanal: Object.fromEntries(DIAS.map(([key]) => [key, fmtDia(semanaGuardar[key])])),
         excepciones,
         activo: true,
         modificado_por: usuarioTenant?.email || "Sistema",
