@@ -985,6 +985,17 @@ export default function Services() {
     queryFn: () => base44.entities.Servicio.list("-created_date")
   });
 
+  const { data: tiposServicio = [] } = useQuery({
+    queryKey: ["tipos_servicio", tenant?.id, empresa?.id],
+    enabled: !!tenant?.id,
+    queryFn: () => base44.entities.TipoServicio.filter({
+      tenant_id: tenant.id,
+      ...(empresa?.id ? { empresa_id: empresa.id } : {})
+    }, "orden")
+  });
+  const tiposServicioActivos = tiposServicio.filter(t => t.activo !== false);
+  const nombreTipoServicio = (codigo) => tiposServicio.find(t => t.codigo === codigo)?.nombre || codigo || "Sin clasificar";
+
   const saveMutation = useMutation({
     mutationFn: (data) => editingId
       ? base44.entities.Servicio.update(editingId, data)
@@ -1098,7 +1109,7 @@ export default function Services() {
                 <Select value={form.tipo_servicio} onValueChange={v => setForm(p => ({ ...p, tipo_servicio: v }))}>
                   <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                   <SelectContent>
-                    {["Corporal","Facial","Medico","Bienestar","Otro"].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    {tiposServicioActivos.map(t => <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -1165,8 +1176,8 @@ export default function Services() {
             <SelectValue placeholder="Tipo" />
           </SelectTrigger>
           <SelectContent>
-            {["Todos","Corporal","Facial","Medico","Bienestar","Otro"].map(t => (
-              <SelectItem key={t} value={t}>{t}</SelectItem>
+            {[{ codigo: "Todos", nombre: "Todos" }, ...tiposServicioActivos].map(t => (
+              <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -1214,7 +1225,7 @@ export default function Services() {
               {serviciosFiltrados.map(s => (
                 <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
-                  <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || ""}`}>{s.tipo_servicio}</Badge></td>
+                  <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{nombreTipoServicio(s.tipo_servicio)}</Badge></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
