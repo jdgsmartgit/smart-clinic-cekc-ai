@@ -17,7 +17,7 @@ const DIAS = [
   ["jueves", "Jueves"], ["viernes", "Viernes"], ["sabado", "Sábado"], ["domingo", "Domingo"]
 ];
 const DIA_DEFAULT = { activo: false, apertura: "09:00", cierre: "18:00", pausa_inicio: "", pausa_fin: "" };
-const HORARIO_DEFAULT = Object.fromEntries(DIAS.map(([key]) => [key, { ...DIA_DEFAULT, activo: !["domingo"].includes(key) }]));
+const HORARIO_DEFAULT = Object.fromEntries(DIAS.map(([key]) => [key, { ...DIA_DEFAULT }]));
 const fmtDia = d => ({ ...DIA_DEFAULT, ...(d || {}) });
 
 export default function HorariosAtencion() {
@@ -123,7 +123,7 @@ export default function HorariosAtencion() {
   const guardarConReplica = () => {
     const origen = DIAS.find(([key]) => semana[key]?.activo === true)?.[0];
     const diasActivos = DIAS.filter(([key]) => semana[key]?.activo === true).length;
-    if (!replicaPreguntada && diasActivos === 1 && origen) {
+    if (!actual && !replicaPreguntada && diasActivos === 1 && origen) {
       setReplicaOrigen(origen);
       setReplicaTargets(DIAS.map(([key]) => key).filter(key => key !== origen));
       setReplicaDialogOpen(true);
