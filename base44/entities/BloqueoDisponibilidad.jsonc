@@ -1,0 +1,76 @@
+{
+  "name": "BloqueoDisponibilidad",
+  "type": "object",
+  "properties": {
+    "colaborador_id": {
+      "type": "string",
+      "description": "ID del registro Empleado afectado"
+    },
+    "colaborador_nombre": {
+      "type": "string",
+      "description": "Nombre del colaborador para consulta y visualizaci\u00f3n"
+    },
+    "fecha_inicio": {
+      "type": "string",
+      "description": "Fecha y hora local de inicio YYYY-MM-DD HH:mm"
+    },
+    "fecha_fin": {
+      "type": "string",
+      "description": "Fecha y hora local de finalizaci\u00f3n YYYY-MM-DD HH:mm"
+    },
+    "motivo": {
+      "type": "string",
+      "enum": [
+        "PERMISO",
+        "INCAPACIDAD",
+        "VACACIONES",
+        "AUSENCIA",
+        "CAPACITACION",
+        "OTRO"
+      ]
+    },
+    "observaciones": {
+      "type": "string",
+      "description": "Detalle administrativo no cl\u00ednico"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "ACTIVO",
+        "CANCELADO"
+      ],
+      "default": "ACTIVO"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "colaborador_id",
+    "colaborador_nombre",
+    "fecha_inicio",
+    "fecha_fin",
+    "motivo",
+    "tenant_id",
+    "empresa_id",
+    "sede_id"
+  ]
+}

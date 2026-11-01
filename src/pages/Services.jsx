@@ -988,7 +988,7 @@ export default function Services() {
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "" });
+  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "" });
   const [search, setSearch] = useState("");
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
@@ -1023,12 +1023,12 @@ export default function Services() {
     }
   });
 
-  const toggleActivoMutation = useMutation({
-    mutationFn: ({ id, activo }) => base44.entities.Servicio.update(id, { activo, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+  const cambiarEstadoMutation = useMutation({
+    mutationFn: ({ id, estado_comercial }) => base44.entities.Servicio.update(id, { estado_comercial, activo: estado_comercial === "ACTIVO", modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       setSelected(current => current?.id === updated?.id ? { ...current, ...updated } : current);
-      toast.success(updated?.activo === false ? "Servicio desactivado; el agente dejará de ofrecerlo" : "Servicio activado; el agente podrá ofrecerlo");
+      toast.success(`Estado comercial actualizado: ${updated?.estado_comercial || "ACTIVO"}`);
     },
     onError: () => toast.error("No fue posible cambiar el estado del servicio")
   });
@@ -1041,26 +1041,29 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "", is_invasive: false });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "", is_invasive: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio || "", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || "POR_DEFINIR", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
     setShowForm(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (form.tipo_precio === "FIJO" && !(Number(form.precio) > 0)) { toast.error("Un precio fijo debe ser mayor que cero."); return; }
+    if (form.tipo_precio === "GRATUITO" && Number(form.precio || 0) !== 0) { toast.error("Un servicio gratuito debe tener precio cero."); return; }
     saveMutation.mutate({
       nombre: form.nombre,
       descripcion: form.descripcion,
       tipo_servicio: form.tipo_servicio,
-      precio: form.precio ? parseFloat(form.precio) : undefined,
+      precio: form.tipo_precio === "GRATUITO" ? 0 : (form.precio === "" ? undefined : parseFloat(form.precio)),
+      tipo_precio: form.tipo_precio,
       duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
       numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
-      ...(editingId ? {} : { activo: true }),
+      ...(editingId ? {} : { activo: true, estado_comercial: "ACTIVO", tipo_servicio_especial: "NINGUNO" }),
       modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
       fecha_modificacion: fechaHoraRegional(config)
     });
@@ -1139,8 +1142,19 @@ export default function Services() {
                 </Select>
               </div>
               <div>
-                <Label>Precio</Label>
-                <Input type="number" value={form.precio} onChange={e => setForm(p => ({ ...p, precio: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
+                <Label>Tipo de precio *</Label>
+                <Select value={form.tipo_precio} onValueChange={v => setForm(p => ({ ...p, tipo_precio: v, precio: v === "GRATUITO" ? "0" : p.precio }))}>
+                  <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FIJO">Precio fijo</SelectItem>
+                    <SelectItem value="GRATUITO">Gratuito</SelectItem>
+                    <SelectItem value="POR_DEFINIR">Por definir</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Precio (COP)</Label>
+                <Input type="number" min="0" disabled={form.tipo_precio === "GRATUITO" || form.tipo_precio === "POR_DEFINIR"} value={form.precio} onChange={e => setForm(p => ({ ...p, precio: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
               </div>
               <div>
                 <Label>Duración (min)</Label>
@@ -1242,7 +1256,7 @@ export default function Services() {
                 <th className="text-left py-3 px-4">Nombre</th>
                 <th className="text-left py-3 px-4">Tipo</th>
                 <th className="text-center py-3 px-4">Invasivo</th>
-                <th className="text-center py-3 px-4">Disponible para agente</th>
+                <th className="text-center py-3 px-4">Estado comercial</th>
                 <th className="text-right py-3 px-4">Precio</th>
                 <th className="text-right py-3 px-4">Sesiones</th>
                 <th className="py-3 px-4"></th>
@@ -1255,10 +1269,14 @@ export default function Services() {
                   <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{nombreTipoServicio(s.tipo_servicio)}</Badge></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center justify-center gap-2">
-                      <Switch checked={s.activo !== false} disabled={toggleActivoMutation.isPending} onCheckedChange={activo => toggleActivoMutation.mutate({ id: s.id, activo })} />
-                      <span className={`text-xs ${s.activo === false ? "text-slate-400" : "text-emerald-700"}`}>{s.activo === false ? "Inactivo" : "Activo"}</span>
-                    </div>
+                    <Select value={s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
+                      <SelectTrigger className="h-8 w-40 mx-auto text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ACTIVO">Activo</SelectItem>
+                        <SelectItem value="INACTIVO">Inactivo</SelectItem>
+                        <SelectItem value="DESCONTINUADO">Descontinuado</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </td>
                   <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
