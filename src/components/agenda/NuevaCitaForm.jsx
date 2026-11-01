@@ -28,6 +28,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [verTodos, setVerTodos] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [submitError, setSubmitError] = useState("");
   const { data: sesionesServicio = [] } = useQuery({
     queryKey: ["sesiones_servicio_agenda", selectedPlan?.id],
     queryFn: () => base44.entities.SesionServicio.filter({ servicio_id: selectedPlan.id }),
@@ -150,7 +151,9 @@ export default function NuevaCitaForm({ open, onClose }) {
       handleClose();
     },
     onError: (err) => {
-      toast.error("Error al guardar la cita: " + (err?.message || JSON.stringify(err)));
+      const message = err?.response?.data?.error || err?.data?.error || err?.message || "No fue posible guardar la cita.";
+      setSubmitError(message);
+      toast.error(message);
     }
   });
 
@@ -197,12 +200,14 @@ export default function NuevaCitaForm({ open, onClose }) {
     setSelectedPlan(null);
     setVerTodos(false);
     setForm(emptyForm);
+    setSubmitError("");
     setCitaCreada(null);
     onClose();
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError("");
     if (!selectedPaciente) { toast.error("Selecciona un paciente"); return; }
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
     if (!form.fecha) { toast.error("Selecciona una fecha"); return; }
