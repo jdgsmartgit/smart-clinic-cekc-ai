@@ -9,6 +9,30 @@ function minutos(hora: string): number | null {
   return h * 60 + m;
 }
 
+async function validarBloqueoColaborador(base44: any, cita: any) {
+  if (!cita.profesional || ESTADOS_NO_RESERVAN.has(cita.estado)) return;
+  const duracion = Number(cita.duracion);
+  if (!cita.fecha || !cita.hora || !Number.isFinite(duracion) || duracion <= 0) return;
+  const inicioCita = new Date(`${cita.fecha}T${cita.hora}:00`).getTime();
+  if (!Number.isFinite(inicioCita)) return;
+  const finCita = inicioCita + duracion * 60000;
+  const bloqueos = await base44.entities.BloqueoDisponibilidad.filter({
+    tenant_id: cita.tenant_id, empresa_id: cita.empresa_id, sede_id: cita.sede_id, estado: "ACTIVO"
+  });
+  const normalizar = (valor: string) => String(valor || "").trim().toLowerCase();
+  const bloqueo = (bloqueos || []).find((item: any) => {
+    if (normalizar(item.colaborador_nombre) !== normalizar(cita.profesional)) return false;
+    const inicioTexto = String(item.fecha_inicio || "").replace(" ", "T");
+    const finTexto = String(item.fecha_fin || "").replace(" ", "T");
+    const inicio = new Date(inicioTexto.length === 16 ? inicioTexto + ":00" : inicioTexto).getTime();
+    const fin = new Date(finTexto.length === 16 ? finTexto + ":00" : finTexto).getTime();
+    return Number.isFinite(inicio) && Number.isFinite(fin) && inicioCita < fin && finCita > inicio;
+  });
+  if (bloqueo) {
+    throw new Error("El colaborador " + cita.profesional + " tiene un bloqueo de disponibilidad (" + bloqueo.motivo + ") que se cruza con ese horario.");
+  }
+}
+
 async function validarExcepcion(base44: any, cita: any, existente?: any) {
   const cambioAgenda = !existente ||
     cita.fecha !== existente.fecha ||
@@ -18,6 +42,7 @@ async function validarExcepcion(base44: any, cita: any, existente?: any) {
   if (!cita.fecha || !cita.sede_id || !cita.tenant_id || !cita.empresa_id) {
     throw new Error('No se puede validar la agenda: falta fecha o ámbito de sede.');
   }
+  await validarBloqueoColaborador(base44, cita);
 
   const horarioRows = await base44.entities.HorarioAtencion.filter({
     tenant_id: cita.tenant_id,
