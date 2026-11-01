@@ -240,7 +240,7 @@ async function contextoClinica(base44, config, regional) {
     ? { tenant_id: config.tenant_id, id: config.empresa_id }
     : { tenant_id: config?.tenant_id };
 
-  const [resultadoEmpresas, resultadoServicios] = await Promise.all([
+  const [resultadoEmpresas, resultadoServicios, resultadoSede, resultadoHorario] = await Promise.all([
     base44.asServiceRole.entities.Empresa.filter(consultaEmpresa, "nombre", 3)
       .then((items) => ({ items: items || [], error: "" }))
       .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando Empresa" })),
@@ -249,6 +249,21 @@ async function contextoClinica(base44, config, regional) {
       : base44.asServiceRole.entities.Servicio.filter(scopeServicios, "nombre", 500)
           .then((items) => ({ items: items || [], error: "" }))
           .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando Servicio" })),
+    config?.sede_id
+      ? base44.asServiceRole.entities.Sede.filter({ id: config.sede_id, tenant_id: config.tenant_id, ...(config.empresa_id ? { empresa_id: config.empresa_id } : {}) }, null, 1)
+          .then((items) => ({ item: items?.[0] || null, error: "" }))
+          .catch((error) => ({ item: null, error: texto(error?.message) || "Error consultando Sede" }))
+      : Promise.resolve({ item: null, error: "La configuración del agente no tiene una sede asignada." }),
+    config?.sede_id
+      ? base44.asServiceRole.entities.HorarioAtencion.filter({
+          tenant_id: config.tenant_id,
+          ...(config.empresa_id ? { empresa_id: config.empresa_id } : {}),
+          sede_id: config.sede_id,
+          activo: true,
+        }, "-fecha_modificacion", 1)
+          .then((items) => ({ item: items?.[0] || null, error: "" }))
+          .catch((error) => ({ item: null, error: texto(error?.message) || "Error consultando HorarioAtencion" }))
+      : Promise.resolve({ item: null, error: "No se identificó una sede para consultar su horario." }),
   ]);
 
   const empresas = resultadoEmpresas.items;
