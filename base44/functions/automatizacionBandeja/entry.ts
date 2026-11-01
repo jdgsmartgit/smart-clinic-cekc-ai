@@ -377,6 +377,16 @@ async function contextoClinica(base44, config, regional) {
   const empresas = resultadoEmpresas.items;
   const servicios = resultadoServicios.items;
   const lineas = [];
+  const sedesActivas = resultadoSedes.items || [];
+  const horariosPorSede = new Map((resultadoHorariosSedes.items || []).map((item) => [texto(item.sede_id), item]));
+  if (sedesActivas.length) {
+    const directorio = sedesActivas.map((sede) => {
+      const horarioSede = horariosPorSede.get(texto(sede.id));
+      const asignada = texto(sede.id) === texto(config?.sede_id);
+      return `- ${texto(sede.nombre)} — ${texto(sede.direccion) || "dirección no registrada"}; ${horarioSede?.horario_semanal ? "horario de atención activo" : "sin horario de atención activo registrado"}${asignada ? " (sede predeterminada del agente)" : ""}`;
+    });
+    lineas.push("DIRECTORIO OFICIAL DE SEDES ACTIVAS DE ESTA EMPRESA (fuente Smart Clinik):\n" + directorio.join("\n") + "\nNo niegues la existencia de una sede que aparezca en este directorio. La existencia de una sede no significa que tenga agenda o profesionales configurados.");
+  }
   for (const empresa of empresas) {
     const datos = [
       empresa?.nombre && `Clínica: ${empresa.nombre}`,
