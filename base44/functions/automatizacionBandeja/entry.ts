@@ -9,7 +9,7 @@ import {
   permisosDeUsuario,
   fechaHoraRegional,
 } from "../../shared/zernioApi.ts";
-import { calcularDisponibilidadProfesionales } from "../../shared/availabilityEngine.ts";
+import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -124,6 +124,15 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   const horario = horarios?.[0];
   const fechaEtiqueta = fechaConDiaSemana(fecha, regional?.zona_horaria || "America/Bogota");
   if (!horario?.horario_semanal) return { contenido: `AGENDA ${fechaEtiqueta}: la sede existe, pero no tiene un horario de atención activo configurado. No afirmes que la sede no existe ni ofrezcas horarios.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas: citas?.length || 0, horario: false, motivo: "SIN_HORARIO_CONFIGURADO" } };
+  const jornada = consultarJornadaSede({ horario, fecha });
+  if (jornada.estado === "CERRADO") {
+    return { contenido: `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede CERRADA${jornada.motivo_cierre ? ` por ${jornada.motivo_cierre}` : ""}. No hay atención ni disponibilidad en esta sede para esa fecha. No ofrezcas otra sede sin una validación específica para la misma fecha.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, horario: true, estado_jornada: "CERRADO", motivo_cierre: jornada.motivo_cierre || "" } };
+  }
+  if (jornada.estado !== "ABIERTO") {
+    return { contenido: `JORNADA FECHA NO VERIFICABLE — ${fechaEtiqueta}: no se pudo confirmar una jornada activa para esa fecha. No informes el horario semanal como si aplicara a esta fecha ni ofrezcas disponibilidad.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, estado_jornada: jornada.estado } };
+  }
+  const detallePausa = jornada.pausa_inicio && jornada.pausa_fin ? `; pausa ${jornada.pausa_inicio}–${jornada.pausa_fin}` : "";
+  const resumenJornada = `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede ABIERTA de ${jornada.apertura} a ${jornada.cierre}${detallePausa}${jornada.horario_especial ? "; horario especial" : ""}.`;
   const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado));
   const consulta = normalizarTexto(mensaje);
   const coincideNombre = (s) => {
@@ -135,13 +144,13 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   const serviciosInactivosCoincidentes = (servicios || []).filter((s) => estadoComercial(s) !== "ACTIVO" && coincideNombre(s));
   if (!serviciosCoincidentes.length && serviciosInactivosCoincidentes.length) {
     const nombres = [...new Set(serviciosInactivosCoincidentes.map(s => texto(s.nombre)).filter(Boolean))];
-    return { contenido: `AGENDA ${fecha}: el servicio solicitado (${nombres.join(", ")}) está marcado como INACTIVO en Smart Clinik. No lo ofrezcas, no calcules disponibilidad ni sugieras horarios para ese servicio. Informa que actualmente no está disponible y pregunta si desea consultar otro servicio activo.`, diagnostico: { consultada: true, fecha, servicio_inactivo: true, servicios_inactivos: nombres } };
+    return { contenido: `${resumenJornada} El servicio solicitado (${nombres.join(", ")}) está marcado como INACTIVO en Smart Clinik. No lo ofrezcas ni calcules disponibilidad para ese servicio.`, diagnostico: { consultada: true, fecha, estado_jornada: jornada.estado, servicio_inactivo: true, servicios_inactivos: nombres } };
   }
   if (serviciosCoincidentes.length > 1) {
-    return { contenido: `AGENDA ${fecha}: hay varias coincidencias en el catálogo (${serviciosCoincidentes.map(s => texto(s.nombre)).join("; ")}). Pregunta cuál servicio exacto desea antes de consultar disponibilidad.`, diagnostico: { consultada: true, fecha, coincidencias_ambiguas: serviciosCoincidentes.length } };
+    return { contenido: `${resumenJornada} Hay varias coincidencias en el catálogo (${serviciosCoincidentes.map(s => texto(s.nombre)).join("; ")}). Pregunta cuál servicio exacto desea antes de consultar disponibilidad.`, diagnostico: { consultada: true, fecha, estado_jornada: jornada.estado, coincidencias_ambiguas: serviciosCoincidentes.length } };
   }
   if (!serviciosCoincidentes.length) {
-    return { contenido: `AGENDA ${fecha}: no se identificó con certeza el servicio y su duración en el catálogo. Pregunta cuál opción desea antes de calcular horarios.`, diagnostico: { consultada: true, fecha, servicios_coincidentes: 0 } };
+    return { contenido: `${resumenJornada} No se identificó con certeza el servicio y su duración en el catálogo. Si pregunta por horario de atención, informa la jornada verificada; si pregunta por citas, solicita el nombre exacto del servicio antes de calcular espacios.`, diagnostico: { consultada: true, fecha, estado_jornada: jornada.estado, servicios_coincidentes: 0 } };
   }
   const servicioSeleccionado = serviciosCoincidentes[0];
   const sesionSolicitada = Number((mensaje.match(/\bsesi[oó]n\s*(?:n(?:ú|u)m(?:ero)?)?\s*(\d+)/i) || [])[1]);
