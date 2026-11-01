@@ -1080,12 +1080,12 @@ function CategoriasComponenteSection() {
 function TiposServicioSection() {
   const qc = useQueryClient();
   const { tenant, empresa, usuarioTenant } = useTenant();
-  const tenantId = tenant?.id;
-  const empresaId = empresa?.id;
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id;
+  const empresaId = empresa?.id || usuarioTenant?.empresa_id;
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ nombre: "", descripcion: "", activo: true });
 
-  const { data: tipos = [], isLoading } = useQuery({
+  const { data: tipos = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["tipos_servicio", tenantId, empresaId],
     enabled: !!tenantId,
     queryFn: () => base44.entities.TipoServicio.filter({ tenant_id: tenantId, ...(empresaId ? { empresa_id: empresaId } : {}) }, "orden")
@@ -1155,7 +1155,7 @@ function TiposServicioSection() {
       )}
 
       <div className="space-y-2">
-        {isLoading ? <p className="text-sm text-slate-400 text-center py-6">Cargando catálogo...</p> : tipos.map(tipo => (
+        {isLoading ? <p className="text-sm text-slate-400 text-center py-6">Cargando catálogo...</p> : isError ? <div className="text-center py-6 space-y-2"><p className="text-sm text-red-600">No fue posible cargar los tipos de servicio: {error?.message || "Error de lectura"}</p><Button size="sm" variant="outline" onClick={() => refetch()}>Reintentar</Button></div> : tipos.map(tipo => (
           <div key={tipo.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div className="flex items-center gap-3 min-w-0">
               <div className={`w-2 h-2 rounded-full shrink-0 ${tipo.activo !== false ? "bg-green-400" : "bg-slate-300"}`} />
@@ -1170,7 +1170,7 @@ function TiposServicioSection() {
             </div>
           </div>
         ))}
-        {!isLoading && tipos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay tipos de servicio configurados para esta empresa.</p>}
+        {!isLoading && !isError && tipos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay tipos de servicio configurados para esta empresa.</p>}
       </div>
     </div>
   );
