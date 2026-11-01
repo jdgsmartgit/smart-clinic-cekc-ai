@@ -148,15 +148,15 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   const resultado = calcularDisponibilidadProfesionales({ horario, citas: citasActivas, bloqueos: bloqueos || [], profesionales: profesionales || [], fecha, duracion });
   const resumenHorarios = (resultado.horarios || []).map((item) => `${item.hora} (${item.profesionales.map((p) => p.profesional).join(" / ")})`);
   const contenido = resultado.estado === "CONSULTADO"
-    ? `AGENDA VERIFICADA — ${fecha}. Duración considerada: ${duracion} minutos. Profesionales consultados: ${resultado.profesionales_consultados}. Horarios libres por profesional: ${resumenHorarios.length ? resumenHorarios.join(", ") : "ninguno"}. Puedes ofrecer cualquier profesional que aparezca junto a cada hora. No reserves ni confirmes citas.`
+    ? `AGENDA VERIFICADA — ${fechaEtiqueta}. Duración considerada: ${duracion} minutos. Profesionales activos consultados: ${resultado.profesionales_consultados}. Horarios libres por profesional: ${resumenHorarios.length ? resumenHorarios.join(", ") : "ninguno"}. Si no hay horarios, informa únicamente que no se encontraron espacios libres para esa fecha; no atribuyas la causa a falta de asignación profesional. No reserves, agendes ni confirmes citas. Puedes preguntar si desea consultar otra fecha o profesional.`
     : resultado.estado === "CERRADO"
-      ? `AGENDA VERIFICADA — ${fecha}: la sede estará cerrada${resultado.motivo_cierre ? ` por ${resultado.motivo_cierre}` : ""}. No hay horarios disponibles ese día. Pregunta qué otra fecha le gustaría consultar.`
+      ? `AGENDA VERIFICADA — ${fechaEtiqueta}: la sede estará cerrada${resultado.motivo_cierre ? ` por ${resultado.motivo_cierre}` : ""}. No hay horarios disponibles ese día. Pregunta qué otra fecha le gustaría consultar.`
       : resultado.estado === "CERRADO_O_SIN_HORARIO"
-        ? `AGENDA — ${fecha}: sede cerrada o sin horario configurado. No confirmes disponibilidad.`
+        ? `AGENDA — ${fechaEtiqueta}: la sede no tiene jornada de atención activa para ese día según su horario semanal. No ofrezcas horarios; pregunta por otra fecha.`
         : resultado.estado === "SIN_PROFESIONALES"
-          ? `AGENDA — ${fecha}: no hay profesionales activos configurados para esta sede. No confirmes disponibilidad y solicita revisión del equipo.`
-          : `AGENDA — ${fecha}: hay datos de agenda, profesionales o bloqueos inconsistentes. No confirmes disponibilidad; requiere revisión humana.`;
-  return { contenido, diagnostico: { consultada: true, fecha, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
+          ? `AGENDA — ${fechaEtiqueta}: no hay profesionales activas registradas para esta sede. No confirmes disponibilidad y solicita revisión del equipo.`
+          : `AGENDA — ${fechaEtiqueta}: hay datos de agenda, profesionales o bloqueos inconsistentes. No confirmes disponibilidad; requiere revisión humana.`;
+  return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
 }
 
 /* ---------------------------- Notion ---------------------------- */
