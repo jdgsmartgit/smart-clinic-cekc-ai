@@ -1045,7 +1045,7 @@ export default function Services() {
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || "POR_DEFINIR", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
     setShowForm(true);
   };
 
@@ -1278,7 +1278,7 @@ export default function Services() {
                       </SelectContent>
                     </Select>
                   </td>
-                  <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
+                  <td className="py-3 px-4 text-right text-slate-700">{s.tipo_servicio_especial === "COMODIN_AGENDA" ? "Variable en POS" : s.tipo_precio === "GRATUITO" ? "Gratis" : s.tipo_precio === "POR_DEFINIR" ? "Por definir" : s.precio != null ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex gap-1 justify-end">
