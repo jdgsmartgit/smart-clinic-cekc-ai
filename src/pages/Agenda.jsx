@@ -159,7 +159,7 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [] }) {
                 {date.getDate()}
               </div>
               {excepcion && <div className={`text-[9px] font-bold mb-1 ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "HORARIO ESPECIAL"}</div>}
-              {excepcion?.motivo && <div className="text-[9px] text-slate-500 truncate mb-1">{excepcion.motivo}</div>
+              {excepcion?.motivo && <div className="text-[9px] text-slate-500 truncate mb-1">{excepcion.motivo}</div>}
               <div className="space-y-0.5">
                 {dayCitas.slice(0,3).map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} compact />)}
                 {dayCitas.length > 3 && <div className="text-xs text-slate-400 pl-1">+{dayCitas.length - 3} más</div>}
@@ -633,7 +633,8 @@ export default function Agenda() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.functions.invoke("guardarCitaAgenda", { action: "actualizar", cita_id: id, cambios: data }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita actualizada"); }
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita actualizada"); },
+    onError: (err) => toast.error(err?.message || "No fue posible actualizar la cita.")
   });
 
   const handleDrop = (citaId, newFecha, newHora) => {
