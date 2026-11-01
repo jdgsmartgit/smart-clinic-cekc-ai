@@ -151,7 +151,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
       ? `AGENDA VERIFICADA — ${fecha}: sede cerrada por excepción registrada. No ofrezcas horarios.`
       : resultado.estado === "CERRADO_O_SIN_HORARIO"
         ? `AGENDA — ${fecha}: sede cerrada o sin horario configurado. No confirmes disponibilidad.`
-        : `AGENDA — ${fecha}: hay citas con hora o duración inválida (más de 360 minutos o dato incompleto). No confirmes disponibilidad; requiere revisión humana.`;
+        : `AGENDA — ${fecha}: hay una inconsistencia entre el horario de la sede y las citas registradas, o existe una cita con hora/duración inválida. No confirmes disponibilidad; requiere revisión humana.`;
   return { contenido, diagnostico: { consultada: true, fecha, citas_consultadas: citasActivas.length, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
 }
 
