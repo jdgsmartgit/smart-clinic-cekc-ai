@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { CalendarClock, Clock3, Plus, Save, Trash2, Info } from "lucide-react";
+import { CalendarClock, Clock3, Plus, Save, Trash2, Info, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,9 +31,8 @@ export default function HorariosAtencion() {
   const [excepciones, setExcepciones] = useState([]);
   const [nuevaExcepcion, setNuevaExcepcion] = useState({ fecha: "", tipo: "CERRADO", apertura: "09:00", cierre: "18:00", motivo: "" });
   const [replicaDialogOpen, setReplicaDialogOpen] = useState(false);
-  const [replicaOrigen, setReplicaOrigen] = useState(null);
+  const [replicaOrigen, setReplicaOrigen] = useState("");
   const [replicaTargets, setReplicaTargets] = useState([]);
-  const [replicaPreguntada, setReplicaPreguntada] = useState(false);
 
   useEffect(() => {
     if (sede?.id) setSedeSeleccionada(sede.id);
@@ -41,8 +40,9 @@ export default function HorariosAtencion() {
   }, [sede?.id, sedeFija]);
 
   useEffect(() => {
-    setReplicaPreguntada(false);
     setReplicaDialogOpen(false);
+    setReplicaOrigen("");
+    setReplicaTargets([]);
   }, [sedeSeleccionada]);
 
   const { data: sedes = [], isLoading: cargandoSedes } = useQuery({
@@ -120,27 +120,23 @@ export default function HorariosAtencion() {
     onError: e => toast.error(e.message || "No se pudo guardar el horario.")
   });
 
-  const guardarConReplica = () => {
-    const origen = DIAS.find(([key]) => semana[key]?.activo === true)?.[0];
-    const diasActivos = DIAS.filter(([key]) => semana[key]?.activo === true).length;
-    if (!actual && !replicaPreguntada && diasActivos === 1 && origen) {
-      setReplicaOrigen(origen);
-      setReplicaTargets(DIAS.map(([key]) => key).filter(key => key !== origen));
-      setReplicaDialogOpen(true);
-      return;
-    }
-    guardar.mutate();
+  const abrirReplica = () => {
+    const origenInicial = DIAS.find(([key]) => semana[key]?.activo === true)?.[0] || DIAS[0][0];
+    setReplicaOrigen(origenInicial);
+    setReplicaTargets(DIAS.map(([key]) => key).filter(key => key !== origenInicial));
+    setReplicaDialogOpen(true);
   };
 
   const confirmarReplica = () => {
-    const plantilla = replicaOrigen ? fmtDia(semana[replicaOrigen]) : null;
-    const horarioFinal = plantilla && replicaTargets.length
-      ? { ...semana, ...Object.fromEntries(replicaTargets.map(key => [key, { ...plantilla }])) }
-      : semana;
-    setSemana(horarioFinal);
-    setReplicaPreguntada(true);
+    if (!replicaOrigen) return toast.error("Selecciona el día de origen.");
+    if (!replicaTargets.length) return toast.error("Selecciona al menos un día destino.");
+    const plantilla = fmtDia(semana[replicaOrigen]);
+    setSemana(prev => ({
+      ...prev,
+      ...Object.fromEntries(replicaTargets.map(key => [key, { ...plantilla }]))
+    }));
     setReplicaDialogOpen(false);
-    guardar.mutate({ horarioOverride: horarioFinal });
+    toast.success("Horario copiado. Recuerda guardar los cambios.");
   };
 
   const actualizarDia = (key, cambios) => setSemana(prev => ({ ...prev, [key]: { ...fmtDia(prev[key]), ...cambios } }));
@@ -180,7 +176,7 @@ export default function HorariosAtencion() {
 
       {!sedeSeleccionada ? <div className="rounded-xl border bg-white p-6 text-sm text-slate-500">Selecciona una sede para consultar o configurar su horario.</div> : isLoading ? <div className="p-6 text-sm text-slate-500">Cargando horario...</div> : <>
         <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-          <div className="flex items-center gap-2"><Clock3 className="w-5 h-5 text-teal-600"/><h3 className="font-semibold text-slate-800">Horario semanal · {sedeActual?.nombre || "Sede"}</h3></div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div className="flex items-center gap-2"><Clock3 className="w-5 h-5 text-teal-600"/><h3 className="font-semibold text-slate-800">Horario semanal · {sedeActual?.nombre || "Sede"}</h3></div><Button type="button" variant="outline" size="sm" onClick={abrirReplica}><Copy className="w-4 h-4 mr-2"/>Copiar horario a otros días</Button></div>
           <div className="space-y-3">
             {DIAS.map(([key, label]) => {
               const d = fmtDia(semana[key]);
@@ -194,7 +190,7 @@ export default function HorariosAtencion() {
               </div>;
             })}
           </div>
-          <Button onClick={guardarConReplica} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>{guardar.isPending ? "Guardando..." : "Guardar horario semanal"}</Button>
+          <Button onClick={() => guardar.mutate()} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>{guardar.isPending ? "Guardando..." : "Guardar horario semanal"}</Button>
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
@@ -213,29 +209,34 @@ export default function HorariosAtencion() {
       <Dialog open={replicaDialogOpen} onOpenChange={setReplicaDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>¿Aplicar este horario a otros días?</DialogTitle>
-            <DialogDescription>
-              Configuraste el horario del {DIAS.find(([key]) => key === replicaOrigen)?.[1] || "primer día"}. Puedes copiar las horas y las pausas actuales a todos los demás días o elegir cuáles deseas actualizar.
-            </DialogDescription>
+            <DialogTitle>Copiar horario a otros días</DialogTitle>
+            <DialogDescription>Selecciona el día que tiene el horario modelo y los días que recibirán una copia. La copia no se guarda automáticamente.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Día de origen</Label>
+              <Select value={replicaOrigen} onValueChange={value => { setReplicaOrigen(value); setReplicaTargets(prev => prev.filter(key => key !== value)); }}>
+                <SelectTrigger><SelectValue placeholder="Selecciona el día modelo"/></SelectTrigger>
+                <SelectContent>{DIAS.map(([key, label]) => <SelectItem key={key} value={key}>{label}{semana[key]?.activo ? " · Abierto" : " · Cerrado"}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
-              <Label htmlFor="replica-todos" className="font-medium">Aplicar a todos los demás días</Label>
-              <Checkbox id="replica-todos" checked={replicaTargets.length === DIAS.length - 1} onCheckedChange={checked => setReplicaTargets(checked ? DIAS.map(([key]) => key).filter(key => key !== replicaOrigen) : [])}/>
+              <Label htmlFor="replica-todos" className="font-medium">Seleccionar todos los días destino</Label>
+              <Checkbox id="replica-todos" checked={replicaTargets.length === DIAS.length - 1} onCheckedChange={checked => setReplicaTargets(checked ? DIAS.map(([key]) => key).filter(key => key !== replicaOrigen) : [])} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               {DIAS.filter(([key]) => key !== replicaOrigen).map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
-                  <Checkbox checked={replicaTargets.includes(key)} onCheckedChange={checked => setReplicaTargets(prev => checked ? [...prev, key] : prev.filter(item => item !== key))}/>
+                  <Checkbox checked={replicaTargets.includes(key)} onCheckedChange={checked => setReplicaTargets(prev => checked ? [...prev, key] : prev.filter(item => item !== key))} />
                   {label}
                 </label>
               ))}
             </div>
-            <p className="text-xs text-slate-500">Los días seleccionados se reemplazarán con el mismo estado de apertura, horario y pausas. Podrás editarlos individualmente después.</p>
+            <p className="text-xs text-slate-500">Se copiarán el estado de apertura, las horas y las pausas. Los días destino seleccionados serán reemplazados; después podrás ajustarlos individualmente.</p>
           </div>
-          <DialogFooter className="flex-col-reverse sm:flex-row">
-            <Button variant="outline" onClick={() => { setReplicaPreguntada(true); setReplicaDialogOpen(false); guardar.mutate(); }}>Guardar solo este día</Button>
-            <Button onClick={confirmarReplica}>Aplicar y guardar</Button>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReplicaDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={confirmarReplica} disabled={!replicaOrigen || !replicaTargets.length}>Copiar horario</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
