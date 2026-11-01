@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +28,20 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [verTodos, setVerTodos] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const { data: sesionesServicio = [] } = useQuery({
+    queryKey: ["sesiones_servicio_agenda", selectedPlan?.id],
+    queryFn: () => base44.entities.SesionServicio.filter({ servicio_id: selectedPlan.id }),
+    enabled: !!selectedPlan?._esServicio
+  });
+  useEffect(() => {
+    if (!selectedPlan?._esServicio) return;
+    const numero = Number(form.numero_sesion);
+    const sesion = sesionesServicio.find(s => Number(s.numero_sesion) === numero);
+    const duracionSesion = Number(sesion?.duracion_minutos);
+    const duracionGeneral = Number(selectedPlan.duracion_minutos);
+    const efectiva = Number.isFinite(duracionSesion) && duracionSesion > 0 ? duracionSesion : duracionGeneral;
+    setForm(p => ({ ...p, duracion: Number.isFinite(efectiva) && efectiva > 0 ? String(efectiva) : "" }));
+  }, [selectedPlan, sesionesServicio, form.numero_sesion]);
 
   // Timestamp auditoría Colombia
   const nowTs = () => {
@@ -161,7 +175,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     const valoracion = VALORACIONES.find(v => v.id === planId);
     if (valoracion) { setSelectedPlan(valoracion); setForm(p => ({ ...p, numero_sesion: "" })); return; }
     const servicio = serviciosCatalogo.find(s => s.id === planId);
-    if (servicio) { setSelectedPlan({ ...servicio, treatment_name: servicio.nombre, _esServicio: true }); setForm(p => ({ ...p, numero_sesion: "" })); return; }
+    if (servicio) { setSelectedPlan({ ...servicio, treatment_name: servicio.nombre, _esServicio: true }); setForm(p => ({ ...p, numero_sesion: "", duracion: servicio.duracion_minutos > 0 ? String(servicio.duracion_minutos) : "" })); return; }
     const plan = tratamientos.find(t => t.id === planId);
     if (!plan) return;
     // Bloquear planes finalizados
@@ -193,6 +207,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     if (!selectedPlan) { toast.error("Selecciona un servicio/tratamiento"); return; }
     if (!form.fecha) { toast.error("Selecciona una fecha"); return; }
     if (!form.hora) { toast.error("Selecciona una hora"); return; }
+    if (selectedPlan?._esServicio && !(Number(form.duracion) > 0)) { toast.error("El servicio no tiene duración efectiva configurada. Completa su duración antes de agendar."); return; }
     const esValoracion = !!selectedPlan._esValoracion;
     const esServicio = !!selectedPlan._esServicio;
     if (!esValoracion && !esServicio && esPlanCompletado) {
@@ -375,6 +390,16 @@ export default function NuevaCitaForm({ open, onClose }) {
             </>)}
           </div>
 
+          {selectedPlan?._esServicio && sesionesServicio.length > 0 && (
+            <div>
+              <Label>Sesión del servicio</Label>
+              <Select value={form.numero_sesion || ""} onValueChange={value => setForm(p => ({ ...p, numero_sesion: value }))}>
+                <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar sesión (opcional)" /></SelectTrigger>
+                <SelectContent>{[...sesionesServicio].sort((a,b) => Number(a.numero_sesion) - Number(b.numero_sesion)).map(s => <SelectItem key={s.id} value={String(s.numero_sesion)}>Sesión {s.numero_sesion}{s.duracion_minutos > 0 ? ` · ${s.duracion_minutos} min` : " · usa duración general"}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+
           {/* Número de sesión automático */}
           {selectedPlan && !selectedPlan._esValoracion && !selectedPlan._esServicio && (
             <div>
@@ -424,7 +449,7 @@ export default function NuevaCitaForm({ open, onClose }) {
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Fecha *</Label><Input required type="date" value={form.fecha} onChange={e => setForm(p=>({...p, fecha: e.target.value}))} className="mt-1 rounded-xl" /></div>
             <div><Label>Hora *</Label><Input required type="time" value={form.hora} onChange={e => setForm(p=>({...p, hora: e.target.value}))} className="mt-1 rounded-xl" /></div>
-            <div><Label>Duración (min)</Label><Input type="number" value={form.duracion} onChange={e => setForm(p=>({...p, duracion: e.target.value}))} className="mt-1 rounded-xl" /></div>
+            <div><Label>Duración (min)</Label><Input type="number" value={form.duracion} disabled={!!selectedPlan?._esServicio} onChange={e => setForm(p=>({...p, duracion: e.target.value}))} className="mt-1 rounded-xl" />{selectedPlan?._esServicio && <p className="text-xs text-slate-500 mt-1">Calculada desde la sesión o la duración general del servicio.</p>}</div>
             <div><Label>Estado</Label>
               <Select value={form.estado} onValueChange={v => setForm(p=>({...p, estado: v}))}>
                 <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
