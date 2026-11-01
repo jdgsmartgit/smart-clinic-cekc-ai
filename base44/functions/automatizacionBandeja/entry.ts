@@ -126,7 +126,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   if (!horario?.horario_semanal) return { contenido: `AGENDA ${fecha}: no existe horario verificable. No confirmes disponibilidad.`, diagnostico: { consultada: true, fecha, citas: citas?.length || 0, horario: false } };
   const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada"].includes(c.estado));
   const consulta = normalizarTexto(mensaje);
-  const palabrasServicio = consulta.split(/\s+/).filter((p) => p.length >= 4 && !["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "disponible", "disponibilidad", "noviembre", "octubre", "septiembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "diciembre"].includes(p));
+  const palabrasServicio = consulta.split(/\s+/).filter((p) => p.length >= 4 && !["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "disponible", "disponibilidad", "noviembre", "octubre", "septiembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "diciembre", "cuanto", "cuesta", "tienes", "tiene", "para", "hay", "cita", "facial"].includes(p));
   const serviciosCoincidentes = (servicios || []).filter((s) => {
     const nombre = normalizarTexto(s.nombre);
     return palabrasServicio.length > 0 && palabrasServicio.every((p) => nombre.includes(p));
