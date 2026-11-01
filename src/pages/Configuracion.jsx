@@ -1241,15 +1241,3 @@ function ConfigColaboradorSection() {
   );
 }
 
-function HorariosSection() {
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800">Horarios</h2>
-      <p className="text-slate-500 text-sm">Configura los horarios de atención de tu clínica.</p>
-      <div className="text-center py-12 text-slate-400">
-        <Clock className="w-12 h-12 mx-auto mb-3 text-slate-200" />
-        <p>Módulo de horarios próximamente</p>
-      </div>
-    </div>
-  );
-}
