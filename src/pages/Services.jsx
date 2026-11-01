@@ -673,6 +673,15 @@ function ServiceDetail({ servicio, onBack }) {
   const { tenant, empresa, sede, usuarioTenant } = useTenant();
   const { config } = useRegional();
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const { data: tiposServicioDetalle = [] } = useQuery({
+    queryKey: ["tipos_servicio", tenant?.id, empresa?.id],
+    enabled: !!tenant?.id,
+    queryFn: () => base44.entities.TipoServicio.filter({
+      tenant_id: tenant.id,
+      ...(empresa?.id ? { empresa_id: empresa.id } : {})
+    }, "orden")
+  });
+  const tipoServicioLabel = tiposServicioDetalle.find(t => t.codigo === servicio.tipo_servicio)?.nombre || servicio.tipo_servicio || "Sin clasificar";
   const persistidoRef = useRef(null);
   const [showSesionForm, setShowSesionForm] = useState(false);
   const [sesionForm, setSesionForm] = useState({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
@@ -794,7 +803,7 @@ function ServiceDetail({ servicio, onBack }) {
         <div>
           <h2 className="text-xl font-bold text-slate-800">{servicio.nombre}</h2>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
-            <Badge className={`text-xs ${TIPO_COLORS[servicio.tipo_servicio] || ""}`}>{servicio.tipo_servicio}</Badge>
+            <Badge className={`text-xs ${TIPO_COLORS[servicio.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{tipoServicioLabel}</Badge>
             {servicio.precio && <span className="text-sm text-slate-600">{fmt(servicio.precio)}</span>}
             {servicio.precio && costoTotal > 0 && (() => {
               const margen = ((servicio.precio - costoTotal) / servicio.precio) * 100;
