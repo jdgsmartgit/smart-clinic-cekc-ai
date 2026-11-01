@@ -1,0 +1,76 @@
+{
+  "name": "HorarioAtencion",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Tenant propietario del horario"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa propietaria del horario"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Sede a la que aplica exclusivamente este horario"
+    },
+    "zona_horaria": {
+      "type": "string",
+      "description": "Zona IANA, por ejemplo America/Bogota"
+    },
+    "horario_semanal": {
+      "type": "object",
+      "description": "Configuraci\u00f3n semanal por d\u00eda: activo, apertura, cierre y pausas",
+      "properties": {
+        "lunes": {
+          "type": "object"
+        },
+        "martes": {
+          "type": "object"
+        },
+        "miercoles": {
+          "type": "object"
+        },
+        "jueves": {
+          "type": "object"
+        },
+        "viernes": {
+          "type": "object"
+        },
+        "sabado": {
+          "type": "object"
+        },
+        "domingo": {
+          "type": "object"
+        }
+      }
+    },
+    "excepciones": {
+      "type": "array",
+      "description": "Excepciones por fecha: fecha ISO, tipo CERRADO o HORARIO_ESPECIAL, apertura, cierre, motivo"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "zona_horaria",
+    "horario_semanal"
+  ]
+}
