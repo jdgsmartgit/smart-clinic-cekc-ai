@@ -111,7 +111,8 @@ async function contextoAgenda(base44, config, regional, mensaje) {
     base44.asServiceRole.entities.Empleado.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "Activo" }, "nombre", 200),
   ]);
   const horario = horarios?.[0];
-  if (!horario?.horario_semanal) return { contenido: `AGENDA ${fecha}: no existe horario verificable. No confirmes disponibilidad.`, diagnostico: { consultada: true, fecha, citas: citas?.length || 0, horario: false } };
+  const fechaEtiqueta = fechaConDiaSemana(fecha, regional?.zona_horaria || "America/Bogota");
+  if (!horario?.horario_semanal) return { contenido: `AGENDA ${fechaEtiqueta}: la sede existe, pero no tiene un horario de atención activo configurado. No afirmes que la sede no existe ni ofrezcas horarios.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas: citas?.length || 0, horario: false, motivo: "SIN_HORARIO_CONFIGURADO" } };
   const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado));
   const consulta = normalizarTexto(mensaje);
   const coincideNombre = (s) => {
