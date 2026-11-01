@@ -12,19 +12,29 @@
     },
     "tipo_servicio": {
       "type": "string",
-      "description": "C\u00f3digo del tipo de servicio configurado en el cat\u00e1logo TipoServicio"
+      "description": "C\u00f3digo del tipo de servicio configurado en TipoServicio"
     },
     "precio": {
       "type": "number",
-      "description": "Precio del servicio"
+      "description": "Precio comercial; el significado depende de tipo_precio"
+    },
+    "tipo_precio": {
+      "type": "string",
+      "enum": [
+        "FIJO",
+        "GRATUITO",
+        "POR_DEFINIR"
+      ],
+      "default": "POR_DEFINIR",
+      "description": "Regla comercial del precio. FIJO exige precio mayor a cero; GRATUITO exige precio cero; POR_DEFINIR no puede cotizarse autom\u00e1ticamente."
     },
     "duracion_minutos": {
       "type": "number",
-      "description": "Duraci\u00f3n total en minutos"
+      "description": "Duraci\u00f3n general del servicio en minutos"
     },
     "numero_sesiones": {
       "type": "number",
-      "description": "N\u00famero de sesiones"
+      "description": "N\u00famero de sesiones del servicio"
     },
     "is_invasive": {
       "type": "boolean",
@@ -34,22 +44,40 @@
     "activo": {
       "type": "boolean",
       "default": true,
-      "description": "Estado comercial del servicio. Inactivo: no ofrecer, cotizar ni usar para consultar disponibilidad o agendar mediante agentes."
+      "description": "Campo legado; mantener durante transici\u00f3n a estado_comercial."
+    },
+    "estado_comercial": {
+      "type": "string",
+      "enum": [
+        "ACTIVO",
+        "INACTIVO",
+        "DESCONTINUADO"
+      ],
+      "description": "Estado comercial vigente. Si falta en registros hist\u00f3ricos, aplicar compatibilidad seg\u00fan activo."
+    },
+    "tipo_servicio_especial": {
+      "type": "string",
+      "enum": [
+        "NINGUNO",
+        "COMODIN_AGENDA"
+      ],
+      "default": "NINGUNO",
+      "description": "Identifica servicios especiales excluidos de oferta/cotizaci\u00f3n autom\u00e1tica."
     },
     "total_costo_servicio": {
       "type": "number",
       "minimum": 0,
-      "description": "Costo est\u00e1ndar total calculado autom\u00e1ticamente del servicio/tratamiento. Null cuando el servicio no tiene costeo calculado."
+      "description": "Costo est\u00e1ndar total calculado autom\u00e1ticamente"
     },
     "total_costo_servicio_m": {
       "type": "number",
       "minimum": 0,
-      "description": "Costo est\u00e1ndar total ingresado manualmente. Respaldo cuando no existe un costo calculado v\u00e1lido. Null = no configurado."
+      "description": "Costo est\u00e1ndar total ingresado manualmente"
     },
     "costo_directo_venta": {
       "type": "number",
       "minimum": 0,
-      "description": "Costo directo est\u00e1ndar efectivo usado para la venta. Se selecciona entre total_costo_servicio (precedencia) y total_costo_servicio_m. Null si ninguno est\u00e1 configurado. Un 0 expl\u00edcito es v\u00e1lido."
+      "description": "Costo directo est\u00e1ndar efectivo usado para la venta"
     },
     "tipo_costeo": {
       "type": "string",
@@ -58,40 +86,32 @@
         "MANUAL",
         "NO_CONFIGURADO"
       ],
-      "default": "NO_CONFIGURADO",
-      "description": "Origen del costo directo efectivo: CALCULADO, MANUAL o NO_CONFIGURADO."
+      "default": "NO_CONFIGURADO"
     },
     "version_costeo": {
       "type": "number",
-      "description": "Versi\u00f3n del esquema/regla de costeo con la que se calcul\u00f3 el costo est\u00e1ndar"
+      "description": "Versi\u00f3n del esquema/regla de costeo"
     },
     "creado_por": {
-      "type": "string",
-      "description": "Usuario que cre\u00f3 el servicio"
+      "type": "string"
     },
     "fecha_creacion": {
-      "type": "string",
-      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "type": "string"
     },
     "modificado_por": {
-      "type": "string",
-      "description": "Usuario que modific\u00f3 el servicio por \u00faltima vez"
+      "type": "string"
     },
     "fecha_modificacion": {
-      "type": "string",
-      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "type": "string"
     },
     "tenant_id": {
-      "type": "string",
-      "description": "ID del tenant"
+      "type": "string"
     },
     "empresa_id": {
-      "type": "string",
-      "description": "ID de la empresa"
+      "type": "string"
     },
     "sede_id": {
-      "type": "string",
-      "description": "ID de la sede"
+      "type": "string"
     }
   },
   "required": [
