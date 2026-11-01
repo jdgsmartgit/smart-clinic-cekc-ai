@@ -117,14 +117,28 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   const fecha = extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
   if (!fecha) return { contenido: "", diagnostico: { consultada: false, motivo: "No se detectó fecha concreta." } };
   if (!config?.tenant_id || !config?.empresa_id || !config?.sede_id) return { contenido: "AGENDA: falta el ámbito de sede. Pregunta la sede y no confirmes disponibilidad.", diagnostico: { consultada: false, fecha } };
-  const [citas, horarios] = await Promise.all([
+  const [citas, horarios, servicios] = await Promise.all([
     base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha }, "hora", 300),
     base44.asServiceRole.entities.HorarioAtencion.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, activo: true }, "-fecha_modificacion", 1),
+    base44.asServiceRole.entities.Servicio.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, ...(config.sede_id ? { sede_id: config.sede_id } : {}) }, "nombre", 500),
   ]);
   const horario = horarios?.[0];
   if (!horario?.horario_semanal) return { contenido: `AGENDA ${fecha}: no existe horario verificable. No confirmes disponibilidad.`, diagnostico: { consultada: true, fecha, citas: citas?.length || 0, horario: false } };
   const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada"].includes(c.estado));
-  const duracion = 60;
+  const consulta = normalizarTexto(mensaje);
+  const palabrasServicio = consulta.split(/\s+/).filter((p) => p.length >= 4 && !["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "disponible", "disponibilidad", "noviembre", "octubre", "septiembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "diciembre"].includes(p));
+  const serviciosCoincidentes = (servicios || []).filter((s) => {
+    const nombre = normalizarTexto(s.nombre);
+    return palabrasServicio.length > 0 && palabrasServicio.every((p) => nombre.includes(p));
+  });
+  const duraciones = [...new Set(serviciosCoincidentes.map((s) => Number(s.duracion_minutos)).filter((n) => Number.isFinite(n) && n > 0))];
+  if (serviciosCoincidentes.length && duraciones.length !== 1) {
+    return { contenido: `AGENDA ${fecha}: encontramos varias opciones de servicio con duraciones diferentes o sin duración configurada. Pregunta cuál servicio exacto desea antes de calcular horarios.`, diagnostico: { consultada: true, fecha, servicios_coincidentes: serviciosCoincidentes.length, duraciones } };
+  }
+  if (!serviciosCoincidentes.length) {
+    return { contenido: `AGENDA ${fecha}: no se identificó con certeza el servicio y su duración en el catálogo. Pregunta cuál opción desea antes de calcular horarios.`, diagnostico: { consultada: true, fecha, servicios_coincidentes: 0 } };
+  }
+  const duracion = duraciones[0];
   const resultado = calcularDisponibilidadDia({ horario, citas: citasActivas, fecha, duracion });
   const contenido = resultado.estado === "CONSULTADO"
     ? `AGENDA VERIFICADA — ${fecha}. Duración considerada: ${duracion} minutos. Citas ocupadas: ${citasActivas.length}. Horarios libres: ${resultado.horarios.length ? resultado.horarios.join(", ") : "ninguno"}. Ofrece solo estas horas; no reserves.`
