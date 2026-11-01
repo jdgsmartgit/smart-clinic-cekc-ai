@@ -1,0 +1,53 @@
+{
+  "name": "TipoServicio",
+  "type": "object",
+  "properties": {
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo interno estable utilizado por Servicio.tipo_servicio. No debe cambiar despu\u00e9s de crearse."
+    },
+    "nombre": {
+      "type": "string",
+      "description": "Nombre visible del tipo de servicio"
+    },
+    "descripcion": {
+      "type": "string",
+      "description": "Descripci\u00f3n del tipo de servicio"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Controla si el tipo est\u00e1 disponible para nuevos servicios"
+    },
+    "orden": {
+      "type": "number",
+      "default": 0,
+      "description": "Orden de visualizaci\u00f3n"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Tenant propietario del cat\u00e1logo"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa propietaria del cat\u00e1logo"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "codigo",
+    "nombre",
+    "tenant_id"
+  ]
+}

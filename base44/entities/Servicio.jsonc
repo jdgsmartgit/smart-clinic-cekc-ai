@@ -12,14 +12,7 @@
     },
     "tipo_servicio": {
       "type": "string",
-      "enum": [
-        "Corporal",
-        "Facial",
-        "Medico",
-        "Bienestar",
-        "Otro"
-      ],
-      "description": "Tipo de servicio"
+      "description": "C\u00f3digo del tipo de servicio configurado en el cat\u00e1logo TipoServicio"
     },
     "precio": {
       "type": "number",
@@ -61,7 +54,7 @@
         "NO_CONFIGURADO"
       ],
       "default": "NO_CONFIGURADO",
-      "description": "Origen del costo directo efectivo: CALCULADO (de total_costo_servicio), MANUAL (de total_costo_servicio_m), NO_CONFIGURADO (sin costo disponible)."
+      "description": "Origen del costo directo efectivo: CALCULADO, MANUAL o NO_CONFIGURADO."
     },
     "version_costeo": {
       "type": "number",
