@@ -23,7 +23,7 @@ export default function EditCitaDialog({ cita, open, onClose }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data) => base44.entities.Cita.update(cita.id, data),
+    mutationFn: (data) => base44.functions.invoke("guardarCitaAgenda", { action: "actualizar", cita_id: cita.id, cambios: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); onClose(); toast.success("Cita actualizada"); }
   });
 
