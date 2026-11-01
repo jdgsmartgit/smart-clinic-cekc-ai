@@ -1093,7 +1093,7 @@ function TiposServicioSection() {
 
   const crear = useMutation({
     mutationFn: async (data) => {
-      const codigo = data.nombre.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const codigo = data.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
       if (!codigo) throw new Error("El nombre no genera un código válido.");
       if (tipos.some(t => t.codigo?.toLowerCase() === codigo.toLowerCase())) throw new Error("Ya existe un tipo con ese código. Usa otro nombre.");
       return base44.entities.TipoServicio.create({
