@@ -59,6 +59,17 @@ function formatearMonto(valor, regional) {
 
 const MESES_ES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
 
+function fechaConDiaSemana(fecha, zonaHoraria) {
+  const [anio, mes, dia] = String(fecha ?? "").split("-").map(Number);
+  const instante = new Date(Date.UTC(anio, mes - 1, dia, 12));
+  if (!Number.isFinite(instante.getTime())) return String(fecha ?? "");
+  const diaSemana = new Intl.DateTimeFormat("es-CO", {
+    weekday: "long",
+    timeZone: zonaHoraria || "America/Bogota",
+  }).format(instante);
+  return `${diaSemana} ${fecha}`;
+}
+
 function extraerFechaSolicitada(mensaje, zonaHoraria) {
   const limpio = normalizarTexto(mensaje);
   if (/\b(hoy)\b/.test(limpio) || /\b(mañana|manana)\b/.test(limpio)) {
@@ -531,7 +542,7 @@ function construirSistema({ config, regla, clinica, conocimiento }) {
   bloques.push(
     [
       "Reglas de decisión:",
-      "- El agente solo informa, consulta y ofrece disponibilidad. Nunca crea, reserva, agenda, confirma, modifica ni cancela citas. No preguntes qué hora desea reservar o agendar; pregunta qué horario le gustaría consultar o si desea revisar otra fecha.",
+      "- El agente solo informa, consulta y ofrece disponibilidad. Nunca crea, reserva, agenda, confirma, modifica ni cancela citas. No preguntes qué hora desea reservar o agendar; pregunta qué horario le gustaría consultar o si desea revisar otra fecha. No prometas derivación para formalizar una reserva ni afirmes que el equipo la formalizará; si el contacto desea concretar una cita, explica únicamente que este canal automatizado no realiza reservas y que debe utilizar el canal oficial de atención humana, sin inventar canales ni afirmar que ya fue derivado.",
       "- Usa únicamente la información anterior. Nunca inventes precios, horarios, disponibilidad, promociones ni diagnósticos.",
       "- Para disponibilidad, usa exclusivamente el bloque AGENDA generado desde Cita y HorarioAtencion. Ofrece solo horas que aparezcan expresamente como libres. La fecha y el día de la semana del bloque son la referencia; no recalcules ni contradigas el día. Si la agenda indica inconsistencia, ausencia de horario o no consultada, no calcules ni confirmes espacios.",
       "- Si falta fecha o servicio en una consulta de disponibilidad, pregunta al contacto por el dato faltante en lugar de omitir la respuesta. Usa la sede predeterminada del agente salvo que el contacto indique otra.",
