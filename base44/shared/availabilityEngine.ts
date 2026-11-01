@@ -1,7 +1,7 @@
 export const ESTADOS_CITA_NO_RESERVAN = new Set(["Cancelada", "Reprogramada", "Inasistencia"]);
 
 export function minutosHora(hora) {
-  const match = String(hora ?? "").trim().match(/^(\\d{1,2}):(\\d{2})$/);
+  const match = String(hora ?? "").trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;
   const horas = Number(match[1]);
   const minutos = Number(match[2]);
@@ -9,7 +9,7 @@ export function minutosHora(hora) {
 }
 
 export function intervaloLocalEnMinutos(fechaHora) {
-  const match = String(fechaHora ?? "").trim().match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{1,2}):(\\d{2})/);
+  const match = String(fechaHora ?? "").trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/);
   if (!match) return null;
   const hora = Number(match[2]);
   const minuto = Number(match[3]);
@@ -31,7 +31,7 @@ function fechaHoraAMinutos(fecha, hora) {
 }
 
 function nombreNormalizado(valor) {
-  return String(valor ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase().replace(/\\s+/g, " ");
+  return String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 function profesionalDeCita(cita) {
@@ -44,7 +44,7 @@ function profesionalDeBloqueo(bloqueo) {
 
 export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqueos = [], profesionales = [], fecha, duracion, pasoMinutos = 30 }) {
   const minutosDuracion = Number(duracion);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fecha ?? "")) ||
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? "")) ||
       !Number.isFinite(minutosDuracion) || minutosDuracion <= 0 || minutosDuracion > 360 ||
       !Number.isInteger(pasoMinutos) || pasoMinutos <= 0) {
     return { estado: "DATOS_INVALIDOS", horarios: [], profesionales_consultados: 0 };
