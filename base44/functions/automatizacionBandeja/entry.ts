@@ -298,10 +298,38 @@ async function contextoClinica(base44, config, regional) {
     return `- ${texto(servicio?.nombre)}${servicio?.tipo_servicio ? ` (${servicio.tipo_servicio})` : ""}${extras.length ? `: ${extras.join(" · ")}` : ""}`;
   });
   if (lista.length) lineas.push(`CATÁLOGO OFICIAL: cada registro aparece una sola vez. Conserva exactamente el nombre y la tarifa; no repitas servicios ni inventes variantes.\nServicios y tarifas vigentes:\n${lista.join("\n")}`);
-  lineas.push("HORARIOS DE ATENCIÓN: no hay horarios registrados en los datos estructurados de Smart Clinik. No afirmes ni calcules horarios; solo puedes responderlos si una fuente de conocimiento verificada los indica explícitamente.");
+  const horario = resultadoHorario.item;
+  const sedeHorario = resultadoSede.item;
+  const zonaHorario = texto(horario?.zona_horaria || regional?.zona_horaria || "America/Bogota");
+  const diasHorario = [
+    ["lunes", "Lunes"], ["martes", "Martes"], ["miercoles", "Miércoles"],
+    ["jueves", "Jueves"], ["viernes", "Viernes"], ["sabado", "Sábado"], ["domingo", "Domingo"],
+  ];
+  const horarioValido = Boolean(horario?.horario_semanal && sedeHorario?.id === config?.sede_id
+    && sedeHorario?.tenant_id === config?.tenant_id
+    && (!config?.empresa_id || sedeHorario?.empresa_id === config.empresa_id));
+  if (horarioValido) {
+    const nombreSede = texto(sedeHorario.nombre) || "la sede configurada";
+    const detalleSemanal = diasHorario.map(([key, nombre]) => {
+      const dia = horario.horario_semanal?.[key] || {};
+      if (dia.activo !== true) return `- ${nombre}: cerrado`;
+      const pausa = dia.pausa_inicio && dia.pausa_fin ? ` (pausa ${dia.pausa_inicio}–${dia.pausa_fin})` : "";
+      return `- ${nombre}: ${texto(dia.apertura)} a ${texto(dia.cierre)}${pausa}`;
+    });
+    const excepciones = (Array.isArray(horario.excepciones) ? horario.excepciones : [])
+      .filter(e => /^\\d{4}-\\d{2}-\\d{2}$/.test(texto(e?.fecha)))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha))
+      .slice(0, 20)
+      .map(e => e.tipo === "CERRADO"
+        ? `- ${e.fecha}: cerrado${e.motivo ? ` (${texto(e.motivo)})` : ""}`
+        : `- ${e.fecha}: horario especial ${texto(e.apertura)} a ${texto(e.cierre)}${e.motivo ? ` (${texto(e.motivo)})` : ""}`);
+    lineas.push(`HORARIO OFICIAL DE ATENCIÓN — ${nombreSede} (zona horaria ${zonaHorario}):\\n${detalleSemanal.join("\\n")}${excepciones.length ? `\\nExcepciones registradas:\\n${excepciones.join("\\n")}` : ""}\\nUsa este horario solo para informar horas de apertura y cierre. No lo presentes como disponibilidad de citas ni confirmes espacios libres; para eso se debe consultar la agenda.`);
+  } else {
+    lineas.push("HORARIOS DE ATENCIÓN: no hay un horario activo y verificable para la sede asignada en los datos estructurados de Smart Clinik. No afirmes ni calcules horarios; indica que el equipo debe confirmar el horario.");
+  }
 
   return {
-    contenido: lineas.join("\n\n").slice(0, 8000),
+    contenido: lineas.join("\\n\\n").slice(0, 8000),
     diagnostico: {
       empresa_id: config?.empresa_id || null,
       sede_id: config?.sede_id || null,
@@ -310,7 +338,9 @@ async function contextoClinica(base44, config, regional) {
       servicios_recuperados: servicios.length,
       servicios_unicos: serviciosUnicos.length,
       servicios_con_precio: servicios.filter((servicio) => servicio?.precio != null && Number.isFinite(Number(servicio.precio))).length,
-      horarios_disponibles_en_smart_clinik: false,
+      horarios_disponibles_en_smart_clinik: horarioValido,
+      consulta_horario_error: resultadoHorario.error || null,
+      consulta_sede_error: resultadoSede.error || null,
       consulta_servicios_error: resultadoServicios.error || null,
       consulta_empresa_error: resultadoEmpresas.error || null,
     },
