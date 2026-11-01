@@ -129,7 +129,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const [citaCreada, setCitaCreada] = useState(null);
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Cita.create(data),
+    mutationFn: (data) => base44.functions.invoke("guardarCitaAgenda", { action: "crear", cita: data }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
       toast.success("Cita agendada correctamente");
