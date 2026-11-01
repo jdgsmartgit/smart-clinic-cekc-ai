@@ -19,6 +19,19 @@
       "default": false,
       "description": "Interruptor global de respuestas autom\u00e1ticas del tenant"
     },
+    "proveedor_ia": {
+      "type": "string",
+      "enum": [
+        "OPENAI",
+        "OPENROUTER"
+      ],
+      "default": "OPENAI",
+      "description": "Proveedor utilizado tanto en pruebas como en el procesamiento autom\u00e1tico"
+    },
+    "inbox_cursor": {
+      "type": "string",
+      "description": "Cursor opaco de paginaci\u00f3n de conversaciones Zernio para el siguiente ciclo"
+    },
     "modelo": {
       "type": "string",
       "default": "gpt-4o-mini",
