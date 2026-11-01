@@ -85,6 +85,13 @@ function getWeekDates(base) {
   return Array.from({ length: 7 }, (_, i) => { const dd = new Date(d); dd.setDate(d.getDate() + i); return dd; });
 }
 
+function fechaBloqueo(value) { return String(value || "").slice(0, 10); }
+function horaBloqueo(value) { return String(value || "").slice(11, 16); }
+function bloqueosEnFecha(bloqueos, fecha) {
+  return (bloqueos || []).filter(b => b.estado === "ACTIVO" && fechaBloqueo(b.fecha_inicio) <= fecha && fechaBloqueo(b.fecha_fin) >= fecha);
+}
+const MOTIVO_BLOQUEO_LABEL = { PERMISO: "Permiso", INCAPACIDAD: "Incapacidad", VACACIONES: "Vacaciones", AUSENCIA: "Ausencia", CAPACITACION: "Capacitación", OTRO: "Bloqueo" };
+
 function getMonthDates(base) {
   const year = base.getFullYear(), month = base.getMonth();
   const first = new Date(year, month, 1);
@@ -138,7 +145,7 @@ function DropCell({ dateStr, hora, onDrop, children, className, style, disabled 
 }
 
 // ── Vista Mes ──────────────────────────────────────────────────────────────
-function VistaMes({ base, citas, onEdit, onDrop, excepciones = [] }) {
+function VistaMes({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = [] }) {
   const dates = getMonthDates(base);
   const today = toDateStr(new Date());
   return (
@@ -174,7 +181,7 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [] }) {
 }
 
 // ── Vista Semana ───────────────────────────────────────────────────────────
-function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [] }) {
+function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = [] }) {
   const week = getWeekDates(base);
   const today = toDateStr(new Date());
   return (
@@ -423,7 +430,7 @@ function computeOverlapLayout(citas) {
 }
 
 // ── Columna de un profesional (grid absoluto) ────────────────────────────
-function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop, dropDisabled = false }) {
+function ColumnaProf({ nombre, colaboradorId, idx, dayCitas, onEdit, onSave, onDrop, dropDisabled = false, fecha, bloqueos = [] }) {
   const col = PROF_COLORS[idx % PROF_COLORS.length];
   const gridRef = useRef(null);
   const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
@@ -497,7 +504,7 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop, dropDisabl
 }
 
 // ── Vista Día (grid de tiempo continuo, tipo Google Calendar) ────────────
-function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allProfesionales, excepcion }) {
+function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionalesVisibles, allProfesionales, excepcion }) {
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
   const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
@@ -614,6 +621,12 @@ export default function Agenda() {
     enabled: !tenantLoading,
   });
 
+  const { data: bloqueosAgenda = [] } = useQuery({
+    queryKey: ["bloqueos_disponibilidad", tenantId, empresaId, sedeId],
+    enabled: Boolean(tenantId && empresaId && sedeId) && !tenantLoading,
+    queryFn: () => base44.entities.BloqueoDisponibilidad.filter({ tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId, estado: "ACTIVO" }, "fecha_inicio", 200)
+  });
+
   const { data: horarioAgenda = null } = useQuery({
     queryKey: ["agenda_horario_excepciones", tenantId, empresaId, sedeId],
     enabled: Boolean(tenantId && empresaId && sedeId) && !tenantLoading,
@@ -691,6 +704,7 @@ export default function Agenda() {
   }, [showProfPicker]);
 
   const todasProfesionales = empleados.map((e, idx) => ({
+    id: e.id,
     nombre: `${e.nombre} ${e.apellido}`,
     idx
   }));
@@ -799,6 +813,7 @@ export default function Agenda() {
             <VistaDia
               base={currentDate}
               citas={citas}
+              bloqueos={bloqueosAgenda}
               onEdit={setEditCita}
               onSaveCita={handleSaveCita}
               profesionalesVisibles={profVisibles}
