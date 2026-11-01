@@ -982,7 +982,9 @@ export default function Services() {
   const queryClient = useQueryClient();
   const { tenant, empresa, sede, usuarioTenant } = useTenant();
   const { config } = useRegional();
-  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
+  const empresaId = empresa?.id || usuarioTenant?.empresa_id || null;
+  const tenantScope = { tenant_id: tenantId, empresa_id: empresaId, sede_id: sede?.id || usuarioTenant?.sede_id || null };
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -996,12 +998,12 @@ export default function Services() {
     queryFn: () => base44.entities.Servicio.list("-created_date")
   });
 
-  const { data: tiposServicio = [] } = useQuery({
-    queryKey: ["tipos_servicio", tenant?.id, empresa?.id],
-    enabled: !!tenant?.id,
+  const { data: tiposServicio = [], isError: tiposServicioError, error: tiposServicioErrorDetail, refetch: refetchTiposServicio } = useQuery({
+    queryKey: ["tipos_servicio", tenantId, empresaId],
+    enabled: !!tenantId,
     queryFn: () => base44.entities.TipoServicio.filter({
-      tenant_id: tenant.id,
-      ...(empresa?.id ? { empresa_id: empresa.id } : {})
+      tenant_id: tenantId,
+      ...(empresaId ? { empresa_id: empresaId } : {})
     }, "orden")
   });
   const tiposServicioActivos = tiposServicio.filter(t => t.activo !== false || t.codigo === form.tipo_servicio);
@@ -1117,6 +1119,7 @@ export default function Services() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Tipo de servicio *</Label>
+                {tiposServicioError && <div className="mt-1 mb-2 text-xs text-red-600">No se pudo cargar el catálogo: {tiposServicioErrorDetail?.message || "Error de lectura"}. <button type="button" className="underline" onClick={() => refetchTiposServicio()}>Reintentar</button></div>}
                 <Select value={form.tipo_servicio} onValueChange={v => setForm(p => ({ ...p, tipo_servicio: v }))}>
                   <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                   <SelectContent>
@@ -1167,6 +1170,7 @@ export default function Services() {
       </Dialog>
 
       {/* Search & Filters */}
+      {tiposServicioError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">No se pudo cargar el catálogo de tipos de servicio: {tiposServicioErrorDetail?.message || "Error de lectura"}. <button className="underline font-medium" onClick={() => refetchTiposServicio()}>Reintentar</button></div>}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
