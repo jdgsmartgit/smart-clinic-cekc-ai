@@ -80,6 +80,7 @@ const CATEGORIES = [
     icon: Layers,
     items: [
       { id: "categorias_componente", label: "Categorías Componentes", icon: Layers },
+      { id: "tipos_servicio", label: "Tipos de Servicio", icon: Tag },
       { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
       { id: "categorias_producto", label: "Categoría de Productos", icon: Package },
       { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
@@ -377,6 +378,7 @@ export default function Configuracion() {
           {activeTab === "permisos" && <GestionPermisosSection />}
           {activeTab === "fidelizacion" && <FidelizacionSection />}
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
+          {activeTab === "tipos_servicio" && <TiposServicioSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
           {activeTab === "tipos_formulario" && <FormulariosSection />}
           {activeTab === "horarios" && <HorariosSection />}
@@ -1070,6 +1072,105 @@ function CategoriasComponenteSection() {
           </div>
         ))}
         {categorias.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay categorías configuradas. Crea las primeras (ej: Recurso, Equipo, Insumo, Otro)</p>}
+      </div>
+    </div>
+  );
+}
+
+function TiposServicioSection() {
+  const qc = useQueryClient();
+  const { tenant, empresa, usuarioTenant } = useTenant();
+  const tenantId = tenant?.id;
+  const empresaId = empresa?.id;
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: "", descripcion: "", activo: true });
+
+  const { data: tipos = [], isLoading } = useQuery({
+    queryKey: ["tipos_servicio", tenantId, empresaId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.TipoServicio.filter({ tenant_id: tenantId, ...(empresaId ? { empresa_id: empresaId } : {}) }, "orden")
+  });
+
+  const crear = useMutation({
+    mutationFn: async (data) => {
+      const codigo = data.nombre.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+      if (!codigo) throw new Error("El nombre no genera un código válido.");
+      if (tipos.some(t => t.codigo?.toLowerCase() === codigo.toLowerCase())) throw new Error("Ya existe un tipo con ese código. Usa otro nombre.");
+      return base44.entities.TipoServicio.create({
+        codigo, nombre: data.nombre.trim(), descripcion: data.descripcion.trim(),
+        activo: data.activo, orden: (Math.max(0, ...tipos.map(t => Number(t.orden) || 0)) + 10),
+        tenant_id: tenantId, empresa_id: empresaId || null,
+        creado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
+        fecha_creacion: new Date().toISOString()
+      });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tipos_servicio", tenantId, empresaId] }); setEditing(null); toast.success("Tipo de servicio creado"); },
+    onError: e => toast.error(e.message || "No fue posible crear el tipo")
+  });
+  const actualizar = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.TipoServicio.update(id, {
+      nombre: data.nombre.trim(), descripcion: data.descripcion.trim(), activo: data.activo,
+      modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
+      fecha_modificacion: new Date().toISOString()
+    }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tipos_servicio", tenantId, empresaId] }); setEditing(null); toast.success("Tipo de servicio actualizado"); }
+  });
+
+  const abrirNuevo = () => { setForm({ nombre: "", descripcion: "", activo: true }); setEditing("new"); };
+  const abrirEditar = (tipo) => { setForm({ nombre: tipo.nombre, descripcion: tipo.descripcion || "", activo: tipo.activo !== false }); setEditing(tipo); };
+  const guardar = () => editing === "new"
+    ? crear.mutate(form)
+    : actualizar.mutate({ id: editing.id, data: form });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">Tipos de Servicio</h2>
+          <p className="text-sm text-slate-500 mt-1">Administra las categorías disponibles al crear y clasificar servicios. El código interno se genera una sola vez y permanece estable.</p>
+        </div>
+        <Button size="sm" onClick={abrirNuevo} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2"><Plus className="w-4 h-4" />Nuevo tipo</Button>
+      </div>
+
+      {editing && (
+        <div className="border border-teal-100 rounded-2xl p-5 bg-teal-50/30 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-700">{editing === "new" ? "Nuevo tipo de servicio" : "Editar tipo de servicio"}</h3>
+            <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><Label className="text-xs">Nombre visible *</Label><Input value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Terapias complementarias" /></div>
+            <div><Label className="text-xs">Descripción</Label><Input value={form.descripcion} onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 rounded-xl" placeholder="Descripción opcional" /></div>
+          </div>
+          <div className="flex items-center justify-between">
+            <div><Label className="text-xs text-slate-700">Disponible para nuevos servicios</Label><p className="text-xs text-slate-400">Desactivar no altera los servicios ya clasificados.</p></div>
+            <Toggle checked={form.activo} onChange={v => setForm(p => ({ ...p, activo: v }))} />
+          </div>
+          {editing !== "new" && <p className="text-xs text-slate-500">Código interno protegido: <strong>{editing.codigo}</strong></p>}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(null)} className="flex-1 rounded-xl">Cancelar</Button>
+            <Button onClick={guardar} disabled={!form.nombre.trim() || crear.isPending || actualizar.isPending} className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white">Guardar</Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {isLoading ? <p className="text-sm text-slate-400 text-center py-6">Cargando catálogo...</p> : tipos.map(tipo => (
+          <div key={tipo.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`w-2 h-2 rounded-full shrink-0 ${tipo.activo !== false ? "bg-green-400" : "bg-slate-300"}`} />
+              <div className="min-w-0">
+                <p className="font-medium text-slate-800 text-sm">{tipo.nombre}</p>
+                <p className="text-xs text-slate-400">{tipo.codigo}{tipo.descripcion ? ` · ${tipo.descripcion}` : ""}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className={`text-xs px-2 py-1 rounded-full ${tipo.activo !== false ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>{tipo.activo !== false ? "Activo" : "Inactivo"}</span>
+              <button onClick={() => abrirEditar(tipo)} className="p-1.5 hover:bg-white rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
+            </div>
+          </div>
+        ))}
+        {!isLoading && tipos.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No hay tipos de servicio configurados para esta empresa.</p>}
       </div>
     </div>
   );
