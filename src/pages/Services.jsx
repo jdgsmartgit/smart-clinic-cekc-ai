@@ -1023,6 +1023,16 @@ export default function Services() {
     }
   });
 
+  const toggleActivoMutation = useMutation({
+    mutationFn: ({ id, activo }) => base44.entities.Servicio.update(id, { activo, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ["servicios"] });
+      setSelected(current => current?.id === updated?.id ? { ...current, ...updated } : current);
+      toast.success(updated?.activo === false ? "Servicio desactivado; el agente dejará de ofrecerlo" : "Servicio activado; el agente podrá ofrecerlo");
+    },
+    onError: () => toast.error("No fue posible cambiar el estado del servicio")
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Servicio.delete(id),
     onSuccess: () => {
@@ -1050,6 +1060,7 @@ export default function Services() {
       numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
+      ...(editingId ? {} : { activo: true }),
       modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
       fecha_modificacion: fechaHoraRegional(config)
     });
@@ -1231,6 +1242,7 @@ export default function Services() {
                 <th className="text-left py-3 px-4">Nombre</th>
                 <th className="text-left py-3 px-4">Tipo</th>
                 <th className="text-center py-3 px-4">Invasivo</th>
+                <th className="text-center py-3 px-4">Disponible para agente</th>
                 <th className="text-right py-3 px-4">Precio</th>
                 <th className="text-right py-3 px-4">Sesiones</th>
                 <th className="py-3 px-4"></th>
@@ -1242,6 +1254,12 @@ export default function Services() {
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{nombreTipoServicio(s.tipo_servicio)}</Badge></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
+                  <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center justify-center gap-2">
+                      <Switch checked={s.activo !== false} disabled={toggleActivoMutation.isPending} onCheckedChange={activo => toggleActivoMutation.mutate({ id: s.id, activo })} />
+                      <span className={`text-xs ${s.activo === false ? "text-slate-400" : "text-emerald-700"}`}>{s.activo === false ? "Inactivo" : "Activo"}</span>
+                    </div>
+                  </td>
                   <td className="py-3 px-4 text-right text-slate-700">{s.precio ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
