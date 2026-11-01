@@ -768,6 +768,7 @@ export default async function (req) {
         config: registros?.[0] || null,
         notion_conectado: conectadoNotion,
         ia_configurada: Boolean(apiKeyOpenAI),
+        ia_openrouter_configurada: Boolean(apiKeyOpenRouter),
         ia_prueba_configurada: Boolean(apiKeyOpenAI || apiKeyOpenRouter),
         proveedor_prueba: apiKeyOpenRouter ? "OpenRouter" : apiKeyOpenAI ? "OpenAI" : "",
         zona_horaria: zonaHoraria,
@@ -785,6 +786,7 @@ export default async function (req) {
         empresa_id: membresia?.empresa_id || "",
         sede_id: membresia?.sede_id || "",
         activa: datos.activa === true,
+        proveedor_ia: datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI",
         modelo: MODELOS.includes(datos.modelo) ? datos.modelo : MODELOS[0],
         tono: TONOS.includes(datos.tono) ? datos.tono : TONOS[0],
         longitud_maxima: Math.min(Math.max(Number(datos.longitud_maxima) || 600, 120), 1200),
@@ -949,7 +951,6 @@ export default async function (req) {
     if (action === "procesar") {
       const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
       if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
-      if (!apiKeyOpenAI) return json({ error: "Falta configurar el secreto OPENAI_API_KEY." }, 424);
 
       const solicitado = texto(body.tenantId);
       let configuraciones = [];
@@ -971,9 +972,19 @@ export default async function (req) {
       const resultados = [];
       for (const config of configuraciones || []) {
         if (Date.now() - inicio > PRESUPUESTO_MS) break;
+        const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
+        if (proveedor === "OPENROUTER" && !apiKeyOpenRouter) {
+          resultados.push({ tenant_id: config.tenant_id, enviadas: 0, omitidas: 0, errores: 1, detalle: "Proveedor OpenRouter seleccionado sin OPENROUTER_API_KEY." });
+          continue;
+        }
+        if (proveedor === "OPENAI" && !apiKeyOpenAI) {
+          resultados.push({ tenant_id: config.tenant_id, enviadas: 0, omitidas: 0, errores: 1, detalle: "Proveedor OpenAI seleccionado sin OPENAI_API_KEY." });
+          continue;
+        }
         const resumen = await procesarTenant(base44, config, {
           apiKeyZernio,
           apiKeyOpenAI,
+          apiKeyOpenRouter,
           regional,
           zonaHoraria,
           actor: "Sistema · Respuestas automáticas",
