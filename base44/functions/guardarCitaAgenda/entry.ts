@@ -37,6 +37,7 @@ async function validarExcepcion(base44: any, cita: any, existente?: any) {
   const cambioAgenda = !existente ||
     cita.fecha !== existente.fecha ||
     cita.hora !== existente.hora ||
+    cita.profesional !== existente.profesional ||
     String(cita.duracion || '') !== String(existente.duracion || '');
   if (!cambioAgenda) return;
   if (!cita.fecha || !cita.sede_id || !cita.tenant_id || !cita.empresa_id) {
