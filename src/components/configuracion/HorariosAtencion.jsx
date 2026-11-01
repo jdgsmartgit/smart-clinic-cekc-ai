@@ -115,6 +115,29 @@ export default function HorariosAtencion() {
     onError: e => toast.error(e.message || "No se pudo guardar el horario.")
   });
 
+  const guardarConReplica = () => {
+    const origen = DIAS.find(([key]) => semana[key]?.activo === true)?.[0];
+    const diasActivos = DIAS.filter(([key]) => semana[key]?.activo === true).length;
+    if (!replicaPreguntada && diasActivos === 1 && origen) {
+      setReplicaOrigen(origen);
+      setReplicaTargets(DIAS.map(([key]) => key).filter(key => key !== origen));
+      setReplicaDialogOpen(true);
+      return;
+    }
+    guardar.mutate();
+  };
+
+  const confirmarReplica = () => {
+    const plantilla = replicaOrigen ? fmtDia(semana[replicaOrigen]) : null;
+    const horarioFinal = plantilla && replicaTargets.length
+      ? { ...semana, ...Object.fromEntries(replicaTargets.map(key => [key, { ...plantilla }])) }
+      : semana;
+    setSemana(horarioFinal);
+    setReplicaPreguntada(true);
+    setReplicaDialogOpen(false);
+    guardar.mutate({ horarioOverride: horarioFinal });
+  };
+
   const actualizarDia = (key, cambios) => setSemana(prev => ({ ...prev, [key]: { ...fmtDia(prev[key]), ...cambios } }));
   const agregarExcepcion = () => {
     if (!nuevaExcepcion.fecha) return toast.error("Selecciona la fecha de la excepción.");
@@ -166,7 +189,7 @@ export default function HorariosAtencion() {
               </div>;
             })}
           </div>
-          <Button onClick={() => guardar.mutate()} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>{guardar.isPending ? "Guardando..." : "Guardar horario semanal"}</Button>
+          <Button onClick={guardarConReplica} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>{guardar.isPending ? "Guardando..." : "Guardar horario semanal"}</Button>
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
