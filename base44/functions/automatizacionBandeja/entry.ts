@@ -1077,7 +1077,8 @@ export default async function (req) {
         return json({ error: "La configuración selecciona OpenAI, pero falta OPENAI_API_KEY.", setupRequired: true }, 424);
       }
       const reglas = await servicioReglas.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100);
-      const regla = reglaAplicable(reglas, mensaje, texto(body.canal));
+      const canalPrueba = texto(body.canal) || "instagram";
+      const regla = reglaAplicable(reglas, mensaje, canalPrueba);
       const escalado = requiereHumano(config, mensaje);
       if (escalado) {
         return json({
