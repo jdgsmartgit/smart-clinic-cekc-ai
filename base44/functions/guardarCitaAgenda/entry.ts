@@ -10,8 +10,13 @@ function minutos(hora: string): number | null {
 }
 
 async function validarExcepcion(base44: any, cita: any, existente?: any) {
-  if (!cita.fecha || !cita.sede_id) {
-    throw new Error('No se puede validar la agenda: falta fecha o sede de la cita.');
+  const cambioAgenda = !existente ||
+    cita.fecha !== existente.fecha ||
+    cita.hora !== existente.hora ||
+    String(cita.duracion || '') !== String(existente.duracion || '');
+  if (!cambioAgenda) return;
+  if (!cita.fecha || !cita.sede_id || !cita.tenant_id || !cita.empresa_id) {
+    throw new Error('No se puede validar la agenda: falta fecha o ámbito de sede.');
   }
 
   const horarioRows = await base44.entities.HorarioAtencion.filter({
@@ -21,20 +26,12 @@ async function validarExcepcion(base44: any, cita: any, existente?: any) {
     activo: true,
   });
   const horario = horarioRows?.[0];
-  if (!horario) {
-    throw new Error('No existe una configuración de horarios activa para la sede seleccionada. No se puede guardar la cita.');
-  }
+  // Sin configuración de excepciones no se introduce un bloqueo nuevo;
+  // se conserva el comportamiento previo de agenda para esa sede.
+  if (!horario) return;
 
   const excepcion = (horario.excepciones || []).find((item: any) => item.fecha === cita.fecha);
   if (!excepcion) return;
-
-  // Una edición administrativa que no altera fecha/hora/duración puede guardar otros datos
-  // de una cita histórica, aunque se haya añadido después una excepción para ese día.
-  const cambioAgenda = !existente ||
-    cita.fecha !== existente.fecha ||
-    cita.hora !== existente.hora ||
-    String(cita.duracion || '') !== String(existente.duracion || '');
-  if (!cambioAgenda) return;
 
   if (ESTADOS_NO_RESERVAN.has(cita.estado)) return;
 
