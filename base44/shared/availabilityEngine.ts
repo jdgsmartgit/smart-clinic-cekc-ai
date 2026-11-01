@@ -31,7 +31,7 @@ function fechaHoraAMinutos(fecha, hora) {
 }
 
 export function consultarJornadaSede({ horario, fecha }) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fecha ?? ""))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ""))) {
     return { estado: "DATOS_INVALIDOS" };
   }
   if (!horario?.horario_semanal || !Array.isArray(horario.excepciones || [])) {
