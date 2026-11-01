@@ -1002,7 +1002,7 @@ export default function Services() {
       ...(empresa?.id ? { empresa_id: empresa.id } : {})
     }, "orden")
   });
-  const tiposServicioActivos = tiposServicio.filter(t => t.activo !== false);
+  const tiposServicioActivos = tiposServicio.filter(t => t.activo !== false || t.codigo === form.tipo_servicio);
   const nombreTipoServicio = (codigo) => tiposServicio.find(t => t.codigo === codigo)?.nombre || codigo || "Sin clasificar";
 
   const saveMutation = useMutation({
