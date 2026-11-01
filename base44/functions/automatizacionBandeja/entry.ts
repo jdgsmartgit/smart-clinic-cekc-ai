@@ -781,6 +781,10 @@ export default async function (req) {
       if (!tenantId) return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
       const datos = body.config || {};
       const existentes = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const proveedorSeleccionado = datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
+      if (datos.activa === true && (proveedorSeleccionado === "OPENROUTER" ? !apiKeyOpenRouter : !apiKeyOpenAI)) {
+        return json({ error: `No se puede activar: falta la clave del proveedor ${proveedorSeleccionado}.` }, 424);
+      }
       const payload = {
         tenant_id: tenantId,
         empresa_id: membresia?.empresa_id || "",
@@ -898,13 +902,15 @@ export default async function (req) {
     if (action === "probar") {
       const mensaje = texto(body.mensaje);
       if (!mensaje) return json({ error: "Escribe un mensaje de prueba." }, 400);
-      const proveedorPrueba = apiKeyOpenRouter ? "OpenRouter" : apiKeyOpenAI ? "OpenAI" : "";
-      if (!proveedorPrueba) {
-        return json({ error: "Configura OPENROUTER_API_KEY para pruebas gratuitas o OPENAI_API_KEY para usar OpenAI.", setupRequired: true }, 424);
-      }
-
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
-      const config = registros?.[0] || { tenant_id: tenantId };
+      const config = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
+      const proveedorPrueba = config.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI";
+      if (proveedorPrueba === "OpenRouter" && !apiKeyOpenRouter) {
+        return json({ error: "La configuración selecciona OpenRouter, pero falta OPENROUTER_API_KEY.", setupRequired: true }, 424);
+      }
+      if (proveedorPrueba === "OpenAI" && !apiKeyOpenAI) {
+        return json({ error: "La configuración selecciona OpenAI, pero falta OPENAI_API_KEY.", setupRequired: true }, 424);
+      }
       const reglas = await servicioReglas.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100);
       const regla = reglaAplicable(reglas, mensaje, texto(body.canal));
       const escalado = requiereHumano(config, mensaje);
@@ -930,13 +936,13 @@ export default async function (req) {
         sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salida = proveedorPrueba === "OpenRouter"
-        ? await llamarOpenRouter({ apiKey: apiKeyOpenRouter, ...parametrosModelo })
-        : await llamarChatGPT({
-            apiKey: apiKeyOpenAI,
-            modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
-            ...parametrosModelo,
-          });
+      const salida = await llamarProveedorIA({
+        proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
+        apiKeyOpenAI,
+        apiKeyOpenRouter,
+        modelo: config.modelo,
+        ...parametrosModelo,
+      });
       return json({
         regla: { id: regla.id, nombre: regla.nombre },
         proveedor_ia: proveedorPrueba,
