@@ -38,6 +38,18 @@ export default function BloqueosDisponibilidad({ open, onClose, empleados = [] }
     mutationFn: async () => {
       if (!colaborador) throw new Error("Selecciona un colaborador.");
       if (!form.fecha_inicio || !form.fecha_fin || new Date(form.fecha_inicio) >= new Date(form.fecha_fin)) throw new Error("El rango de fechas y horas no es válido.");
+      const inicioBloque = new Date(form.fecha_inicio).getTime();
+      const finBloque = new Date(form.fecha_fin).getTime();
+      const citas = await base44.entities.Cita.filter(scope);
+      const nombre = `${colaborador.nombre} ${colaborador.apellido}`.trim().toLowerCase();
+      const cruces = (citas || []).filter(c => {
+        if (String(c.profesional || "").trim().toLowerCase() !== nombre || ["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado)) return false;
+        const inicioCita = new Date(`${c.fecha}T${c.hora}:00`).getTime();
+        const duracion = Number(c.duracion);
+        const finCita = inicioCita + (Number.isFinite(duracion) && duracion > 0 ? duracion : 60) * 60000;
+        return Number.isFinite(inicioCita) && inicioCita < finBloque && finCita > inicioBloque;
+      });
+      if (cruces.length) throw new Error(`Hay ${cruces.length} cita(s) de este colaborador dentro del rango. Reprograma o resuelve esas citas antes de registrar el bloqueo.`);
       const now = new Date().toISOString();
       return base44.entities.BloqueoDisponibilidad.create({
         ...scope,
