@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { CalendarClock, Clock3, Plus, Save, Trash2, MapPin, Info } from "lucide-react";
+import { CalendarClock, Clock3, Plus, Save, Trash2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,7 @@ const fmtDia = d => ({ ...DIA_DEFAULT, ...(d || {}) });
 
 export default function HorariosAtencion() {
   const qc = useQueryClient();
-  const { tenant, empresa, sede, usuarioTenant, isSuperAdmin } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || "";
   const empresaId = empresa?.id || usuarioTenant?.empresa_id || "";
   const sedeFija = usuarioTenant?.sede_id || "";
