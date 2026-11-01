@@ -70,10 +70,16 @@ function fechaConDiaSemana(fecha, zonaHoraria) {
   return `${diaSemana} ${fecha}`;
 }
 
+function fechaISOEnZona(instante, zonaHoraria) {
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: zonaHoraria || "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instante);
+  const valores = Object.fromEntries(partes.map((parte) => [parte.type, parte.value]));
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
 function extraerFechaSolicitada(mensaje, zonaHoraria) {
   const limpio = normalizarTexto(mensaje);
   if (/\b(hoy)\b/.test(limpio) || /\b(mañana|manana)\b/.test(limpio)) {
-    const fechaLocal = new Intl.DateTimeFormat("en-CA", { timeZone: zonaHoraria || "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const fechaLocal = fechaISOEnZona(new Date(), zonaHoraria);
     const [anio, mes, dia] = fechaLocal.split("-").map(Number);
     const incremento = /\b(mañana|manana)\b/.test(limpio) ? 1 : 0;
     return new Date(Date.UTC(anio, mes - 1, dia + incremento)).toISOString().slice(0, 10);
@@ -82,13 +88,13 @@ function extraerFechaSolicitada(mensaje, zonaHoraria) {
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const numerica = limpio.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](20\d{2}))?\b/);
   if (numerica) {
-    const anio = Number(numerica[3] || new Intl.DateTimeFormat("en-CA", { timeZone: zonaHoraria, year: "numeric" }).format(new Date()));
+    const anio = Number(numerica[3] || fechaISOEnZona(new Date(), zonaHoraria).slice(0, 4));
     const mes = Number(numerica[2]), dia = Number(numerica[1]);
     if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
   }
   const textual = limpio.match(/\b(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?:\s+de\s+(20\d{2}))?\b/);
   if (textual) {
-    const anio = Number(textual[3] || new Intl.DateTimeFormat("en-CA", { timeZone: zonaHoraria, year: "numeric" }).format(new Date()));
+    const anio = Number(textual[3] || fechaISOEnZona(new Date(), zonaHoraria).slice(0, 4));
     const mes = MESES_ES[textual[2]], dia = Number(textual[1]);
     if (dia >= 1 && dia <= 31) return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
   }
@@ -123,7 +129,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   ]);
   const horario = horarios?.[0];
   const fechaEtiqueta = fechaConDiaSemana(fecha, regional?.zona_horaria || "America/Bogota");
-  if (!horario?.horario_semanal) return { contenido: `AGENDA ${fechaEtiqueta}: la sede existe, pero no tiene un horario de atención activo configurado. No afirmes que la sede no existe ni ofrezcas horarios.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas: citas?.length || 0, horario: false, motivo: "SIN_HORARIO_CONFIGURADO" } };
+  if (!horario?.horario_semanal) return { contenido: `JORNADA FECHA NO VERIFICADA — ${fechaEtiqueta}: ${texto(config.sede_nombre) || "La sede seleccionada"} existe en Smart Clinik, pero no tiene horario de atención activo configurado. No está confirmado que pueda atender ese día. No afirmes que está disponible, no ofrezcas horarios y no vuelvas a pedir la fecha, porque ya fue identificada. Informa esta limitación y pregunta si desea consultar otra sede o si prefiere que el equipo confirme la configuración.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas: citas?.length || 0, horario: false, estado_jornada: "SIN_HORARIO_CONFIGURADO", motivo: "SIN_HORARIO_CONFIGURADO" } };
   const jornada = consultarJornadaSede({ horario, fecha });
   if (jornada.estado === "CERRADO") {
     return { contenido: `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede CERRADA${jornada.motivo_cierre ? ` por ${jornada.motivo_cierre}` : ""}. No hay atención ni disponibilidad en esta sede para esa fecha. No ofrezcas otra sede sin una validación específica para la misma fecha.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, horario: true, estado_jornada: "CERRADO", motivo_cierre: jornada.motivo_cierre || "" } };
