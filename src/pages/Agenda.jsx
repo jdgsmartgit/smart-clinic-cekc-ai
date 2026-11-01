@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, CalendarOff } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import NuevaCitaForm from "../components/agenda/NuevaCitaForm";
 import EditCitaForm from "../components/agenda/EditCitaForm";
+import BloqueosDisponibilidad from "../components/agenda/BloqueosDisponibilidad";
 
 const DAYS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 
@@ -592,6 +593,7 @@ export default function Agenda() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState("semana");
   const [showNueva, setShowNueva] = useState(false);
+  const [showBloqueos, setShowBloqueos] = useState(false);
   const [editCita, setEditCita] = useState(null);
   const [filtroProfesional, setFiltroProfesional] = useState("todos");
   const [profSeleccionadas, setProfSeleccionadas] = useState(null);
@@ -712,9 +714,14 @@ export default function Agenda() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800">Agenda</h1><p className="text-slate-500 text-sm mt-1">Gestión de citas y horarios</p></div>
-        <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)">
-          <Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setShowBloqueos(true)} className="rounded-xl" title="Permisos, incapacidades y otros bloqueos">
+            <CalendarOff className="w-4 h-4 mr-2" /> Bloqueos
+          </Button>
+          <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)">
+            <Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span>
+          </Button>
+        </div>
       </div>
 
       {/* Calendar Panel */}
@@ -824,6 +831,7 @@ export default function Agenda() {
       )}
 
       <NuevaCitaForm open={showNueva} onClose={() => { setShowNueva(false); queryClient.invalidateQueries({ queryKey: ["citas"] }); }} />
+      <BloqueosDisponibilidad open={showBloqueos} onClose={() => setShowBloqueos(false)} empleados={empleados} />
       <EditCitaForm cita={editCita} open={!!editCita} onClose={() => setEditCita(null)} />
     </div>
   );
