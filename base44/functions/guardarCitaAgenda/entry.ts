@@ -1,0 +1,93 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+const ESTADOS_NO_RESERVAN = new Set(['Cancelada', 'Reprogramada', 'Inasistencia']);
+
+function minutos(hora: string): number | null {
+  if (!/^\d{2}:\d{2}$/.test(hora || '')) return null;
+  const [h, m] = hora.split(':').map(Number);
+  if (h > 23 || m > 59) return null;
+  return h * 60 + m;
+}
+
+async function validarExcepcion(base44: any, cita: any, existente?: any) {
+  if (!cita.fecha || !cita.sede_id) {
+    throw new Error('No se puede validar la agenda: falta fecha o sede de la cita.');
+  }
+
+  const horarioRows = await base44.entities.HorarioAtencion.filter({
+    tenant_id: cita.tenant_id,
+    empresa_id: cita.empresa_id,
+    sede_id: cita.sede_id,
+    activo: true,
+  });
+  const horario = horarioRows?.[0];
+  if (!horario) {
+    throw new Error('No existe una configuración de horarios activa para la sede seleccionada. No se puede guardar la cita.');
+  }
+
+  const excepcion = (horario.excepciones || []).find((item: any) => item.fecha === cita.fecha);
+  if (!excepcion) return;
+
+  // Una edición administrativa que no altera fecha/hora/duración puede guardar otros datos
+  // de una cita histórica, aunque se haya añadido después una excepción para ese día.
+  const cambioAgenda = !existente ||
+    cita.fecha !== existente.fecha ||
+    cita.hora !== existente.hora ||
+    String(cita.duracion || '') !== String(existente.duracion || '');
+  if (!cambioAgenda) return;
+
+  if (ESTADOS_NO_RESERVAN.has(cita.estado)) return;
+
+  if (excepcion.tipo === 'CERRADO') {
+    const motivo = excepcion.motivo ? ` Motivo: ${excepcion.motivo}.` : '';
+    throw new Error(`La agenda está bloqueada para ${cita.fecha} porque la sede tiene una excepción de cierre.${motivo}`);
+  }
+
+  if (excepcion.tipo === 'HORARIO_ESPECIAL') {
+    const inicio = minutos(cita.hora);
+    const duracion = Number(cita.duracion);
+    const apertura = minutos(excepcion.apertura);
+    const cierre = minutos(excepcion.cierre);
+    if (inicio === null || !Number.isFinite(duracion) || duracion <= 0 || apertura === null || cierre === null || inicio < apertura || inicio + duracion > cierre) {
+      throw new Error(`La cita debe estar completamente dentro del horario especial de ${excepcion.apertura || '—'} a ${excepcion.cierre || '—'}.`);
+    }
+  }
+}
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'No autorizado' }, { status: 401 });
+
+    const payload = await req.json();
+    if (payload.action === 'crear') {
+      const cita = payload.cita || {};
+      await validarExcepcion(base44, cita);
+      const creada = await base44.entities.Cita.create(cita);
+      return Response.json({ success: true, cita: creada });
+    }
+
+    if (payload.action === 'actualizar') {
+      if (!payload.cita_id || !payload.cambios || typeof payload.cambios !== 'object') {
+        return Response.json({ error: 'Faltan datos para actualizar la cita.' }, { status: 400 });
+      }
+      const existente = await base44.entities.Cita.get(payload.cita_id);
+      if (!existente) return Response.json({ error: 'Cita no encontrada.' }, { status: 404 });
+
+      const cambios = { ...payload.cambios };
+      // El ámbito de la cita existente no puede cambiarse desde esta operación.
+      for (const key of ['tenant_id', 'empresa_id', 'sede_id']) delete cambios[key];
+      const destino = { ...existente, ...cambios };
+      await validarExcepcion(base44, destino, existente);
+      const actualizada = await base44.entities.Cita.update(payload.cita_id, cambios);
+      return Response.json({ success: true, cita: actualizada });
+    }
+
+    return Response.json({ error: 'Acción no válida.' }, { status: 400 });
+  } catch (error) {
+    const message = error?.message || 'No fue posible validar la agenda.';
+    const status = /no encontrado/i.test(message) ? 404 : 400;
+    return Response.json({ error: message }, { status });
+  }
+}
