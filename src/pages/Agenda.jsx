@@ -588,6 +588,8 @@ function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionale
                   onSave={onSaveCita}
                   onDrop={handleCrossColumnDrop}
                   dropDisabled={excepcion?.tipo === "CERRADO"}
+                  fecha={ds}
+                  bloqueos={bloqueos}
                 />
               ))}
 
@@ -824,8 +826,8 @@ export default function Agenda() {
 
         {/* Calendar View */}
         <div className={view === "dia" ? "" : "overflow-auto max-h-[780px]"}>
-          {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} />}
-          {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} />}
+          {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
+          {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
           {view === "dia" && (
             <VistaDia
               base={currentDate}
