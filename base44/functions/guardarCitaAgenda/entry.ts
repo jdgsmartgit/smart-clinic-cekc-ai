@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { intervalosSeSolapan } from '../../shared/availabilityEngine.ts';
 
 const ESTADOS_NO_RESERVAN = new Set(['Cancelada', 'Reprogramada', 'Inasistencia']);
 
@@ -26,7 +27,7 @@ async function validarBloqueoColaborador(base44: any, cita: any) {
     const finTexto = String(item.fecha_fin || "").replace(" ", "T");
     const inicio = new Date(inicioTexto.length === 16 ? inicioTexto + ":00" : inicioTexto).getTime();
     const fin = new Date(finTexto.length === 16 ? finTexto + ":00" : finTexto).getTime();
-    return Number.isFinite(inicio) && Number.isFinite(fin) && inicioCita < fin && finCita > inicio;
+    return intervalosSeSolapan(inicioCita, finCita, inicio, fin);
   });
   if (bloqueo) {
     const horaInicio = String(bloqueo.fecha_inicio || "").slice(-5);
