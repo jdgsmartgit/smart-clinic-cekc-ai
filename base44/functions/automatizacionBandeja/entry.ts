@@ -88,7 +88,12 @@ function calcularDisponibilidadDia({ horario, citas, fecha, duracion }) {
   const fechaObj = new Date(`${fecha}T12:00:00`);
   const diaSemana = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"][fechaObj.getDay()];
   const excepcion = (horario.excepciones || []).find((e) => e?.fecha === fecha);
-  if (excepcion?.tipo === "CERRADO") return { estado: "CERRADO", horarios: [] };
+  if (excepcion?.tipo === "CERRADO") {
+    const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada"].includes(c.estado));
+    return citasActivas.length
+      ? { estado: "DATOS_AGENDA_INCONSISTENTES", horarios: [] }
+      : { estado: "CERRADO", horarios: [] };
+  }
   const base = horario.horario_semanal?.[diaSemana] || {};
   const apertura = excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.apertura : base.apertura;
   const cierre = excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.cierre : base.cierre;
