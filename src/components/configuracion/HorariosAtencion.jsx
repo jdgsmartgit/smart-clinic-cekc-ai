@@ -205,6 +205,35 @@ export default function HorariosAtencion() {
           <Button onClick={() => guardar.mutate()} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>Guardar excepciones</Button>
         </section>
       </>}
+      <Dialog open={replicaDialogOpen} onOpenChange={setReplicaDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Aplicar este horario a otros días?</DialogTitle>
+            <DialogDescription>
+              Configuraste el horario del {DIAS.find(([key]) => key === replicaOrigen)?.[1] || "primer día"}. Puedes copiar las horas y las pausas actuales a todos los demás días o elegir cuáles deseas actualizar.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex items-center justify-between rounded-lg border p-3">
+              <Label htmlFor="replica-todos" className="font-medium">Aplicar a todos los demás días</Label>
+              <Checkbox id="replica-todos" checked={replicaTargets.length === DIAS.length - 1} onCheckedChange={checked => setReplicaTargets(checked ? DIAS.map(([key]) => key).filter(key => key !== replicaOrigen) : [])}/>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {DIAS.filter(([key]) => key !== replicaOrigen).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
+                  <Checkbox checked={replicaTargets.includes(key)} onCheckedChange={checked => setReplicaTargets(prev => checked ? [...prev, key] : prev.filter(item => item !== key))}/>
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500">Los días seleccionados se reemplazarán con el mismo estado de apertura, horario y pausas. Podrás editarlos individualmente después.</p>
+          </div>
+          <DialogFooter className="flex-col-reverse sm:flex-row">
+            <Button variant="outline" onClick={() => { setReplicaPreguntada(true); setReplicaDialogOpen(false); guardar.mutate(); }}>Guardar solo este día</Button>
+            <Button onClick={confirmarReplica}>Aplicar y guardar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
