@@ -26,6 +26,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState({});
   const [verTodos, setVerTodos] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const nowTs = () => {
     const now = new Date();
@@ -36,6 +37,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   useEffect(() => {
     if (cita) setForm({ ...cita });
+    setSubmitError("");
   }, [cita]);
 
   const { data: empleados = [] } = useQuery({
@@ -176,7 +178,9 @@ export default function EditCitaForm({ cita, open, onClose }) {
       onClose();
     },
     onError: (err) => {
-      toast.error("Error al actualizar la cita: " + (err?.message || JSON.stringify(err)));
+      const message = err?.response?.data?.error || err?.data?.error || err?.message || "No fue posible actualizar la cita.";
+      setSubmitError(message);
+      toast.error(message);
     }
   });
 
@@ -191,6 +195,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError("");
     const user = await base44.auth.me().catch(() => null);
     const numSesionFinal = form.treatment_plan_id
       ? (form.numero_sesion !== undefined && form.numero_sesion !== ""
@@ -221,6 +226,12 @@ export default function EditCitaForm({ cita, open, onClose }) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+          {submitError && (
+            <div role="alert" aria-live="assertive" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p className="font-semibold">No se puede guardar esta cita</p>
+              <p className="mt-1">{submitError}</p>
+            </div>
+          )}
           <div>
             <Label>Paciente</Label>
             <Input value={form.paciente_nombre || ""} disabled className="mt-1 rounded-xl bg-slate-50" />
