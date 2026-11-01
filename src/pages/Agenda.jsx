@@ -121,15 +121,15 @@ function CitaCard({ cita, onEdit, compact }) {
 }
 
 // ── Drop Cell (vistas mes/semana) ─────────────────────────────────────────
-function DropCell({ dateStr, hora, onDrop, children, className, style }) {
+function DropCell({ dateStr, hora, onDrop, children, className, style, disabled = false }) {
   const [over, setOver] = useState(false);
   return (
     <div
       className={`${className} ${over ? "ring-1 ring-inset ring-slate-400" : ""} transition-colors`}
       style={style}
-      onDragOver={e => { e.preventDefault(); setOver(true); }}
+      onDragOver={e => { if (disabled) return; e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
-      onDrop={e => { e.preventDefault(); setOver(false); const id = e.dataTransfer.getData("citaId"); if (id) onDrop(id, dateStr, hora); }}
+      onDrop={e => { e.preventDefault(); setOver(false); if (disabled) return; const id = e.dataTransfer.getData("citaId"); if (id) onDrop(id, dateStr, hora); }}
     >
       {children}
     </div>
@@ -137,7 +137,7 @@ function DropCell({ dateStr, hora, onDrop, children, className, style }) {
 }
 
 // ── Vista Mes ──────────────────────────────────────────────────────────────
-function VistaMes({ base, citas, onEdit, onDrop }) {
+function VistaMes({ base, citas, onEdit, onDrop, excepciones = [] }) {
   const dates = getMonthDates(base);
   const today = toDateStr(new Date());
   return (
@@ -150,12 +150,16 @@ function VistaMes({ base, citas, onEdit, onDrop }) {
           const ds = toDateStr(date);
           const dayCitas = citas.filter(c => c.fecha === ds);
           const isToday = ds === today;
+          const excepcion = excepciones.find(e => e.fecha === ds);
+          const cerrado = excepcion?.tipo === "CERRADO";
           return (
-            <DropCell key={i} dateStr={ds} hora={null} onDrop={onDrop}
-              className={`min-h-[90px] p-1 border-r border-b border-slate-50 ${outside ? "bg-slate-50/50" : ""} ${isToday ? "bg-teal-50/40" : ""}`}>
+            <DropCell key={i} dateStr={ds} hora={null} onDrop={onDrop} disabled={cerrado}
+              className={`min-h-[90px] p-1 border-r border-b border-slate-50 ${outside ? "bg-slate-50/50" : ""} ${isToday ? "bg-teal-50/40" : ""} ${cerrado ? "bg-rose-50/80 cursor-not-allowed" : excepcion ? "bg-amber-50/60" : ""}`}>
               <div className={`text-xs font-bold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-teal-500 text-white" : outside ? "text-slate-300" : "text-slate-600"}`}>
                 {date.getDate()}
               </div>
+              {excepcion && <div className={`text-[9px] font-bold mb-1 ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "HORARIO ESPECIAL"}</div>}
+              {excepcion?.motivo && <div className="text-[9px] text-slate-500 truncate mb-1">{excepcion.motivo}</div>
               <div className="space-y-0.5">
                 {dayCitas.slice(0,3).map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} compact />)}
                 {dayCitas.length > 3 && <div className="text-xs text-slate-400 pl-1">+{dayCitas.length - 3} más</div>}
@@ -169,7 +173,7 @@ function VistaMes({ base, citas, onEdit, onDrop }) {
 }
 
 // ── Vista Semana ───────────────────────────────────────────────────────────
-function VistaSemana({ base, citas, onEdit, onDrop }) {
+function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [] }) {
   const week = getWeekDates(base);
   const today = toDateStr(new Date());
   return (
@@ -179,10 +183,13 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
         {week.map((d, i) => {
           const ds = toDateStr(d);
           const isToday = ds === today;
+          const excepcion = excepciones.find(e => e.fecha === ds);
+          const cerrado = excepcion?.tipo === "CERRADO";
           return (
-            <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 z-10 ${isToday ? "bg-teal-50" : "bg-white"}`}>
+            <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 z-10 ${cerrado ? "bg-rose-100" : excepcion ? "bg-amber-50" : isToday ? "bg-teal-50" : "bg-white"}`}>
               <div className="text-xs text-slate-500">{DAYS[d.getDay()]}</div>
               <div className={`text-lg font-bold ${isToday ? "text-teal-600" : "text-slate-800"}`}>{d.getDate()}</div>
+              {excepcion && <div className={`text-[9px] font-bold ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "ESPECIAL"}</div>}
             </div>
           );
         })}
@@ -196,8 +203,8 @@ function VistaSemana({ base, citas, onEdit, onDrop }) {
               const horaStr = `${String(h).padStart(2,"0")}:00`;
               const slotCitas = citas.filter(c => c.fecha === ds && c.hora?.startsWith(String(h).padStart(2,"0")));
               return (
-                <DropCell key={`${h}-${di}`} dateStr={ds} hora={horaStr} onDrop={onDrop}
-                  className="p-1 border-b border-r border-slate-50 min-h-[48px] space-y-0.5">
+                <DropCell key={`${h}-${di}`} dateStr={ds} hora={horaStr} onDrop={onDrop} disabled={excepciones.some(e => e.fecha === ds && e.tipo === "CERRADO")}
+                  className={`p-1 border-b border-r border-slate-50 min-h-[48px] space-y-0.5 ${excepciones.some(e => e.fecha === ds && e.tipo === "CERRADO") ? "bg-rose-50/70 cursor-not-allowed" : excepciones.some(e => e.fecha === ds) ? "bg-amber-50/40" : ""}`}>
                   {slotCitas.map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
                 </DropCell>
               );
@@ -415,7 +422,7 @@ function computeOverlapLayout(citas) {
 }
 
 // ── Columna de un profesional (grid absoluto) ────────────────────────────
-function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
+function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop, dropDisabled = false }) {
   const col = PROF_COLORS[idx % PROF_COLORS.length];
   const gridRef = useRef(null);
   const profCitas = dayCitas.filter(c => (c.profesional || "__sin_asignar__") === nombre);
@@ -425,10 +432,11 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
   const overlapLayout = computeOverlapLayout(profCitas);
   const layoutMap = Object.fromEntries(overlapLayout.map(l => [l.id, l]));
 
-  const handleDragOver = (e) => { e.preventDefault(); setDropOver(true); };
+  const handleDragOver = (e) => { if (dropDisabled) return; e.preventDefault(); setDropOver(true); };
   const handleDragLeave = () => setDropOver(false);
   const handleDrop = (e) => {
     e.preventDefault();
+    if (dropDisabled) return;
     setDropOver(false);
     const citaId = e.dataTransfer.getData("citaDayId");
     if (!citaId || !gridRef.current) return;
@@ -445,6 +453,7 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      aria-disabled={dropDisabled}
       style={{
         position: "relative",
         height: GRID_HEIGHT,
@@ -487,7 +496,7 @@ function ColumnaProf({ nombre, idx, dayCitas, onEdit, onSave, onDrop }) {
 }
 
 // ── Vista Día (grid de tiempo continuo, tipo Google Calendar) ────────────
-function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allProfesionales }) {
+function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allProfesionales, excepcion }) {
   const ds = toDateStr(base);
   const dayCitas = citas.filter(c => c.fecha === ds);
   const columnas = profesionalesVisibles.length > 0 ? profesionalesVisibles : allProfesionales.slice(0, 1);
@@ -507,6 +516,7 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
+      {excepcion && <div className={`mx-3 mt-3 rounded-lg border px-4 py-3 text-sm ${excepcion.tipo === "CERRADO" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}><strong>{excepcion.tipo === "CERRADO" ? "AGENDA BLOQUEADA · SEDE CERRADA" : `HORARIO ESPECIAL · ${excepcion.apertura || ""}–${excepcion.cierre || ""}`}</strong>{excepcion.motivo ? ` · ${excepcion.motivo}` : ""}</div>}
       <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: "calc(100vh - 240px)" }}>
         <div style={{ minWidth: 64 + columnas.length * 180 }}>
 
@@ -552,6 +562,7 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
                   onEdit={onEdit}
                   onSave={onSaveCita}
                   onDrop={handleCrossColumnDrop}
+                  dropDisabled={excepcion?.tipo === "CERRADO"}
                 />
               ))}
 
@@ -573,8 +584,11 @@ function VistaDia({ base, citas, onEdit, onSaveCita, profesionalesVisibles, allP
 // ── MAIN ─────────────────────────────────────────────────────────────────
 export default function Agenda() {
   const queryClient = useQueryClient();
-  const { filtroSede, loading: tenantLoading, empresa } = useTenant();
+  const { filtroSede, loading: tenantLoading, empresa, tenant, sede, usuarioTenant } = useTenant();
   const filtro = filtroSede();
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id || filtro.tenant_id || "";
+  const empresaId = empresa?.id || usuarioTenant?.empresa_id || filtro.empresa_id || "";
+  const sedeId = usuarioTenant?.sede_id || sede?.id || filtro.sede_id || "";
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState("semana");
   const [showNueva, setShowNueva] = useState(false);
@@ -598,6 +612,17 @@ export default function Agenda() {
     enabled: !tenantLoading,
   });
 
+  const { data: horarioAgenda = null } = useQuery({
+    queryKey: ["agenda_horario_excepciones", tenantId, empresaId, sedeId],
+    enabled: Boolean(tenantId && empresaId && sedeId) && !tenantLoading,
+    queryFn: async () => {
+      const rows = await base44.entities.HorarioAtencion.filter({ tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId, activo: true }, null, 10);
+      const list = rows.items ?? rows;
+      return list[0] || null;
+    }
+  });
+  const excepcionesAgenda = horarioAgenda?.excepciones || [];
+
   const { data: empleados = [] } = useQuery({
     queryKey: ["empleados", filtro.empresa_id],
     queryFn: () => filtro.empresa_id
@@ -607,11 +632,13 @@ export default function Agenda() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Cita.update(id, data),
+    mutationFn: ({ id, data }) => base44.functions.invoke("guardarCitaAgenda", { action: "actualizar", cita_id: id, cambios: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); toast.success("Cita actualizada"); }
   });
 
   const handleDrop = (citaId, newFecha, newHora) => {
+    const excepcion = excepcionesAgenda.find(e => e.fecha === newFecha);
+    if (excepcion?.tipo === "CERRADO") { toast.error(`Agenda bloqueada: ${excepcion.motivo || "sede cerrada"}.`); return; }
     const updates = { fecha: newFecha };
     if (newHora) updates.hora = newHora;
     updateMutation.mutate({ id: citaId, data: updates });
@@ -758,8 +785,8 @@ export default function Agenda() {
 
         {/* Calendar View */}
         <div className={view === "dia" ? "" : "overflow-auto max-h-[780px]"}>
-          {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
-          {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} />}
+          {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} />}
+          {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} />}
           {view === "dia" && (
             <VistaDia
               base={currentDate}
@@ -768,6 +795,7 @@ export default function Agenda() {
               onSaveCita={handleSaveCita}
               profesionalesVisibles={profVisibles}
               allProfesionales={todasProfesionales}
+              excepcion={excepcionesAgenda.find(e => e.fecha === toDateStr(currentDate))}
             />
           )}
         </div>
