@@ -17,7 +17,6 @@ const PERMISO_MENSAJERIA = "marketing:mensajeria";
 const MODELOS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"];
 const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
 const MAX_CONVERSACIONES = 25;
-const MAX_PAGINAS_CONVERSACIONES = 3;
 const MAX_REINTENTOS_MENSAJE = 3;
 const ESPERA_REINTENTO_MS = 5 * 60 * 1000;
 const VENTANA_IDEMPOTENCIA_MS = 23 * 60 * 60 * 1000;
@@ -539,21 +538,16 @@ async function cargarMensajes(conversacion, apiKey) {
   return getRows(data, "messages").map(normalizarMensaje).filter((item) => item.id);
 }
 
-async function listarConversacionesPerfil(profileId, apiKey) {
-  const filas = [];
-  let cursor = "";
-  let paginas = 0;
-  do {
-    const params = new URLSearchParams({ profileId, limit: "100", sortOrder: "desc", status: "active" });
-    if (cursor) params.set("cursor", cursor);
-    const data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
-    filas.push(...getRows(data, "conversations"));
-    cursor = data?.pagination?.nextCursor || data?.data?.pagination?.nextCursor || "";
-    const hayMas = data?.pagination?.hasMore === true || data?.data?.pagination?.hasMore === true;
-    paginas += 1;
-    if (!hayMas) cursor = "";
-  } while (cursor && paginas < MAX_PAGINAS_CONVERSACIONES);
-  return { conversaciones: filas, paginas, truncado: Boolean(cursor) };
+async function listarConversacionesPerfil(profileId, apiKey, cursorInicial = "") {
+  const params = new URLSearchParams({ profileId, limit: "25", sortOrder: "desc", status: "active" });
+  if (cursorInicial) params.set("cursor", cursorInicial);
+  const data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
+  const paginacion = data?.pagination || data?.data?.pagination || {};
+  return {
+    conversaciones: getRows(data, "conversations"),
+    siguienteCursor: paginacion.hasMore === true ? (paginacion.nextCursor || "") : "",
+    hayMas: paginacion.hasMore === true,
+  };
 }
 
 async function claveIdempotencia(tenantId, conversacionId, mensajeId) {
@@ -595,9 +589,9 @@ async function procesarTenant(base44, config, contexto) {
     base44.asServiceRole.entities.ReglaAutoRespuesta.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100),
     contextoClinica(base44, config, regional),
     config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ conectado: false, contenido: "", etiquetas: [] }),
-    listarConversacionesPerfil(workspace.profile_id, apiKeyZernio),
+    listarConversacionesPerfil(workspace.profile_id, apiKeyZernio, config.inbox_cursor || ""),
   ]);
-  resumen.cobertura_truncada = loteInbox.truncado;
+  resumen.cobertura_truncada = loteInbox.hayMas;
   const conversaciones = loteInbox.conversaciones
     .map(normalizarConversacion)
     .filter((conversacion) => conversacion.id && conversacion.cuenta_id && !conversacion.es_grupo)
@@ -644,8 +638,8 @@ async function procesarTenant(base44, config, contexto) {
 
     try {
       const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
-      ultimo = [...mensajes].reverse().find((item) => !item.propio && texto(item.texto));
-      if (!ultimo) { resumen.omitidas += 1; continue; }
+      ultimo = mensajes[mensajes.length - 1];
+      if (!ultimo || ultimo.propio || !texto(ultimo.texto)) { resumen.omitidas += 1; continue; }
 
       const registros = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
         { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id }, null, 5,
@@ -706,6 +700,12 @@ async function procesarTenant(base44, config, contexto) {
       }
     }
   }
+
+  await base44.asServiceRole.entities.ConfiguracionAutoRespuesta.update(config.id, {
+    inbox_cursor: loteInbox.siguienteCursor,
+    modificado_por: actor,
+    fecha_modificacion: fechaHoraRegional(zonaHoraria),
+  }).catch((error) => console.error("No se pudo persistir cursor de bandeja:", error));
 
   return resumen;
 }
