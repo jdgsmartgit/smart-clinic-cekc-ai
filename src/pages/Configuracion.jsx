@@ -5,7 +5,7 @@ import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
 import PortalAdmin from "../pages/PortalAdmin";
 import SuperAdmin from "../pages/SuperAdmin";
-import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, Clock, MapPinned } from "lucide-react";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, MapPinned } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
@@ -31,7 +31,6 @@ const CATEGORIES = [
       { id: "notificaciones", label: "Notificaciones", icon: Bell },
       { id: "regional", label: "Regional", icon: Globe },
       { id: "seguridad", label: "Seguridad", icon: Shield },
-      { id: "horarios", label: "Horarios", icon: Clock },
     ]
   },
   {
@@ -108,10 +107,15 @@ const CATEGORIES = [
 
 
 export default function Configuracion() {
-  const urlTab = new URLSearchParams(window.location.search).get("cfg_active_tab");
-  const savedTab = urlTab || localStorage.getItem("cfg_active_tab") || "notificaciones";
   const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
-  const [activeTab, setActiveTab] = useState(savedTab);
+  const [activeTab, setActiveTab] = useState(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("cfg_active_tab") || localStorage.getItem("cfg_active_tab") || "notificaciones";
+    if (requestedTab === "horarios") {
+      localStorage.setItem("cfg_active_tab", "notificaciones");
+      return "notificaciones";
+    }
+    return requestedTab;
+  });
   const [openCat, setOpenCat] = useState(savedCat);
   const [saving, setSaving] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -381,7 +385,6 @@ export default function Configuracion() {
           {activeTab === "tipos_servicio" && <TiposServicioSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
           {activeTab === "tipos_formulario" && <FormulariosSection />}
-          {activeTab === "horarios" && <HorariosSection />}
 
           {["notificaciones", "seguridad"].includes(activeTab) &&
           <div className="pt-4 border-t border-slate-100">
