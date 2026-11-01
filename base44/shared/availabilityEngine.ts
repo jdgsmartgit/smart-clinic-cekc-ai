@@ -30,6 +30,42 @@ function fechaHoraAMinutos(fecha, hora) {
   return intervaloLocalEnMinutos(`${fecha} ${hora}`);
 }
 
+export function consultarJornadaSede({ horario, fecha }) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fecha ?? ""))) {
+    return { estado: "DATOS_INVALIDOS" };
+  }
+  if (!horario?.horario_semanal || !Array.isArray(horario.excepciones || [])) {
+    return { estado: "SIN_HORARIO_CONFIGURADO" };
+  }
+  const excepcion = (horario.excepciones || []).find((item) => item?.fecha === fecha);
+  if (excepcion?.tipo === "CERRADO") {
+    return { estado: "CERRADO", motivo_cierre: String(excepcion.motivo ?? "").trim() };
+  }
+  const fechaBase = new Date(`${fecha}T12:00:00Z`);
+  const diaSemana = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"][fechaBase.getUTCDay()];
+  const jornada = horario.horario_semanal?.[diaSemana] || {};
+  const apertura = minutosHora(excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.apertura : jornada.apertura);
+  const cierre = minutosHora(excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.cierre : jornada.cierre);
+  const activa = excepcion?.tipo === "HORARIO_ESPECIAL" || jornada.activo === true;
+  if (!activa || apertura == null || cierre == null || cierre <= apertura) {
+    return { estado: "CERRADO" };
+  }
+  const formato = (minutos) => `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+  return {
+    estado: "ABIERTO",
+    apertura: formato(apertura),
+    cierre: formato(cierre),
+    pausa_inicio: textoHora(jornada.pausa_inicio),
+    pausa_fin: textoHora(jornada.pausa_fin),
+    horario_especial: excepcion?.tipo === "HORARIO_ESPECIAL",
+    motivo: String(excepcion?.motivo ?? "").trim(),
+  };
+}
+
+function textoHora(valor) {
+  return minutosHora(valor) == null ? "" : String(valor).trim();
+}
+
 function nombreNormalizado(valor) {
   return String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 }
