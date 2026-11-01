@@ -61,8 +61,17 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'No autorizado' }, { status: 401 });
 
     const payload = await req.json();
+    let usuarioTenant = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
+    if (!usuarioTenant?.length && user.email) usuarioTenant = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
+    const scopeUsuario = usuarioTenant?.[0] || null;
+
     if (payload.action === 'crear') {
       const cita = payload.cita || {};
+      if (!cita.tenant_id || !cita.empresa_id || !cita.sede_id) throw new Error('La cita debe tener tenant, empresa y sede asignados.');
+      if (scopeUsuario && (cita.tenant_id !== scopeUsuario.tenant_id || cita.empresa_id !== scopeUsuario.empresa_id || (scopeUsuario.sede_id && cita.sede_id !== scopeUsuario.sede_id))) {
+        return Response.json({ error: 'La cita no pertenece al ámbito autorizado para este usuario.' }, { status: 403 });
+      }
+      if (!scopeUsuario && user.role !== 'admin') return Response.json({ error: 'El usuario no tiene un ámbito de clínica asignado.' }, { status: 403 });
       await validarExcepcion(base44, cita);
       const creada = await base44.entities.Cita.create(cita);
       return Response.json({ success: true, cita: creada });
@@ -78,6 +87,10 @@ export default async function(req: Request): Promise<Response> {
       const cambios = { ...payload.cambios };
       // El ámbito de la cita existente no puede cambiarse desde esta operación.
       for (const key of ['tenant_id', 'empresa_id', 'sede_id']) delete cambios[key];
+      if (scopeUsuario && (existente.tenant_id !== scopeUsuario.tenant_id || existente.empresa_id !== scopeUsuario.empresa_id || (scopeUsuario.sede_id && existente.sede_id !== scopeUsuario.sede_id))) {
+        return Response.json({ error: 'La cita no pertenece al ámbito autorizado para este usuario.' }, { status: 403 });
+      }
+      if (!scopeUsuario && user.role !== 'admin') return Response.json({ error: 'El usuario no tiene un ámbito de clínica asignado.' }, { status: 403 });
       const destino = { ...existente, ...cambios };
       await validarExcepcion(base44, destino, existente);
       const actualizada = await base44.entities.Cita.update(payload.cita_id, cambios);
