@@ -47,7 +47,39 @@
     },
     "excepciones": {
       "type": "array",
-      "description": "Excepciones por fecha: fecha ISO, tipo CERRADO o HORARIO_ESPECIAL, apertura, cierre, motivo"
+      "description": "Excepciones por fecha: fecha ISO, tipo CERRADO o HORARIO_ESPECIAL, apertura, cierre, motivo",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "description": "Fecha de la excepci\u00f3n en formato YYYY-MM-DD"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "CERRADO",
+              "HORARIO_ESPECIAL"
+            ]
+          },
+          "apertura": {
+            "type": "string",
+            "description": "Hora de apertura si es horario especial"
+          },
+          "cierre": {
+            "type": "string",
+            "description": "Hora de cierre si es horario especial"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Motivo o descripci\u00f3n de la excepci\u00f3n"
+          }
+        },
+        "required": [
+          "fecha",
+          "tipo"
+        ]
+      }
     },
     "activo": {
       "type": "boolean",
