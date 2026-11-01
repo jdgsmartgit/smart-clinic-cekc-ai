@@ -84,6 +84,21 @@ function extraerFechaSolicitada(mensaje, zonaHoraria) {
   return "";
 }
 
+async function resolverConfigSede(base44, config, mensaje) {
+  const sedes = await base44.asServiceRole.entities.Sede.filter({
+    tenant_id: config?.tenant_id,
+    ...(config?.empresa_id ? { empresa_id: config.empresa_id } : {}),
+    estado: "Activa",
+  }, "nombre", 50);
+  const consulta = normalizarTexto(mensaje);
+  const sedeSolicitada = (sedes || []).find((sede) => {
+    const nombre = normalizarTexto(sede?.nombre);
+    const tokens = nombre.split(/\s+/).filter((token) => token.length >= 4 && token !== "sede");
+    return (nombre && consulta.includes(nombre)) || tokens.some((token) => consulta.includes(token));
+  });
+  return sedeSolicitada ? { ...config, sede_id: sedeSolicitada.id, sede_nombre: sedeSolicitada.nombre } : config;
+}
+
 async function contextoAgenda(base44, config, regional, mensaje) {
   const fecha = extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
   if (!fecha) return { contenido: "", diagnostico: { consultada: false, motivo: "No se detectó fecha concreta." } };
@@ -99,10 +114,9 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   if (!horario?.horario_semanal) return { contenido: `AGENDA ${fecha}: no existe horario verificable. No confirmes disponibilidad.`, diagnostico: { consultada: true, fecha, citas: citas?.length || 0, horario: false } };
   const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado));
   const consulta = normalizarTexto(mensaje);
-  const palabrasServicio = consulta.split(/\s+/).filter((p) => p.length >= 4 && !["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "disponible", "disponibilidad", "noviembre", "octubre", "septiembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "diciembre", "cuanto", "cuesta", "tienes", "tiene", "para", "hay", "cita", "facial", "hola"].includes(p));
   const coincideNombre = (s) => {
-    const nombre = normalizarTexto(s.nombre);
-    return palabrasServicio.length > 0 && palabrasServicio.every((p) => nombre.includes(p));
+    const nombre = normalizarTexto(s?.nombre);
+    return nombre.length >= 3 && consulta.includes(nombre);
   };
   const estadoComercial = (s) => s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
   const serviciosCoincidentes = (servicios || []).filter((s) => estadoComercial(s) === "ACTIVO" && s.tipo_servicio_especial !== "COMODIN_AGENDA" && coincideNombre(s));
@@ -732,9 +746,8 @@ async function procesarTenant(base44, config, contexto) {
     return { ...resumen, detalle: "No hay una cuenta Instagram conectada al workspace." };
   }
 
-  const [reglas, clinica, conocimiento, loteInbox] = await Promise.all([
+  const [reglas, conocimiento, loteInbox] = await Promise.all([
     base44.asServiceRole.entities.ReglaAutoRespuesta.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100),
-    contextoClinica(base44, config, regional),
     config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ conectado: false, contenido: "", etiquetas: [] }),
     listarConversacionesPerfil(workspace.profile_id, apiKeyZernio, config.inbox_cursor || ""),
   ]);
@@ -815,13 +828,17 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
-      const agenda = await contextoAgenda(base44, config, regional, ultimo.texto);
+      const configConversacion = await resolverConfigSede(base44, config, ultimo.texto);
+      const [clinica, agenda] = await Promise.all([
+        contextoClinica(base44, configConversacion, regional),
+        contextoAgenda(base44, configConversacion, regional, ultimo.texto),
+      ]);
       const salida = await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
         modelo: config.modelo,
-        sistema: construirSistema({ config, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
       const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
@@ -1076,13 +1093,14 @@ export default async function (req) {
           resultado: { responder: false, respuesta: "", motivo: "Ninguna regla activa coincide con el mensaje; se omite la respuesta." },
         });
       }
+      const configPrueba = await resolverConfigSede(base44, config, mensaje);
       const [clinica, conocimiento, agenda] = await Promise.all([
-        contextoClinica(base44, config, regional),
-        config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
-        contextoAgenda(base44, config, regional, mensaje),
+        contextoClinica(base44, configPrueba, regional),
+        config.usar_notion ? contextoNotion(base44, configPrueba) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
+        contextoAgenda(base44, configPrueba, regional, mensaje),
       ]);
       const parametrosModelo = {
-        sistema: construirSistema({ config, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
       };
       const salida = await llamarProveedorIA({
