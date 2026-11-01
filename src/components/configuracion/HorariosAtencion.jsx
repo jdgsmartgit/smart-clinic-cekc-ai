@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 const DIAS = [
@@ -28,6 +30,10 @@ export default function HorariosAtencion() {
   const [semana, setSemana] = useState(HORARIO_DEFAULT);
   const [excepciones, setExcepciones] = useState([]);
   const [nuevaExcepcion, setNuevaExcepcion] = useState({ fecha: "", tipo: "CERRADO", apertura: "09:00", cierre: "18:00", motivo: "" });
+  const [replicaDialogOpen, setReplicaDialogOpen] = useState(false);
+  const [replicaOrigen, setReplicaOrigen] = useState(null);
+  const [replicaTargets, setReplicaTargets] = useState([]);
+  const [replicaPreguntada, setReplicaPreguntada] = useState(false);
 
   useEffect(() => {
     if (sede?.id) setSedeSeleccionada(sede.id);
