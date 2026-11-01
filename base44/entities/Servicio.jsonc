@@ -31,6 +31,11 @@
       "default": false,
       "description": "Indica si el servicio es invasivo"
     },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Estado comercial del servicio. Inactivo: no ofrecer, cotizar ni usar para consultar disponibilidad o agendar mediante agentes."
+    },
     "total_costo_servicio": {
       "type": "number",
       "minimum": 0,
