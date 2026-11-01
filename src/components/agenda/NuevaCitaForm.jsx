@@ -174,7 +174,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const handleSelectPlan = (planId) => {
     const valoracion = VALORACIONES.find(v => v.id === planId);
     if (valoracion) { setSelectedPlan(valoracion); setForm(p => ({ ...p, numero_sesion: "" })); return; }
-    const servicio = serviciosCatalogo.find(s => s.id === planId);
+    const servicio = serviciosCatalogo.find(s => s.id === planId && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
     if (servicio) { setSelectedPlan({ ...servicio, treatment_name: servicio.nombre, _esServicio: true }); setForm(p => ({ ...p, numero_sesion: "", duracion: servicio.duracion_minutos > 0 ? String(servicio.duracion_minutos) : "" })); return; }
     const plan = tratamientos.find(t => t.id === planId);
     if (!plan) return;
@@ -220,6 +220,7 @@ export default function NuevaCitaForm({ open, onClose }) {
       paciente_nombre: `${selectedPaciente.first_name} ${selectedPaciente.last_name}`,
       servicio: selectedPlan.treatment_name,
       ...(!esValoracion && !esServicio && { treatment_plan_id: selectedPlan.id, numero_sesion: parseInt(form.numero_sesion || proximaSesion) }),
+      ...(esServicio && form.numero_sesion ? { numero_sesion: Number(form.numero_sesion) } : {}),
       fecha: form.fecha,
       hora: form.hora,
       duracion: form.duracion,
@@ -357,10 +358,10 @@ export default function NuevaCitaForm({ open, onClose }) {
                       }
                     </>
                   )}
-                  {verTodos && serviciosCatalogo.length > 0 && (
+                  {verTodos && serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO").length > 0 && (
                     <>
                       <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
-                      {[...serviciosCatalogo]
+                      {[...serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO")]
                         .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
                         .map(s => (
                           <SelectItem key={s.id} value={s.id}>
