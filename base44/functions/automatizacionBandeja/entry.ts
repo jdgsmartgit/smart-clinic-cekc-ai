@@ -101,7 +101,7 @@ async function resolverConfigSede(base44, config, mensaje) {
 
 async function contextoAgenda(base44, config, regional, mensaje) {
   const fecha = extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
-  if (!fecha) return { contenido: "", diagnostico: { consultada: false, motivo: "No se detectó fecha concreta." } };
+  if (!fecha) return { contenido: "AGENDA NO CONSULTADA: falta fecha. Si preguntan por disponibilidad, solicita qué día desea consultar y, si tampoco se identificó, qué servicio desea. Usa la sede predeterminada asignada al agente, salvo que el contacto indique otra.", diagnostico: { consultada: false, motivo: "Falta fecha; solicitar dato al contacto." } };
   if (!config?.tenant_id || !config?.empresa_id || !config?.sede_id) return { contenido: "AGENDA: falta el ámbito de sede. Pregunta la sede y no confirmes disponibilidad.", diagnostico: { consultada: false, fecha } };
   const [citas, horarios, servicios, bloqueos, profesionales] = await Promise.all([
     base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha }, "hora", 500),
