@@ -16,7 +16,11 @@ const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
 const MODELOS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"];
 const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
-const MAX_CONVERSACIONES = 5;
+const MAX_CONVERSACIONES = 25;
+const MAX_PAGINAS_CONVERSACIONES = 3;
+const MAX_REINTENTOS_MENSAJE = 3;
+const ESPERA_REINTENTO_MS = 5 * 60 * 1000;
+const VENTANA_IDEMPOTENCIA_MS = 23 * 60 * 60 * 1000;
 const PRESUPUESTO_MS = 220000;
 const MAX_NOTION_FUENTES = 8;
 const MAX_NOTION_CARACTERES_POR_FUENTE = 4500;
@@ -535,39 +539,81 @@ async function cargarMensajes(conversacion, apiKey) {
   return getRows(data, "messages").map(normalizarMensaje).filter((item) => item.id);
 }
 
+async function listarConversacionesPerfil(profileId, apiKey) {
+  const filas = [];
+  let cursor = "";
+  let paginas = 0;
+  do {
+    const params = new URLSearchParams({ profileId, limit: "100", sortOrder: "desc", status: "active" });
+    if (cursor) params.set("cursor", cursor);
+    const data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
+    filas.push(...getRows(data, "conversations"));
+    cursor = data?.pagination?.nextCursor || data?.data?.pagination?.nextCursor || "";
+    const hayMas = data?.pagination?.hasMore === true || data?.data?.pagination?.hasMore === true;
+    paginas += 1;
+    if (!hayMas) cursor = "";
+  } while (cursor && paginas < MAX_PAGINAS_CONVERSACIONES);
+  return { conversaciones: filas, paginas, truncado: Boolean(cursor) };
+}
+
+async function claveIdempotencia(tenantId, conversacionId, mensajeId) {
+  const origen = `${tenantId}|${conversacionId}|${mensajeId}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(origen));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `smartclinik-${hex}`;
+}
+
+function extraerIdMensaje(data) {
+  return texto(data?.message?.id || data?.messageId || data?.id || data?.data?.message?.id || data?.data?.id);
+}
+
+async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }) {
+  if (proveedor === "OPENROUTER") {
+    if (!apiKeyOpenRouter) throw new Error("El proveedor configurado es OpenRouter, pero falta OPENROUTER_API_KEY.");
+    return llamarOpenRouter({ apiKey: apiKeyOpenRouter, sistema, mensaje });
+  }
+  if (!apiKeyOpenAI) throw new Error("El proveedor configurado es OpenAI, pero falta OPENAI_API_KEY.");
+  return llamarChatGPT({ apiKey: apiKeyOpenAI, modelo: MODELOS.includes(modelo) ? modelo : MODELOS[0], sistema, mensaje });
+}
+
 async function procesarTenant(base44, config, contexto) {
-  const { apiKeyZernio, apiKeyOpenAI, regional, zonaHoraria, actor, inicio } = contexto;
+  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio } = contexto;
   const tenantId = config.tenant_id;
-  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, detalle: "" };
+  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, conversaciones_revisadas: 0, cobertura_truncada: false, detalle: "" };
+  const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
 
   const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ tenant_id: tenantId }, null, 1);
   const workspace = workspaces?.[0];
-  if (!workspace?.profile_id) {
-    return { ...resumen, detalle: "Sin perfil de marketing vinculado" };
+  if (!workspace?.profile_id || workspace.estado !== "activo") {
+    return { ...resumen, detalle: "Workspace Zernio ausente o no activo." };
+  }
+  if (!(workspace.plataformas_conectadas || []).includes("instagram")) {
+    return { ...resumen, detalle: "No hay una cuenta Instagram conectada al workspace." };
   }
 
-  const [reglas, clinica, conocimiento] = await Promise.all([
+  const [reglas, clinica, conocimiento, loteInbox] = await Promise.all([
     base44.asServiceRole.entities.ReglaAutoRespuesta.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100),
     contextoClinica(base44, config, regional),
     config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ conectado: false, contenido: "", etiquetas: [] }),
+    listarConversacionesPerfil(workspace.profile_id, apiKeyZernio),
   ]);
-
-  const inbox = await zernioRequest(
-    `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=25&sortOrder=desc&status=active`,
-    apiKeyZernio,
-  );
-  const conversaciones = getRows(inbox, "conversations")
+  resumen.cobertura_truncada = loteInbox.truncado;
+  const conversaciones = loteInbox.conversaciones
     .map(normalizarConversacion)
     .filter((conversacion) => conversacion.id && conversacion.cuenta_id && !conversacion.es_grupo)
     .slice(0, MAX_CONVERSACIONES);
 
   for (const conversacion of conversaciones) {
     if (Date.now() - inicio > PRESUPUESTO_MS) break;
-
+    resumen.conversaciones_revisadas += 1;
     let ultimo = null;
     let regla = null;
-    const registrar = (datos) =>
-      base44.asServiceRole.entities.RespuestaAutomatica.create({
+    let registroPrevio = null;
+    let inicioIntento = Date.now();
+    let clave = "";
+
+    const registrar = async (datos) => {
+      const payload = {
         tenant_id: tenantId,
         empresa_id: config.empresa_id || "",
         sede_id: config.sede_id || "",
@@ -581,69 +627,83 @@ async function procesarTenant(base44, config, contexto) {
         respuesta: texto(datos.respuesta).slice(0, 4000),
         estado: datos.estado,
         motivo: texto(datos.motivo).slice(0, 500),
-        modelo: datos.estado === "ENVIADA" ? config.modelo || MODELOS[0] : "",
+        modelo: datos.modelo || "",
+        proveedor_ia: proveedor,
         fuentes: datos.fuentes || [],
-        creado_por: actor,
-        fecha_creacion: fechaHoraRegional(zonaHoraria),
-      });
+        idempotency_key: clave,
+        mensaje_salida_id: datos.mensaje_salida_id || "",
+        intentos: datos.intentos ?? ((Number(registroPrevio?.intentos) || 0) + 1),
+        ultimo_intento: new Date().toISOString(),
+        duracion_ms: Math.max(0, Date.now() - inicioIntento),
+        modificado_por: actor,
+        fecha_modificacion: fechaHoraRegional(zonaHoraria),
+      };
+      if (registroPrevio?.id) return base44.asServiceRole.entities.RespuestaAutomatica.update(registroPrevio.id, payload);
+      return base44.asServiceRole.entities.RespuestaAutomatica.create({ ...payload, creado_por: actor, fecha_creacion: fechaHoraRegional(zonaHoraria) });
+    };
 
     try {
       const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
-      ultimo = mensajes[mensajes.length - 1];
-      if (!ultimo || ultimo.propio || !ultimo.texto) {
-        resumen.omitidas += 1;
-        continue;
+      ultimo = [...mensajes].reverse().find((item) => !item.propio && texto(item.texto));
+      if (!ultimo) { resumen.omitidas += 1; continue; }
+
+      const registros = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
+        { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id }, null, 5,
+      );
+      registroPrevio = registros?.[0] || null;
+      if (registroPrevio?.estado === "ENVIADA" || registroPrevio?.estado === "OMITIDA") continue;
+      if (registroPrevio?.estado === "ERROR") {
+        const ultimoIntento = Date.parse(registroPrevio.ultimo_intento || registroPrevio.updated_date || "");
+        const intentos = Number(registroPrevio.intentos) || 1;
+        if (intentos >= MAX_REINTENTOS_MENSAJE || !Number.isFinite(ultimoIntento) || Date.now() - ultimoIntento < ESPERA_REINTENTO_MS || Date.now() - ultimoIntento > VENTANA_IDEMPOTENCIA_MS) {
+          resumen.omitidas += 1;
+          continue;
+        }
       }
 
-      const yaProcesado = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
-        { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id },
-        null,
-        1,
-      );
-      if (yaProcesado?.length) continue;
-
+      clave = registroPrevio?.idempotency_key || await claveIdempotencia(tenantId, conversacion.id, ultimo.id);
       regla = reglaAplicable(reglas, ultimo.texto, conversacion.canal);
       if (!regla) {
-        await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje." });
+        await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
       }
-
       if (requiereHumano(config, ultimo.texto)) {
-        await registrar({ estado: "OMITIDA", motivo: "Tema escalado al equipo humano." });
+        await registrar({ estado: "OMITIDA", motivo: "Tema escalado al equipo humano.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
       }
 
-      const salida = await llamarChatGPT({
-        apiKey: apiKeyOpenAI,
-        modelo: MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0],
+      const salida = await llamarProveedorIA({
+        proveedor,
+        apiKeyOpenAI,
+        apiKeyOpenRouter,
+        modelo: config.modelo,
         sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-
       const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
       if (salida?.responder !== true || !respuesta) {
-        await registrar({
-          estado: "OMITIDA",
-          motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.",
-        });
+        await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
       }
 
-      await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages`, apiKeyZernio, {
+      const resultadoEnvio = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages`, apiKeyZernio, {
         method: "POST",
+        headers: { "Idempotency-Key": clave },
         body: JSON.stringify({ accountId: conversacion.cuenta_id, message: respuesta }),
       });
-
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
-      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes });
+      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: proveedor === "OPENROUTER" ? "openrouter/free" : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
       resumen.enviadas += 1;
     } catch (error) {
       console.error("automatizacionBandeja:", error);
       resumen.errores += 1;
-      await registrar({ estado: "ERROR", motivo: error?.message || "Error al procesar el mensaje." }).catch(() => null);
+      if (ultimo?.id) {
+        const intentos = (Number(registroPrevio?.intentos) || 0) + 1;
+        await registrar({ estado: "ERROR", motivo: error?.message || "Error al procesar el mensaje.", intentos }).catch(() => null);
+      }
     }
   }
 
