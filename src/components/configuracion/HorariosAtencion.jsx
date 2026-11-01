@@ -40,6 +40,11 @@ export default function HorariosAtencion() {
     else if (sedeFija) setSedeSeleccionada(sedeFija);
   }, [sede?.id, sedeFija]);
 
+  useEffect(() => {
+    setReplicaPreguntada(false);
+    setReplicaDialogOpen(false);
+  }, [sedeSeleccionada]);
+
   const { data: sedes = [], isLoading: cargandoSedes } = useQuery({
     queryKey: ["horarios_sedes", tenantId, empresaId],
     enabled: Boolean(tenantId && empresaId),
