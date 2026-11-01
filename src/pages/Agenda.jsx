@@ -159,6 +159,7 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = []
           const dayCitas = citas.filter(c => c.fecha === ds);
           const isToday = ds === today;
           const excepcion = excepciones.find(e => e.fecha === ds);
+          const bloqueosDia = bloqueosEnFecha(bloqueos, ds);
           const cerrado = excepcion?.tipo === "CERRADO";
           return (
             <DropCell key={i} dateStr={ds} hora={null} onDrop={onDrop} disabled={cerrado}
@@ -168,6 +169,8 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = []
               </div>
               {excepcion && <div className={`text-[9px] font-bold mb-1 ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "HORARIO ESPECIAL"}</div>}
               {excepcion?.motivo && <div className="text-[9px] text-slate-500 truncate mb-1">{excepcion.motivo}</div>}
+              {bloqueosDia.slice(0, 2).map(b => <div key={b.id} title={`${b.colaborador_nombre} · ${MOTIVO_BLOQUEO_LABEL[b.motivo] || b.motivo}`} className="text-[9px] rounded px-1 py-0.5 mb-0.5 bg-orange-100 text-orange-800 truncate">◷ {b.colaborador_nombre.split(" ")[0]} · {MOTIVO_BLOQUEO_LABEL[b.motivo] || "Bloqueo"}</div>)}
+              {bloqueosDia.length > 2 && <div className="text-[9px] text-orange-700">+{bloqueosDia.length - 2} bloqueos</div>}
               <div className="space-y-0.5">
                 {dayCitas.slice(0,3).map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} compact />)}
                 {dayCitas.length > 3 && <div className="text-xs text-slate-400 pl-1">+{dayCitas.length - 3} más</div>}
@@ -192,12 +195,14 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
           const ds = toDateStr(d);
           const isToday = ds === today;
           const excepcion = excepciones.find(e => e.fecha === ds);
+          const bloqueosDia = bloqueosEnFecha(bloqueos, ds);
           const cerrado = excepcion?.tipo === "CERRADO";
           return (
             <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 z-10 ${cerrado ? "bg-rose-100" : excepcion ? "bg-amber-50" : isToday ? "bg-teal-50" : "bg-white"}`}>
               <div className="text-xs text-slate-500">{DAYS[d.getDay()]}</div>
               <div className={`text-lg font-bold ${isToday ? "text-teal-600" : "text-slate-800"}`}>{d.getDate()}</div>
               {excepcion && <div className={`text-[9px] font-bold ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "ESPECIAL"}</div>}
+              {bloqueosDia.length > 0 && <div className="text-[9px] font-semibold text-orange-700">{bloqueosDia.length} bloqueo(s)</div>}
             </div>
           );
         })}
@@ -483,6 +488,17 @@ function ColumnaProf({ nombre, colaboradorId, idx, dayCitas, onEdit, onSave, onD
         <div key={`hh${i}`} style={{ position: "absolute", top: i * HOUR_PX + HOUR_PX / 2, left: 0, right: 0, borderTop: "1px dashed rgba(0,0,0,0.05)", pointerEvents: "none" }} />
       ))}
 
+      {/* Bloqueos de disponibilidad del colaborador */}
+      {bloqueosEnFecha(bloqueos, fecha).filter(b => (colaboradorId && b.colaborador_id === colaboradorId) || b.colaborador_nombre === nombre).map(b => {
+        const inicioFecha = fechaBloqueo(b.fecha_inicio);
+        const finFecha = fechaBloqueo(b.fecha_fin);
+        const inicio = inicioFecha < fecha ? DAY_START * 60 : parseHora(horaBloqueo(b.fecha_inicio));
+        const fin = finFecha > fecha ? DAY_END * 60 : parseHora(horaBloqueo(b.fecha_fin));
+        const top = minsToTop(Math.max(DAY_START * 60, inicio));
+        const bottom = minsToTop(Math.min(DAY_END * 60, fin));
+        if (bottom <= top) return null;
+        return <div key={b.id} title={`${b.colaborador_nombre} · ${MOTIVO_BLOQUEO_LABEL[b.motivo] || b.motivo}`} style={{ position: "absolute", top, left: 2, right: 2, height: bottom - top, zIndex: 5, pointerEvents: "none", background: "repeating-linear-gradient(135deg, rgba(234, 88, 12, 0.12), rgba(234, 88, 12, 0.12) 6px, rgba(234, 88, 12, 0.20) 6px, rgba(234, 88, 12, 0.20) 12px)", border: "1px solid rgba(194, 65, 12, 0.35)", borderRadius: 6, overflow: "hidden", padding: "3px 6px", color: "#9a3412", fontSize: 10, fontWeight: 600 }}>{MOTIVO_BLOQUEO_LABEL[b.motivo] || "Bloqueo"} · {b.observaciones || b.colaborador_nombre}</div>;
+      })}
       {/* Citas absolutas */}
       {profCitas.map(c => {
         const l = layoutMap[c.id] || { col: 0, totalCols: 1 };
@@ -565,6 +581,7 @@ function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionale
                 <ColumnaProf
                   key={nombre}
                   nombre={nombre}
+                  colaboradorId={columnas.find(p => p.nombre === nombre)?.id}
                   idx={idx}
                   dayCitas={dayCitas}
                   onEdit={onEdit}
