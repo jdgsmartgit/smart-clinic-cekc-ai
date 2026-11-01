@@ -795,12 +795,13 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
+      const agenda = await contextoAgenda(base44, config, regional, ultimo.texto);
       const salida = await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
         modelo: config.modelo,
-        sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
       const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
@@ -1055,12 +1056,13 @@ export default async function (req) {
           resultado: { responder: false, respuesta: "", motivo: "Ninguna regla activa coincide con el mensaje; se omite la respuesta." },
         });
       }
-      const [clinica, conocimiento] = await Promise.all([
+      const [clinica, conocimiento, agenda] = await Promise.all([
         contextoClinica(base44, config, regional),
         config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
+        contextoAgenda(base44, config, regional, mensaje),
       ]);
       const parametrosModelo = {
-        sistema: construirSistema({ config, regla, clinica: clinica.contenido, conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
       };
       const salida = await llamarProveedorIA({
@@ -1077,6 +1079,7 @@ export default async function (req) {
         escalado: false,
         notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
         catalogo: clinica.diagnostico,
+        agenda: agenda.diagnostico,
         resultado: salida,
       });
     }
