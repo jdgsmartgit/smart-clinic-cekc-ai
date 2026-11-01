@@ -143,7 +143,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   const updateMutation = useMutation({
     mutationFn: async (data) => {
-      const updated = await base44.entities.Cita.update(cita.id, data);
+      const updated = await base44.functions.invoke("guardarCitaAgenda", { action: "actualizar", cita_id: cita.id, cambios: data });
       if (['Inasistencia', 'Reprogramada'].includes(data.estado) && data.cita_realizada && data.treatment_plan_id && data.numero_sesion) {
         await base44.functions.invoke("sincronizarSesionCita", { action: "citaRealizada", cita_id: cita.id });
       }
