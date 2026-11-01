@@ -29,7 +29,9 @@ async function validarBloqueoColaborador(base44: any, cita: any) {
     return Number.isFinite(inicio) && Number.isFinite(fin) && inicioCita < fin && finCita > inicio;
   });
   if (bloqueo) {
-    throw new Error("El colaborador " + cita.profesional + " tiene un bloqueo de disponibilidad (" + bloqueo.motivo + ") que se cruza con ese horario.");
+    const rangoInicio = String(bloqueo.fecha_inicio || "").replace("T", " ");
+    const rangoFin = String(bloqueo.fecha_fin || "").replace("T", " ");
+    throw new Error(`El profesional ${cita.profesional} tiene un bloqueo de disponibilidad (${bloqueo.motivo || "No especificado"}) desde ${rangoInicio} hasta ${rangoFin}. Selecciona otro horario o profesional.`);
   }
 }
 
