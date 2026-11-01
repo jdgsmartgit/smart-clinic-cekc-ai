@@ -1,0 +1,133 @@
+export const ESTADOS_CITA_NO_RESERVAN = new Set(["Cancelada", "Reprogramada", "Inasistencia"]);
+
+export function minutosHora(hora) {
+  const match = String(hora ?? "").trim().match(/^(\\d{1,2}):(\\d{2})$/);
+  if (!match) return null;
+  const horas = Number(match[1]);
+  const minutos = Number(match[2]);
+  return horas <= 23 && minutos <= 59 ? horas * 60 + minutos : null;
+}
+
+export function intervaloLocalEnMinutos(fechaHora) {
+  const match = String(fechaHora ?? "").trim().match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{1,2}):(\\d{2})/);
+  if (!match) return null;
+  const hora = Number(match[2]);
+  const minuto = Number(match[3]);
+  if (hora > 23 || minuto > 59) return null;
+  const [anio, mes, dia] = match[1].split("-").map(Number);
+  const fecha = Date.UTC(anio, mes - 1, dia);
+  if (!Number.isFinite(fecha)) return null;
+  return Math.floor(fecha / 60000) + hora * 60 + minuto;
+}
+
+export function intervalosSeSolapan(inicioA, finA, inicioB, finB) {
+  return Number.isFinite(inicioA) && Number.isFinite(finA) &&
+    Number.isFinite(inicioB) && Number.isFinite(finB) &&
+    inicioA < finB && finA > inicioB;
+}
+
+function fechaHoraAMinutos(fecha, hora) {
+  return intervaloLocalEnMinutos(`${fecha} ${hora}`);
+}
+
+function nombreNormalizado(valor) {
+  return String(valor ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase().replace(/\\s+/g, " ");
+}
+
+function profesionalDeCita(cita) {
+  return nombreNormalizado(cita?.profesional);
+}
+
+function profesionalDeBloqueo(bloqueo) {
+  return nombreNormalizado(bloqueo?.colaborador_nombre);
+}
+
+export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqueos = [], profesionales = [], fecha, duracion, pasoMinutos = 30 }) {
+  const minutosDuracion = Number(duracion);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fecha ?? "")) ||
+      !Number.isFinite(minutosDuracion) || minutosDuracion <= 0 || minutosDuracion > 360 ||
+      !Number.isInteger(pasoMinutos) || pasoMinutos <= 0) {
+    return { estado: "DATOS_INVALIDOS", horarios: [], profesionales_consultados: 0 };
+  }
+
+  const fechaBase = new Date(`${fecha}T12:00:00Z`);
+  const diaSemana = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"][fechaBase.getUTCDay()];
+  const excepcion = (horario?.excepciones || []).find((item) => item?.fecha === fecha);
+  if (excepcion?.tipo === "CERRADO") {
+    return { estado: "CERRADO", horarios: [], profesionales_consultados: profesionales.length, motivo_cierre: String(excepcion.motivo ?? "").trim() };
+  }
+
+  const jornada = horario?.horario_semanal?.[diaSemana] || {};
+  const apertura = minutosHora(excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.apertura : jornada.apertura);
+  const cierre = minutosHora(excepcion?.tipo === "HORARIO_ESPECIAL" ? excepcion.cierre : jornada.cierre);
+  const jornadaActiva = excepcion?.tipo === "HORARIO_ESPECIAL" || jornada.activo === true;
+  if (!jornadaActiva || apertura == null || cierre == null || cierre <= apertura) {
+    return { estado: "CERRADO_O_SIN_HORARIO", horarios: [], profesionales_consultados: profesionales.length };
+  }
+
+  const pausaInicio = minutosHora(jornada.pausa_inicio);
+  const pausaFin = minutosHora(jornada.pausa_fin);
+  const baseDia = Math.floor(Date.UTC(...fecha.split("-").map((v, i) => i === 1 ? Number(v) - 1 : Number(v))) / 60000);
+  const profesionalesActivos = profesionales.filter((p) => p?.estado !== "Inactivo" && p?.estado !== "Vacaciones");
+  if (!profesionalesActivos.length) {
+    return { estado: "SIN_PROFESIONALES", horarios: [], profesionales_consultados: 0 };
+  }
+
+  const disponibilidad = [];
+  for (const profesional of profesionalesActivos) {
+    const nombre = [profesional.nombre, profesional.apellido].filter(Boolean).join(" ").trim();
+    if (!nombre) continue;
+    const claveNombre = nombreNormalizado(nombre);
+    const ocupadas = [];
+
+    for (const cita of citas) {
+      if (ESTADOS_CITA_NO_RESERVAN.has(cita?.estado) || profesionalDeCita(cita) !== claveNombre) continue;
+      const inicio = fechaHoraAMinutos(fecha, cita.hora);
+      const minutos = Number(cita.duracion);
+      if (inicio == null || !Number.isFinite(minutos) || minutos <= 0 || minutos > 360) {
+        return { estado: "DATOS_AGENDA_INCONSISTENTES", horarios: [], profesionales_consultados: profesionalesActivos.length };
+      }
+      ocupadas.push([inicio, inicio + minutos]);
+    }
+
+    for (const bloqueo of bloqueos) {
+      if (bloqueo?.estado !== "ACTIVO") continue;
+      const coincideId = bloqueo.colaborador_id && profesional.id && bloqueo.colaborador_id === profesional.id;
+      const coincideNombre = profesionalDeBloqueo(bloqueo) === claveNombre;
+      if (!coincideId && !coincideNombre) continue;
+      const inicio = intervaloLocalEnMinutos(bloqueo.fecha_inicio);
+      const fin = intervaloLocalEnMinutos(bloqueo.fecha_fin);
+      if (inicio == null || fin == null || fin <= inicio) {
+        return { estado: "DATOS_AGENDA_INCONSISTENTES", horarios: [], profesionales_consultados: profesionalesActivos.length };
+      }
+      ocupadas.push([inicio, fin]);
+    }
+
+    for (let slot = apertura; slot + minutosDuracion <= cierre; slot += pasoMinutos) {
+      const inicio = baseDia + slot;
+      const fin = inicio + minutosDuracion;
+      const cruzaPausa = pausaInicio != null && pausaFin != null && slot < pausaFin && slot + minutosDuracion > pausaInicio;
+      const ocupado = ocupadas.some(([a, b]) => intervalosSeSolapan(inicio, fin, a, b));
+      if (!cruzaPausa && !ocupado) {
+        const hora = `${String(Math.floor(slot / 60)).padStart(2, "0")}:${String(slot % 60).padStart(2, "0")}`;
+        disponibilidad.push({ hora, profesional: nombre, profesional_id: profesional.id || null });
+      }
+    }
+  }
+
+  const agrupados = new Map();
+  for (const item of disponibilidad) {
+    if (!agrupados.has(item.hora)) agrupados.set(item.hora, []);
+    agrupados.get(item.hora).push({ profesional: item.profesional, profesional_id: item.profesional_id });
+  }
+  const horarios = [...agrupados.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([hora, disponibles]) => ({ hora, profesionales: disponibles }));
+
+  return {
+    estado: "CONSULTADO",
+    horarios,
+    profesionales_consultados: profesionalesActivos.length,
+    total_asignaciones_disponibles: disponibilidad.length,
+  };
+}
