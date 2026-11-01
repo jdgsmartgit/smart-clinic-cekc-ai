@@ -92,6 +92,7 @@ export default function HorariosAtencion() {
   const guardar = useMutation({
     mutationFn: async (variables = {}) => {
       const semanaGuardar = variables.horarioOverride || semana;
+      const excepcionesGuardar = Array.isArray(variables.excepcionesOverride) ? variables.excepcionesOverride : excepciones;
       if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) throw new Error("Selecciona una sede válida.");
       for (const [key, label] of DIAS) {
         const d = fmtDia(semanaGuardar[key]);
@@ -105,13 +106,30 @@ export default function HorariosAtencion() {
         ...scope,
         zona_horaria: zonaHoraria,
         horario_semanal: Object.fromEntries(DIAS.map(([key]) => [key, fmtDia(semanaGuardar[key])])),
-        excepciones,
+        excepciones: excepcionesGuardar.map(e => ({
+          fecha: String(e.fecha || ""),
+          tipo: e.tipo === "HORARIO_ESPECIAL" ? "HORARIO_ESPECIAL" : "CERRADO",
+          ...(e.tipo === "HORARIO_ESPECIAL" ? { apertura: e.apertura || "", cierre: e.cierre || "" } : {}),
+          motivo: String(e.motivo || "")
+        })),
         activo: true,
         modificado_por: usuarioTenant?.email || "Sistema",
         fecha_modificacion: new Date().toISOString()
       };
-      if (actual?.id) return base44.entities.HorarioAtencion.update(actual.id, data);
-      return base44.entities.HorarioAtencion.create({ ...data, creado_por: usuarioTenant?.email || "Sistema", fecha_creacion: new Date().toISOString() });
+      const guardado = actual?.id
+        ? await base44.entities.HorarioAtencion.update(actual.id, data)
+        : await base44.entities.HorarioAtencion.create({ ...data, creado_por: usuarioTenant?.email || "Sistema", fecha_creacion: new Date().toISOString() });
+      if (Array.isArray(variables.excepcionesOverride)) {
+        const verificacion = await base44.entities.HorarioAtencion.filter(scope, null, 10);
+        const registrosVerificados = verificacion.items ?? verificacion;
+        const registroVerificado = registrosVerificados.find(r => r.id === (guardado?.id || actual?.id)) || registrosVerificados[0];
+        const persistidas = registroVerificado?.excepciones || [];
+        const esperadas = data.excepciones;
+        if (JSON.stringify(persistidas) !== JSON.stringify(esperadas)) {
+          throw new Error("Base44 no confirmó la persistencia de las excepciones. Revisa el esquema y vuelve a intentar.");
+        }
+      }
+      return guardado;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["horario_atencion"] });
@@ -137,6 +155,11 @@ export default function HorariosAtencion() {
     }));
     setReplicaDialogOpen(false);
     toast.success("Horario copiado. Recuerda guardar los cambios.");
+  };
+
+  const guardarExcepciones = () => {
+    if (!excepciones.length) return toast.error("Agrega al menos una excepción antes de guardar.");
+    guardar.mutate({ excepcionesOverride: excepciones });
   };
 
   const actualizarDia = (key, cambios) => setSemana(prev => ({ ...prev, [key]: { ...fmtDia(prev[key]), ...cambios } }));
@@ -203,7 +226,7 @@ export default function HorariosAtencion() {
             <Button type="button" variant="outline" onClick={agregarExcepcion}><Plus className="w-4 h-4 mr-2"/>Agregar</Button>
           </div>
           {excepciones.length === 0 ? <p className="text-sm text-slate-400">No hay excepciones registradas.</p> : <div className="divide-y border rounded-xl">{excepciones.map((e, i) => <div key={e.fecha} className="flex items-center justify-between gap-3 p-3"><div className="text-sm"><strong>{e.fecha}</strong><span className="text-slate-500 ml-2">{e.tipo === "CERRADO" ? "Cerrado" : `Horario especial ${e.apertura}–${e.cierre}`}</span>{e.motivo && <p className="text-xs text-slate-400">{e.motivo}</p>}</div><Button variant="ghost" size="icon" onClick={() => setExcepciones(prev => prev.filter((_, index) => index !== i))}><Trash2 className="w-4 h-4 text-red-500"/></Button></div>)}</div>}
-          <Button onClick={() => guardar.mutate()} disabled={guardar.isPending || !sedeSeleccionada}><Save className="w-4 h-4 mr-2"/>Guardar excepciones</Button>
+          <Button onClick={guardarExcepciones} disabled={guardar.isPending || !sedeSeleccionada || excepciones.length === 0}><Save className="w-4 h-4 mr-2"/>{guardar.isPending ? "Guardando..." : "Guardar excepciones"}</Button>
         </section>
       </>}
       <Dialog open={replicaDialogOpen} onOpenChange={setReplicaDialogOpen}>
