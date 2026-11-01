@@ -317,19 +317,19 @@ async function contextoClinica(base44, config, regional) {
       return `- ${nombre}: ${texto(dia.apertura)} a ${texto(dia.cierre)}${pausa}`;
     });
     const excepciones = (Array.isArray(horario.excepciones) ? horario.excepciones : [])
-      .filter(e => /^\\d{4}-\\d{2}-\\d{2}$/.test(texto(e?.fecha)))
+      .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(texto(e?.fecha)))
       .sort((a, b) => a.fecha.localeCompare(b.fecha))
       .slice(0, 20)
       .map(e => e.tipo === "CERRADO"
         ? `- ${e.fecha}: cerrado${e.motivo ? ` (${texto(e.motivo)})` : ""}`
         : `- ${e.fecha}: horario especial ${texto(e.apertura)} a ${texto(e.cierre)}${e.motivo ? ` (${texto(e.motivo)})` : ""}`);
-    lineas.push(`HORARIO OFICIAL DE ATENCIÓN — ${nombreSede} (zona horaria ${zonaHorario}):\\n${detalleSemanal.join("\\n")}${excepciones.length ? `\\nExcepciones registradas:\\n${excepciones.join("\\n")}` : ""}\\nUsa este horario solo para informar horas de apertura y cierre. No lo presentes como disponibilidad de citas ni confirmes espacios libres; para eso se debe consultar la agenda.`);
+    lineas.push(`HORARIO OFICIAL DE ATENCIÓN — ${nombreSede} (zona horaria ${zonaHorario}):\n${detalleSemanal.join("\n")}${excepciones.length ? `\nExcepciones registradas:\n${excepciones.join("\n")}` : ""}\nUsa este horario solo para informar horas de apertura y cierre. No lo presentes como disponibilidad de citas ni confirmes espacios libres; para eso se debe consultar la agenda.`);
   } else {
     lineas.push("HORARIOS DE ATENCIÓN: no hay un horario activo y verificable para la sede asignada en los datos estructurados de Smart Clinik. No afirmes ni calcules horarios; indica que el equipo debe confirmar el horario.");
   }
 
   return {
-    contenido: lineas.join("\\n\\n").slice(0, 8000),
+    contenido: lineas.join("\n\n").slice(0, 8000),
     diagnostico: {
       empresa_id: config?.empresa_id || null,
       sede_id: config?.sede_id || null,
