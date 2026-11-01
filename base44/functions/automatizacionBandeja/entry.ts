@@ -342,7 +342,7 @@ async function contextoClinica(base44, config, regional) {
     ? { tenant_id: config.tenant_id, id: config.empresa_id }
     : { tenant_id: config?.tenant_id };
 
-  const [resultadoEmpresas, resultadoServicios, resultadoSede, resultadoHorario] = await Promise.all([
+  const [resultadoEmpresas, resultadoServicios, resultadoSede, resultadoHorario, resultadoSedes, resultadoHorariosSedes] = await Promise.all([
     base44.asServiceRole.entities.Empresa.filter(consultaEmpresa, "nombre", 3)
       .then((items) => ({ items: items || [], error: "" }))
       .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando Empresa" })),
@@ -366,6 +366,12 @@ async function contextoClinica(base44, config, regional) {
           .then((items) => ({ item: items?.[0] || null, error: "" }))
           .catch((error) => ({ item: null, error: texto(error?.message) || "Error consultando HorarioAtencion" }))
       : Promise.resolve({ item: null, error: "No se identificó una sede para consultar su horario." }),
+    base44.asServiceRole.entities.Sede.filter({ tenant_id: config?.tenant_id, ...(config?.empresa_id ? { empresa_id: config.empresa_id } : {}), estado: "Activa" }, "nombre", 50)
+      .then((items) => ({ items: items || [], error: "" }))
+      .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando sedes" })),
+    base44.asServiceRole.entities.HorarioAtencion.filter({ tenant_id: config?.tenant_id, ...(config?.empresa_id ? { empresa_id: config.empresa_id } : {}), activo: true }, null, 100)
+      .then((items) => ({ items: items || [], error: "" }))
+      .catch((error) => ({ items: [], error: texto(error?.message) || "Error consultando horarios por sede" })),
   ]);
 
   const empresas = resultadoEmpresas.items;
