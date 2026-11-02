@@ -100,6 +100,7 @@ async function asegurarRegistroLead(base44, { tenantId, membership, workspace, c
   );
   if (!raw) return { error: "La conversación no pertenece al perfil de Zernio de este tenant." };
   const conversacion = normalizarConversacion(raw);
+  await sincronizarResumenConversacion(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
   await guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
   const entidad = base44.asServiceRole.entities.ZernioConversacion;
   const existentes = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
@@ -129,6 +130,59 @@ async function asegurarRegistroLead(base44, { tenantId, membership, workspace, c
     fecha_modificacion: fecha,
   });
   return { conversacion, seguimiento };
+}
+
+async function sincronizarResumenConversacion(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria }) {
+  if (!conversacion?.id) return null;
+
+  const entidad = base44.asServiceRole.entities.ZernioConversacion;
+  const existentes = await entidad.filter(
+    { tenant_id: tenantId, conversacion_id: conversacion.id },
+    null,
+    1,
+  );
+  const existente = existentes?.[0] || null;
+  const fecha = fechaHoraRegional(zonaHoraria);
+  const datos = {
+    profile_id: workspace.profile_id,
+    canal: conversacion.canal,
+    cuenta_id: conversacion.cuenta_id,
+    modificado_por: actor,
+    fecha_modificacion: fecha,
+  };
+
+  if (conversacion.contacto_nombre) datos.contacto_nombre = conversacion.contacto_nombre;
+  if (conversacion.contacto_avatar) datos.contacto_avatar = conversacion.contacto_avatar;
+  if (conversacion.ultimo_mensaje) datos.ultimo_mensaje = conversacion.ultimo_mensaje;
+  if (conversacion.ultima_actividad) datos.ultima_actividad = conversacion.ultima_actividad;
+
+  if (existente) {
+    const cambios = Object.fromEntries(
+      Object.entries(datos).filter(([campo, valor]) => existente[campo] !== valor),
+    );
+    if (!Object.keys(cambios).length) return existente;
+    return entidad.update(existente.id, cambios);
+  }
+
+  return entidad.create({
+    ...datos,
+    conversacion_id: conversacion.id,
+    contacto_nombre: conversacion.contacto_nombre || "Contacto",
+    contacto_avatar: conversacion.contacto_avatar || "",
+    ultimo_mensaje: conversacion.ultimo_mensaje || "",
+    ultima_actividad: conversacion.ultima_actividad || "",
+    estado_seguimiento: "Pendiente",
+    asignado_user_id: "",
+    asignado_nombre: "",
+    origen_lead_tipo: "NO_IDENTIFICADO",
+    origen_lead_subtipo: "NO_IDENTIFICADO",
+    origen_lead_confirmado: false,
+    tenant_id: tenantId,
+    empresa_id: membership.empresa_id || "",
+    sede_id: membership.sede_id || "",
+    creado_por: actor,
+    fecha_creacion: fecha,
+  });
 }
 
 async function guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria }) {
@@ -600,6 +654,17 @@ export default async function (req) {
 
       const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
       const actorAtribucion = user.email || user.id;
+      const resultadosResumen = await Promise.allSettled(
+        pagina.map((conversacion) =>
+          sincronizarResumenConversacion(base44, {
+            tenantId, membership, workspace, conversacion,
+            actor: actorAtribucion, zonaHoraria,
+          })
+        )
+      );
+      const erroresResumen = resultadosResumen.filter((r) => r.status === "rejected").length;
+      if (erroresResumen) console.error("Zernio: errores sincronizando resumen de Inbox", erroresResumen);
+
       const atribucionesPendientes = pagina.filter((c) => c.atribucion_meta?.meta_ad_id || c.atribucion_meta?.meta_ad_title || c.atribucion_meta?.meta_ad_post_id);
       const resultadosAtribucion = await Promise.allSettled(
         atribucionesPendientes.map((conversacion) =>
@@ -824,11 +889,20 @@ export default async function (req) {
       if (!conversation) return json({ error: "La conversación no pertenece al perfil de este tenant." }, 403);
 
       if (action === "inbox.messages") {
+        const conversacionNormalizada = normalizarConversacion(conversation);
+        await sincronizarResumenConversacion(base44, {
+          tenantId,
+          membership,
+          workspace,
+          conversacion: conversacionNormalizada,
+          actor: user.email || user.id,
+          zonaHoraria,
+        });
         await guardarAtribucionMeta(base44, {
           tenantId,
           membership,
           workspace,
-          conversacion: normalizarConversacion(conversation),
+          conversacion: conversacionNormalizada,
           actor: user.email || user.id,
           zonaHoraria,
         });
