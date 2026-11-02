@@ -200,7 +200,7 @@ export default function ZernioMarketing({ view = "all" }) {
       }
 
       {view === "inbox" &&
-      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-">
+      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-0">
           <TabsList className="bg-slate-100">
             <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
             {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
