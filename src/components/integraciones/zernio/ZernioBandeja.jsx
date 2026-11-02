@@ -10,11 +10,33 @@ const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos
 const mensajeError = (error) =>
   error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
+const normalizarTexto = (valor) =>
+  String(valor ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+
+const camposBusqueda = (conversacion) => [
+  conversacion.contacto_nombre,
+  conversacion.nombre,
+  conversacion.lead_nombre,
+  conversacion.nombre_lead,
+  conversacion.contacto_telefono,
+  conversacion.contacto_phone,
+  conversacion.telefono,
+  conversacion.phone,
+  conversacion.phone_number,
+  conversacion.contacto_email,
+  conversacion.email,
+  conversacion.lead_email,
+  conversacion.lead_telefono,
+  conversacion.lead_id,
+  conversacion.ultimo_mensaje
+];
+
 export default function ZernioBandeja({ invoke }) {
   const [conversaciones, setConversaciones] = useState([]);
   const [equipo, setEquipo] = useState([]);
   const [canales, setCanales] = useState([]);
   const [filtros, setFiltros] = useState(FILTROS_INICIALES);
+  const [busqueda, setBusqueda] = useState("");
   const [hayMas, setHayMas] = useState(false);
   const [cursor, setCursor] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -25,6 +47,16 @@ export default function ZernioBandeja({ invoke }) {
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
+
+  const terminoBusqueda = normalizarTexto(busqueda);
+  const conversacionesVisibles = terminoBusqueda
+    ? conversaciones.filter((conversacion) =>
+        camposBusqueda(conversacion).some((valor) => normalizarTexto(valor).includes(terminoBusqueda))
+      )
+    : conversaciones;
+  const sugerenciasBusqueda = [...new Set(conversaciones.flatMap((conversacion) =>
+    [conversacion.contacto_nombre, conversacion.lead_nombre, conversacion.nombre_lead].filter(Boolean)
+  ))].sort((a, b) => a.localeCompare(b, "es"));
 
   const cargar = useCallback(async ({ append = false, cursorActual = "" } = {}) => {
     append ? setCargandoMas(true) : setCargando(true);
@@ -169,6 +201,9 @@ export default function ZernioBandeja({ invoke }) {
         onChange={setFiltros}
         canales={canales}
         equipo={equipo}
+        busqueda={busqueda}
+        onBusquedaChange={setBusqueda}
+        sugerencias={sugerenciasBusqueda}
         onRefrescar={() => cargar()}
         loading={cargando}
       />
@@ -190,7 +225,10 @@ export default function ZernioBandeja({ invoke }) {
             {!cargando && conversaciones.length === 0 && !error && (
               <p className="p-4 text-sm text-slate-400">No hay conversaciones con estos filtros.</p>
             )}
-            {conversaciones.map((conversacion) => (
+            {!cargando && conversaciones.length > 0 && conversacionesVisibles.length === 0 && (
+              <p className="p-4 text-sm text-slate-400">No se encontraron contactos o leads que coincidan con la búsqueda.</p>
+            )}
+            {conversacionesVisibles.map((conversacion) => (
               <ConversacionItem
                 key={conversacion.id}
                 conversacion={conversacion}
