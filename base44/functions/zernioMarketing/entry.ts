@@ -90,6 +90,47 @@ async function sincronizarAnuncioDesdeInbox(base44, { tenantId, membership, conv
   });
 }
 
+async function asegurarRegistroLead(base44, { tenantId, membership, workspace, conversacionId, apiKey, actor, zonaHoraria }) {
+  const inbox = await zernioRequest(
+    `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
+    apiKey,
+  );
+  const raw = getRows(inbox, "conversations").find(
+    (item) => String(item?._id || item?.id || item?.conversationId || "") === conversacionId,
+  );
+  if (!raw) return { error: "La conversación no pertenece al perfil de Zernio de este tenant." };
+  const conversacion = normalizarConversacion(raw);
+  await guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
+  const entidad = base44.asServiceRole.entities.ZernioConversacion;
+  const existentes = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
+  if (existentes?.[0]) return { conversacion, seguimiento: existentes[0] };
+  const fecha = fechaHoraRegional(zonaHoraria);
+  const seguimiento = await entidad.create({
+    conversacion_id: conversacionId,
+    profile_id: workspace.profile_id,
+    canal: conversacion.canal,
+    cuenta_id: conversacion.cuenta_id,
+    contacto_nombre: conversacion.contacto_nombre,
+    contacto_avatar: conversacion.contacto_avatar,
+    ultimo_mensaje: conversacion.ultimo_mensaje,
+    ultima_actividad: conversacion.ultima_actividad,
+    estado_seguimiento: "Pendiente",
+    asignado_user_id: "",
+    asignado_nombre: "",
+    origen_lead_tipo: "NO_IDENTIFICADO",
+    origen_lead_subtipo: "NO_IDENTIFICADO",
+    origen_lead_confirmado: false,
+    tenant_id: tenantId,
+    empresa_id: membership.empresa_id || "",
+    sede_id: membership.sede_id || "",
+    creado_por: actor,
+    fecha_creacion: fecha,
+    modificado_por: actor,
+    fecha_modificacion: fecha,
+  });
+  return { conversacion, seguimiento };
+}
+
 async function guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria }) {
   const atribucion = conversacion?.atribucion_meta;
   if (!atribucion || !(atribucion.meta_ad_id || atribucion.meta_ad_title || atribucion.meta_ad_post_id)) {
