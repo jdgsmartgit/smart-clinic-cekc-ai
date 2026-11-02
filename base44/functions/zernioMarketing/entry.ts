@@ -429,6 +429,15 @@ export default async function (req) {
       return json({ seguimiento: actualizado });
     }
 
+    if (action === "lead.interes.history") {
+      const conversacionId = String(body.conversationId || "");
+      if (!conversacionId) return json({ error: "Conversación no válida." }, 400);
+      const historial = await base44.asServiceRole.entities.HistorialInteresLead.filter(
+        { tenant_id: tenantId, conversacion_id: conversacionId }, "-fecha_cambio", 100,
+      );
+      return json({ historial: historial || [] });
+    }
+
     if (action === "lead.origen.update") {
       const conversacionId = String(body.conversationId || "");
       const tipo = String(body.tipo || "");
