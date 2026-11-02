@@ -109,7 +109,7 @@ export default function ConversacionDetalle({
           </form>
         </div>
 
-        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(00vh-300px)]">
+        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-500px)]">
           <PanelDatosConversacion
             conversacion={conversacion}
             servicios={servicios}
