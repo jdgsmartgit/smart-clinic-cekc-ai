@@ -364,8 +364,12 @@ export default async function (req) {
         const batch = elegibles.slice(i, i + 5);
         const responses = await Promise.all(batch.map(async (r) => {
           try {
+            const accountId = String(r.cuenta_id || "").trim();
+            if (!accountId) {
+              return { conversation_id: r.conversacion_id, error_code: "MISSING_ACCOUNT_ID" };
+            }
             const detail = await zernioRequest(
-              `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}`,
+              `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}?accountId=${encodeURIComponent(accountId)}`,
               apiKey,
             );
             const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
