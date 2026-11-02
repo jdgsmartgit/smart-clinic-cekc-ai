@@ -11,7 +11,7 @@ const mensajeError = (error) =>
   error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
 const normalizarTexto = (valor) =>
-  String(valor ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const camposBusqueda = (conversacion) => [
   conversacion.contacto_nombre,
