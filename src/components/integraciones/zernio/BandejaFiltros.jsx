@@ -26,6 +26,17 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
         </datalist>
       </div>
 
+      <select value={filtros.lectura || "Todos"} onChange={(e) => actualizar({ lectura: e.target.value })} className={selectClass}>
+        <option value="Todos">Leídos y no leídos</option>
+        <option value="NoLeidos">No leídos</option>
+        <option value="Leidos">Leídos</option>
+      </select>
+
+      <select value={filtros.ordenFecha || "Recientes"} onChange={(e) => actualizar({ ordenFecha: e.target.value })} className={selectClass}>
+        <option value="Recientes">Más recientes</option>
+        <option value="Antiguos">Más antiguos</option>
+      </select>
+
       <select value={filtros.canal} onChange={(e) => actualizar({ canal: e.target.value })} className={selectClass}>
         <option value="Todos">Todos los canales</option>
         {canales.map((canal) => (
