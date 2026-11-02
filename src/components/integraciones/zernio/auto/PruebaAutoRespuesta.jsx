@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bot, Loader2, ShieldAlert } from "lucide-react";
+import { Bot, Check, Copy, Loader2, ShieldAlert } from "lucide-react";
 
 export default function PruebaAutoRespuesta({ invoke }) {
   const [mensaje, setMensaje] = useState("Hola, ¿cuánto cuesta una limpieza facial y qué horarios tienen?");
@@ -16,8 +16,23 @@ export default function PruebaAutoRespuesta({ invoke }) {
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState("");
+  const [copiado, setCopiado] = useState(false);
+
+  const textoRespuesta = resultado?.resultado?.respuesta || "";
+
+  const copiar = async () => {
+    if (!textoRespuesta) return;
+    try {
+      await navigator.clipboard.writeText(textoRespuesta);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      setError("No fue posible copiar la respuesta.");
+    }
+  };
 
   const probar = async () => {
+    setCopiado(false);
     const texto = mensaje.trim();
     if (!texto) return;
     setCargando(true);
@@ -60,9 +75,21 @@ export default function PruebaAutoRespuesta({ invoke }) {
         onChange={(e) => setMensaje(e.target.value)}
         className="rounded-xl resize-none bg-white text-sm"
       />
-      <Button size="sm" onClick={probar} disabled={cargando || !mensaje.trim()} className="rounded-lg gap-2">
-        {cargando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} Generar respuesta
-      </Button>
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" onClick={probar} disabled={cargando || !mensaje.trim()} className="rounded-lg gap-2">
+          {cargando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} Generar respuesta
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={copiar}
+          disabled={!textoRespuesta}
+          className="rounded-lg gap-2 bg-white"
+        >
+          {copiado ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+          {copiado ? "Copiado" : "Copiar"}
+        </Button>
+      </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
