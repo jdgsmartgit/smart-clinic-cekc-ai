@@ -177,19 +177,30 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
               <Button size="sm" variant="outline" onClick={verificar} disabled={verificando} className="rounded-lg gap-2">
                 {verificando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} Verificar lecturas
               </Button>
-              {verificacion?.resultados?.map((item) => (
-                <span
-                  key={item.fuente}
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${
-                    item.ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                  }`}
-                >
-                  {item.ok ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-                  {item.titulo || item.detalle || "Sin lectura"}
-                </span>
-              ))}
+              {verificacion?.resultados?.length > 0 && (
+                <div className="w-full space-y-2 pt-2">
+                  {verificacion.resultados.map((item) => (
+                    <div key={item.fuente} className="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {item.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />}
+                        <p className="text-xs font-medium text-slate-800 truncate">{item.titulo || item.fuente}</p>
+                        <span className={`ml-auto text-[10px] rounded-full px-2 py-0.5 ${item.ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{item.ok ? "Leída" : "Revisar"}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-500">
+                        <span>{item.tipo || "Fuente"}</span>
+                        <span>{Number(item.caracteres || 0).toLocaleString("es-CO")} caracteres</span>
+                        {item.registros != null && <span>{item.registros} registros</span>}
+                        {item.data_sources != null && <span>{item.data_sources} data sources</span>}
+                        {item.propiedades != null && <span>{item.propiedades} propiedades</span>}
+                        {item.truncado && <span className="text-amber-700">Lectura truncada por límite</span>}
+                      </div>
+                      {item.detalle && <p className={`text-[11px] ${item.ok ? "text-slate-600" : "text-amber-700"}`}>{item.detalle}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
               {verificacion && verificacion.conectado === false && (
-                <span className="text-[11px] text-amber-700">{verificacion.error}</span>
+                <p className="w-full text-xs text-amber-700">{verificacion.error}</p>
               )}
             </div>
           </>
