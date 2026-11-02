@@ -205,7 +205,16 @@ export default function ZernioBandeja({ invoke }) {
   };
 
   return (
-    <section className="flex-1 min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
+    <section className="crm-inbox-container flex-1 min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
+      <style>{`
+        .crm-inbox-container { container-type: inline-size; }
+        @container (max-width: 1200px) {
+          .crm-inbox-columns { grid-template-columns: minmax(0, 280px) minmax(0, 1fr); }
+        }
+        @container (max-width: 980px) {
+          .crm-inbox-columns { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+        }
+      `}</style>
       <BandejaFiltros
         filtros={filtros}
         onChange={setFiltros}
@@ -224,7 +233,7 @@ export default function ZernioBandeja({ invoke }) {
         </div>
       }
 
-      <div className="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
+      <div className="crm-inbox-columns flex-1 min-h-0 grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
         <div className="min-h-0 flex flex-col border border-slate-100 rounded-xl overflow-hidden">
           <div className="flex-1 min-h-0 divide-y divide-slate-100 overflow-y-auto">
             {cargando && conversaciones.length === 0 &&
