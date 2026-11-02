@@ -54,7 +54,7 @@ export default function ConversacionDetalle({
 
   return (
     <div className="flex flex-col min-h-[520px] h-full">
-      <div className={`flex-1 min-h-0 grid ${panelAbierto ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
+      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "lg:grid-cols-[minmax(0,1fr)_280px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
         <div className="flex flex-col min-h-[420px] min-w-0">
           <div className="relative p-3 border-b border-slate-100 shrink-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
@@ -127,15 +127,43 @@ export default function ConversacionDetalle({
           </form>
         </div>
 
-        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-300px)]">
-          <PanelDatosConversacion
-            conversacion={conversacion}
-            servicios={servicios}
-            onInteresChange={onInteresChange}
-            onOrigenChange={onOrigenChange}
-            onHistorialInteres={onHistorialInteres} />
-          
-        </aside>}
+        {panelAbierto ? (
+          <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-300px)]">
+            <PanelDatosConversacion
+              conversacion={conversacion}
+              servicios={servicios}
+              onInteresChange={onInteresChange}
+              onOrigenChange={onOrigenChange}
+              onHistorialInteres={onHistorialInteres} />
+          </aside>
+        ) : (
+          <aside className="hidden lg:flex flex-col items-center justify-between gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
+            <button
+              type="button"
+              onClick={() => setPanelAbierto(true)}
+              title="Ver datos del contacto"
+              aria-label="Ver datos del contacto"
+              className="relative shrink-0 rounded-full transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
+            >
+              {conversacion.contacto_avatar ?
+                <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200" /> :
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">{inicialDe(nombre)}</div>}
+              <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-white border border-sage-200 flex items-center justify-center">
+                <Icon className="w-2.5 h-2.5 text-sage-600" />
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelAbierto(true)}
+              aria-label="Expandir datos del contacto"
+              title="Expandir datos"
+              className="group relative p-2 rounded-full text-sage-600 hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
+            >
+              <ChevronLeft className="w-5 h-5" />
+              <span role="tooltip" className="pointer-events-none absolute right-full top-1/2 z-50 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Datos del contacto</span>
+            </button>
+          </aside>
+        )}
       </div>
     </div>);
 
