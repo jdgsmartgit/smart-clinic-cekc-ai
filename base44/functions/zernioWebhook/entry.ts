@@ -43,8 +43,7 @@ function rows(data: any, key: string): any[] {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const webhookSecret = secrets.get("ZERNIO_WEBHOOK_SECRET");
-  const apiKey = secrets.get("ZERNIO_API_KEY");
-  if (!webhookSecret || !apiKey) return json({ error: "Webhook receiver secrets are not configured." }, 503);
+  if (!webhookSecret) return json({ error: "Webhook signing secret is not configured." }, 503);
 
   const signature = req.headers.get("X-Zernio-Signature") || req.headers.get("X-Late-Signature") || "";
   if (!signature) return json({ error: "Missing webhook signature." }, 401);
@@ -77,8 +76,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const account = payload?.account || payload?.message?.account || {};
+    const message = payload?.message || {};
+    const conversation = payload?.conversation || message?.conversation || {};
     const accountId = str(account?.accountId || account?.id || payload?.accountId, 200);
     const profileId = str(account?.profileId || account?.profile_id || payload?.profileId, 200);
+    const platform = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
     if (!accountId || !profileId) return json({ error: "Webhook event is missing account/profile context." }, 422);
 
     const base44 = createClientFromRequest(req);
@@ -86,20 +88,17 @@ Deno.serve(async (req: Request) => {
     const workspace = workspaces?.[0];
     if (!workspace || workspaces.length !== 1) return json({ error: "No unique active tenant workspace matches this profile." }, 403);
 
-    // Confirm the signed account belongs to the profile before routing to its tenant.
-    const accountsData = await zernioGet(`/v1/accounts?profileId=${encodeURIComponent(profileId)}`, apiKey);
-    const linkedAccount = rows(accountsData, "accounts").find((item) =>
-      str(item?._id || item?.id || item?.accountId, 200) === accountId
-    );
-    if (!linkedAccount) return json({ error: "Account does not belong to the mapped Zernio profile." }, 403);
+    // El cuerpo solo se considera confiable tras validar HMAC. La ruta del tenant
+    // se resuelve exclusivamente por profileId firmado; no se acepta tenant_id del payload.
+    if (platform && platform !== "instagram") {
+      return json({ success: true, accepted: true, ignored: true, reason: "PLATFORM_OUT_OF_SCOPE" });
+    }
 
     const eventEntity = base44.asServiceRole.entities.ZernioWebhookEvent;
     const duplicates = await eventEntity.filter({ tenant_id: workspace.tenant_id, event_id: eventId }, null, 1);
     if (duplicates?.length) return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
 
-    const referral = payload?.referral || payload?.message?.referral || {};
-    const message = payload?.message || {};
-    const conversation = payload?.conversation || message?.conversation || {};
+    const referral = payload?.referral || payload?.message?.referral || payload?.metadata?.referral || {};
     const conversationId = str(
       conversation?.conversationId || conversation?.id || message?.conversationId ||
       message?.conversation_id || payload?.conversationId, 200
@@ -110,7 +109,7 @@ Deno.serve(async (req: Request) => {
     const source = str(referral?.source || payload?.metadata?.meta_ad_source, 120);
     const referralType = str(referral?.type || payload?.metadata?.meta_ad_type, 120);
     const now = new Date().toISOString();
-    const platform = str(linkedAccount?.platform, 40).toLowerCase();
+    const resolvedPlatform = platform || "instagram";
 
     // Persist only event routing/attribution metadata. Message text and raw payload are not stored.
     await eventEntity.create({
@@ -119,7 +118,7 @@ Deno.serve(async (req: Request) => {
       sede_id: workspace.sede_id || "",
       profile_id: profileId,
       account_id: accountId,
-      canal: platform,
+      canal: resolvedPlatform,
       event_id: eventId,
       event_type: eventType,
       conversation_id: conversationId,
@@ -136,7 +135,7 @@ Deno.serve(async (req: Request) => {
     });
 
     // Apply only explicit ad evidence to an existing Instagram conversation. Never infer ORGANIC.
-    if ((adId || ref) && conversationId && platform === "instagram") {
+    if ((adId || ref) && conversationId && resolvedPlatform === "instagram") {
       const matches = await base44.asServiceRole.entities.ZernioConversacion.filter({
         tenant_id: workspace.tenant_id, profile_id: profileId, conversacion_id: conversationId,
       }, null, 2);
