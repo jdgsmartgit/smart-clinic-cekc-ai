@@ -111,8 +111,8 @@ export default function CatalogoAnuncios({ invoke }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2 hidden"><Megaphone className="w-4 h-4 text-indigo-600" /> Catálogo de anuncios</h3>
-          <p className="text-sm text-slate-500 mt-1 hidden">Los anuncios detectados en Inbox aparecen aquí automáticamente. También puedes registrarlos manualmente.</p>
+          
+          
         </div>
         <Button variant="outline" size="sm" onClick={cargar} disabled={loading} className="rounded-lg gap-2">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Actualizar
