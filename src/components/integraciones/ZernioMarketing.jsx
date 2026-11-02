@@ -313,6 +313,50 @@ export default function ZernioMarketing({ view = "all" }) {
                   <p className="text-slate-500">Los candidatos requieren revisión; no son una reclasificación automática.</p>
                 </div>
               )}
+              <div className="border-t border-amber-200 pt-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-amber-950">Diagnóstico de atribución en mensajes</p>
+                    <p className="text-xs text-amber-800">Lee el historial de hasta 100 mensajes por conversación. Inspecciona referral y adjuntos sin mostrar el texto de los mensajes ni modificar datos.</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={ejecutarAuditoriaMensajes} disabled={messageAuditLoading || !auditResult?.results?.length} className="rounded-lg gap-2">
+                    {messageAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+                    {messageAuditLoading ? "Revisando mensajes..." : "Revisar historial de mensajes"}
+                  </Button>
+                </div>
+                {messageAuditError && <p className="text-xs text-red-700">{messageAuditError}</p>}
+                {messageAuditResult?.summary && (
+                  <div className="space-y-2 text-xs text-slate-700">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                      <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.consulted}/{messageAuditResult.summary.requested}</b><p>Conversaciones</p></div>
+                      <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.messages}</b><p>Mensajes leídos</p></div>
+                      <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.inbound}</b><p>Entrantes</p></div>
+                      <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.conversations_with_referral}</b><p>Con referral</p></div>
+                      <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.errors}</b><p>Errores</p></div>
+                    </div>
+                    <p>Mensajes con referral: {messageAuditResult.summary.referral_messages} · Adjuntos tipo publicación sin texto: {messageAuditResult.summary.attachment_only_share} · Conversaciones con más mensajes disponibles: {messageAuditResult.summary.conversations_with_more_messages}</p>
+                    <details className="rounded-lg bg-white p-2">
+                      <summary className="cursor-pointer font-medium">Ver hallazgos por conversación ({messageAuditResult.results?.length || 0})</summary>
+                      <div className="mt-2 max-h-56 overflow-auto space-y-2 font-mono">
+                        {(messageAuditResult.results || []).map((item) => (
+                          <div key={item.conversation_id} className="border-b border-slate-100 pb-1">
+                            <p>{item.conversation_id} · {item.message_count} mensajes · {item.inbound_count} entrantes · {item.outbound_count} salientes</p>
+                            {(item.referrals || []).map((ref, idx) => (
+                              <p key={ref.message_id || idx} className="pl-3 text-emerald-700 break-all">
+                                {ref.direction} · ad_id: {ref.ad_id || "—"} · ref: {ref.ref || "—"} · source: {ref.source || "—"} · type: {ref.type || "—"} · adjuntos: {(ref.attachment_types || []).join(", ") || "—"}
+                              </p>
+                            ))}
+                            {item.has_more && <p className="pl-3 text-amber-700">Hay más mensajes; cursor disponible para paginación.</p>}
+                          </div>
+                        ))}
+                        {(messageAuditResult.errors || []).map((item) => (
+                          <p key={item.conversation_id} className="text-red-700">{item.conversation_id} · {item.error_code || `HTTP ${item.http_status || "error"}`} · {item.error_message || "Sin detalle"}</p>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
+                )}
+              </div>
             </section>
           )}
           <TabsList className="bg-slate-100 items-left justify-left">
