@@ -23,6 +23,7 @@ import {
   Store,
   ShieldAlert,
   Megaphone,
+  GitBranch,
   Bot } from
 "lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
@@ -361,10 +362,27 @@ export default function ZernioMarketing({ view = "all" }) {
           )}
           <TabsList className="bg-slate-100 items-left justify-left">
             <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
+            <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>
             {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
             {esAdminMarketing && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
           </TabsList>
           {seccionInbox === "bandeja" && <ZernioBandeja invoke={invoke} />}
+          {seccionInbox === "pipeline" && (
+            <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
+              <div className="mx-auto flex min-h-[360px] max-w-3xl flex-col items-center justify-center text-center">
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+                  <GitBranch className="h-7 w-7" />
+                </div>
+                <h2 className="text-xl font-semibold text-slate-800">Pipeline comercial</h2>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                  Aquí configuraremos y gestionaremos los flujos de venta: etapas, oportunidades, responsables, seguimiento y conversión de leads.
+                </p>
+                <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
+                  Módulo creado · Diseño funcional y arquitectura pendientes de aprobación
+                </div>
+              </div>
+            </div>
+          )}
           {seccionInbox === "anuncios" && esAdminMarketing && <CatalogoAnuncios invoke={invoke} />}
           {seccionInbox === "automatizacion" && esAdminMarketing && <AutoRespuestaPanel />}
         </Tabs>
