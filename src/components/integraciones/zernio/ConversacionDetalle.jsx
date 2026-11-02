@@ -90,14 +90,14 @@ export default function ConversacionDetalle({
                   </button>
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <UserRound className="w-3.5 h-3.5 hidden" />
+                  
                   <select value={conversacion.asignado_user_id || ""} onChange={(e) => onSeguimiento({ asignadoUserId: e.target.value })} className={selectClass}>
                     <option value="">Sin asignar</option>
                     {equipo.map((miembro) => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
                   </select>
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-400" title="Las etapas del embudo se configurarán próximamente">
-                  <GitBranch className="w-3.5 h-3.5 hidden" />
+                  
                   <select disabled aria-label="Etapa del embudo" className={`${selectClass} cursor-not-allowed bg-slate-50 text-slate-400`}>
                     <option value="">Etapa del embudo</option>
                   </select>
