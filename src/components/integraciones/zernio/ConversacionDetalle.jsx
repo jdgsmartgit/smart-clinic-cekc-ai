@@ -73,8 +73,8 @@ export default function ConversacionDetalle({
                     onClick={() => onSeguimiento({ estado: "Pendiente" })}
                     disabled={!resuelta}
                     aria-label="Marcar como pendiente"
-                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-l-lg transition-colors disabled:cursor-default ${resuelta ? "bg-white text-slate-500 hover:bg-amber-50 hover:text-amber-700" : "bg-amber-50 text-amber-700"}`}
-                  >
+                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-l-lg transition-colors disabled:cursor-default ${resuelta ? "bg-white text-slate-500 hover:bg-amber-50 hover:text-amber-700" : "bg-amber-50 text-amber-700"}`}>
+                    
                     <Clock className="w-4 h-4" />
                     <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Pendiente</span>
                   </button>
@@ -83,21 +83,21 @@ export default function ConversacionDetalle({
                     onClick={() => onSeguimiento({ estado: "Resuelta" })}
                     disabled={resuelta}
                     aria-label="Marcar como resuelta"
-                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-r-lg border-l border-slate-200 transition-colors disabled:cursor-default ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"}`}
-                  >
+                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-r-lg border-l border-slate-200 transition-colors disabled:cursor-default ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"}`}>
+                    
                     <CheckCircle2 className="w-4 h-4" />
                     <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Resuelta</span>
                   </button>
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <UserRound className="w-3.5 h-3.5" />
+                  <UserRound className="w-3.5 h-3.5 hidden" />
                   <select value={conversacion.asignado_user_id || ""} onChange={(e) => onSeguimiento({ asignadoUserId: e.target.value })} className={selectClass}>
                     <option value="">Sin asignar</option>
                     {equipo.map((miembro) => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
                   </select>
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-400" title="Las etapas del embudo se configurarán próximamente">
-                  <GitBranch className="w-3.5 h-3.5" />
+                  <GitBranch className="w-3.5 h-3.5 hidden" />
                   <select disabled aria-label="Etapa del embudo" className={`${selectClass} cursor-not-allowed bg-slate-50 text-slate-400`}>
                     <option value="">Etapa del embudo</option>
                   </select>
@@ -126,54 +126,54 @@ export default function ConversacionDetalle({
           </form>
         </div>
 
-        {panelAbierto ? (
-          <div className="relative border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
+        {panelAbierto ?
+        <div className="relative border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
             <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-300px)]">
               <PanelDatosConversacion
-                conversacion={conversacion}
-                servicios={servicios}
-                onInteresChange={onInteresChange}
-                onOrigenChange={onOrigenChange}
-                onHistorialInteres={onHistorialInteres} />
+              conversacion={conversacion}
+              servicios={servicios}
+              onInteresChange={onInteresChange}
+              onOrigenChange={onOrigenChange}
+              onHistorialInteres={onHistorialInteres} />
             </aside>
             <button
-              type="button"
-              onClick={() => setPanelAbierto(false)}
-              aria-label="Colapsar datos del contacto"
-              title="Colapsar datos"
-              className="hidden lg:flex absolute left-0 top-6 z-20 -translate-x-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
-            >
+            type="button"
+            onClick={() => setPanelAbierto(false)}
+            aria-label="Colapsar datos del contacto"
+            title="Colapsar datos"
+            className="hidden lg:flex absolute left-0 top-6 z-20 -translate-x-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+            
               <ChevronRight className="w-4 h-4" />
             </button>
-          </div>
-        ) : (
-          <aside className="relative hidden lg:flex flex-col items-center gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
+          </div> :
+
+        <aside className="relative hidden lg:flex flex-col items-center gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
             <button
-              type="button"
-              onClick={() => setPanelAbierto(true)}
-              title="Ver datos del contacto"
-              aria-label="Ver datos del contacto"
-              className="relative shrink-0 rounded-full transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
-            >
+            type="button"
+            onClick={() => setPanelAbierto(true)}
+            title="Ver datos del contacto"
+            aria-label="Ver datos del contacto"
+            className="relative shrink-0 rounded-full transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+            
               {conversacion.contacto_avatar ?
-                <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200" /> :
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">{inicialDe(nombre)}</div>}
+            <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200" /> :
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">{inicialDe(nombre)}</div>}
               <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-white border border-sage-200 flex items-center justify-center">
                 <Icon className="w-2.5 h-2.5 text-sage-600" />
               </span>
             </button>
             <button
-              type="button"
-              onClick={() => setPanelAbierto(true)}
-              aria-label="Expandir datos del contacto"
-              title="Expandir datos"
-              className="group absolute left-0 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
-            >
+            type="button"
+            onClick={() => setPanelAbierto(true)}
+            aria-label="Expandir datos del contacto"
+            title="Expandir datos"
+            className="group absolute left-0 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+            
               <ChevronLeft className="w-4 h-4" />
               <span role="tooltip" className="pointer-events-none absolute right-full top-1/2 z-50 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Datos del contacto</span>
             </button>
           </aside>
-        )}
+        }
       </div>
     </div>);
 
