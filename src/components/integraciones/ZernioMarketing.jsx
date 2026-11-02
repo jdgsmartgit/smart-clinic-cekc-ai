@@ -22,8 +22,8 @@ import {
   Pin,
   Store,
   ShieldAlert,
-  Megaphone,
-} from "lucide-react";
+  Megaphone } from
+"lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
 import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
 import CatalogoAnuncios from "@/components/integraciones/zernio/CatalogoAnuncios";
@@ -32,18 +32,18 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 
 const PLATFORMS = [
-  { id: "instagram", label: "Instagram", icon: Instagram },
-  { id: "facebook", label: "Facebook", icon: Facebook },
-  { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-  { id: "tiktok", label: "TikTok", icon: Music2 },
-  { id: "youtube", label: "YouTube", icon: Youtube },
-  { id: "linkedin", label: "LinkedIn", icon: Linkedin },
-  { id: "twitter", label: "X (Twitter)", icon: Twitter },
-  { id: "threads", label: "Threads", icon: AtSign },
-  { id: "pinterest", label: "Pinterest", icon: Pin },
-  { id: "googlebusiness", label: "Google Business", icon: Store },
-  { id: "telegram", label: "Telegram", icon: Send },
-];
+{ id: "instagram", label: "Instagram", icon: Instagram },
+{ id: "facebook", label: "Facebook", icon: Facebook },
+{ id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+{ id: "tiktok", label: "TikTok", icon: Music2 },
+{ id: "youtube", label: "YouTube", icon: Youtube },
+{ id: "linkedin", label: "LinkedIn", icon: Linkedin },
+{ id: "twitter", label: "X (Twitter)", icon: Twitter },
+{ id: "threads", label: "Threads", icon: AtSign },
+{ id: "pinterest", label: "Pinterest", icon: Pin },
+{ id: "googlebusiness", label: "Google Business", icon: Store },
+{ id: "telegram", label: "Telegram", icon: Send }];
+
 
 const rows = (value, key) => {
   if (Array.isArray(value)) return value;
@@ -54,7 +54,7 @@ const rows = (value, key) => {
 };
 
 const mensajeError = (e) =>
-  e?.response?.data?.error || e?.message || "No fue posible consultar Zernio.";
+e?.response?.data?.error || e?.message || "No fue posible consultar Zernio.";
 
 export default function ZernioMarketing({ view = "all" }) {
   const { usuarioTenant } = useTenant();
@@ -125,8 +125,8 @@ export default function ZernioMarketing({ view = "all" }) {
           Tu perfil no tiene el permiso de mensajería. Un administrador puede activarlo en
           Configuración → Permisos con la opción «Acceder a la bandeja de mensajes».
         </p>
-      </div>
-    );
+      </div>);
+
   }
 
   const connectedIds = new Set(accounts.map((a) => a.platform).filter(Boolean));
@@ -138,31 +138,31 @@ export default function ZernioMarketing({ view = "all" }) {
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
           <p className="text-sm text-slate-500 mt-1">Canales conectados y bandeja compartida de mensajes.</p>
         </div>
-        {esAdminMarketing && (
-          <Button variant="outline" onClick={() => refresh(false)} disabled={loading} className="rounded-xl gap-2">
+        {esAdminMarketing &&
+        <Button variant="outline" onClick={() => refresh(false)} disabled={loading} className="rounded-xl gap-2">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Actualizar
           </Button>
-        )}
+        }
       </div>}
 
-      {view !== "inbox" && error && esAdminMarketing && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
+      {view !== "inbox" && error && esAdminMarketing &&
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
         </div>
-      )}
+      }
 
-      {view !== "inbox" && esAdminMarketing && !workspace && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+      {view !== "inbox" && esAdminMarketing && !workspace &&
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
           <h3 className="font-semibold text-slate-800">Inicializar perfil de marketing</h3>
           <p className="text-sm text-slate-500">Se creará un perfil independiente en Zernio para el tenant activo de SmartClinik.</p>
           <Button onClick={initialize} disabled={loading} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Link2 className="w-4 h-4 mr-2" />} Verificar API e inicializar perfil
           </Button>
         </div>
-      )}
+      }
 
-      {view !== "inbox" && esAdminMarketing && workspace && (
-        <>
+      {view !== "inbox" && esAdminMarketing && workspace &&
+      <>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             <div className="min-w-0">
@@ -179,8 +179,8 @@ export default function ZernioMarketing({ view = "all" }) {
               <p className="text-sm text-slate-500">Conecta las cuentas que administrará este tenant.</p>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
-              {PLATFORMS.map(({ id, label, icon: Icon }) => (
-                <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3">
+              {PLATFORMS.map(({ id, label, icon: Icon }) =>
+            <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3">
                   <div className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 text-slate-600" />
                     <span className="text-sm font-medium text-slate-700">{label}</span>
@@ -190,27 +190,27 @@ export default function ZernioMarketing({ view = "all" }) {
                     {connectedIds.has(id) ? "Vincular otra" : "Conectar"}
                   </Button>
                 </div>
-              ))}
+            )}
             </div>
             <p className="text-xs text-slate-400">
               La autorización se realiza en la plataforma correspondiente. Las funciones disponibles dependen de los permisos concedidos por cada red.
             </p>
           </section>
         </>
-      )}
+      }
 
-      {view === "inbox" && (
-        <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-4">
+      {view === "inbox" &&
+      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-">
           <TabsList className="bg-slate-100">
-            <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4"/> Inbox</TabsTrigger>
-            {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4"/> Catálogo de anuncios</TabsTrigger>}
+            <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
+            {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
           </TabsList>
           {seccionInbox === "bandeja" ? <ZernioBandeja invoke={invoke} /> : esAdminMarketing ? <CatalogoAnuncios invoke={invoke} /> : null}
         </Tabs>
-      )}
+      }
 
       {view !== "channels" && view !== "inbox" && <ZernioBandeja invoke={invoke} />}
       {view !== "channels" && esAdminMarketing && view !== "inbox" && <AutoRespuestaPanel />}
-    </div>
-  );
+    </div>);
+
 }
