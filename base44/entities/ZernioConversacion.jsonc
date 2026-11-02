@@ -34,6 +34,70 @@
       "type": "string",
       "description": "Fecha y hora ISO del \u00faltimo mensaje conocido"
     },
+    "meta_ad_id": {
+      "type": "string",
+      "description": "Identificador estable del anuncio atribuido por Zernio"
+    },
+    "meta_ad_title": {
+      "type": "string",
+      "description": "Nombre del anuncio recibido desde Zernio"
+    },
+    "meta_ad_source": {
+      "type": "string",
+      "description": "Fuente de atribuci\u00f3n publicitaria reportada por Zernio"
+    },
+    "meta_ad_type": {
+      "type": "string",
+      "description": "Tipo de interacci\u00f3n publicitaria reportada por Zernio"
+    },
+    "meta_ad_post_id": {
+      "type": "string",
+      "description": "Identificador de la publicaci\u00f3n asociada al anuncio"
+    },
+    "meta_ad_video_url": {
+      "type": "string",
+      "description": "URL HTTPS del contenido multimedia del anuncio"
+    },
+    "meta_ad_captured_at": {
+      "type": "string",
+      "description": "Fecha ISO de captura de la atribuci\u00f3n en Zernio"
+    },
+    "meta_ad_campaign_id": {
+      "type": "string",
+      "description": "Identificador de campa\u00f1a cuando Zernio lo proporciona"
+    },
+    "meta_ad_campaign_name": {
+      "type": "string",
+      "description": "Nombre de campa\u00f1a cuando Zernio lo proporciona"
+    },
+    "meta_ad_adset_id": {
+      "type": "string",
+      "description": "Identificador del conjunto de anuncios cuando est\u00e1 disponible"
+    },
+    "meta_ad_adset_name": {
+      "type": "string",
+      "description": "Nombre del conjunto de anuncios cuando est\u00e1 disponible"
+    },
+    "meta_ad_account_id": {
+      "type": "string",
+      "description": "Identificador de la cuenta publicitaria cuando est\u00e1 disponible"
+    },
+    "meta_ad_account_name": {
+      "type": "string",
+      "description": "Nombre de la cuenta publicitaria cuando est\u00e1 disponible"
+    },
+    "meta_ad_synced": {
+      "type": "boolean",
+      "description": "Indicador de sincronizaci\u00f3n reportado por Zernio"
+    },
+    "meta_ad_is_external": {
+      "type": "boolean",
+      "description": "Indicador de anuncio externo reportado por Zernio"
+    },
+    "meta_ad_attribution_json": {
+      "type": "string",
+      "description": "Representaci\u00f3n JSON acotada de metadata y adAttribution publicitarios"
+    },
     "estado_seguimiento": {
       "type": "string",
       "enum": [
