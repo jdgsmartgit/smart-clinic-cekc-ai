@@ -48,6 +48,66 @@ export async function zernioRequest(path, apiKey, options = {}) {
   return data;
 }
 
+export function normalizarAtribucionMeta(fila) {
+  const metadata = fila?.metadata && typeof fila.metadata === "object" ? fila.metadata : {};
+  const attribution = fila?.adAttribution && typeof fila.adAttribution === "object" ? fila.adAttribution : {};
+
+  const safeUrl = (value) => {
+    const url = String(value || "");
+    return /^https:\/\//i.test(url) ? url.slice(0, 2000) : "";
+  };
+  const safeText = (value, max = 500) => String(value ?? "").trim().slice(0, max);
+
+  const result = {
+    meta_ad_id: safeText(metadata.meta_ad_id || attribution.adId, 200),
+    meta_ad_title: safeText(metadata.meta_ad_title || attribution.name, 500),
+    meta_ad_source: safeText(metadata.meta_ad_source, 100),
+    meta_ad_type: safeText(metadata.meta_ad_type, 100),
+    meta_ad_post_id: safeText(metadata.meta_ad_post_id || attribution.platformPostId, 200),
+    meta_ad_video_url: safeUrl(metadata.meta_ad_video_url),
+    meta_ad_captured_at: safeText(metadata.meta_ad_captured_at, 100),
+    meta_ad_campaign_id: safeText(attribution.campaignId, 200),
+    meta_ad_campaign_name: safeText(attribution.campaignName, 500),
+    meta_ad_adset_id: safeText(attribution.adSetId, 200),
+    meta_ad_adset_name: safeText(attribution.adSetName, 500),
+    meta_ad_account_id: safeText(attribution.adAccountId, 200),
+    meta_ad_account_name: safeText(attribution.adAccountName, 500),
+    meta_ad_synced: typeof attribution.synced === "boolean" ? attribution.synced : undefined,
+    meta_ad_is_external: typeof attribution.isExternal === "boolean" ? attribution.isExternal : undefined,
+  };
+
+  const tieneDatos = Object.entries(result).some(([key, value]) =>
+    key === "meta_ad_synced" || key === "meta_ad_is_external" ? value !== undefined : Boolean(value)
+  );
+  if (!tieneDatos) return null;
+
+  result.meta_ad_attribution_json = JSON.stringify({
+    metadata: {
+      meta_ad_id: result.meta_ad_id,
+      meta_ad_title: result.meta_ad_title,
+      meta_ad_source: result.meta_ad_source,
+      meta_ad_type: result.meta_ad_type,
+      meta_ad_post_id: result.meta_ad_post_id,
+      meta_ad_video_url: result.meta_ad_video_url,
+      meta_ad_captured_at: result.meta_ad_captured_at,
+    },
+    adAttribution: {
+      adId: result.meta_ad_id,
+      name: result.meta_ad_title,
+      campaignId: result.meta_ad_campaign_id,
+      campaignName: result.meta_ad_campaign_name,
+      adSetId: result.meta_ad_adset_id,
+      adSetName: result.meta_ad_adset_name,
+      adAccountId: result.meta_ad_account_id,
+      adAccountName: result.meta_ad_account_name,
+      platformPostId: result.meta_ad_post_id,
+      synced: result.meta_ad_synced ?? null,
+      isExternal: result.meta_ad_is_external ?? null,
+    },
+  });
+  return result;
+}
+
 export function normalizarConversacion(fila) {
   return {
     id: String(fila?.id || fila?._id || fila?.conversationId || ""),
@@ -59,6 +119,7 @@ export function normalizarConversacion(fila) {
     ultimo_mensaje: String(fila?.lastMessage || ""),
     ultima_actividad: fila?.updatedTime || fila?.lastMessageAt || "",
     es_grupo: Boolean(fila?.isGroup),
+    atribucion_meta: normalizarAtribucionMeta(fila),
   };
 }
 
