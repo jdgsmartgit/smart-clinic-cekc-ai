@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Megaphone, Plus, RefreshCw, Save, X, ExternalLink } from "lucide-react";
+import { Megaphone, Plus, RefreshCw, Save, X } from "lucide-react";
 
 const FORM_VACIO = {
   id: "",
