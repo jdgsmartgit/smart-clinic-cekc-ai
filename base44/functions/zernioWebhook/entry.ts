@@ -90,8 +90,8 @@ Deno.serve(async (req: Request) => {
 
     // El cuerpo solo se considera confiable tras validar HMAC. La ruta del tenant
     // se resuelve exclusivamente por profileId firmado; no se acepta tenant_id del payload.
-    if (platform && platform !== "instagram") {
-      return json({ success: true, accepted: true, ignored: true, reason: "PLATFORM_OUT_OF_SCOPE" });
+    if (platform !== "instagram") {
+      return json({ success: true, accepted: true, ignored: true, reason: platform ? "PLATFORM_OUT_OF_SCOPE" : "PLATFORM_MISSING" });
     }
 
     const eventEntity = base44.asServiceRole.entities.ZernioWebhookEvent;
@@ -108,8 +108,10 @@ Deno.serve(async (req: Request) => {
     const ref = str(referral?.ref || payload?.metadata?.meta_ad_ref, 1000);
     const source = str(referral?.source || payload?.metadata?.meta_ad_source, 120);
     const referralType = str(referral?.type || payload?.metadata?.meta_ad_type, 120);
+    const adTitle = str(referral?.ads_context_data?.ad_title || payload?.metadata?.meta_ad_title, 500);
+    const adPostId = str(referral?.ads_context_data?.post_id || payload?.metadata?.meta_ad_post_id, 200);
     const now = new Date().toISOString();
-    const resolvedPlatform = platform || "instagram";
+    const resolvedPlatform = platform;
 
     // Persist only event routing/attribution metadata. Message text and raw payload are not stored.
     await eventEntity.create({
@@ -147,8 +149,11 @@ Deno.serve(async (req: Request) => {
         };
         if (adId) {
           updates.meta_ad_id = adId;
+          updates.meta_ad_title = adTitle || current.meta_ad_title || "";
+          updates.meta_ad_post_id = adPostId || current.meta_ad_post_id || "";
           updates.meta_ad_source = source || current.meta_ad_source || "";
           updates.meta_ad_type = referralType || current.meta_ad_type || "";
+          updates.meta_ad_captured_at = str(payload?.timestamp, 80) || current.meta_ad_captured_at || "";
           updates.origen_lead_tipo = "PAGADO";
           updates.origen_lead_subtipo = "ANUNCIO";
           updates.origen_lead_confirmado = true;
