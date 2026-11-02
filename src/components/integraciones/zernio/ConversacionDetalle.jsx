@@ -53,7 +53,7 @@ export default function ConversacionDetalle({
   };
 
   return (
-    <div className="flex flex-col min-h-[520px] h-full">
+    <div className="flex flex-col min-h-0 h-full">
       <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
         <div className="flex flex-col min-h-[420px] min-w-0">
           <div className="relative p-3 border-b border-slate-100 shrink-0">
@@ -113,7 +113,7 @@ export default function ConversacionDetalle({
               </div>
             </div>
           </div>
-          <div className="flex-1 p-3 space-y-3 overflow-y-auto min-h-[300px] max-h-[calc(100vh-390px)] bg-slate-50/40">
+          <div className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
             {!cargandoMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
             {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} />)}
