@@ -109,14 +109,14 @@ export default function ConversacionDetalle({
           </form>
         </div>
 
-        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[460px] lg:max-h-[calc(100vh-300px)]">
+        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto lg:max-h-[calc(100vh-300px)] max-h-[160px]">
           <PanelDatosConversacion
             conversacion={conversacion}
             servicios={servicios}
             onInteresChange={onInteresChange}
             onOrigenChange={onOrigenChange}
-            onHistorialInteres={onHistorialInteres}
-          />
+            onHistorialInteres={onHistorialInteres} />
+          
         </aside>}
       </div>
     </div>);
