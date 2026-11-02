@@ -288,6 +288,23 @@ function textoPropiedad(prop) {
   if (prop.type === "url") return prop.url || "";
   if (prop.type === "email") return prop.email || "";
   if (prop.type === "phone_number") return prop.phone_number || "";
+  if (prop.type === "formula") {
+    const formula = prop.formula || {};
+    return formula.string ?? (formula.number == null ? "" : String(formula.number)) ?? formula.boolean ?? formula.date?.start ?? "";
+  }
+  if (prop.type === "rollup") {
+    const rollup = prop.rollup || {};
+    if (rollup.type === "number") return rollup.number == null ? "" : String(rollup.number);
+    if (rollup.type === "date") return rollup.date?.start || "";
+    if (rollup.type === "array") return (rollup.array || []).map(textoPropiedad).filter(Boolean).join(", ");
+    return "";
+  }
+  if (prop.type === "relation") return (prop.relation || []).map((item) => item.id).join(", ");
+  if (prop.type === "people") return (prop.people || []).map((item) => item.name || item.id).join(", ");
+  if (prop.type === "files") return (prop.files || []).map((item) => item.name).filter(Boolean).join(", ");
+  if (prop.type === "created_by" || prop.type === "last_edited_by") return prop[prop.type]?.name || "";
+  if (prop.type === "created_time" || prop.type === "last_edited_time") return prop[prop.type] || "";
+  if (prop.type === "unique_id") return prop.unique_id ? [prop.unique_id.prefix, prop.unique_id.number].filter(Boolean).join("-") : "";
   return "";
 }
 
@@ -327,18 +344,47 @@ async function leerFuenteNotion(fuente, token) {
   const id = idDeNotion(fuente);
   if (!id) throw new Error("Enlace o ID de Notion no reconocido.");
 
-  const pagina = await notionFetch(`/pages/${id}`, token).catch(() => null);
+  let pagina = null;
+  let errorPagina = null;
+  try { pagina = await notionFetch(`/pages/${id}`, token); } catch (error) { errorPagina = error; }
   if (pagina) {
-    const cuerpo = await leerBloques(id, token).catch(() => "");
-    return { titulo: tituloDePagina(pagina) || "Página de Notion", contenido: cuerpo, url: pagina.url || "" };
+    const cuerpo = await leerBloques(id, token);
+    const titulo = tituloDePagina(pagina) || "Página de Notion";
+    return {
+      titulo, contenido: cuerpo, url: pagina.url || "", tipo: "Página",
+      registros: 1, data_sources: 0, propiedades: 0,
+      diagnostico: cuerpo ? "Página y bloques leídos correctamente." : "La página existe, pero no contiene bloques de texto legibles.",
+    };
   }
 
-  const base = await notionFetch(`/databases/${id}`, token).catch(() => null);
-  if (!base) throw new Error("La página o base de Notion no existe o no está compartida con la integración.");
+  let base = null;
+  let errorBase = null;
+  try { base = await notionFetch(`/databases/${id}`, token); } catch (error) { errorBase = error; }
+  if (!base) {
+    const detalle = texto(errorBase?.message || errorPagina?.message);
+    throw new Error(detalle || "No se pudo leer la página ni la base de datos. Verifica el enlace y los permisos de la integración.");
+  }
 
   const fuentes = Array.isArray(base.data_sources) ? base.data_sources : [];
+  if (!fuentes.length) {
+    return {
+      titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`, contenido: "", url: base.url || "",
+      tipo: "Base de datos", registros: 0, data_sources: 0, propiedades: 0,
+      diagnostico: "La base existe, pero la API no devolvió data sources. Revisa el acceso y la estructura de la base.",
+    };
+  }
+
   const filas = [];
+  let totalRegistros = 0;
+  let totalPropiedades = 0;
+  let truncado = false;
+  const diagnosticos = [];
   for (const ds of fuentes.slice(0, 5)) {
+    let esquema = null;
+    try { esquema = await notionFetch("/data_sources/" + ds.id, token); } catch (error) {
+      diagnosticos.push("No se pudo leer el esquema de una fuente: " + texto(error?.message).slice(0, 140));
+    }
+    totalPropiedades += Object.keys(esquema?.properties || {}).length;
     let cursor = "";
     let paginas = 0;
     do {
@@ -347,18 +393,32 @@ async function leerFuenteNotion(fuente, token) {
         body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
       });
       for (const fila of consulta?.results || []) {
-        const valores = Object.values(fila?.properties || {}).map(textoPropiedad).filter(Boolean);
-        if (valores.length) filas.push(valores.join(" · "));
+        totalRegistros += 1;
+        const valores = Object.entries(fila?.properties || {}).map(([nombre, propiedad]) => {
+          const valor = textoPropiedad(propiedad);
+          return valor ? nombre + ": " + valor : "";
+        }).filter(Boolean);
+        const tituloFila = tituloDePagina(fila);
+        if (tituloFila && !valores.some((v) => v.includes(tituloFila))) valores.unshift("Nombre: " + tituloFila);
+        filas.push(valores.length ? valores.join(" · ") : "[Registro sin propiedades de texto compatibles]");
       }
       cursor = consulta?.has_more ? consulta?.next_cursor || "" : "";
       paginas += 1;
     } while (cursor && paginas < 5);
-    if (cursor) filas.push("[Aviso: base de datos truncada por límite de paginación]");
+    if (cursor) {
+      truncado = true;
+      filas.push("[Aviso: base de datos truncada por límite de paginación]");
+    }
   }
+  const contenido = filas.join("\n").trim();
+  const diagnostico = diagnosticos.join(" ") || (totalRegistros
+    ? `${totalRegistros} registros consultados; ${totalPropiedades} propiedades detectadas.`
+    : "La base fue accesible, pero no devolvió registros. Comprueba que tenga filas y que la integración pueda verlas.");
   return {
     titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`,
-    contenido: filas.join("\n").trim(),
-    url: base.url || "",
+    contenido, url: base.url || "", tipo: "Base de datos",
+    registros: totalRegistros, data_sources: fuentes.length, propiedades: totalPropiedades,
+    truncado, diagnostico,
   };
 }
 
@@ -1163,9 +1223,15 @@ export default async function (req) {
       for (const fuente of fuentes) {
         try {
           const leido = await leerFuenteNotion(fuente, token);
-          resultados.push({ fuente, ok: Boolean(leido.contenido), titulo: leido.titulo, caracteres: leido.contenido.length });
+          resultados.push({
+            fuente, ok: Boolean(leido.contenido), titulo: leido.titulo,
+            tipo: leido.tipo || "Página", caracteres: leido.contenido.length,
+            registros: leido.registros ?? null, data_sources: leido.data_sources ?? null,
+            propiedades: leido.propiedades ?? null, truncado: leido.truncado === true,
+            detalle: leido.diagnostico || (leido.contenido ? "Lectura correcta." : "No se obtuvo contenido de texto."),
+          });
         } catch (error) {
-          resultados.push({ fuente, ok: false, detalle: error.message });
+          resultados.push({ fuente, ok: false, tipo: "No identificado", caracteres: 0, detalle: texto(error?.message || "Error de lectura").slice(0, 220) });
         }
       }
       return json({ conectado: true, resultados });
