@@ -584,7 +584,7 @@ export default async function (req) {
         relacionesPorAnuncio.get(relacion.anuncio_id).push(relacion);
       }
 
-      let conversaciones = pagina.map((conversacion) => {
+      let conversaciones = await Promise.all(pagina.map(async (conversacion) => {
         const seguimiento = mapa.get(conversacion.id);
         const anuncio = conversacion.atribucion_meta?.meta_ad_id
           ? anunciosPorId.get(conversacion.atribucion_meta.meta_ad_id)
@@ -594,7 +594,7 @@ export default async function (req) {
           : [];
         const servicioInicial = relacionesConfirmadas.find((r) => r.destino_tipo === "SERVICIO");
         if (seguimiento && anuncio && !seguimiento.anuncio_marketing_id) {
-          base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
+          await base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
             anuncio_marketing_id: anuncio.id,
             origen_lead_tipo: "PAGADO",
             origen_lead_subtipo: "ANUNCIO",
@@ -632,8 +632,18 @@ export default async function (req) {
           estado_seguimiento: seguimiento?.estado_seguimiento || "Pendiente",
           asignado_user_id: seguimiento?.asignado_user_id || "",
           asignado_nombre: seguimiento?.asignado_nombre || "",
+          origen_lead_tipo: seguimiento?.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"),
+          origen_lead_subtipo: seguimiento?.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"),
+          origen_lead_confirmado: Boolean(seguimiento?.origen_lead_confirmado || conversacion.atribucion_meta),
+          anuncio_marketing_id: seguimiento?.anuncio_marketing_id || anuncio?.id || "",
+          servicio_interes_inicial_id: seguimiento?.servicio_interes_inicial_id || servicioInicial?.servicio_id || "",
+          servicio_interes_inicial_nombre: seguimiento?.servicio_interes_inicial_nombre || servicioInicial?.servicio_nombre || "",
+          servicio_interes_actual_id: seguimiento?.servicio_interes_actual_id || servicioInicial?.servicio_id || "",
+          servicio_interes_actual_nombre: seguimiento?.servicio_interes_actual_nombre || servicioInicial?.servicio_nombre || "",
+          servicios_anuncio_confirmados: relacionesConfirmadas.filter((r) => r.destino_tipo === "SERVICIO"),
+          promociones_anuncio_confirmadas: relacionesConfirmadas.filter((r) => r.destino_tipo === "PROMOCION"),
         };
-      });
+      }));
 
       const estado = String(body.estado || "");
       if (estado && estado !== "Todas") {
