@@ -184,7 +184,10 @@ export default function Layout({ children, currentPageName }) {
                 <Link
                   key={item.page}
                   to={item.externalPath || createPageUrl(item.page)}
-                  onClick={() => setSidebarOpen(false)}
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    if (item.page === "CRM" && window.innerWidth >= 1024) setCollapsed(true);
+                  }}
                   title={collapsed ? item.name : undefined}
                   className={`flex items-center gap-3 rounded-xl transition-all duration-200 group ${
                     collapsed ? "justify-center px-2 py-3" : "px-4 py-3"
