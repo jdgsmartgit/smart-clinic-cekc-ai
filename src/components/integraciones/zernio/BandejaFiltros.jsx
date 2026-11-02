@@ -1,15 +1,31 @@
 import { Button } from "@/components/ui/button";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, Search } from "lucide-react";
 import { canalInfo } from "./canales";
 
 const selectClass =
   "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
 
-export default function BandejaFiltros({ filtros, onChange, canales = [], equipo = [], onRefrescar, loading }) {
+export default function BandejaFiltros({ filtros, onChange, canales = [], equipo = [], onRefrescar, loading, busqueda = "", onBusquedaChange, sugerencias = [] }) {
   const actualizar = (parcial) => onChange({ ...filtros, ...parcial });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-[190px] flex-1 max-w-[280px]">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(e) => onBusquedaChange?.(e.target.value)}
+          list="crm-contactos-sugerencias"
+          placeholder="Buscar nombre, contacto o lead..."
+          className="w-full text-xs rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-2 text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-100"
+          aria-label="Buscar conversaciones por nombre, contacto o lead"
+        />
+        <datalist id="crm-contactos-sugerencias">
+          {sugerencias.map((nombre) => <option key={nombre} value={nombre} />)}
+        </datalist>
+      </div>
+
       <select value={filtros.canal} onChange={(e) => actualizar({ canal: e.target.value })} className={selectClass}>
         <option value="Todos">Todos los canales</option>
         {canales.map((canal) => (
