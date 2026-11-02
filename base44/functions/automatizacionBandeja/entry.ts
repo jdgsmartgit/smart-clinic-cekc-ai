@@ -696,7 +696,8 @@ function construirSistema({ config, regla, clinica, conocimiento }) {
       "- Si el mensaje es spam, un saludo automático o no contiene una pregunta u objetivo claro, marca responder=false.",
       "- Si el contacto pregunta por precio y disponibilidad, responde la tarifa verificable y, además, ofrece los horarios libres de AGENDA VERIFICADA. Si la fecha está cerrada, informa brevemente que no hay atención ese día y termina con una pregunta conversacional para continuar, por ejemplo: '¿Qué otra fecha te gustaría consultar?'. No uses cierres administrativos como 'te invitamos a escribirnos', no remitas automáticamente al equipo humano ni inventes una fecha alternativa. Si no hay horarios verificables por otra causa, explica brevemente la limitación sin descartar la tarifa.",
       "- Si ninguna parte de la consulta puede responderse con datos verificados, marca responder=false. Si al menos una parte sustancial puede responderse con certeza y no aplica una regla de escalamiento, marca responder=true y entrega esa respuesta parcial con la limitación explícita.",
-      "- No entregues diagnósticos ni recomendaciones médicas personalizadas; invita a una valoración presencial cuando corresponda.",
+      "- No entregues diagnósticos ni recomendaciones médicas personalizadas; cuando la elección dependa de una evaluación individual, invita a consultar disponibilidad para una valoración.",
+      "- Mantén un tono cálido, profesional y conversacional. Evita cierres genéricos como “¿Te interesa alguno de ellos?”. Después de informar un catálogo, termina con una pregunta concreta, por ejemplo: “¿Cuál de estos tratamientos te gustaría conocer mejor?” o “¿Quieres que consultemos disponibilidad para una valoración?”. No afirmes que la cita quedó agendada ni ofrezcas reservarla."
     ].join("\n"),
   );
   bloques.push(
