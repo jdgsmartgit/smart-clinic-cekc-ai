@@ -599,6 +599,7 @@ export default async function (req) {
           );
           const mensajes = getRows(data, "messages");
           const referralMessages = [];
+          const attachmentSamples = [];
           let inbound = 0;
           let outbound = 0;
           let attachmentOnlyShare = 0;
@@ -616,6 +617,16 @@ export default async function (req) {
             const attachmentTypes = attachments.map((a) => String(a?.type || a?.mimeType || a?.mediaType || "unknown").toLowerCase().slice(0, 40));
             const shareAttachment = attachmentTypes.some((t) => /share|ig_post|post/.test(t));
             if (direction === "incoming" && !String(msg?.message || msg?.text || "").trim() && shareAttachment) attachmentOnlyShare++;
+            if (direction === "incoming" && shareAttachment) {
+              attachmentSamples.push({
+                message_id: String(msg?.id || msg?._id || "").slice(0, 120),
+                created_at: String(msg?.createdAt || msg?.sentAt || "").slice(0, 50),
+                has_text: Boolean(String(msg?.message || msg?.text || "").trim()),
+                attachment_types: attachmentTypes.slice(0, 10),
+                metadata_keys: Object.keys(metadata).slice(0, 30),
+                has_referral: Boolean(Object.keys(referral || {}).length || adId || ref || source || type),
+              });
+            }
             if (adId || ref || source || type || Object.keys(referral || {}).length) {
               referralMessages.push({
                 message_id: String(msg?.id || msg?._id || "").slice(0, 120),
@@ -640,6 +651,7 @@ export default async function (req) {
             attachment_only_share_count: attachmentOnlyShare,
             referral_message_count: referralMessages.length,
             referrals: referralMessages.slice(0, 10),
+            attachment_samples: attachmentSamples.slice(0, 10),
             has_more: Boolean(data?.pagination?.hasMore),
             next_cursor: String(data?.pagination?.nextCursor || "").slice(0, 200),
           });
