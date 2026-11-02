@@ -75,6 +75,12 @@ export default function ZernioMarketing({ view = "all" }) {
   const [messageAuditLoading, setMessageAuditLoading] = useState(false);
   const [messageAuditResult, setMessageAuditResult] = useState(null);
   const [messageAuditError, setMessageAuditError] = useState("");
+  const [pageAuditLoading, setPageAuditLoading] = useState(false);
+  const [pageAuditResult, setPageAuditResult] = useState(null);
+  const [pageAuditError, setPageAuditError] = useState("");
+  const [webhookAuditLoading, setWebhookAuditLoading] = useState(false);
+  const [webhookAuditResult, setWebhookAuditResult] = useState(null);
+  const [webhookAuditError, setWebhookAuditError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -146,6 +152,47 @@ export default function ZernioMarketing({ view = "all" }) {
       toast.error(message);
     } finally {
       setMessageAuditLoading(false);
+    }
+  };
+
+  const ejecutarSiguientePagina = async () => {
+    const pendientes = (messageAuditResult?.results || [])
+      .filter((item) => item.has_more && item.next_cursor)
+      .map((item) => ({ conversationId: item.conversation_id, cursor: item.next_cursor }));
+    if (!pendientes.length) {
+      toast.error("No hay páginas adicionales pendientes.");
+      return;
+    }
+    setPageAuditLoading(true);
+    setPageAuditError("");
+    try {
+      const result = await invoke("inbox.audit_message_attribution_next_page", { pages: pendientes });
+      if (!result?.read_only || !result?.summary) throw new Error(result?.error || "Respuesta de paginación inválida.");
+      setPageAuditResult(result);
+      toast.success("Páginas adicionales consultadas.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setPageAuditError(message);
+      toast.error(message);
+    } finally {
+      setPageAuditLoading(false);
+    }
+  };
+
+  const ejecutarAuditoriaWebhooks = async () => {
+    setWebhookAuditLoading(true);
+    setWebhookAuditError("");
+    try {
+      const result = await invoke("inbox.audit_webhooks", { accountId: "6ae5176567ed98e5d9937913" });
+      if (!result?.read_only || !result?.summary) throw new Error(result?.error || "Respuesta de auditoría de webhooks inválida.");
+      setWebhookAuditResult(result);
+      toast.success("Auditoría de webhooks finalizada.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setWebhookAuditError(message);
+      toast.error(message);
+    } finally {
+      setWebhookAuditLoading(false);
     }
   };
 
@@ -336,6 +383,43 @@ export default function ZernioMarketing({ view = "all" }) {
                       <div className="rounded-lg bg-white p-2"><b>{messageAuditResult.summary.errors}</b><p>Errores</p></div>
                     </div>
                     <p>Mensajes con referral: {messageAuditResult.summary.referral_messages} · Adjuntos tipo publicación sin texto: {messageAuditResult.summary.attachment_only_share} · Conversaciones con más mensajes disponibles: {messageAuditResult.summary.conversations_with_more_messages}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={ejecutarSiguientePagina} disabled={pageAuditLoading || !messageAuditResult.results?.some((item) => item.has_more && item.next_cursor)} className="rounded-lg gap-2">
+                        {pageAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                        {pageAuditLoading ? "Consultando páginas..." : "Consultar páginas siguientes"}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={ejecutarAuditoriaWebhooks} disabled={webhookAuditLoading} className="rounded-lg gap-2">
+                        {webhookAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4" />}
+                        {webhookAuditLoading ? "Revisando webhooks..." : "Auditar webhooks"}
+                      </Button>
+                    </div>
+                    {pageAuditError && <p className="text-xs text-red-700">{pageAuditError}</p>}
+                    {pageAuditResult?.summary && (
+                      <div className="rounded-lg bg-white p-2 space-y-1">
+                        <p className="font-semibold">Paginación adicional: {pageAuditResult.summary.consulted}/{pageAuditResult.summary.requested} conversaciones · {pageAuditResult.summary.messages} mensajes · {pageAuditResult.summary.referral_messages} mensajes con referral · {pageAuditResult.summary.errors} errores</p>
+                        {(pageAuditResult.results || []).map((item) => (
+                          <div key={item.conversation_id} className="border-t border-slate-100 pt-1">
+                            <p>{item.conversation_id} · {item.message_count} mensajes adicionales · {item.referrals.length} referrals · {item.attachment_samples.length} adjuntos tipo publicación · {item.has_more ? "Tiene más páginas" : "Historial agotado"}</p>
+                            {item.referrals.map((ref, idx) => <p key={ref.message_id || idx} className="pl-3 text-emerald-700 break-all">Referral: ad_id {ref.ad_id || "—"} · ref {ref.ref || "—"} · source {ref.source || "—"} · type {ref.type || "—"}</p>)}
+                            {item.attachment_samples.map((a, idx) => <p key={a.message_id || idx} className="pl-3 text-amber-700">Adjunto {a.created_at || "sin fecha"} · {a.attachment_types.join(", ")} · metadata: {a.metadata_keys.join(", ") || "ninguna"} · referral: {a.has_referral ? "sí" : "no"}</p>)}
+                          </div>
+                        ))}
+                        {(pageAuditResult.errors || []).map((item) => <p key={item.conversation_id} className="text-red-700">{item.conversation_id} · {item.error_code || item.http_status} · {item.error_message}</p>)}
+                      </div>
+                    )}
+                    {webhookAuditError && <p className="text-xs text-red-700">{webhookAuditError}</p>}
+                    {webhookAuditResult?.summary && (
+                      <div className="rounded-lg bg-white p-2 space-y-2">
+                        <p className="font-semibold">Webhooks: {webhookAuditResult.summary.settings_consulted} configurados · {webhookAuditResult.summary.active_webhooks} activos · {webhookAuditResult.summary.referral_subscriptions} suscritos a referral.received · {webhookAuditResult.summary.message_subscriptions} suscritos a message.received</p>
+                        <p>Registros referral recibidos: {webhookAuditResult.summary.referral_logs_returned} · asociados a Instagram CEKC: {webhookAuditResult.summary.instagram_account_logs} · no asociados/filtrados: {webhookAuditResult.summary.logs_filtered_or_unmatched}. Retención consultada: {webhookAuditResult.retention_days} días.</p>
+                        {(webhookAuditResult.settings || []).map((item) => (
+                          <p key={item.webhook_id}>{item.name || item.webhook_id} · {item.is_active ? "Activo" : "Inactivo"} · referral.received: {item.subscribes_referral_received ? "Sí" : "No"} · message.received: {item.subscribes_message_received ? "Sí" : "No"} · fallos: {item.failure_count} · último evento: {item.last_fired_at || "—"}</p>
+                        ))}
+                        {(webhookAuditResult.logs || []).map((item, idx) => (
+                          <p key={item.event_id || idx} className="border-t border-slate-100 pt-1">Evento {item.timestamp || "sin fecha"} · {item.status || "sin estado"} · {item.platform || "plataforma no informada"} · ad_id: {item.referral.has_ad_id ? "sí" : "no"} · ref: {item.referral.has_ref ? "sí" : "no"} · source: {item.referral.source || "—"} · type: {item.referral.type || "—"}</p>
+                        ))}
+                      </div>
+                    )}
                     <details className="rounded-lg bg-white p-2">
                       <summary className="cursor-pointer font-medium">Ver hallazgos por conversación ({messageAuditResult.results?.length || 0})</summary>
                       <div className="mt-2 max-h-56 overflow-auto space-y-2 font-mono">
