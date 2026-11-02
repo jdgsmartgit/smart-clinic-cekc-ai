@@ -5,13 +5,20 @@ import BandejaFiltros from "./BandejaFiltros";
 import ConversacionItem from "./ConversacionItem";
 import ConversacionDetalle from "./ConversacionDetalle";
 
-const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos" };
+const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos", lectura: "Todos", ordenFecha: "Recientes" };
 
 const mensajeError = (error) =>
   error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
 const normalizarTexto = (valor) =>
   String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+const estadoLectura = (conversacion) => {
+  const noLeidos = Number(conversacion.unread_count ?? conversacion.unreadCount ?? conversacion.unread_messages_count ?? 0);
+  if (noLeidos > 0 || conversacion.has_unread === true || conversacion.hasUnread === true || conversacion.is_read === false || conversacion.isRead === false) return "NoLeidos";
+  if (conversacion.is_read === true || conversacion.isRead === true || conversacion.read === true || noLeidos === 0) return "Leidos";
+  return "Desconocido";
+};
 
 const camposBusqueda = (conversacion) => [
   conversacion.contacto_nombre,
@@ -49,11 +56,16 @@ export default function ZernioBandeja({ invoke }) {
   const [servicios, setServicios] = useState([]);
 
   const terminoBusqueda = normalizarTexto(busqueda);
-  const conversacionesVisibles = terminoBusqueda
-    ? conversaciones.filter((conversacion) =>
-        camposBusqueda(conversacion).some((valor) => normalizarTexto(valor).includes(terminoBusqueda))
-      )
-    : conversaciones;
+  const conversacionesVisibles = conversaciones
+    .filter((conversacion) => !terminoBusqueda ||
+      camposBusqueda(conversacion).some((valor) => normalizarTexto(valor).includes(terminoBusqueda)))
+    .filter((conversacion) => filtros.lectura === "Todos" ||
+      estadoLectura(conversacion) === filtros.lectura)
+    .sort((a, b) => {
+      const fechaA = new Date(a.ultima_actividad || a.last_message_at || a.updated_at || 0).getTime() || 0;
+      const fechaB = new Date(b.ultima_actividad || b.last_message_at || b.updated_at || 0).getTime() || 0;
+      return filtros.ordenFecha === "Antiguos" ? fechaA - fechaB : fechaB - fechaA;
+    });
   const sugerenciasBusqueda = [...new Set(conversaciones.flatMap((conversacion) =>
     [conversacion.contacto_nombre, conversacion.lead_nombre, conversacion.nombre_lead].filter(Boolean)
   ))].sort((a, b) => a.localeCompare(b, "es"));
