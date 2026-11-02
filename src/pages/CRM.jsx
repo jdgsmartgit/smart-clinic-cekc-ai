@@ -11,9 +11,9 @@ export default function CRM() {
           </div>
           <h1 className="text-2xl font-bold text-slate-800">CRM</h1>
         </div>
-        <p className="text-sm text-slate-500 sm:text-right max-w-md">Gestión centralizada de conversaciones y atención comercial omnicanal.</p>
+        <p className="text-sm text-slate-500 sm:text-right max-w-md hidden">Gestión centralizada de conversaciones y atención comercial omnicanal.</p>
       </header>
       <ZernioMarketing view="inbox" />
-    </div>
-  );
+    </div>);
+
 }
