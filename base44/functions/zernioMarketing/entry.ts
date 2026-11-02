@@ -439,6 +439,111 @@ export default async function (req) {
       });
     }
 
+    if (action === "inbox.audit_message_attribution") {
+      if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
+      const idsSolicitados = Array.isArray(body.conversationIds)
+        ? [...new Set(body.conversationIds.map((id) => String(id || "").trim()).filter(Boolean))].slice(0, 10)
+        : [];
+      if (!idsSolicitados.length) return json({ error: "Envía hasta 10 conversationIds por lote." }, 400);
+      const elegibles = await base44.asServiceRole.entities.ZernioConversacion.filter({
+        tenant_id: tenantId,
+        profile_id: workspace.profile_id,
+        canal: "instagram",
+        origen_lead_tipo: "NO_IDENTIFICADO",
+      }, null, 100);
+      const porId = new Map((elegibles || []).map((r) => [String(r.conversacion_id), r]));
+      const resultados = [];
+      const errores = [];
+      for (let i = 0; i < idsSolicitados.length; i++) {
+        const conversationId = idsSolicitados[i];
+        const row = porId.get(conversationId);
+        if (!row) {
+          errores.push({ conversation_id: conversationId, error_code: "NOT_ELIGIBLE_FOR_TENANT" });
+          continue;
+        }
+        try {
+          const accountId = String(row.cuenta_id || "").trim();
+          if (!accountId) throw Object.assign(new Error("La conversación no tiene cuenta vinculada."), { code: "MISSING_ACCOUNT_ID" });
+          const params = new URLSearchParams({ accountId, limit: "100", sortOrder: "asc" });
+          const data = await zernioRequest(
+            `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
+            apiKey,
+          );
+          const mensajes = getRows(data, "messages");
+          const referralMessages = [];
+          let inbound = 0;
+          let outbound = 0;
+          let attachmentOnlyShare = 0;
+          for (const msg of mensajes) {
+            const direction = String(msg?.direction || "").toLowerCase();
+            if (direction === "incoming") inbound++;
+            if (direction === "outgoing") outbound++;
+            const metadata = msg?.metadata && typeof msg.metadata === "object" ? msg.metadata : {};
+            const referral = msg?.referral || metadata.referral || {};
+            const adId = String(referral.ad_id || referral.ads_context_data?.ad_id || metadata.meta_ad_id || "").trim();
+            const ref = String(referral.ref || metadata.meta_ad_ref || "").trim();
+            const source = String(referral.source || metadata.meta_ad_source || "").trim().slice(0, 100);
+            const type = String(referral.type || metadata.meta_ad_type || "").trim().slice(0, 100);
+            const attachments = Array.isArray(msg?.attachments) ? msg.attachments : [];
+            const attachmentTypes = attachments.map((a) => String(a?.type || a?.mimeType || a?.mediaType || "unknown").toLowerCase().slice(0, 40));
+            const shareAttachment = attachmentTypes.some((t) => /share|ig_post|post/.test(t));
+            if (direction === "incoming" && !String(msg?.message || msg?.text || "").trim() && shareAttachment) attachmentOnlyShare++;
+            if (adId || ref || source || type || Object.keys(referral || {}).length) {
+              referralMessages.push({
+                message_id: String(msg?.id || msg?._id || "").slice(0, 120),
+                direction,
+                created_at: String(msg?.createdAt || msg?.sentAt || "").slice(0, 50),
+                has_ad_id: Boolean(adId),
+                ad_id: adId.slice(0, 100),
+                has_ref: Boolean(ref),
+                ref: ref.slice(0, 200),
+                source,
+                type,
+                referral_keys: Object.keys(referral || {}).slice(0, 30),
+                attachment_types: attachmentTypes.slice(0, 10),
+              });
+            }
+          }
+          resultados.push({
+            conversation_id: conversationId,
+            message_count: mensajes.length,
+            inbound_count: inbound,
+            outbound_count: outbound,
+            attachment_only_share_count: attachmentOnlyShare,
+            referral_message_count: referralMessages.length,
+            referrals: referralMessages.slice(0, 10),
+            has_more: Boolean(data?.pagination?.hasMore),
+            next_cursor: String(data?.pagination?.nextCursor || "").slice(0, 200),
+          });
+        } catch (error) {
+          errores.push({
+            conversation_id: conversationId,
+            http_status: Number(error?.status || 0) || null,
+            error_code: String(error?.code || ""),
+            error_message: String(error?.message || "Error de consulta").replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 160),
+          });
+        }
+        if (i < idsSolicitados.length - 1) await new Promise((resolve) => setTimeout(resolve, 1100));
+      }
+      return json({
+        read_only: true,
+        summary: {
+          requested: idsSolicitados.length,
+          consulted: resultados.length,
+          errors: errores.length,
+          messages: resultados.reduce((n, r) => n + r.message_count, 0),
+          inbound: resultados.reduce((n, r) => n + r.inbound_count, 0),
+          outbound: resultados.reduce((n, r) => n + r.outbound_count, 0),
+          conversations_with_referral: resultados.filter((r) => r.referral_message_count > 0).length,
+          referral_messages: resultados.reduce((n, r) => n + r.referral_message_count, 0),
+          attachment_only_share: resultados.reduce((n, r) => n + r.attachment_only_share_count, 0),
+          conversations_with_more_messages: resultados.filter((r) => r.has_more).length,
+        },
+        results: resultados,
+        errors: errores,
+      });
+    }
+
     if (action === "ads.catalog.list") {
       const [anuncios, relaciones, servicios] = await Promise.all([
         base44.asServiceRole.entities.AnuncioMarketing.filter({ tenant_id: tenantId }, "-fecha_modificacion", 500),
