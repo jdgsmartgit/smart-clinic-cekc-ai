@@ -205,7 +205,7 @@ export default function ZernioBandeja({ invoke }) {
   };
 
   return (
-    <section className="rounded-2xl border bg-white p-4 sm:p-5 space-y-4 border-slate-200">
+    <section className="h-full min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
       <BandejaFiltros
         filtros={filtros}
         onChange={setFiltros}
@@ -224,9 +224,9 @@ export default function ZernioBandeja({ invoke }) {
         </div>
       }
 
-      <div className="grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-4">
-        <div className="border border-slate-100 rounded-xl overflow-hidden">
-          <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+      <div className="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
+        <div className="min-h-0 flex flex-col border border-slate-100 rounded-xl overflow-hidden">
+          <div className="flex-1 min-h-0 divide-y divide-slate-100 overflow-y-auto">
             {cargando && conversaciones.length === 0 &&
             <div className="flex justify-center py-10">
                 <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
@@ -260,7 +260,7 @@ export default function ZernioBandeja({ invoke }) {
           }
         </div>
 
-        <div className="border border-slate-100 rounded-xl overflow-hidden">
+        <div className="min-h-0 border border-slate-100 rounded-xl overflow-hidden">
           {seleccionada ?
           <ConversacionDetalle
             conversacion={seleccionada}
