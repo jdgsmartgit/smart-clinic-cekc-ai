@@ -8,36 +8,36 @@ import ConversacionDetalle from "./ConversacionDetalle";
 const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos", lectura: "Todos", ordenFecha: "Recientes" };
 
 const mensajeError = (error) =>
-  error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
+error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
 const normalizarTexto = (valor) =>
-  String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const estadoLectura = (conversacion) => {
   const conteoDisponible = conversacion.unread_count ?? conversacion.unreadCount ?? conversacion.unread_messages_count;
   const noLeidos = conteoDisponible == null ? null : Number(conteoDisponible);
   if (noLeidos > 0 || conversacion.unread === true || conversacion.has_unread === true || conversacion.hasUnread === true || conversacion.is_read === false || conversacion.isRead === false) return "NoLeidos";
-  if (conversacion.is_read === true || conversacion.isRead === true || conversacion.read === true || (noLeidos !== null && noLeidos === 0) || conversacion.unread === false) return "Leidos";
+  if (conversacion.is_read === true || conversacion.isRead === true || conversacion.read === true || noLeidos !== null && noLeidos === 0 || conversacion.unread === false) return "Leidos";
   return "Desconocido";
 };
 
 const camposBusqueda = (conversacion) => [
-  conversacion.contacto_nombre,
-  conversacion.nombre,
-  conversacion.lead_nombre,
-  conversacion.nombre_lead,
-  conversacion.contacto_telefono,
-  conversacion.contacto_phone,
-  conversacion.telefono,
-  conversacion.phone,
-  conversacion.phone_number,
-  conversacion.contacto_email,
-  conversacion.email,
-  conversacion.lead_email,
-  conversacion.lead_telefono,
-  conversacion.lead_id,
-  conversacion.ultimo_mensaje
-];
+conversacion.contacto_nombre,
+conversacion.nombre,
+conversacion.lead_nombre,
+conversacion.nombre_lead,
+conversacion.contacto_telefono,
+conversacion.contacto_phone,
+conversacion.telefono,
+conversacion.phone,
+conversacion.phone_number,
+conversacion.contacto_email,
+conversacion.email,
+conversacion.lead_email,
+conversacion.lead_telefono,
+conversacion.lead_id,
+conversacion.ultimo_mensaje];
+
 
 export default function ZernioBandeja({ invoke }) {
   const [conversaciones, setConversaciones] = useState([]);
@@ -57,18 +57,18 @@ export default function ZernioBandeja({ invoke }) {
   const [servicios, setServicios] = useState([]);
 
   const terminoBusqueda = normalizarTexto(busqueda);
-  const conversacionesVisibles = conversaciones
-    .filter((conversacion) => !terminoBusqueda ||
-      camposBusqueda(conversacion).some((valor) => normalizarTexto(valor).includes(terminoBusqueda)))
-    .filter((conversacion) => filtros.lectura === "Todos" ||
-      estadoLectura(conversacion) === filtros.lectura)
-    .sort((a, b) => {
-      const fechaA = new Date(a.ultima_actividad || a.last_message_at || a.updated_at || 0).getTime() || 0;
-      const fechaB = new Date(b.ultima_actividad || b.last_message_at || b.updated_at || 0).getTime() || 0;
-      return filtros.ordenFecha === "Antiguos" ? fechaA - fechaB : fechaB - fechaA;
-    });
+  const conversacionesVisibles = conversaciones.
+  filter((conversacion) => !terminoBusqueda ||
+  camposBusqueda(conversacion).some((valor) => normalizarTexto(valor).includes(terminoBusqueda))).
+  filter((conversacion) => filtros.lectura === "Todos" ||
+  estadoLectura(conversacion) === filtros.lectura).
+  sort((a, b) => {
+    const fechaA = new Date(a.ultima_actividad || a.last_message_at || a.updated_at || 0).getTime() || 0;
+    const fechaB = new Date(b.ultima_actividad || b.last_message_at || b.updated_at || 0).getTime() || 0;
+    return filtros.ordenFecha === "Antiguos" ? fechaA - fechaB : fechaB - fechaA;
+  });
   const sugerenciasBusqueda = [...new Set(conversaciones.flatMap((conversacion) =>
-    [conversacion.contacto_nombre, conversacion.lead_nombre, conversacion.nombre_lead].filter(Boolean)
+  [conversacion.contacto_nombre, conversacion.lead_nombre, conversacion.nombre_lead].filter(Boolean)
   ))].sort((a, b) => a.localeCompare(b, "es"));
 
   const cargar = useCallback(async ({ append = false, cursorActual = "" } = {}) => {
@@ -76,18 +76,18 @@ export default function ZernioBandeja({ invoke }) {
     setError("");
     try {
       const [result, catalogo] = await Promise.all([
-        invoke("inbox.list", {
-          canal: filtros.canal === "Todos" ? "" : filtros.canal,
-          estado: filtros.estado,
-          responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
-          cursor: append ? cursorActual : ""
-        }),
-        invoke("ads.catalog.list").catch(() => ({ servicios: [] }))
-      ]);
+      invoke("inbox.list", {
+        canal: filtros.canal === "Todos" ? "" : filtros.canal,
+        estado: filtros.estado,
+        responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
+        cursor: append ? cursorActual : ""
+      }),
+      invoke("ads.catalog.list").catch(() => ({ servicios: [] }))]
+      );
       setServicios(catalogo.servicios || []);
       const nuevas = result.conversations || [];
       setConversaciones((prev) =>
-        append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas
+      append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas
       );
       setEquipo(result.equipo || []);
       setCanales(result.canales || []);
@@ -208,7 +208,7 @@ export default function ZernioBandeja({ invoke }) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+    <section className="rounded-2xl border bg-white p-4 sm:p-5 space-y-4 border-slate-200">
       <BandejaFiltros
         filtros={filtros}
         onChange={setFiltros}
@@ -218,73 +218,73 @@ export default function ZernioBandeja({ invoke }) {
         onBusquedaChange={setBusqueda}
         sugerencias={sugerenciasBusqueda}
         onRefrescar={() => cargar()}
-        loading={cargando}
-      />
+        loading={cargando} />
+      
 
-      {error && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
+      {error &&
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
         </div>
-      )}
+      }
 
       <div className="grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-4">
         <div className="border border-slate-100 rounded-xl overflow-hidden">
           <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
-            {cargando && conversaciones.length === 0 && (
-              <div className="flex justify-center py-10">
+            {cargando && conversaciones.length === 0 &&
+            <div className="flex justify-center py-10">
                 <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
               </div>
+            }
+            {!cargando && conversaciones.length === 0 && !error &&
+            <p className="p-4 text-sm text-slate-400">No hay conversaciones con estos filtros.</p>
+            }
+            {!cargando && conversaciones.length > 0 && conversacionesVisibles.length === 0 &&
+            <p className="p-4 text-sm text-slate-400">No se encontraron contactos o leads que coincidan con la búsqueda.</p>
+            }
+            {conversacionesVisibles.map((conversacion) =>
+            <ConversacionItem
+              key={conversacion.id}
+              conversacion={conversacion}
+              activa={seleccionada?.id === conversacion.id}
+              onSeleccionar={abrir} />
+
             )}
-            {!cargando && conversaciones.length === 0 && !error && (
-              <p className="p-4 text-sm text-slate-400">No hay conversaciones con estos filtros.</p>
-            )}
-            {!cargando && conversaciones.length > 0 && conversacionesVisibles.length === 0 && (
-              <p className="p-4 text-sm text-slate-400">No se encontraron contactos o leads que coincidan con la búsqueda.</p>
-            )}
-            {conversacionesVisibles.map((conversacion) => (
-              <ConversacionItem
-                key={conversacion.id}
-                conversacion={conversacion}
-                activa={seleccionada?.id === conversacion.id}
-                onSeleccionar={abrir}
-              />
-            ))}
           </div>
-          {hayMas && (
-            <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/60 text-center">
+          {hayMas &&
+          <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/60 text-center">
               <button
-                onClick={() => cargar({ append: true, cursorActual: cursor })}
-                disabled={cargandoMas || !cursor}
-                className="text-xs font-medium text-teal-700 hover:text-teal-800 disabled:text-slate-400 inline-flex items-center gap-1"
-              >
+              onClick={() => cargar({ append: true, cursorActual: cursor })}
+              disabled={cargandoMas || !cursor}
+              className="text-xs font-medium text-teal-700 hover:text-teal-800 disabled:text-slate-400 inline-flex items-center gap-1">
+              
                 {cargandoMas && <Loader2 className="w-3 h-3 animate-spin" />} Cargar más conversaciones
               </button>
             </div>
-          )}
+          }
         </div>
 
         <div className="border border-slate-100 rounded-xl overflow-hidden">
-          {seleccionada ? (
-            <ConversacionDetalle
-              conversacion={seleccionada}
-              equipo={equipo}
-              mensajes={mensajes}
-              cargandoMensajes={cargandoMensajes}
-              enviando={enviando}
-              onEnviar={enviar}
-              onSeguimiento={actualizarSeguimiento}
-              servicios={servicios}
-              onInteresChange={actualizarInteres}
-              onOrigenChange={actualizarOrigen}
-              onHistorialInteres={cargarHistorialInteres}
-            />
-          ) : (
-            <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
+          {seleccionada ?
+          <ConversacionDetalle
+            conversacion={seleccionada}
+            equipo={equipo}
+            mensajes={mensajes}
+            cargandoMensajes={cargandoMensajes}
+            enviando={enviando}
+            onEnviar={enviar}
+            onSeguimiento={actualizarSeguimiento}
+            servicios={servicios}
+            onInteresChange={actualizarInteres}
+            onOrigenChange={actualizarOrigen}
+            onHistorialInteres={cargarHistorialInteres} /> :
+
+
+          <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
               Selecciona una conversación para leerla y responder.
             </div>
-          )}
+          }
         </div>
       </div>
-    </section>
-  );
+    </section>);
+
 }
