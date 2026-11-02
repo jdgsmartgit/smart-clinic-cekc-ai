@@ -133,10 +133,10 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   if (!horario?.horario_semanal) return { contenido: `JORNADA FECHA NO VERIFICADA — ${fechaEtiqueta}: ${texto(config.sede_nombre) || "La sede seleccionada"} existe en Smart Clinik, pero no tiene horario de atención activo configurado. No está confirmado que pueda atender ese día. No afirmes que está disponible, no ofrezcas horarios y no vuelvas a pedir la fecha, porque ya fue identificada. Informa esta limitación y pregunta si desea consultar otra sede o si prefiere que el equipo confirme la configuración.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas: citas?.length || 0, horario: false, estado_jornada: "SIN_HORARIO_CONFIGURADO", motivo: "SIN_HORARIO_CONFIGURADO" } };
   const jornada = consultarJornadaSede({ horario, fecha });
   if (jornada.estado === "CERRADO") {
-    return { contenido: `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede CERRADA${jornada.motivo_cierre ? ` por ${jornada.motivo_cierre}` : ""}. No hay atención ni disponibilidad en esta sede para esa fecha. No ofrezcas otra sede sin una validación específica para la misma fecha.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, horario: true, estado_jornada: "CERRADO", motivo_cierre: jornada.motivo_cierre || "" } };
+    return { contenido: `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede CERRADA${jornada.motivo_cierre ? ` por ${jornada.motivo_cierre}` : ""}. No hay atención ni disponibilidad en esta sede para esa fecha. No ofrezcas otra sede sin una validación específica para la misma fecha.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, horario: true, estado_jornada: "CERRADO", motivo_cierre: jornada.motivo_cierre || "", apertura: jornada.apertura || "", cierre: jornada.cierre || "", pausa_inicio: jornada.pausa_inicio || "", pausa_fin: jornada.pausa_fin || "" } };
   }
   if (jornada.estado !== "ABIERTO") {
-    return { contenido: `JORNADA FECHA NO VERIFICABLE — ${fechaEtiqueta}: no se pudo confirmar una jornada activa para esa fecha. No informes el horario semanal como si aplicara a esta fecha ni ofrezcas disponibilidad.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, estado_jornada: jornada.estado } };
+    return { contenido: `JORNADA FECHA NO VERIFICABLE — ${fechaEtiqueta}: no se pudo confirmar una jornada activa para esa fecha. No informes el horario semanal como si aplicara a esta fecha ni ofrezcas disponibilidad.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, estado_jornada: jornada.estado, apertura: jornada.apertura || "", cierre: jornada.cierre || "", pausa_inicio: jornada.pausa_inicio || "", pausa_fin: jornada.pausa_fin || "" } };
   }
   const detallePausa = jornada.pausa_inicio && jornada.pausa_fin ? `; pausa ${jornada.pausa_inicio}–${jornada.pausa_fin}` : "";
   const resumenJornada = `JORNADA FECHA VERIFICADA — ${fechaEtiqueta}: sede ABIERTA de ${jornada.apertura} a ${jornada.cierre}${detallePausa}${jornada.horario_especial ? "; horario especial" : ""}.`;
@@ -157,7 +157,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
     return { contenido: `${resumenJornada} Hay varias coincidencias en el catálogo (${serviciosCoincidentes.map(s => texto(s.nombre)).join("; ")}). Pregunta cuál servicio exacto desea antes de consultar disponibilidad.`, diagnostico: { consultada: true, fecha, estado_jornada: jornada.estado, coincidencias_ambiguas: serviciosCoincidentes.length } };
   }
   if (!serviciosCoincidentes.length) {
-    return { contenido: `${resumenJornada} No se identificó con certeza el servicio y su duración en el catálogo. Si pregunta por horario de atención, informa la jornada verificada; si pregunta por citas, solicita el nombre exacto del servicio antes de calcular espacios.`, diagnostico: { consultada: true, fecha, estado_jornada: jornada.estado, servicios_coincidentes: 0 } };
+    return { contenido: `${resumenJornada} No se identificó con certeza el servicio y su duración en el catálogo. Si pregunta por horario de atención, informa la jornada verificada; si pregunta por citas, solicita el nombre exacto del servicio antes de calcular espacios.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, estado_jornada: jornada.estado, apertura: jornada.apertura || "", cierre: jornada.cierre || "", pausa_inicio: jornada.pausa_inicio || "", pausa_fin: jornada.pausa_fin || "", servicios_coincidentes: 0 } };
   }
   const servicioSeleccionado = serviciosCoincidentes[0];
   const sesionSolicitada = Number((mensaje.match(/\bsesi[oó]n\s*(?:n(?:ú|u)m(?:ero)?)?\s*(\d+)/i) || [])[1]);
@@ -184,6 +184,39 @@ async function contextoAgenda(base44, config, regional, mensaje) {
           ? `AGENDA — ${fechaEtiqueta}: no hay profesionales activas registradas para esta sede. No confirmes disponibilidad y solicita revisión del equipo.`
           : `AGENDA — ${fechaEtiqueta}: hay datos de agenda, profesionales o bloqueos inconsistentes. No confirmes disponibilidad; requiere revisión humana.`;
   return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
+}
+
+function respuestaDirectaHorario(agenda, mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  const preguntaHorario = /\\b(horario|horarios|abierta|abierto|cerrada|cerrado|abren|atienden|atencion)\\b/.test(consulta);
+  const pideCitas = /\\b(cita|citas|disponibilidad|disponible|agendar|reservar)\\b/.test(consulta);
+  if (!preguntaHorario || pideCitas) return null;
+
+  const d = agenda?.diagnostico || {};
+  const fecha = texto(d.fecha_dia_semana) || texto(d.fecha);
+  if (d.estado_jornada === "ABIERTO" && d.apertura && d.cierre) {
+    const pausa = d.pausa_inicio && d.pausa_fin ? `, con pausa de ${d.pausa_inicio} a ${d.pausa_fin}` : "";
+    return {
+      responder: true,
+      respuesta: `Sí. La sede estará abierta ${fecha}, de ${d.apertura} a ${d.cierre}${pausa}. ¿Te gustaría consultar disponibilidad de citas para algún servicio?`,
+      motivo: `La jornada oficial de ${d.fecha} está verificada como abierta; se responde directamente con el horario registrado.`,
+    };
+  }
+  if (d.estado_jornada === "CERRADO") {
+    return {
+      responder: true,
+      respuesta: `La sede estará cerrada ${fecha}${d.motivo_cierre ? ` por ${d.motivo_cierre}` : ""}, por lo que no habrá atención ese día. ¿Qué otra fecha te gustaría consultar?`,
+      motivo: `La jornada oficial de ${d.fecha} está registrada como cerrada.`,
+    };
+  }
+  if (d.estado_jornada === "SIN_HORARIO_CONFIGURADO") {
+    return {
+      responder: true,
+      respuesta: `La sede existe, pero no tiene un horario de atención activo configurado para ${fecha}. No puedo confirmar si estará abierta ese día.`,
+      motivo: "La sede no tiene un horario activo registrado; no se debe inferir su jornada.",
+    };
+  }
+  return null;
 }
 
 /* ---------------------------- Notion ---------------------------- */
@@ -635,7 +668,7 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
       model: "openrouter/free",
       temperature: 0.4,
       max_tokens: 2000,
-      reasoning: { enabled: false },
+      reasoning: { enabled: true },
       provider: { require_parameters: true },
       response_format: {
         type: "json_schema",
@@ -883,7 +916,7 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const salida = await llamarProveedorIA({
+      const salida = respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1154,7 +1187,7 @@ export default async function (req) {
         sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salida = await llamarProveedorIA({
+      const salida = respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
         proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
         apiKeyOpenAI,
         apiKeyOpenRouter,
