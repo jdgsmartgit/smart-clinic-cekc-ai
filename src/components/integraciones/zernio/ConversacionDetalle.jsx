@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Clock, ExternalLink, Loader2, Megaphone, Paperclip, Send, UserRound } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, History, Loader2, Megaphone, Paperclip, Send, UserRound } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 
 const selectClass =
@@ -51,6 +51,7 @@ export default function ConversacionDetalle({
   servicios = [],
   onInteresChange,
   onOrigenChange,
+  onHistorialInteres,
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
@@ -58,6 +59,9 @@ export default function ConversacionDetalle({
   const [subtipoOrigen, setSubtipoOrigen] = useState(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
   const [notasOrigen, setNotasOrigen] = useState(conversacion.origen_lead_notas || "");
   const [guardandoOrigen, setGuardandoOrigen] = useState(false);
+  const [historialAbierto, setHistorialAbierto] = useState(false);
+  const [historialInteres, setHistorialInteres] = useState([]);
+  const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const { nombre: canal, Icon } = canalInfo(conversacion.canal);
   useEffect(() => {
     setTipoOrigen(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
@@ -72,6 +76,23 @@ export default function ConversacionDetalle({
     if (!limpio || enviando) return;
     const ok = await onEnviar(limpio);
     if (ok) setTexto("");
+  };
+
+  const alternarHistorial = async () => {
+    if (historialAbierto) {
+      setHistorialAbierto(false);
+      return;
+    }
+    setCargandoHistorial(true);
+    try {
+      const rows = await onHistorialInteres?.();
+      setHistorialInteres(rows || []);
+      setHistorialAbierto(true);
+    } catch {
+      setHistorialInteres([]);
+    } finally {
+      setCargandoHistorial(false);
+    }
   };
 
   const guardarOrigen = async () => {
@@ -229,7 +250,23 @@ export default function ConversacionDetalle({
             <option value="">Sin servicio de interés asignado</option>
             {servicios.map((servicio) => <option key={servicio.id} value={servicio.id}>{servicio.nombre}</option>)}
           </select>
-          <p className="text-[10px] text-slate-500">Puedes cambiar el interés sin modificar el anuncio ni el origen original.</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-slate-500">Cambiar el interés no modifica el anuncio ni el origen original.</p>
+            <Button type="button" size="sm" variant="ghost" onClick={alternarHistorial} disabled={cargandoHistorial} className="h-7 px-2 text-[10px] gap-1">
+              <History className="w-3 h-3"/> {cargandoHistorial ? "Cargando" : historialAbierto ? "Ocultar historial" : "Historial"}
+            </Button>
+          </div>
+          {historialAbierto && (
+            <div className="border-t border-teal-100 pt-2 space-y-2">
+              {historialInteres.length === 0 && <p className="text-[10px] text-slate-400">Sin cambios de interés registrados.</p>}
+              {historialInteres.map((item) => (
+                <div key={item.id} className="text-[10px] text-slate-600">
+                  <p><span className="font-medium">{item.servicio_anterior_nombre || "Sin interés"}</span> → <span className="font-medium">{item.servicio_nuevo_nombre || "Sin interés"}</span></p>
+                  <p className="text-slate-400">{item.fecha_cambio} · {item.cambiado_por || "Usuario"}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
