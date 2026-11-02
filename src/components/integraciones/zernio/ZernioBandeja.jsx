@@ -117,6 +117,12 @@ export default function ZernioBandeja({ invoke }) {
     }
   };
 
+  const cargarHistorialInteres = async () => {
+    if (!seleccionada) return [];
+    const result = await invoke("lead.interes.history", { conversationId: seleccionada.id });
+    return result.historial || [];
+  };
+
   const actualizarOrigen = async (cambios) => {
     if (!seleccionada) return;
     try {
@@ -228,6 +234,7 @@ export default function ZernioBandeja({ invoke }) {
               servicios={servicios}
               onInteresChange={actualizarInteres}
               onOrigenChange={actualizarOrigen}
+              onHistorialInteres={cargarHistorialInteres}
             />
           ) : (
             <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
