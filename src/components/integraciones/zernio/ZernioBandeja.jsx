@@ -14,9 +14,10 @@ const normalizarTexto = (valor) =>
   String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const estadoLectura = (conversacion) => {
-  const noLeidos = Number(conversacion.unread_count ?? conversacion.unreadCount ?? conversacion.unread_messages_count ?? 0);
-  if (noLeidos > 0 || conversacion.has_unread === true || conversacion.hasUnread === true || conversacion.is_read === false || conversacion.isRead === false) return "NoLeidos";
-  if (conversacion.is_read === true || conversacion.isRead === true || conversacion.read === true || noLeidos === 0) return "Leidos";
+  const conteoDisponible = conversacion.unread_count ?? conversacion.unreadCount ?? conversacion.unread_messages_count;
+  const noLeidos = conteoDisponible == null ? null : Number(conteoDisponible);
+  if (noLeidos > 0 || conversacion.unread === true || conversacion.has_unread === true || conversacion.hasUnread === true || conversacion.is_read === false || conversacion.isRead === false) return "NoLeidos";
+  if (conversacion.is_read === true || conversacion.isRead === true || conversacion.read === true || (noLeidos !== null && noLeidos === 0) || conversacion.unread === false) return "Leidos";
   return "Desconocido";
 };
 
