@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Clock, ExternalLink, History, Loader2, Megaphone, Paperclip, Send, UserRound, PanelRightClose, PanelRightOpen, Phone, Mail } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, History, Loader2, Megaphone, Paperclip, Send, UserRound, ChevronLeft, ChevronRight, Phone, Mail } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 
 const selectClass =
@@ -96,8 +96,8 @@ export default function ConversacionDetalle({
 
   return (
     <div className="flex flex-col min-h-[520px] h-full">
-      <div className={`p-3 border-b border-slate-100 shrink-0 grid gap-2 ${panelAbierto ? "lg:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+      <div className="relative p-3 border-b border-slate-100 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0 pr-7">
           <div className="flex items-center gap-2.5 min-w-0">
             {conversacion.contacto_avatar ? <img src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 rounded-full object-cover border border-slate-100 shrink-0" /> :
               <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
@@ -126,11 +126,15 @@ export default function ConversacionDetalle({
             </label>
           </div>
         </div>
-        <div className="flex items-center justify-start lg:pl-0">
-          <Button type="button" size="sm" variant="outline" onClick={() => setPanelAbierto(v => !v)} className="h-8 w-8 p-0 shrink-0" aria-label={panelAbierto ? "Ocultar datos" : "Ver datos"}>
-            {panelAbierto ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setPanelAbierto(v => !v)}
+          aria-label={panelAbierto ? "Ocultar datos" : "Ver datos"}
+          title={panelAbierto ? "Ocultar datos" : "Ver datos"}
+          className="absolute top-1/2 right-3 lg:right-[280px] translate-x-1/2 -translate-y-1/2 z-20 p-1 text-slate-400 hover:text-slate-700 transition-colors"
+        >
+          {panelAbierto ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+        </button>
       </div>
 
       <div className={`flex-1 min-h-0 grid ${panelAbierto ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
