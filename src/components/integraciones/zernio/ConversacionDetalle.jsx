@@ -157,7 +157,7 @@ export default function ConversacionDetalle({
           </form>
         </div>
 
-        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-4 overflow-y-auto max-h-[460px] lg:max-h-[calc(100vh-300px)] space-y-3">
+        {panelAbierto && <aside className="border-t lg:border-t-0 lg:border-l p-4 overflow-y-auto max-h-[460px] lg:max-h-[calc(100vh-300px)] space-y-3 border-sage-200 bg-sage-150">
           <section className="relative rounded-2xl border border-sage-300 bg-white px-4 pb-4 pt-5 space-y-3">
             <span className="absolute -top-2.5 left-3 bg-sage-50 px-2 text-sm font-semibold text-sage-600">Datos del contacto</span>
             <p className="text-base font-bold text-slate-900 break-words leading-snug">{nombre}</p>
