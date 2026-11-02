@@ -160,15 +160,39 @@ async function contextoAgenda(base44, config, regional, mensaje) {
     return { contenido: `${resumenJornada} No se identificó con certeza el servicio y su duración en el catálogo. Si pregunta por horario de atención, informa la jornada verificada; si pregunta por citas, solicita el nombre exacto del servicio antes de calcular espacios.`, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, estado_jornada: jornada.estado, apertura: jornada.apertura || "", cierre: jornada.cierre || "", pausa_inicio: jornada.pausa_inicio || "", pausa_fin: jornada.pausa_fin || "", servicios_coincidentes: 0 } };
   }
   const servicioSeleccionado = serviciosCoincidentes[0];
-  const sesionSolicitada = Number((mensaje.match(/\bsesi[oó]n\s*(?:n(?:ú|u)m(?:ero)?)?\s*(\d+)/i) || [])[1]);
-  let duracionSesion = null;
+  const coincidenciaSesion = mensaje.match(/\bsesi[oó]n\s*(?:n(?:ú|u)m(?:ero)?)?\s*(\d+)/i);
+  const sesionSolicitada = coincidenciaSesion ? Number(coincidenciaSesion[1]) : null;
+  let duracion = null;
+
   if (Number.isInteger(sesionSolicitada) && sesionSolicitada > 0) {
     const sesiones = await base44.asServiceRole.entities.SesionServicio.filter({ servicio_id: servicioSeleccionado.id });
     const sesion = (sesiones || []).find(s => Number(s.numero_sesion) === sesionSolicitada);
-    duracionSesion = Number(sesion?.duracion_minutos);
+    const duracionSesion = Number(sesion?.duracion_minutos);
+
+    // Una sesión explícita debe tener duración propia; nunca heredar la duración general.
+    if (!sesion || !Number.isFinite(duracionSesion) || duracionSesion <= 0) {
+      const sesionNoEncontrada = !sesion;
+      const detalle = sesionNoEncontrada ? "no está registrada en el catálogo" : "no tiene una duración válida configurada";
+      return {
+        contenido: "AGENDA " + fechaEtiqueta + ": no se puede calcular disponibilidad para la sesión " + sesionSolicitada + " de " + texto(servicioSeleccionado.nombre) + " porque " + detalle + ". No ofrezcas horarios ni utilices la duración general del servicio. Solicita revisión del equipo.",
+        diagnostico: {
+          consultada: true,
+          fecha,
+          servicio_id: servicioSeleccionado.id,
+          sesion_solicitada: sesionSolicitada,
+          sesion_encontrada: Boolean(sesion),
+          duracion_sesion: sesion?.duracion_minutos ?? null,
+          duracion_no_configurada: !sesionNoEncontrada,
+          sesion_no_encontrada: sesionNoEncontrada,
+          motivo: sesionNoEncontrada ? "SESION_NO_ENCONTRADA" : "DURACION_SESION_NO_CONFIGURADA",
+        },
+      };
+    }
+    duracion = duracionSesion;
+  } else {
+    // Solo cuando no se especifica una sesión se utiliza la duración general.
+    duracion = Number(servicioSeleccionado.duracion_minutos);
   }
-  const duracionGeneral = Number(servicioSeleccionado.duracion_minutos);
-  const duracion = Number.isFinite(duracionSesion) && duracionSesion > 0 ? duracionSesion : duracionGeneral;
   if (!Number.isFinite(duracion) || duracion <= 0) {
     return { contenido: `AGENDA ${fecha}: el servicio ${texto(servicioSeleccionado.nombre)} no tiene duración efectiva configurada. No calcules horarios; solicita revisión del equipo.`, diagnostico: { consultada: true, fecha, servicio_id: servicioSeleccionado.id, duracion_no_configurada: true } };
   }
