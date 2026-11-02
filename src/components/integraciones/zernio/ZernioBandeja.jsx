@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertCircle, Loader2, MessagesSquare } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import BandejaFiltros from "./BandejaFiltros";
 import ConversacionItem from "./ConversacionItem";
 import ConversacionDetalle from "./ConversacionDetalle";
@@ -8,7 +8,7 @@ import ConversacionDetalle from "./ConversacionDetalle";
 const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos" };
 
 const mensajeError = (error) =>
-error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
+  error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
 export default function ZernioBandeja({ invoke }) {
   const [conversaciones, setConversaciones] = useState([]);
@@ -31,18 +31,18 @@ export default function ZernioBandeja({ invoke }) {
     setError("");
     try {
       const [result, catalogo] = await Promise.all([
-      invoke("inbox.list", {
-        canal: filtros.canal === "Todos" ? "" : filtros.canal,
-        estado: filtros.estado,
-        responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
-        cursor: append ? cursorActual : ""
-      }),
-      invoke("ads.catalog.list").catch(() => ({ servicios: [] }))]
-      );
+        invoke("inbox.list", {
+          canal: filtros.canal === "Todos" ? "" : filtros.canal,
+          estado: filtros.estado,
+          responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
+          cursor: append ? cursorActual : ""
+        }),
+        invoke("ads.catalog.list").catch(() => ({ servicios: [] }))
+      ]);
       setServicios(catalogo.servicios || []);
       const nuevas = result.conversations || [];
       setConversaciones((prev) =>
-      append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas
+        append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas
       );
       setEquipo(result.equipo || []);
       setCanales(result.canales || []);
@@ -164,85 +164,76 @@ export default function ZernioBandeja({ invoke }) {
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-      <div>
-        <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-          <MessagesSquare className="w-4 h-4 text-teal-600" /> Bandeja compartida
-        </h3>
-        
-
-        
-      </div>
-
       <BandejaFiltros
         filtros={filtros}
         onChange={setFiltros}
         canales={canales}
         equipo={equipo}
         onRefrescar={() => cargar()}
-        loading={cargando} />
-      
+        loading={cargando}
+      />
 
-      {error &&
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
+      {error && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
         </div>
-      }
+      )}
 
       <div className="grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-4">
         <div className="border border-slate-100 rounded-xl overflow-hidden">
           <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
-            {cargando && conversaciones.length === 0 &&
-            <div className="flex justify-center py-10">
+            {cargando && conversaciones.length === 0 && (
+              <div className="flex justify-center py-10">
                 <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
               </div>
-            }
-            {!cargando && conversaciones.length === 0 && !error &&
-            <p className="p-4 text-sm text-slate-400">No hay conversaciones con estos filtros.</p>
-            }
-            {conversaciones.map((conversacion) =>
-            <ConversacionItem
-              key={conversacion.id}
-              conversacion={conversacion}
-              activa={seleccionada?.id === conversacion.id}
-              onSeleccionar={abrir} />
-
             )}
+            {!cargando && conversaciones.length === 0 && !error && (
+              <p className="p-4 text-sm text-slate-400">No hay conversaciones con estos filtros.</p>
+            )}
+            {conversaciones.map((conversacion) => (
+              <ConversacionItem
+                key={conversacion.id}
+                conversacion={conversacion}
+                activa={seleccionada?.id === conversacion.id}
+                onSeleccionar={abrir}
+              />
+            ))}
           </div>
-          {hayMas &&
-          <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/60 text-center">
+          {hayMas && (
+            <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/60 text-center">
               <button
-              onClick={() => cargar({ append: true, cursorActual: cursor })}
-              disabled={cargandoMas || !cursor}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 disabled:text-slate-400 inline-flex items-center gap-1">
-              
+                onClick={() => cargar({ append: true, cursorActual: cursor })}
+                disabled={cargandoMas || !cursor}
+                className="text-xs font-medium text-teal-700 hover:text-teal-800 disabled:text-slate-400 inline-flex items-center gap-1"
+              >
                 {cargandoMas && <Loader2 className="w-3 h-3 animate-spin" />} Cargar más conversaciones
               </button>
             </div>
-          }
+          )}
         </div>
 
         <div className="border border-slate-100 rounded-xl overflow-hidden">
-          {seleccionada ?
-          <ConversacionDetalle
-            conversacion={seleccionada}
-            equipo={equipo}
-            mensajes={mensajes}
-            cargandoMensajes={cargandoMensajes}
-            enviando={enviando}
-            onEnviar={enviar}
-            onSeguimiento={actualizarSeguimiento}
-            servicios={servicios}
-            onInteresChange={actualizarInteres}
-            onOrigenChange={actualizarOrigen}
-            onHistorialInteres={cargarHistorialInteres} /> :
-
-
-          <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
+          {seleccionada ? (
+            <ConversacionDetalle
+              conversacion={seleccionada}
+              equipo={equipo}
+              mensajes={mensajes}
+              cargandoMensajes={cargandoMensajes}
+              enviando={enviando}
+              onEnviar={enviar}
+              onSeguimiento={actualizarSeguimiento}
+              servicios={servicios}
+              onInteresChange={actualizarInteres}
+              onOrigenChange={actualizarOrigen}
+              onHistorialInteres={cargarHistorialInteres}
+            />
+          ) : (
+            <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
               Selecciona una conversación para leerla y responder.
             </div>
-          }
+          )}
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }
