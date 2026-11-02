@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, History, Mail, Megaphone, Phone, Sparkles, Target, UserRound } from "lucide-react";
 import SeccionColapsable from "./SeccionColapsable";
+import SelectorBuscable from "./SelectorBuscable";
 import { canalInfo, inicialDe } from "./canales";
 
 const campoClass =
@@ -127,10 +128,13 @@ export default function PanelDatosConversacion({ conversacion, servicios = [], o
       <SeccionColapsable icon={Sparkles} titulo="Interés comercial">
         {conversacion.servicio_interes_inicial_nombre &&
           <p className="text-[11px] text-slate-500">Interés inicial: {conversacion.servicio_interes_inicial_nombre}</p>}
-        <select value={conversacion.servicio_interes_actual_id || ""} onChange={(e) => onInteresChange?.(e.target.value)} className={campoClass}>
-          <option value="">Sin servicio de interés asignado</option>
-          {servicios.map((servicio) => <option key={servicio.id} value={servicio.id}>{servicio.nombre}</option>)}
-        </select>
+        <SelectorBuscable
+          value={conversacion.servicio_interes_actual_id || ""}
+          onChange={(id) => onInteresChange?.(id)}
+          options={servicios.map((servicio) => ({ value: servicio.id, label: servicio.nombre }))}
+          placeholder="Digita para buscar un servicio..."
+          vacioLabel="Sin servicio de interés asignado"
+        />
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] text-slate-400 leading-snug">No modifica el anuncio ni el origen original.</p>
           <Button type="button" size="sm" variant="ghost" onClick={alternarHistorial} disabled={cargandoHistorial} className="h-7 px-2 text-xs gap-1 text-sage-700 hover:bg-sage-50 shrink-0">

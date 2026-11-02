@@ -1,0 +1,65 @@
+import { useMemo, useState } from "react";
+import { Check, Search } from "lucide-react";
+
+export default function SelectorBuscable({
+  value, onChange, options = [], placeholder = "Buscar...",
+  vacioLabel = "Sin asignar", disabled = false,
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const seleccionado = options.find((o) => o.value === value);
+
+  const filtradas = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => String(o.label || "").toLowerCase().includes(q));
+  }, [query, options]);
+
+  const elegir = (nuevo) => {
+    onChange?.(nuevo);
+    setAbierto(false);
+    setQuery("");
+  };
+
+  return (
+    <div className="relative">
+      <Search className="w-3.5 h-3.5 text-sage-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <input
+        value={abierto ? query : seleccionado?.label || ""}
+        disabled={disabled}
+        placeholder={placeholder}
+        onChange={(e) => { setQuery(e.target.value); setAbierto(true); }}
+        onFocus={() => { setQuery(""); setAbierto(true); }}
+        onBlur={() => setTimeout(() => setAbierto(false), 140)}
+        className="w-full h-9 rounded-lg border border-sage-300 bg-white pl-8 pr-2.5 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-200 disabled:bg-sage-50 disabled:text-slate-400"
+      />
+      {abierto &&
+        <ul className="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-sage-200 bg-white shadow-lg shadow-sage-200/40 py-1">
+          <li>
+            <button
+              type="button"
+              onMouseDown={(e) => { e.preventDefault(); elegir(""); }}
+              className={`w-full text-left px-2.5 py-1.5 text-xs hover:bg-sage-50 ${!value ? "font-semibold text-sage-700" : "text-slate-500"}`}
+            >
+              {vacioLabel}
+            </button>
+          </li>
+          {filtradas.map((opcion) =>
+            <li key={opcion.value}>
+              <button
+                type="button"
+                onMouseDown={(e) => { e.preventDefault(); elegir(opcion.value); }}
+                className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 text-xs hover:bg-sage-50 ${
+                  opcion.value === value ? "font-semibold text-sage-700" : "text-slate-700"}`}
+              >
+                <span className="flex-1 truncate">{opcion.label}</span>
+                {opcion.value === value && <Check className="w-3.5 h-3.5 shrink-0" />}
+              </button>
+            </li>
+          )}
+          {filtradas.length === 0 && <li className="px-2.5 py-2 text-xs text-slate-400">Sin resultados</li>}
+        </ul>}
+    </div>
+  );
+}
