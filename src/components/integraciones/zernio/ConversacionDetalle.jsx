@@ -96,37 +96,40 @@ export default function ConversacionDetalle({
 
   return (
     <div className="flex flex-col min-h-[520px] h-full">
-      <div className="p-3 border-b border-slate-100 space-y-2 shrink-0">
-        <div className="flex items-center gap-2.5">
-          {conversacion.contacto_avatar ? <img src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 rounded-full object-cover border border-slate-100" /> :
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700">{inicialDe(nombre)}</div>}
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-800 truncate">{nombre}</p>
-            <p className="text-[11px] text-slate-500 flex items-center gap-1"><Icon className="w-3 h-3" /> {canal}{conversacion.cuenta_nombre ? ` · ${conversacion.cuenta_nombre}` : ""}</p>
+      <div className={`p-3 border-b border-slate-100 shrink-0 grid gap-2 ${panelAbierto ? "lg:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {conversacion.contacto_avatar ? <img src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 rounded-full object-cover border border-slate-100 shrink-0" /> :
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-800 truncate">{nombre}</p>
+              <p className="text-[11px] text-slate-500 flex items-center gap-1"><Icon className="w-3 h-3" /> {canal}{conversacion.cuenta_nombre ? ` · ${conversacion.cuenta_nombre}` : ""}</p>
+            </div>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={() => setPanelAbierto(v => !v)} className="h-8 px-2 gap-1.5 shrink-0">
-            {panelAbierto ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
-            <span className="hidden sm:inline text-xs">{panelAbierto ? "Ocultar datos" : "Ver datos"}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
+              <button onClick={() => onSeguimiento({ estado: "Pendiente" })} disabled={!resuelta}
+                className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 ${resuelta ? "bg-white text-slate-500" : "bg-amber-50 text-amber-700"}`}>
+                <Clock className="w-3 h-3" /> Pendiente
+              </button>
+              <button onClick={() => onSeguimiento({ estado: "Resuelta" })} disabled={resuelta}
+                className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 border-l border-slate-200 ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500"}`}>
+                <CheckCircle2 className="w-3 h-3" /> Resuelta
+              </button>
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <UserRound className="w-3.5 h-3.5" />
+              <select value={conversacion.asignado_user_id || ""} onChange={(e) => onSeguimiento({ asignadoUserId: e.target.value })} className={selectClass}>
+                <option value="">Sin asignar</option>
+                {equipo.map(miembro => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-            <button onClick={() => onSeguimiento({ estado: "Pendiente" })} disabled={!resuelta}
-              className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 ${resuelta ? "bg-white text-slate-500" : "bg-amber-50 text-amber-700"}`}>
-              <Clock className="w-3 h-3" /> Pendiente
-            </button>
-            <button onClick={() => onSeguimiento({ estado: "Resuelta" })} disabled={resuelta}
-              className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 border-l border-slate-200 ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500"}`}>
-              <CheckCircle2 className="w-3 h-3" /> Resuelta
-            </button>
-          </div>
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-            <UserRound className="w-3.5 h-3.5" />
-            <select value={conversacion.asignado_user_id || ""} onChange={(e) => onSeguimiento({ asignadoUserId: e.target.value })} className={selectClass}>
-              <option value="">Sin asignar</option>
-              {equipo.map(miembro => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
-            </select>
-          </label>
+        <div className="flex items-center justify-start lg:pl-0">
+          <Button type="button" size="sm" variant="outline" onClick={() => setPanelAbierto(v => !v)} className="h-8 w-8 p-0 shrink-0" aria-label={panelAbierto ? "Ocultar datos" : "Ver datos"}>
+            {panelAbierto ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+          </Button>
         </div>
       </div>
 
