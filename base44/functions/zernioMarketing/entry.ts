@@ -351,10 +351,6 @@ export default async function (req) {
             fecha_creacion: fecha,
           });
 
-      const asociacionEntidad = base44.asServiceRole.entities.AnuncioMarketingServicio;
-      const actuales = await asociacionEntidad.filter({ tenant_id: tenantId, anuncio_id: anuncio.id }, null, 100);
-      for (const relacion of actuales || []) await asociacionEntidad.delete(relacion.id);
-
       const serviciosIds = [...new Set((Array.isArray(body.servicios_ids) ? body.servicios_ids : []).map(String).filter(Boolean))];
       const serviciosValidos = serviciosIds.length
         ? await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: { $in: serviciosIds } }, null, 100)
@@ -362,6 +358,9 @@ export default async function (req) {
       if (serviciosValidos.length !== serviciosIds.length) return json({ error: "Uno o más servicios seleccionados no pertenecen al tenant o no están disponibles." }, 400);
 
       const promociones = Array.isArray(body.promociones) ? body.promociones : [];
+      const asociacionEntidad = base44.asServiceRole.entities.AnuncioMarketingServicio;
+      const actuales = await asociacionEntidad.filter({ tenant_id: tenantId, anuncio_id: anuncio.id }, null, 100);
+      for (const relacion of actuales || []) await asociacionEntidad.delete(relacion.id);
       const relacionesNuevas = [
         ...serviciosValidos.map((s) => ({
           anuncio_id: anuncio.id, destino_tipo: "SERVICIO", servicio_id: s.id, servicio_nombre: s.nombre,
