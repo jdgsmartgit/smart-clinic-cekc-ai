@@ -360,10 +360,45 @@ export default async function (req) {
       const mapa = new Map((seguimientos || []).map((registro) => [registro.conversacion_id, registro]));
 
       const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
+      const actorAtribucion = user.email || user.id;
+      const atribucionesPendientes = pagina.filter((c) => c.atribucion_meta?.meta_ad_id || c.atribucion_meta?.meta_ad_title || c.atribucion_meta?.meta_ad_post_id);
+      const resultadosAtribucion = await Promise.allSettled(
+        atribucionesPendientes.map((conversacion) =>
+          guardarAtribucionMeta(base44, {
+            tenantId,
+            membership,
+            workspace,
+            conversacion,
+            actor: actorAtribucion,
+            zonaHoraria,
+          })
+        )
+      );
+      const erroresAtribucion = resultadosAtribucion.filter((r) => r.status === "rejected").length;
+      if (erroresAtribucion) console.error("Zernio: errores guardando atribución de Inbox", erroresAtribucion);
+
       let conversaciones = pagina.map((conversacion) => {
         const seguimiento = mapa.get(conversacion.id);
+        const atribucionGuardada = seguimiento?.meta_ad_id || seguimiento?.meta_ad_title || seguimiento?.meta_ad_post_id
+          ? {
+              meta_ad_id: seguimiento.meta_ad_id || "",
+              meta_ad_title: seguimiento.meta_ad_title || "",
+              meta_ad_source: seguimiento.meta_ad_source || "",
+              meta_ad_type: seguimiento.meta_ad_type || "",
+              meta_ad_post_id: seguimiento.meta_ad_post_id || "",
+              meta_ad_video_url: seguimiento.meta_ad_video_url || "",
+              meta_ad_captured_at: seguimiento.meta_ad_captured_at || "",
+              meta_ad_campaign_id: seguimiento.meta_ad_campaign_id || "",
+              meta_ad_campaign_name: seguimiento.meta_ad_campaign_name || "",
+              meta_ad_adset_id: seguimiento.meta_ad_adset_id || "",
+              meta_ad_adset_name: seguimiento.meta_ad_adset_name || "",
+              meta_ad_synced: seguimiento.meta_ad_synced,
+              meta_ad_is_external: seguimiento.meta_ad_is_external,
+            }
+          : null;
         return {
           ...conversacion,
+          atribucion_meta: conversacion.atribucion_meta || atribucionGuardada,
           estado_seguimiento: seguimiento?.estado_seguimiento || "Pendiente",
           asignado_user_id: seguimiento?.asignado_user_id || "",
           asignado_nombre: seguimiento?.asignado_nombre || "",
@@ -392,6 +427,8 @@ export default async function (req) {
         canales,
         has_more: Boolean(data?.pagination?.hasMore),
         next_cursor: data?.pagination?.nextCursor || "",
+        atribucion_meta_persistida: atribucionesPendientes.length - erroresAtribucion,
+        errores_persistencia_atribucion: erroresAtribucion,
         zona_horaria: zonaHoraria,
       });
     }
@@ -409,9 +446,10 @@ export default async function (req) {
         `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
         apiKey,
       );
-      const conversacion = getRows(inbox, "conversations")
-        .map(normalizarConversacion)
-        .find((item) => item.id === conversacionId);
+      const conversacionRaw = getRows(inbox, "conversations").find(
+        (item) => String(item?._id || item?.id || item?.conversationId || "") === conversacionId,
+      );
+      const conversacion = conversacionRaw ? normalizarConversacion(conversacionRaw) : null;
       if (!conversacion) {
         return json({ error: "La conversación no pertenece al perfil de marketing de este tenant." }, 403);
       }
@@ -433,6 +471,14 @@ export default async function (req) {
 
       const fecha = fechaHoraRegional(zonaHoraria);
       const actor = user.email || user.id;
+      await guardarAtribucionMeta(base44, {
+        tenantId,
+        membership,
+        workspace,
+        conversacion,
+        actor,
+        zonaHoraria,
+      });
       const servicio = base44.asServiceRole.entities.ZernioConversacion;
       const existentes = await servicio.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
 
@@ -483,6 +529,14 @@ export default async function (req) {
       if (!conversation) return json({ error: "La conversación no pertenece al perfil de este tenant." }, 403);
 
       if (action === "inbox.messages") {
+        await guardarAtribucionMeta(base44, {
+          tenantId,
+          membership,
+          workspace,
+          conversacion: normalizarConversacion(conversation),
+          actor: user.email || user.id,
+          zonaHoraria,
+        });
         const accountId = String(conversation.accountId || conversation.account_id || "");
         if (!accountId) {
           return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
