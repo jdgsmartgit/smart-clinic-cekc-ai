@@ -22,6 +22,7 @@ import {
   Pin,
   Store,
   ShieldAlert,
+  Megaphone,
 } from "lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
 import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
