@@ -543,13 +543,6 @@ export default async function (req) {
         return zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
       });
 
-      const seguimientos = await base44.asServiceRole.entities.ZernioConversacion.filter(
-        { tenant_id: tenantId },
-        "-created_date",
-        500,
-      );
-      const mapa = new Map((seguimientos || []).map((registro) => [registro.conversacion_id, registro]));
-
       const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
       const actorAtribucion = user.email || user.id;
       const atribucionesPendientes = pagina.filter((c) => c.atribucion_meta?.meta_ad_id || c.atribucion_meta?.meta_ad_title || c.atribucion_meta?.meta_ad_post_id);
