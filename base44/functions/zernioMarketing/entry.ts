@@ -379,7 +379,7 @@ export default async function (req) {
                 const mensajeEspera = String(error?.message || "");
                 const esperaIndicada = Number(
                   error?.details?.details?.retryAfterSeconds ||
-                  mensajeEspera.match(/retry after\\s+(\\d+)/i)?.[1] ||
+                  mensajeEspera.match(/retry after\s+(\d+)/i)?.[1] ||
                   5
                 );
                 const esperaSegundos = Math.min(Math.max(esperaIndicada, 1), 120);
