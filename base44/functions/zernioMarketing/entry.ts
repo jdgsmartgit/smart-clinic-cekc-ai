@@ -782,7 +782,6 @@ export default async function (req) {
         }
       }
 
-      const erroresResumen = 0;
       const anuncios = [...anunciosPorId.values()];
       const relacionesPorAnuncio = new Map();
       for (const relacion of relacionesAnuncio || []) {
