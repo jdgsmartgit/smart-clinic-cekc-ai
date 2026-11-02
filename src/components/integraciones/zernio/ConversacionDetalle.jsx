@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Loader2, Megaphone, Paperclip, Send, UserRound } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 
 const selectClass =
@@ -121,6 +121,32 @@ export default function ConversacionDetalle({
             </select>
           </label>
         </div>
+        {conversacion.atribucion_meta && (
+          <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800">
+              <Megaphone className="w-3.5 h-3.5" />
+              Anuncio de Meta detectado
+            </div>
+            <p className="text-sm font-medium text-slate-800 break-words">
+              {conversacion.atribucion_meta.meta_ad_title || "Anuncio sin nombre"}
+            </p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+              {conversacion.atribucion_meta.meta_ad_source && <span>Origen: {conversacion.atribucion_meta.meta_ad_source}</span>}
+              {conversacion.atribucion_meta.meta_ad_type && <span>Tipo: {conversacion.atribucion_meta.meta_ad_type}</span>}
+              {conversacion.atribucion_meta.meta_ad_id && <span className="break-all">ID: {conversacion.atribucion_meta.meta_ad_id}</span>}
+            </div>
+            {conversacion.atribucion_meta.meta_ad_video_url && (
+              <a
+                href={conversacion.atribucion_meta.meta_ad_video_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:text-indigo-900"
+              >
+                Ver contenido del anuncio <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex-1 p-3 space-y-2 overflow-y-auto max-h-[360px] bg-slate-50/40">
