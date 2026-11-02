@@ -133,7 +133,7 @@ export default function ZernioMarketing({ view = "all" }) {
   const connectedIds = new Set(accounts.map((a) => a.platform).filter(Boolean));
 
   return (
-    <div className="space-y-6">
+    <div className={view === "inbox" ? "h-full min-h-0 overflow-hidden" : "space-y-6"}>
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
@@ -201,7 +201,7 @@ export default function ZernioMarketing({ view = "all" }) {
       }
 
       {view === "inbox" &&
-      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-0">
+      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="h-full min-h-0 flex flex-col space-y-0">
           <TabsList className="bg-slate-100">
             <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
             {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
