@@ -172,7 +172,7 @@ export default async function (req) {
 
     const esAdmin = ALLOWED_ROLES.includes(membership.rol) || user.role === "admin";
     const puedeMensajeria = esAdmin || (await permisosDeUsuario(base44, user)).includes(PERMISO_MENSAJERIA);
-    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list" || action.startsWith("lead.");
+    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list" || action.startsWith("lead.") || action === "ads.catalog.list";
     if (!esAdmin && !(accionEquipo && puedeMensajeria)) {
       return json({ error: "No tienes permisos de administración para gestionar Marketing." }, 403);
     }
