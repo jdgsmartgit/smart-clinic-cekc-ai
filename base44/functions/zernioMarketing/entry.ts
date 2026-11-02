@@ -54,6 +54,42 @@ async function cargarContexto(base44) {
   return configs?.[0] || {};
 }
 
+async function sincronizarAnuncioDesdeInbox(base44, { tenantId, membership, conversacion, actor, zonaHoraria }) {
+  const atribucion = conversacion?.atribucion_meta;
+  const adId = String(atribucion?.meta_ad_id || "").trim();
+  if (!adId) return null;
+
+  const entidad = base44.asServiceRole.entities.AnuncioMarketing;
+  const encontrados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 1);
+  const fecha = fechaHoraRegional(zonaHoraria);
+  const datos = {
+    plataforma: ["instagram", "facebook"].includes(conversacion.canal) ? conversacion.canal : "instagram",
+    origen_registro: encontrados?.[0]?.origen_registro || "INBOX",
+    anuncio_id_externo: adId,
+    nombre: atribucion.meta_ad_title || encontrados?.[0]?.nombre || "Anuncio sin nombre",
+    publicacion_id: atribucion.meta_ad_post_id || encontrados?.[0]?.publicacion_id || "",
+    contenido_url: atribucion.meta_ad_video_url || encontrados?.[0]?.contenido_url || "",
+    campana_id: atribucion.meta_ad_campaign_id || encontrados?.[0]?.campana_id || "",
+    campana_nombre: atribucion.meta_ad_campaign_name || encontrados?.[0]?.campana_nombre || "",
+    conjunto_id: atribucion.meta_ad_adset_id || encontrados?.[0]?.conjunto_id || "",
+    conjunto_nombre: atribucion.meta_ad_adset_name || encontrados?.[0]?.conjunto_nombre || "",
+    cuenta_publicitaria_id: atribucion.meta_ad_account_id || encontrados?.[0]?.cuenta_publicitaria_id || "",
+    cuenta_publicitaria_nombre: atribucion.meta_ad_account_name || encontrados?.[0]?.cuenta_publicitaria_nombre || "",
+    modificado_por: actor,
+    fecha_modificacion: fecha,
+  };
+  if (encontrados?.[0]) return entidad.update(encontrados[0].id, datos);
+  return entidad.create({
+    ...datos,
+    estado_asociacion: "PENDIENTE",
+    tenant_id: tenantId,
+    empresa_id: membership.empresa_id || "",
+    sede_id: membership.sede_id || "",
+    creado_por: actor,
+    fecha_creacion: fecha,
+  });
+}
+
 async function guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria }) {
   const atribucion = conversacion?.atribucion_meta;
   if (!atribucion || !(atribucion.meta_ad_id || atribucion.meta_ad_title || atribucion.meta_ad_post_id)) {
