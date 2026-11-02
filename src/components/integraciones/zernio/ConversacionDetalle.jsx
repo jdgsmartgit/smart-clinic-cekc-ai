@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, ChevronLeft, ChevronRight } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 
@@ -94,6 +94,12 @@ export default function ConversacionDetalle({
                   <select value={conversacion.asignado_user_id || ""} onChange={(e) => onSeguimiento({ asignadoUserId: e.target.value })} className={selectClass}>
                     <option value="">Sin asignar</option>
                     {equipo.map((miembro) => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-400" title="Las etapas del embudo se configurarán próximamente">
+                  <GitBranch className="w-3.5 h-3.5" />
+                  <select disabled aria-label="Etapa del embudo" className={`${selectClass} cursor-not-allowed bg-slate-50 text-slate-400`}>
+                    <option value="">Etapa del embudo</option>
                   </select>
                 </label>
                 <button
