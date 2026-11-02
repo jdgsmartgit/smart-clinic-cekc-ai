@@ -107,8 +107,7 @@ export default function ConversacionDetalle({
                   onClick={() => setPanelAbierto((v) => !v)}
                   aria-label={panelAbierto ? "Ocultar datos" : "Ver datos"}
                   title={panelAbierto ? "Ocultar datos" : "Ver datos"}
-                  className="inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 transition-colors shrink-0">
-                  
+                  className="lg:hidden inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 transition-colors shrink-0">
                   {panelAbierto ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
                 </button>
               </div>
@@ -128,16 +127,27 @@ export default function ConversacionDetalle({
         </div>
 
         {panelAbierto ? (
-          <aside className="border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-300px)]">
-            <PanelDatosConversacion
-              conversacion={conversacion}
-              servicios={servicios}
-              onInteresChange={onInteresChange}
-              onOrigenChange={onOrigenChange}
-              onHistorialInteres={onHistorialInteres} />
-          </aside>
+          <div className="relative border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
+            <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-[calc(150vh-300px)]">
+              <PanelDatosConversacion
+                conversacion={conversacion}
+                servicios={servicios}
+                onInteresChange={onInteresChange}
+                onOrigenChange={onOrigenChange}
+                onHistorialInteres={onHistorialInteres} />
+            </aside>
+            <button
+              type="button"
+              onClick={() => setPanelAbierto(false)}
+              aria-label="Colapsar datos del contacto"
+              title="Colapsar datos"
+              className="hidden lg:flex absolute left-0 top-6 z-20 -translate-x-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         ) : (
-          <aside className="hidden lg:flex flex-col items-center justify-between gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
+          <aside className="relative hidden lg:flex flex-col items-center gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
             <button
               type="button"
               onClick={() => setPanelAbierto(true)}
@@ -157,9 +167,9 @@ export default function ConversacionDetalle({
               onClick={() => setPanelAbierto(true)}
               aria-label="Expandir datos del contacto"
               title="Expandir datos"
-              className="group relative p-2 rounded-full text-sage-600 hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
+              className="group absolute left-0 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="w-4 h-4" />
               <span role="tooltip" className="pointer-events-none absolute right-full top-1/2 z-50 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Datos del contacto</span>
             </button>
           </aside>
