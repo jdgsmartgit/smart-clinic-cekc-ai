@@ -71,6 +71,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditResult, setAuditResult] = useState(null);
   const [auditError, setAuditError] = useState("");
+  const [messageAuditLoading, setMessageAuditLoading] = useState(false);
+  const [messageAuditResult, setMessageAuditResult] = useState(null);
+  const [messageAuditError, setMessageAuditError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -97,6 +100,51 @@ export default function ZernioMarketing({ view = "all" }) {
       toast.error(message);
     } finally {
       setAuditLoading(false);
+    }
+  };
+
+  const ejecutarAuditoriaMensajes = async () => {
+    const previos = Array.isArray(messageAuditResult?.results) ? messageAuditResult.results : [];
+    const erroresPrevios = Array.isArray(messageAuditResult?.errors) ? messageAuditResult.errors : [];
+    const idsBase = previos.length
+      ? erroresPrevios.map((item) => String(item.conversation_id || "").trim()).filter(Boolean)
+      : (auditResult?.results || []).map((item) => String(item.conversation_id || "").trim()).filter(Boolean);
+    if (!idsBase.length) {
+      toast.error("Primero ejecuta la auditoría de conversaciones.");
+      return;
+    }
+    setMessageAuditLoading(true);
+    setMessageAuditError("");
+    try {
+      const acumulados = previos.filter((item) => !erroresPrevios.some((e) => e.conversation_id === item.conversation_id));
+      const fallidos = [];
+      for (let i = 0; i < idsBase.length; i += 8) {
+        const lote = idsBase.slice(i, i + 8);
+        const result = await invoke("inbox.audit_message_attribution", { conversationIds: lote });
+        if (!result?.read_only || !result?.summary) throw new Error(result?.error || "Respuesta de diagnóstico inválida.");
+        acumulados.push(...(result.results || []));
+        fallidos.push(...(result.errors || []));
+      }
+      const summary = {
+        requested: idsBase.length,
+        consulted: acumulados.length,
+        errors: fallidos.length,
+        messages: acumulados.reduce((n, r) => n + (r.message_count || 0), 0),
+        inbound: acumulados.reduce((n, r) => n + (r.inbound_count || 0), 0),
+        outbound: acumulados.reduce((n, r) => n + (r.outbound_count || 0), 0),
+        conversations_with_referral: acumulados.filter((r) => (r.referral_message_count || 0) > 0).length,
+        referral_messages: acumulados.reduce((n, r) => n + (r.referral_message_count || 0), 0),
+        attachment_only_share: acumulados.reduce((n, r) => n + (r.attachment_only_share_count || 0), 0),
+        conversations_with_more_messages: acumulados.filter((r) => r.has_more).length
+      };
+      setMessageAuditResult({ read_only: true, summary, results: acumulados, errors: fallidos });
+      toast.success(fallidos.length ? "Diagnóstico completado con errores pendientes." : "Historial de mensajes revisado.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setMessageAuditError(message);
+      toast.error(message);
+    } finally {
+      setMessageAuditLoading(false);
     }
   };
 
