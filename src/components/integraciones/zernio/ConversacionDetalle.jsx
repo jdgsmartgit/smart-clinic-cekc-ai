@@ -67,14 +67,26 @@ export default function ConversacionDetalle({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-                  <button onClick={() => onSeguimiento({ estado: "Pendiente" })} disabled={!resuelta}
-                  className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 ${resuelta ? "bg-white text-slate-500" : "bg-amber-50 text-amber-700"}`}>
-                    <Clock className="w-3 h-3" /> Pendiente
+                <div className="inline-flex rounded-lg border border-slate-200 overflow-visible">
+                  <button
+                    type="button"
+                    onClick={() => onSeguimiento({ estado: "Pendiente" })}
+                    disabled={!resuelta}
+                    aria-label="Marcar como pendiente"
+                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-l-lg transition-colors disabled:cursor-default ${resuelta ? "bg-white text-slate-500 hover:bg-amber-50 hover:text-amber-700" : "bg-amber-50 text-amber-700"}`}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Pendiente</span>
                   </button>
-                  <button onClick={() => onSeguimiento({ estado: "Resuelta" })} disabled={resuelta}
-                  className={`text-xs px-2.5 py-1.5 inline-flex items-center gap-1 border-l border-slate-200 ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500"}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Resuelta
+                  <button
+                    type="button"
+                    onClick={() => onSeguimiento({ estado: "Resuelta" })}
+                    disabled={resuelta}
+                    aria-label="Marcar como resuelta"
+                    className={`group relative text-xs p-2 inline-flex items-center justify-center rounded-r-lg border-l border-slate-200 transition-colors disabled:cursor-default ${resuelta ? "bg-emerald-50 text-emerald-700" : "bg-white text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"}`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Resuelta</span>
                   </button>
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">
