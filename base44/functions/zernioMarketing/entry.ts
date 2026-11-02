@@ -533,13 +533,16 @@ export default async function (req) {
         subscribes_message_received: Array.isArray(item?.events) && item.events.includes("message.received"),
         failure_count: Number(item?.failureCount || 0),
         last_fired_at: String(item?.lastFiredAt || "").slice(0, 50),
-        has_profile_scope: Array.isArray(item?.profiles) && item.profiles.length > 0,
-        profile_scope_count: Array.isArray(item?.profiles) ? item.profiles.length : 0,
+        has_profile_scope: Array.isArray(item?.profileIds) && item.profileIds.length > 0,
+        profile_scope_count: Array.isArray(item?.profileIds) ? item.profileIds.length : 0,
+        has_account_scope: Array.isArray(item?.accountIds) && item.accountIds.length > 0,
+        account_scope_count: Array.isArray(item?.accountIds) ? item.accountIds.length : 0,
+        includes_cekc_account: Array.isArray(item?.accountIds) && item.accountIds.includes(accountId),
       }));
       const relevantLogs = logs.filter((item) => {
         const logAccountId = String(item?.accountId || item?.account?.id || item?.data?.account?.id || "");
         const platform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
-        return (!logAccountId || logAccountId === accountId) && (!platform || platform === "instagram");
+        return logAccountId === accountId && (!platform || platform === "instagram");
       }).map((item) => ({
         event: String(item?.event || item?.eventType || "referral.received").slice(0, 80),
         status: String(item?.status || "").slice(0, 40),
