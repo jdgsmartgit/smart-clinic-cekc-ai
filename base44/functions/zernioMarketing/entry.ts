@@ -54,6 +54,66 @@ async function cargarContexto(base44) {
   return configs?.[0] || {};
 }
 
+async function guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria }) {
+  const atribucion = conversacion?.atribucion_meta;
+  if (!atribucion || !(atribucion.meta_ad_id || atribucion.meta_ad_title || atribucion.meta_ad_post_id)) {
+    return null;
+  }
+
+  const servicio = base44.asServiceRole.entities.ZernioConversacion;
+  const existentes = await servicio.filter(
+    { tenant_id: tenantId, conversacion_id: conversacion.id },
+    null,
+    1,
+  );
+  const existente = existentes?.[0] || null;
+  const camposTexto = [
+    "meta_ad_id", "meta_ad_title", "meta_ad_source", "meta_ad_type", "meta_ad_post_id",
+    "meta_ad_video_url", "meta_ad_captured_at", "meta_ad_campaign_id", "meta_ad_campaign_name",
+    "meta_ad_adset_id", "meta_ad_adset_name", "meta_ad_account_id", "meta_ad_account_name",
+  ];
+  const datosAtribucion = {};
+  for (const campo of camposTexto) {
+    datosAtribucion[campo] = atribucion[campo] || existente?.[campo] || "";
+  }
+  const synced = atribucion.meta_ad_synced ?? existente?.meta_ad_synced;
+  const isExternal = atribucion.meta_ad_is_external ?? existente?.meta_ad_is_external;
+  if (typeof synced === "boolean") datosAtribucion.meta_ad_synced = synced;
+  if (typeof isExternal === "boolean") datosAtribucion.meta_ad_is_external = isExternal;
+  datosAtribucion.meta_ad_attribution_json = atribucion.meta_ad_attribution_json || existente?.meta_ad_attribution_json || "";
+
+  const fecha = fechaHoraRegional(zonaHoraria);
+  const auditoria = {
+    ...datosAtribucion,
+    profile_id: workspace.profile_id,
+    canal: conversacion.canal,
+    cuenta_id: conversacion.cuenta_id,
+    modificado_por: actor,
+    fecha_modificacion: fecha,
+  };
+
+  if (existente) {
+    return servicio.update(existente.id, auditoria);
+  }
+
+  return servicio.create({
+    ...auditoria,
+    conversacion_id: conversacion.id,
+    contacto_nombre: conversacion.contacto_nombre,
+    contacto_avatar: conversacion.contacto_avatar,
+    ultimo_mensaje: conversacion.ultimo_mensaje,
+    ultima_actividad: conversacion.ultima_actividad,
+    estado_seguimiento: "Pendiente",
+    asignado_user_id: "",
+    asignado_nombre: "",
+    tenant_id: tenantId,
+    empresa_id: membership.empresa_id || "",
+    sede_id: membership.sede_id || "",
+    creado_por: actor,
+    fecha_creacion: fecha,
+  });
+}
+
 export default async function (req) {
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
 
