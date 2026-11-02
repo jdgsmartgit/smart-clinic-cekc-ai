@@ -347,6 +347,68 @@ export default async function (req) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
     }
 
+    if (action === "inbox.audit_attribution") {
+      if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
+      const pendientes = await base44.asServiceRole.entities.ZernioConversacion.filter({
+        tenant_id: tenantId,
+        profile_id: workspace.profile_id,
+        canal: "instagram",
+        origen_lead_tipo: "NO_IDENTIFICADO",
+      }, null, 100);
+      const elegibles = (pendientes || []).filter((r) =>
+        r.conversacion_id && r.profile_id === workspace.profile_id && r.canal === "instagram"
+      );
+      const results = [];
+      const errors = [];
+      for (let i = 0; i < elegibles.length; i += 5) {
+        const batch = elegibles.slice(i, i + 5);
+        const responses = await Promise.all(batch.map(async (r) => {
+          try {
+            const detail = await zernioRequest(
+              `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}`,
+              apiKey,
+            );
+            const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
+            const metadata = conversation?.metadata && typeof conversation.metadata === "object" ? conversation.metadata : {};
+            const attribution = conversation?.adAttribution && typeof conversation.adAttribution === "object" ? conversation.adAttribution : {};
+            const referral = conversation?.referral || metadata.referral || detail?.referral || {};
+            const adId = String(metadata.meta_ad_id || attribution.adId || referral.ad_id || referral.ads_context_data?.ad_id || "").trim();
+            const ref = String(metadata.meta_ad_ref || referral.ref || metadata.ref || "").trim();
+            const source = String(metadata.meta_ad_source || referral.source || "").trim().slice(0, 100);
+            return {
+              conversation_id: r.conversacion_id,
+              has_ad_id: Boolean(adId),
+              has_meta_ad_ref: Boolean(ref),
+              has_referral: Boolean(referral && Object.keys(referral).length),
+              source,
+              classification: adId ? "PAGADO_CANDIDATO" : ref ? "REFERENCIA_ENLACE_CANDIDATA" : "SIN_ATRIBUCION_EN_DETALLE",
+            };
+          } catch (error) {
+            return { conversation_id: r.conversacion_id, http_status: Number(error.status || 0) || null };
+          }
+        }));
+        for (const item of responses) {
+          if (item.http_status) errors.push(item);
+          else results.push(item);
+        }
+      }
+      return json({
+        read_only: true,
+        summary: {
+          tenant_id: tenantId,
+          profile_id: workspace.profile_id,
+          eligible: elegibles.length,
+          consulted: results.length,
+          errors: errors.length,
+          paid_candidates: results.filter((r) => r.classification === "PAGADO_CANDIDATO").length,
+          link_candidates: results.filter((r) => r.classification === "REFERENCIA_ENLACE_CANDIDATA").length,
+          no_attribution_in_detail: results.filter((r) => r.classification === "SIN_ATRIBUCION_EN_DETALLE").length,
+        },
+        results,
+        errors,
+      });
+    }
+
     if (action === "ads.catalog.list") {
       const [anuncios, relaciones, servicios] = await Promise.all([
         base44.asServiceRole.entities.AnuncioMarketing.filter({ tenant_id: tenantId }, "-fecha_modificacion", 500),
