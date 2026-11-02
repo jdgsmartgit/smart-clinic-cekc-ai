@@ -68,11 +68,32 @@ export default function ZernioMarketing({ view = "all" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [seccionInbox, setSeccionInbox] = useState("bandeja");
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditResult, setAuditResult] = useState(null);
+  const [auditError, setAuditError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
     return response?.data ?? response;
   }, []);
+
+  const ejecutarAuditoriaAtribucion = async () => {
+    setAuditLoading(true);
+    setAuditError("");
+    setAuditResult(null);
+    try {
+      const result = await invoke("inbox.audit_attribution");
+      if (!result?.read_only || !result?.summary) throw new Error(result?.error || "La respuesta de auditoría no tiene el formato esperado.");
+      setAuditResult(result);
+      toast.success("Auditoría de atribución finalizada.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setAuditError(message);
+      toast.error(message);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
 
   const refresh = useCallback(async (initialize = false) => {
     setLoading(true);
@@ -202,6 +223,45 @@ export default function ZernioMarketing({ view = "all" }) {
 
       {view === "inbox" &&
       <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="h-full min-h-0 flex flex-col space-y-0">
+          {view === "inbox" && esAdminMarketing && seccionInbox === "bandeja" && (
+            <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-amber-950">Diagnóstico de atribución Instagram</p>
+                  <p className="text-xs text-amber-800">Consulta de solo lectura sobre conversaciones NO_IDENTIFICADO del tenant activo. No modifica registros ni envía mensajes.</p>
+                </div>
+                <Button size="sm" onClick={ejecutarAuditoriaAtribucion} disabled={auditLoading} className="rounded-lg gap-2">
+                  {auditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4" />}
+                  {auditLoading ? "Consultando..." : "Ejecutar auditoría"}
+                </Button>
+              </div>
+              {auditError && <p className="text-xs text-red-700">{auditError}</p>}
+              {auditResult?.summary && (
+                <div className="space-y-2 text-xs text-slate-700">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                    <div className="rounded-lg bg-white p-2"><b>{auditResult.summary.eligible}</b><p>Elegibles</p></div>
+                    <div className="rounded-lg bg-white p-2"><b>{auditResult.summary.consulted}</b><p>Consultadas</p></div>
+                    <div className="rounded-lg bg-white p-2"><b>{auditResult.summary.paid_candidates}</b><p>Candidatos Ads</p></div>
+                    <div className="rounded-lg bg-white p-2"><b>{auditResult.summary.link_candidates}</b><p>Referencias enlace</p></div>
+                    <div className="rounded-lg bg-white p-2"><b>{auditResult.summary.errors}</b><p>Errores</p></div>
+                  </div>
+                  <p className="font-medium">Sin atribución en detalle: {auditResult.summary.no_attribution_in_detail}</p>
+                  <details className="rounded-lg bg-white p-2">
+                    <summary className="cursor-pointer font-medium">Ver resultados por conversación ({auditResult.results?.length || 0})</summary>
+                    <div className="mt-2 max-h-48 overflow-auto space-y-1 font-mono">
+                      {(auditResult.results || []).map((item) => (
+                        <p key={item.conversation_id}>{item.conversation_id} · {item.classification} · {item.source || "sin source"}</p>
+                      ))}
+                      {(auditResult.errors || []).map((item) => (
+                        <p key={item.conversation_id} className="text-red-700">{item.conversation_id} · HTTP {item.http_status || "error"}</p>
+                      ))}
+                    </div>
+                  </details>
+                  <p className="text-slate-500">Los candidatos requieren revisión; no son una reclasificación automática.</p>
+                </div>
+              )}
+            </section>
+          )}
           <TabsList className="bg-slate-100 items-left justify-left">
             <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
             {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
