@@ -253,7 +253,7 @@ export default function ZernioMarketing({ view = "all" }) {
                         <p key={item.conversation_id}>{item.conversation_id} · {item.classification} · {item.source || "sin source"}</p>
                       ))}
                       {(auditResult.errors || []).map((item) => (
-                        <p key={item.conversation_id} className="text-red-700">{item.conversation_id} · {item.error_code || `HTTP ${item.http_status || "error"}`}</p>
+                        <p key={item.conversation_id} className="text-red-700">{item.conversation_id} · {item.error_code || `HTTP ${item.http_status || "error"}`} · {item.error_message || "Sin detalle"}</p>
                       ))}
                     </div>
                   </details>
