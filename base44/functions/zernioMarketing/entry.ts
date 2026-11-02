@@ -388,7 +388,15 @@ export default async function (req) {
               classification: adId ? "PAGADO_CANDIDATO" : ref ? "REFERENCIA_ENLACE_CANDIDATA" : "SIN_ATRIBUCION_EN_DETALLE",
             };
           } catch (error) {
-            return { conversation_id: r.conversacion_id, http_status: Number(error.status || 0) || null };
+            const mensaje = String(error?.message || "Error de consulta")
+              .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+              .replace(/https?:\\/\\/[^\\s]+/gi, "[url]")
+              .slice(0, 180);
+            return {
+              conversation_id: r.conversacion_id,
+              http_status: Number(error?.status || 0) || null,
+              error_message: mensaje,
+            };
           }
         }));
         for (const item of responses) {
