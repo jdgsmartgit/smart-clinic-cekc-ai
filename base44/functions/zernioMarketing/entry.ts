@@ -561,8 +561,54 @@ export default async function (req) {
       const erroresAtribucion = resultadosAtribucion.filter((r) => r.status === "rejected").length;
       if (erroresAtribucion) console.error("Zernio: errores guardando atribución de Inbox", erroresAtribucion);
 
+      const anunciosDetectados = await Promise.allSettled(
+        atribucionesPendientes.map((conversacion) =>
+          sincronizarAnuncioDesdeInbox(base44, {
+            tenantId, membership, conversacion, actor: actorAtribucion, zonaHoraria,
+          })
+        )
+      );
+      const erroresCatalogoInbox = anunciosDetectados.filter((r) => r.status === "rejected").length;
+      if (erroresCatalogoInbox) console.error("Zernio: errores registrando anuncios detectados", erroresCatalogoInbox);
+
+      const seguimientos = await base44.asServiceRole.entities.ZernioConversacion.filter(
+        { tenant_id: tenantId }, "-created_date", 500,
+      );
+      const mapa = new Map((seguimientos || []).map((registro) => [registro.conversacion_id, registro]));
+      const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter({ tenant_id: tenantId }, null, 500);
+      const anunciosPorId = new Map((anuncios || []).map((a) => [a.anuncio_id_externo, a]));
+      const relacionesAnuncio = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter({ tenant_id: tenantId }, null, 1000);
+      const relacionesPorAnuncio = new Map();
+      for (const relacion of relacionesAnuncio || []) {
+        if (!relacionesPorAnuncio.has(relacion.anuncio_id)) relacionesPorAnuncio.set(relacion.anuncio_id, []);
+        relacionesPorAnuncio.get(relacion.anuncio_id).push(relacion);
+      }
+
       let conversaciones = pagina.map((conversacion) => {
         const seguimiento = mapa.get(conversacion.id);
+        const anuncio = conversacion.atribucion_meta?.meta_ad_id
+          ? anunciosPorId.get(conversacion.atribucion_meta.meta_ad_id)
+          : null;
+        const relacionesConfirmadas = anuncio?.estado_asociacion === "CONFIRMADA"
+          ? (relacionesPorAnuncio.get(anuncio.id) || [])
+          : [];
+        const servicioInicial = relacionesConfirmadas.find((r) => r.destino_tipo === "SERVICIO");
+        if (seguimiento && anuncio && !seguimiento.anuncio_marketing_id) {
+          base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
+            anuncio_marketing_id: anuncio.id,
+            origen_lead_tipo: "PAGADO",
+            origen_lead_subtipo: "ANUNCIO",
+            origen_lead_confirmado: true,
+            ...(servicioInicial && !seguimiento.servicio_interes_inicial_id ? {
+              servicio_interes_inicial_id: servicioInicial.servicio_id,
+              servicio_interes_inicial_nombre: servicioInicial.servicio_nombre,
+              ...(!seguimiento.servicio_interes_actual_id ? {
+                servicio_interes_actual_id: servicioInicial.servicio_id,
+                servicio_interes_actual_nombre: servicioInicial.servicio_nombre,
+              } : {}),
+            } : {}),
+          }).catch((error) => console.error("No se pudo enlazar el anuncio al lead:", error));
+        }
         const atribucionGuardada = seguimiento?.meta_ad_id || seguimiento?.meta_ad_title || seguimiento?.meta_ad_post_id
           ? {
               meta_ad_id: seguimiento.meta_ad_id || "",
