@@ -205,7 +205,7 @@ export default function ZernioBandeja({ invoke }) {
   };
 
   return (
-    <section className="h-full min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
+    <section className="flex-1 min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
       <BandejaFiltros
         filtros={filtros}
         onChange={setFiltros}
