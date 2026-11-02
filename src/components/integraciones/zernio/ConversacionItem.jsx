@@ -1,12 +1,15 @@
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearFechaCorta } from "@/utils/fechaRegional";
-import { CheckCircle2, Clock, UserRound } from "lucide-react";
+import { CheckCircle2, Clock, UserRound, Megaphone, Leaf } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 
 export default function ConversacionItem({ conversacion, activa, onSeleccionar }) {
   const { config } = useRegional();
-  const { nombre: canal, Icon } = canalInfo(conversacion.canal);
+  const { Icon } = canalInfo(conversacion.canal);
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
+  const origen = conversacion.origen_lead_tipo === "PAGADO" || conversacion.atribucion_meta
+    ? "PAGADO"
+    : conversacion.origen_lead_tipo === "ORGANICO" ? "ORGANICO" : "";
 
   return (
     <button
@@ -43,17 +46,31 @@ export default function ConversacionItem({ conversacion, activa, onSeleccionar }
           </p>
 
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
-              <Icon className="w-2.5 h-2.5" /> {canal}
+            <span
+              title={`Canal: ${conversacion.canal || "No identificado"}`}
+              aria-label={`Canal: ${conversacion.canal || "No identificado"}`}
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-600"
+            >
+              <Icon className="w-3.5 h-3.5" />
             </span>
             <span
-              className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full ${
+              title={resuelta ? "Resuelta" : "Pendiente"}
+              aria-label={resuelta ? "Resuelta" : "Pendiente"}
+              className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${
                 resuelta ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
               }`}
             >
-              {resuelta ? <CheckCircle2 className="w-2.5 h-2.5" /> : <Clock className="w-2.5 h-2.5" />}
-              {conversacion.estado_seguimiento}
+              {resuelta ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
             </span>
+            {origen && (
+              <span
+                title={origen === "PAGADO" ? "Publicidad paga" : "Orgánico"}
+                aria-label={origen === "PAGADO" ? "Publicidad paga" : "Orgánico"}
+                className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${origen === "PAGADO" ? "bg-violet-50 text-violet-700" : "bg-sky-50 text-sky-700"}`}
+              >
+                {origen === "PAGADO" ? <Megaphone className="w-3.5 h-3.5" /> : <Leaf className="w-3.5 h-3.5" />}
+              </span>
+            )}
             {conversacion.asignado_nombre && (
               <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 truncate max-w-[130px]">
                 <UserRound className="w-2.5 h-2.5" /> {conversacion.asignado_nombre}
