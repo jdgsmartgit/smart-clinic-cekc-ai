@@ -431,6 +431,11 @@ export default function ZernioMarketing({ view = "all" }) {
                                 {ref.direction} · ad_id: {ref.ad_id || "—"} · ref: {ref.ref || "—"} · source: {ref.source || "—"} · type: {ref.type || "—"} · adjuntos: {(ref.attachment_types || []).join(", ") || "—"}
                               </p>
                             ))}
+                            {(item.attachment_samples || []).map((a, idx) => (
+                              <p key={a.message_id || idx} className="pl-3 text-amber-700">
+                                Adjunto {a.created_at || "sin fecha"} · {(a.attachment_types || []).join(", ")} · metadata: {(a.metadata_keys || []).join(", ") || "ninguna"} · referral: {a.has_referral ? "sí" : "no"}
+                              </p>
+                            ))}
                             {item.has_more && <p className="pl-3 text-amber-700">Hay más mensajes; cursor disponible para paginación.</p>}
                           </div>
                         ))}
