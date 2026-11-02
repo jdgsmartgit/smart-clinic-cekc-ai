@@ -172,7 +172,7 @@ export default async function (req) {
 
     const esAdmin = ALLOWED_ROLES.includes(membership.rol) || user.role === "admin";
     const puedeMensajeria = esAdmin || (await permisosDeUsuario(base44, user)).includes(PERMISO_MENSAJERIA);
-    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list";
+    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list" || action.startsWith("lead.");
     if (!esAdmin && !(accionEquipo && puedeMensajeria)) {
       return json({ error: "No tienes permisos de administración para gestionar Marketing." }, 403);
     }
@@ -250,6 +250,161 @@ export default async function (req) {
 
     if (!workspace) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
+    }
+
+    if (action === "ads.catalog.list") {
+      const [anuncios, relaciones, servicios] = await Promise.all([
+        base44.asServiceRole.entities.AnuncioMarketing.filter({ tenant_id: tenantId }, "-fecha_modificacion", 500),
+        base44.asServiceRole.entities.AnuncioMarketingServicio.filter({ tenant_id: tenantId }, null, 1000),
+        base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+      ]);
+      return json({
+        anuncios: anuncios || [],
+        relaciones: relaciones || [],
+        servicios: (servicios || []).filter((s) => s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false),
+      });
+    }
+
+    if (action === "ads.catalog.save") {
+      const id = String(body.id || "");
+      const nombre = String(body.nombre || "").trim().slice(0, 250);
+      const adId = String(body.anuncio_id_externo || "").trim().slice(0, 200);
+      const plataforma = String(body.plataforma || "instagram").toLowerCase();
+      if (!nombre) return json({ error: "El nombre del anuncio es obligatorio." }, 400);
+      if (!["instagram", "facebook"].includes(plataforma)) return json({ error: "Plataforma no válida." }, 400);
+      const entidad = base44.asServiceRole.entities.AnuncioMarketing;
+      let existente = null;
+      if (id) {
+        const rows = await entidad.filter({ id, tenant_id: tenantId }, null, 1);
+        existente = rows?.[0] || null;
+        if (!existente) return json({ error: "El anuncio no existe en este tenant." }, 404);
+      }
+      if (adId) {
+        const duplicados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 5);
+        if ((duplicados || []).some((x) => x.id !== id)) return json({ error: "Ya existe un anuncio con ese ID externo." }, 409);
+      }
+      const fecha = fechaHoraRegional(zonaHoraria);
+      const actor = user.email || user.id;
+      const datos = {
+        plataforma,
+        origen_registro: existente?.origen_registro || "MANUAL",
+        anuncio_id_externo: adId,
+        nombre,
+        campana_nombre: String(body.campana_nombre || "").slice(0, 250),
+        conjunto_nombre: String(body.conjunto_nombre || "").slice(0, 250),
+        publicacion_id: String(body.publicacion_id || "").slice(0, 200),
+        contenido_url: /^https:\/\//i.test(String(body.contenido_url || "")) ? String(body.contenido_url).slice(0, 2000) : "",
+        notas: String(body.notas || "").slice(0, 2000),
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      };
+      const anuncio = existente
+        ? await entidad.update(existente.id, datos)
+        : await entidad.create({
+            ...datos,
+            estado_asociacion: "PENDIENTE",
+            tenant_id: tenantId,
+            empresa_id: membership.empresa_id || "",
+            sede_id: membership.sede_id || "",
+            creado_por: actor,
+            fecha_creacion: fecha,
+          });
+
+      const asociacionEntidad = base44.asServiceRole.entities.AnuncioMarketingServicio;
+      const actuales = await asociacionEntidad.filter({ tenant_id: tenantId, anuncio_id: anuncio.id }, null, 100);
+      for (const relacion of actuales || []) await asociacionEntidad.delete(relacion.id);
+
+      const serviciosIds = [...new Set((Array.isArray(body.servicios_ids) ? body.servicios_ids : []).map(String).filter(Boolean))];
+      const serviciosValidos = serviciosIds.length
+        ? await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: { $in: serviciosIds } }, null, 100)
+        : [];
+      if (serviciosValidos.length !== serviciosIds.length) return json({ error: "Uno o más servicios seleccionados no pertenecen al tenant o no están disponibles." }, 400);
+
+      const promociones = Array.isArray(body.promociones) ? body.promociones : [];
+      const relacionesNuevas = [
+        ...serviciosValidos.map((s) => ({
+          anuncio_id: anuncio.id, destino_tipo: "SERVICIO", servicio_id: s.id, servicio_nombre: s.nombre,
+          tenant_id: tenantId, empresa_id: membership.empresa_id || "", sede_id: membership.sede_id || "",
+          confirmado_por: actor, fecha_confirmacion: fecha,
+        })),
+        ...promociones.map((p) => String(p || "").trim()).filter(Boolean).slice(0, 10).map((nombrePromo) => ({
+          anuncio_id: anuncio.id, destino_tipo: "PROMOCION", promocion_nombre: nombrePromo.slice(0, 200),
+          tenant_id: tenantId, empresa_id: membership.empresa_id || "", sede_id: membership.sede_id || "",
+          confirmado_por: actor, fecha_confirmacion: fecha,
+        })),
+      ];
+      for (const relacion of relacionesNuevas) await asociacionEntidad.create(relacion);
+      const estadoAsociacion = relacionesNuevas.length ? "CONFIRMADA" : "PENDIENTE";
+      const actualizado = await entidad.update(anuncio.id, { estado_asociacion: estadoAsociacion, modificado_por: actor, fecha_modificacion: fecha });
+      return json({ anuncio: actualizado, relaciones: relacionesNuevas }, existente ? 200 : 201);
+    }
+
+    if (action === "lead.interes.update") {
+      const conversacionId = String(body.conversationId || "");
+      const servicioId = String(body.servicioId || "");
+      if (!conversacionId) return json({ error: "Conversación no válida." }, 400);
+      const entidad = base44.asServiceRole.entities.ZernioConversacion;
+      const filas = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
+      const lead = filas?.[0];
+      if (!lead) return json({ error: "Primero actualiza o abre la conversación para registrar su seguimiento." }, 404);
+      let servicio = null;
+      if (servicioId) {
+        const servicios = await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: servicioId }, null, 1);
+        servicio = servicios?.[0] || null;
+        if (!servicio) return json({ error: "El servicio seleccionado no pertenece al tenant." }, 400);
+      }
+      const anteriorId = lead.servicio_interes_actual_id || "";
+      const anteriorNombre = lead.servicio_interes_actual_nombre || "";
+      const nuevoId = servicio?.id || "";
+      const nuevoNombre = servicio?.nombre || "";
+      if (anteriorId === nuevoId) return json({ seguimiento: lead, sin_cambios: true });
+      const fecha = fechaHoraRegional(zonaHoraria);
+      const actor = user.email || user.id;
+      const cambios = {
+        servicio_interes_actual_id: nuevoId,
+        servicio_interes_actual_nombre: nuevoNombre,
+        servicio_interes_actualizado_por: actor,
+        servicio_interes_actualizado_at: fecha,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      };
+      const actualizado = await entidad.update(lead.id, cambios);
+      await base44.asServiceRole.entities.HistorialInteresLead.create({
+        conversacion_id: conversacionId,
+        servicio_anterior_id: anteriorId,
+        servicio_anterior_nombre: anteriorNombre,
+        servicio_nuevo_id: nuevoId,
+        servicio_nuevo_nombre: nuevoNombre,
+        motivo_cambio: String(body.motivo || "").slice(0, 500),
+        tenant_id: tenantId,
+        empresa_id: membership.empresa_id || "",
+        sede_id: membership.sede_id || "",
+        cambiado_por: actor,
+        fecha_cambio: fecha,
+      });
+      return json({ seguimiento: actualizado });
+    }
+
+    if (action === "lead.origen.update") {
+      const conversacionId = String(body.conversationId || "");
+      const tipo = String(body.tipo || "");
+      const subtipo = String(body.subtipo || "NO_IDENTIFICADO");
+      const tipos = ["PAGADO", "ORGANICO", "REFERIDO", "DIRECTO", "OTRO", "NO_IDENTIFICADO"];
+      const subtipos = ["ANUNCIO", "HISTORIA", "PUBLICACION", "PERFIL", "MENSAJE_DIRECTO", "WHATSAPP", "LLAMADA", "REFERIDO", "VISITA", "OTRO", "NO_IDENTIFICADO"];
+      if (!tipos.includes(tipo) || !subtipos.includes(subtipo)) return json({ error: "Clasificación de origen no válida." }, 400);
+      const entidad = base44.asServiceRole.entities.ZernioConversacion;
+      const filas = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
+      const lead = filas?.[0];
+      if (!lead) return json({ error: "No se encontró el seguimiento de esta conversación." }, 404);
+      if (lead.meta_ad_id && tipo !== "PAGADO") return json({ error: "El origen publicitario recibido desde Zernio no puede sobrescribirse como orgánico. Conserva la atribución original." }, 409);
+      const fecha = fechaHoraRegional(zonaHoraria);
+      const actualizado = await entidad.update(lead.id, {
+        origen_lead_tipo: tipo, origen_lead_subtipo: subtipo,
+        origen_lead_confirmado: true,
+        origen_lead_notas: String(body.notas || "").slice(0, 1000),
+        modificado_por: user.email || user.id, fecha_modificacion: fecha,
+      });
+      return json({ seguimiento: actualizado });
     }
 
     if (action === "accounts.list") {
