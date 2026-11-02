@@ -188,8 +188,8 @@ async function contextoAgenda(base44, config, regional, mensaje) {
 
 function respuestaDirectaHorario(agenda, mensaje) {
   const consulta = normalizarTexto(mensaje);
-  const preguntaHorario = /\\b(horario|horarios|abierta|abierto|cerrada|cerrado|abren|atienden|atencion)\\b/.test(consulta);
-  const pideCitas = /\\b(cita|citas|disponibilidad|disponible|agendar|reservar)\\b/.test(consulta);
+  const preguntaHorario = /\b(horario|horarios|abierta|abierto|cerrada|cerrado|abren|atienden|atencion)\b/.test(consulta);
+  const pideCitas = /\b(cita|citas|disponibilidad|disponible|agendar|reservar)\b/.test(consulta);
   if (!preguntaHorario || pideCitas) return null;
 
   const d = agenda?.diagnostico || {};
