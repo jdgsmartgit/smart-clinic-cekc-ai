@@ -439,6 +439,134 @@ export default async function (req) {
       });
     }
 
+    if (action === "inbox.audit_message_attribution_next_page") {
+      if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
+      const pages = Array.isArray(body.pages) ? body.pages.slice(0, 5) : [];
+      if (!pages.length) return json({ error: "Envía páginas con conversationId y cursor." }, 400);
+      const elegibles = await base44.asServiceRole.entities.ZernioConversacion.filter({
+        tenant_id: tenantId, profile_id: workspace.profile_id, canal: "instagram", origen_lead_tipo: "NO_IDENTIFICADO",
+      }, null, 100);
+      const porId = new Map((elegibles || []).map((r) => [String(r.conversacion_id), r]));
+      const results = [];
+      const errors = [];
+      for (let i = 0; i < pages.length; i++) {
+        const conversationId = String(pages[i]?.conversationId || "").trim();
+        const cursor = String(pages[i]?.cursor || "").trim();
+        const row = porId.get(conversationId);
+        if (!row || !cursor) {
+          errors.push({ conversation_id: conversationId, error_code: !row ? "NOT_ELIGIBLE_FOR_TENANT" : "MISSING_CURSOR" });
+          continue;
+        }
+        try {
+          const accountId = String(row.cuenta_id || "").trim();
+          if (!accountId) throw Object.assign(new Error("La conversación no tiene cuenta vinculada."), { code: "MISSING_ACCOUNT_ID" });
+          const params = new URLSearchParams({ accountId, limit: "100", sortOrder: "asc", cursor });
+          const data = await zernioRequest(
+            `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`, apiKey,
+          );
+          const messages = getRows(data, "messages");
+          const referrals = [];
+          const attachments = [];
+          let inbound = 0;
+          let outbound = 0;
+          for (const msg of messages) {
+            const direction = String(msg?.direction || "").toLowerCase();
+            if (direction === "incoming") inbound++;
+            if (direction === "outgoing") outbound++;
+            const metadata = msg?.metadata && typeof msg.metadata === "object" ? msg.metadata : {};
+            const referral = msg?.referral || metadata.referral || {};
+            const adId = String(referral.ad_id || referral.ads_context_data?.ad_id || metadata.meta_ad_id || "").trim();
+            const ref = String(referral.ref || metadata.meta_ad_ref || "").trim();
+            const source = String(referral.source || metadata.meta_ad_source || "").trim().slice(0, 100);
+            const type = String(referral.type || metadata.meta_ad_type || "").trim().slice(0, 100);
+            const attachmentTypes = (Array.isArray(msg?.attachments) ? msg.attachments : [])
+              .map((a) => String(a?.type || a?.mimeType || a?.mediaType || "unknown").toLowerCase().slice(0, 40));
+            if (adId || ref || source || type || Object.keys(referral || {}).length) {
+              referrals.push({ message_id: String(msg?.id || msg?._id || "").slice(0, 120), direction,
+                created_at: String(msg?.createdAt || msg?.sentAt || "").slice(0, 50),
+                ad_id: adId.slice(0, 100), ref: ref.slice(0, 200), source, type,
+                referral_keys: Object.keys(referral || {}).slice(0, 30), attachment_types: attachmentTypes.slice(0, 10) });
+            }
+            if (direction === "incoming" && attachmentTypes.some((t) => /share|ig_post|post/.test(t))) {
+              attachments.push({ message_id: String(msg?.id || msg?._id || "").slice(0, 120),
+                created_at: String(msg?.createdAt || msg?.sentAt || "").slice(0, 50),
+                has_text: Boolean(String(msg?.message || msg?.text || "").trim()),
+                attachment_types: attachmentTypes.slice(0, 10),
+                metadata_keys: Object.keys(metadata).slice(0, 30),
+                has_referral: Boolean(Object.keys(referral || {}).length || adId || ref || source || type) });
+            }
+          }
+          results.push({ conversation_id: conversationId, message_count: messages.length, inbound_count: inbound,
+            outbound_count: outbound, referrals, attachment_samples: attachments.slice(0, 10),
+            has_more: Boolean(data?.pagination?.hasMore), next_cursor: String(data?.pagination?.nextCursor || "").slice(0, 200) });
+        } catch (error) {
+          errors.push({ conversation_id: conversationId, http_status: Number(error?.status || 0) || null,
+            error_code: String(error?.code || ""), error_message: String(error?.message || "Error de consulta")
+              .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 160) });
+        }
+        if (i < pages.length - 1) await new Promise((resolve) => setTimeout(resolve, 1100));
+      }
+      return json({ read_only: true, summary: { requested: pages.length, consulted: results.length, errors: errors.length,
+        messages: results.reduce((n, r) => n + r.message_count, 0),
+        inbound: results.reduce((n, r) => n + r.inbound_count, 0),
+        outbound: results.reduce((n, r) => n + r.outbound_count, 0),
+        referral_messages: results.reduce((n, r) => n + r.referrals.length, 0),
+        attachment_samples: results.reduce((n, r) => n + r.attachment_samples.length, 0),
+        conversations_with_more_messages: results.filter((r) => r.has_more).length }, results, errors });
+    }
+
+    if (action === "inbox.audit_webhooks") {
+      if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
+      const accountId = String(body.accountId || "").trim();
+      if (!accountId) return json({ error: "Falta accountId de Instagram." }, 400);
+      const [settingsData, logsData] = await Promise.all([
+        zernioRequest("/v1/webhooks/settings", apiKey),
+        zernioRequest("/v1/webhooks/logs?limit=100&skip=0&event=referral.received", apiKey),
+      ]);
+      const settings = getRows(settingsData, "webhooks");
+      const logs = getRows(logsData, "logs");
+      const relevantSettings = settings.map((item) => ({
+        webhook_id: String(item?._id || item?.id || "").slice(0, 120),
+        name: String(item?.name || "").slice(0, 100),
+        is_active: Boolean(item?.isActive),
+        subscribes_referral_received: Array.isArray(item?.events) && item.events.includes("referral.received"),
+        subscribes_message_received: Array.isArray(item?.events) && item.events.includes("message.received"),
+        failure_count: Number(item?.failureCount || 0),
+        last_fired_at: String(item?.lastFiredAt || "").slice(0, 50),
+        has_profile_scope: Array.isArray(item?.profiles) && item.profiles.length > 0,
+        profile_scope_count: Array.isArray(item?.profiles) ? item.profiles.length : 0,
+      }));
+      const relevantLogs = logs.filter((item) => {
+        const logAccountId = String(item?.accountId || item?.account?.id || item?.data?.account?.id || "");
+        const platform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
+        return (!logAccountId || logAccountId === accountId) && (!platform || platform === "instagram");
+      }).map((item) => ({
+        event: String(item?.event || item?.eventType || "referral.received").slice(0, 80),
+        status: String(item?.status || "").slice(0, 40),
+        status_code: Number(item?.statusCode || item?.status_code || 0) || null,
+        timestamp: String(item?.createdAt || item?.timestamp || item?.created_at || "").slice(0, 50),
+        webhook_id: String(item?.webhookId || item?.webhook_id || "").slice(0, 120),
+        event_id: String(item?.eventId || item?.event_id || "").slice(0, 120),
+        account_id: String(item?.accountId || item?.account?.id || item?.data?.account?.id || "").slice(0, 120),
+        platform: String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").slice(0, 40),
+        referral: (() => {
+          const payload = item?.payload || item?.body || item?.data || {};
+          const referral = payload?.referral || payload?.data?.referral || {};
+          return { has_ad_id: Boolean(referral.ad_id || referral.ads_context_data?.ad_id),
+            has_ref: Boolean(referral.ref), source: String(referral.source || "").slice(0, 80),
+            type: String(referral.type || "").slice(0, 80), keys: Object.keys(referral).slice(0, 20) };
+        })(),
+      }));
+      return json({ read_only: true, retention_days: 30,
+        summary: { settings_consulted: settings.length,
+          active_webhooks: relevantSettings.filter((x) => x.is_active).length,
+          referral_subscriptions: relevantSettings.filter((x) => x.subscribes_referral_received).length,
+          message_subscriptions: relevantSettings.filter((x) => x.subscribes_message_received).length,
+          referral_logs_returned: logs.length, instagram_account_logs: relevantLogs.length,
+          logs_filtered_or_unmatched: logs.length - relevantLogs.length },
+        settings: relevantSettings, logs: relevantLogs });
+    }
+
     if (action === "inbox.audit_message_attribution") {
       if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
       const idsSolicitados = Array.isArray(body.conversationIds)
