@@ -168,9 +168,9 @@ export default function ZernioBandeja({ invoke }) {
         <h3 className="font-semibold text-slate-800 flex items-center gap-2">
           <MessagesSquare className="w-4 h-4 text-teal-600" /> Bandeja compartida
         </h3>
-        <p className="text-sm text-slate-500 mt-1 hidden">
-          Conversaciones de todos los canales conectados, con seguimiento compartido del equipo.
-        </p>
+        
+
+        
       </div>
 
       <BandejaFiltros
