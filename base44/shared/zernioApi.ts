@@ -76,8 +76,9 @@ export function normalizarAtribucionMeta(fila) {
     meta_ad_is_external: typeof attribution.isExternal === "boolean" ? attribution.isExternal : undefined,
   };
 
-  const tieneDatos = Object.entries(result).some(([key, value]) =>
-    key === "meta_ad_synced" || key === "meta_ad_is_external" ? value !== undefined : Boolean(value)
+  const tieneDatos = Boolean(
+    result.meta_ad_id || result.meta_ad_title || result.meta_ad_post_id ||
+    result.meta_ad_source || result.meta_ad_type || result.meta_ad_video_url || result.meta_ad_captured_at
   );
   if (!tieneDatos) return null;
 
