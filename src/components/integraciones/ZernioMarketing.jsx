@@ -80,12 +80,17 @@ export default function ZernioMarketing({ view = "all" }) {
   const ejecutarAuditoriaAtribucion = async () => {
     setAuditLoading(true);
     setAuditError("");
-    setAuditResult(null);
+    const erroresPrevios = Array.isArray(auditResult?.errors) ? auditResult.errors : [];
+    const conversationIds = erroresPrevios
+      .map((item) => String(item.conversation_id || "").trim())
+      .filter(Boolean);
     try {
-      const result = await invoke("inbox.audit_attribution");
+      const result = await invoke("inbox.audit_attribution", conversationIds.length ? { conversationIds } : {});
       if (!result?.read_only || !result?.summary) throw new Error(result?.error || "La respuesta de auditoría no tiene el formato esperado.");
       setAuditResult(result);
-      toast.success("Auditoría de atribución finalizada.");
+      toast.success(conversationIds.length
+        ? "Reintento de conversaciones fallidas finalizado."
+        : "Auditoría de atribución finalizada.");
     } catch (e) {
       const message = mensajeError(e);
       setAuditError(message);
