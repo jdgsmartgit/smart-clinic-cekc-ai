@@ -385,9 +385,12 @@ export default async function (req) {
       const servicioId = String(body.servicioId || "");
       if (!conversacionId) return json({ error: "Conversación no válida." }, 400);
       const entidad = base44.asServiceRole.entities.ZernioConversacion;
-      const filas = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
-      const lead = filas?.[0];
-      if (!lead) return json({ error: "Primero actualiza o abre la conversación para registrar su seguimiento." }, 404);
+      const validacionLead = await asegurarRegistroLead(base44, {
+        tenantId, membership, workspace, conversacionId, apiKey,
+        actor: user.email || user.id, zonaHoraria,
+      });
+      if (validacionLead.error) return json({ error: validacionLead.error }, 403);
+      const lead = validacionLead.seguimiento;
       let servicio = null;
       if (servicioId) {
         const servicios = await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: servicioId }, null, 1);
@@ -434,9 +437,12 @@ export default async function (req) {
       const subtipos = ["ANUNCIO", "HISTORIA", "PUBLICACION", "PERFIL", "MENSAJE_DIRECTO", "WHATSAPP", "LLAMADA", "REFERIDO", "VISITA", "OTRO", "NO_IDENTIFICADO"];
       if (!tipos.includes(tipo) || !subtipos.includes(subtipo)) return json({ error: "Clasificación de origen no válida." }, 400);
       const entidad = base44.asServiceRole.entities.ZernioConversacion;
-      const filas = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
-      const lead = filas?.[0];
-      if (!lead) return json({ error: "No se encontró el seguimiento de esta conversación." }, 404);
+      const validacionLead = await asegurarRegistroLead(base44, {
+        tenantId, membership, workspace, conversacionId, apiKey,
+        actor: user.email || user.id, zonaHoraria,
+      });
+      if (validacionLead.error) return json({ error: validacionLead.error }, 403);
+      const lead = validacionLead.seguimiento;
       if (lead.meta_ad_id && tipo !== "PAGADO") return json({ error: "El origen publicitario recibido desde Zernio no puede sobrescribirse como orgánico. Conserva la atribución original." }, 409);
       const fecha = fechaHoraRegional(zonaHoraria);
       const actualizado = await entidad.update(lead.id, {
@@ -634,7 +640,7 @@ export default async function (req) {
           ? (relacionesPorAnuncio.get(anuncio.id) || [])
           : [];
         const servicioInicial = relacionesConfirmadas.find((r) => r.destino_tipo === "SERVICIO");
-        if (seguimiento && anuncio && !seguimiento.anuncio_marketing_id) {
+        if (seguimiento && anuncio && (!seguimiento.anuncio_marketing_id || (servicioInicial && !seguimiento.servicio_interes_inicial_id))) {
           await base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
             anuncio_marketing_id: anuncio.id,
             origen_lead_tipo: "PAGADO",
