@@ -290,7 +290,10 @@ function textoPropiedad(prop) {
   if (prop.type === "phone_number") return prop.phone_number || "";
   if (prop.type === "formula") {
     const formula = prop.formula || {};
-    return formula.string ?? (formula.number == null ? "" : String(formula.number)) ?? formula.boolean ?? formula.date?.start ?? "";
+    if (formula.string != null) return formula.string;
+    if (formula.number != null) return String(formula.number);
+    if (formula.boolean != null) return formula.boolean ? "sí" : "no";
+    return formula.date?.start || "";
   }
   if (prop.type === "rollup") {
     const rollup = prop.rollup || {};
