@@ -53,8 +53,17 @@ export default function ConversacionDetalle({
   };
 
   return (
-    <div className="flex flex-col min-h-0 h-full">
-      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
+    <div className="crm-conversation-container flex flex-col min-h-0 h-full">
+      <style>{`
+        .crm-conversation-container { container-type: inline-size; }
+        @container (max-width: 900px) {
+          .crm-conversation-grid.crm-contact-open { grid-template-columns: minmax(0, 1fr) 260px; }
+        }
+        @container (max-width: 760px) {
+          .crm-conversation-grid.crm-contact-open { grid-template-columns: minmax(0, 1fr) 230px; }
+        }
+      `}</style>
+      <div className={`crm-conversation-grid flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "crm-contact-open lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
         <div className="flex flex-col min-h-[420px] min-w-0">
           <div className="relative p-3 border-b border-slate-100 shrink-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
