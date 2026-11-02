@@ -392,7 +392,7 @@ export default async function (req) {
           }
         }));
         for (const item of responses) {
-          if (item.http_status) errors.push(item);
+          if (item.http_status || item.error_code) errors.push(item);
           else results.push(item);
         }
       }
