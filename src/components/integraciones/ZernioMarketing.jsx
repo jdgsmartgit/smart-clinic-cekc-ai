@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
 import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
+import CatalogoAnuncios from "@/components/integraciones/zernio/CatalogoAnuncios";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 
@@ -63,6 +65,7 @@ export default function ZernioMarketing({ view = "all" }) {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [seccionInbox, setSeccionInbox] = useState("bandeja");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -195,9 +198,18 @@ export default function ZernioMarketing({ view = "all" }) {
         </>
       )}
 
-      {view !== "channels" && <ZernioBandeja invoke={invoke} />}
+      {view === "inbox" && (
+        <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="space-y-4">
+          <TabsList className="bg-slate-100">
+            <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4"/> Inbox</TabsTrigger>
+            {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4"/> Catálogo de anuncios</TabsTrigger>}
+          </TabsList>
+          {seccionInbox === "bandeja" ? <ZernioBandeja invoke={invoke} /> : esAdminMarketing ? <CatalogoAnuncios invoke={invoke} /> : null}
+        </Tabs>
+      )}
 
-      {view !== "channels" && esAdminMarketing && <AutoRespuestaPanel />}
+      {view !== "channels" && view !== "inbox" && <ZernioBandeja invoke={invoke} />}
+      {view !== "channels" && esAdminMarketing && view !== "inbox" && <AutoRespuestaPanel />}
     </div>
   );
 }
