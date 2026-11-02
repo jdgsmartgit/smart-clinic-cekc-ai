@@ -65,6 +65,7 @@ export default function ConversacionDetalle({
     setNotasOrigen(conversacion.origen_lead_notas || "");
   }, [conversacion.id, conversacion.origen_lead_tipo, conversacion.origen_lead_subtipo, conversacion.origen_lead_notas]);
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
+  const tieneAtribucionMeta = Boolean(conversacion.meta_ad_id || conversacion.atribucion_meta?.meta_ad_id);
 
   const enviar = async () => {
     const limpio = texto.trim();
@@ -176,7 +177,7 @@ export default function ConversacionDetalle({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="text-[11px] text-slate-500 space-y-1">Origen
-              <select value={tipoOrigen} onChange={(e) => setTipoOrigen(e.target.value)} disabled={Boolean(conversacion.meta_ad_id)} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+              <select value={tipoOrigen} onChange={(e) => setTipoOrigen(e.target.value)} disabled={tieneAtribucionMeta} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
                 <option value="PAGADO">Publicidad paga</option>
                 <option value="ORGANICO">Orgánico</option>
                 <option value="REFERIDO">Referido</option>
@@ -186,7 +187,7 @@ export default function ConversacionDetalle({
               </select>
             </label>
             <label className="text-[11px] text-slate-500 space-y-1">Contenido / subtipo
-              <select value={subtipoOrigen} onChange={(e) => setSubtipoOrigen(e.target.value)} disabled={Boolean(conversacion.meta_ad_id)} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+              <select value={subtipoOrigen} onChange={(e) => setSubtipoOrigen(e.target.value)} disabled={tieneAtribucionMeta} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
                 <option value="ANUNCIO">Anuncio</option>
                 <option value="HISTORIA">Historia</option>
                 <option value="PUBLICACION">Publicación</option>
@@ -201,7 +202,7 @@ export default function ConversacionDetalle({
               </select>
             </label>
           </div>
-          {!conversacion.meta_ad_id && (
+          {!tieneAtribucionMeta && (
             <>
               <input value={notasOrigen} onChange={(e) => setNotasOrigen(e.target.value)} placeholder="Detalle opcional del origen..." className="w-full h-9 rounded-lg border border-slate-200 px-2.5 text-xs"/>
               <div className="flex justify-end">
@@ -211,7 +212,7 @@ export default function ConversacionDetalle({
               </div>
             </>
           )}
-          {conversacion.meta_ad_id && <p className="text-[10px] text-slate-500">Origen publicitario confirmado por Zernio. Se conserva como dato original.</p>}
+          {tieneAtribucionMeta && <p className="text-[10px] text-slate-500">Origen publicitario confirmado por Zernio. Se conserva como dato original.</p>}
         </div>
         <div className="rounded-xl border border-teal-100 bg-teal-50/40 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
