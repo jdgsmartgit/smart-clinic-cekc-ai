@@ -78,12 +78,7 @@ function fechaISOEnZona(instante, zonaHoraria) {
 
 function extraerFechaSolicitada(mensaje, zonaHoraria) {
   const limpio = normalizarTexto(mensaje);
-  if (/\b(hoy)\b/.test(limpio) || /\b(mañana|manana)\b/.test(limpio)) {
-    const fechaLocal = fechaISOEnZona(new Date(), zonaHoraria);
-    const [anio, mes, dia] = fechaLocal.split("-").map(Number);
-    const incremento = /\b(mañana|manana)\b/.test(limpio) ? 1 : 0;
-    return new Date(Date.UTC(anio, mes - 1, dia + incremento)).toISOString().slice(0, 10);
-  }
+  // Una fecha absoluta explícita prevalece sobre expresiones relativas como "mañana".
   const iso = limpio.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const numerica = limpio.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](20\d{2}))?\b/);
@@ -97,6 +92,12 @@ function extraerFechaSolicitada(mensaje, zonaHoraria) {
     const anio = Number(textual[3] || fechaISOEnZona(new Date(), zonaHoraria).slice(0, 4));
     const mes = MESES_ES[textual[2]], dia = Number(textual[1]);
     if (dia >= 1 && dia <= 31) return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+  }
+  if (/\b(hoy)\b/.test(limpio) || /\b(mañana|manana)\b/.test(limpio)) {
+    const fechaLocal = fechaISOEnZona(new Date(), zonaHoraria);
+    const [anio, mes, dia] = fechaLocal.split("-").map(Number);
+    const incremento = /\b(mañana|manana)\b/.test(limpio) ? 1 : 0;
+    return new Date(Date.UTC(anio, mes - 1, dia + incremento)).toISOString().slice(0, 10);
   }
   return "";
 }
