@@ -355,68 +355,73 @@ export default async function (req) {
         canal: "instagram",
         origen_lead_tipo: "NO_IDENTIFICADO",
       }, null, 100);
-      const elegibles = (pendientes || []).filter((r) =>
+      const idsSolicitados = Array.isArray(body.conversationIds)
+        ? new Set(body.conversationIds.map((id) => String(id || "").trim()).filter(Boolean))
+        : null;
+      const elegiblesBase = (pendientes || []).filter((r) =>
         r.conversacion_id && r.profile_id === workspace.profile_id && r.canal === "instagram"
       );
+      const elegibles = idsSolicitados
+        ? elegiblesBase.filter((r) => idsSolicitados.has(String(r.conversacion_id)))
+        : elegiblesBase;
       const results = [];
       const errors = [];
-      for (let i = 0; i < elegibles.length; i += 5) {
-        const batch = elegibles.slice(i, i + 5);
-        const responses = await Promise.all(batch.map(async (r) => {
-          try {
-            const accountId = String(r.cuenta_id || "").trim();
-            if (!accountId) {
-              return { conversation_id: r.conversacion_id, error_code: "MISSING_ACCOUNT_ID" };
-            }
-            const detailPath = `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}?accountId=${encodeURIComponent(accountId)}`;
-            let detail;
-            for (let intento = 0; intento < 2; intento++) {
-              try {
-                detail = await zernioRequest(detailPath, apiKey);
-                break;
-              } catch (error) {
-                if (Number(error?.status) !== 429 || intento === 1) throw error;
-                const mensajeEspera = String(error?.message || "");
-                const esperaIndicada = Number(
-                  error?.details?.details?.retryAfterSeconds ||
-                  mensajeEspera.match(/retry after\s+(\d+)/i)?.[1] ||
-                  5
-                );
-                const esperaSegundos = Math.min(Math.max(esperaIndicada, 1), 120);
-                await new Promise((resolve) => setTimeout(resolve, esperaSegundos * 1000));
-              }
-            }
-            const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
-            const metadata = conversation?.metadata && typeof conversation.metadata === "object" ? conversation.metadata : {};
-            const attribution = conversation?.adAttribution && typeof conversation.adAttribution === "object" ? conversation.adAttribution : {};
-            const referral = conversation?.referral || metadata.referral || detail?.referral || {};
-            const adId = String(metadata.meta_ad_id || attribution.adId || referral.ad_id || referral.ads_context_data?.ad_id || "").trim();
-            const ref = String(metadata.meta_ad_ref || referral.ref || metadata.ref || "").trim();
-            const source = String(metadata.meta_ad_source || referral.source || "").trim().slice(0, 100);
-            return {
-              conversation_id: r.conversacion_id,
-              has_ad_id: Boolean(adId),
-              has_meta_ad_ref: Boolean(ref),
-              has_referral: Boolean(referral && Object.keys(referral).length),
-              source,
-              classification: adId ? "PAGADO_CANDIDATO" : ref ? "REFERENCIA_ENLACE_CANDIDATA" : "SIN_ATRIBUCION_EN_DETALLE",
-            };
-          } catch (error) {
-            const mensaje = String(error?.message || "Error de consulta")
-              .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
-              .slice(0, 180);
-            return {
-              conversation_id: r.conversacion_id,
-              http_status: Number(error?.status || 0) || null,
-              error_message: mensaje,
-            };
+      for (let i = 0; i < elegibles.length; i++) {
+        const r = elegibles[i];
+        try {
+          const accountId = String(r.cuenta_id || "").trim();
+          if (!accountId) {
+            errors.push({ conversation_id: r.conversacion_id, error_code: "MISSING_ACCOUNT_ID" });
+            continue;
           }
-        }));
-        for (const item of responses) {
-          if (item.http_status || item.error_code) errors.push(item);
-          else results.push(item);
+          const detailPath = `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}?accountId=${encodeURIComponent(accountId)}`;
+          let detail;
+          for (let intento = 0; intento < 2; intento++) {
+            try {
+              detail = await zernioRequest(detailPath, apiKey);
+              break;
+            } catch (error) {
+              if (Number(error?.status) !== 429 || intento === 1) throw error;
+              const mensajeEspera = String(error?.message || "");
+              const esperaIndicada = Number(
+                error?.details?.details?.retryAfterSeconds ||
+                mensajeEspera.match(/retry after\s+(\d+)/i)?.[1] ||
+                5
+              );
+              const esperaSegundos = Math.min(Math.max(esperaIndicada, 1), 120);
+              await new Promise((resolve) => setTimeout(resolve, esperaSegundos * 1000));
+            }
+          }
+          const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
+          const metadata = conversation?.metadata && typeof conversation.metadata === "object" ? conversation.metadata : {};
+          const attribution = conversation?.adAttribution && typeof conversation.adAttribution === "object" ? conversation.adAttribution : {};
+          const referral = conversation?.referral || metadata.referral || detail?.referral || {};
+          const adId = String(metadata.meta_ad_id || attribution.adId || referral.ad_id || referral.ads_context_data?.ad_id || "").trim();
+          const ref = String(metadata.meta_ad_ref || referral.ref || metadata.ref || "").trim();
+          const source = String(metadata.meta_ad_source || referral.source || "").trim().slice(0, 100);
+          results.push({
+            conversation_id: r.conversacion_id,
+            has_ad_id: Boolean(adId),
+            has_meta_ad_ref: Boolean(ref),
+            has_referral: Boolean(referral && Object.keys(referral).length),
+            source,
+            classification: adId ? "PAGADO_CANDIDATO" : ref ? "REFERENCIA_ENLACE_CANDIDATA" : "SIN_ATRIBUCION_EN_DETALLE",
+          });
+        } catch (error) {
+          const mensaje = String(error?.message || "Error de consulta")
+            .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+            .slice(0, 180);
+          errors.push({
+            conversation_id: r.conversacion_id,
+            http_status: Number(error?.status || 0) || null,
+            error_message: mensaje,
+          });
+        }
+        if (i < elegibles.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1100));
         }
       }
+
       return json({
         read_only: true,
         summary: {
