@@ -24,17 +24,22 @@ export default function ZernioBandeja({ invoke }) {
   const [mensajes, setMensajes] = useState([]);
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [servicios, setServicios] = useState([]);
 
   const cargar = useCallback(async ({ append = false, cursorActual = "" } = {}) => {
     append ? setCargandoMas(true) : setCargando(true);
     setError("");
     try {
-      const result = await invoke("inbox.list", {
-        canal: filtros.canal === "Todos" ? "" : filtros.canal,
-        estado: filtros.estado,
-        responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
-        cursor: append ? cursorActual : "",
-      });
+      const [result, catalogo] = await Promise.all([
+        invoke("inbox.list", {
+          canal: filtros.canal === "Todos" ? "" : filtros.canal,
+          estado: filtros.estado,
+          responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
+          cursor: append ? cursorActual : "",
+        }),
+        invoke("ads.catalog.list").catch(() => ({ servicios: [] })),
+      ]);
+      setServicios(catalogo.servicios || []);
       const nuevas = result.conversations || [];
       setConversaciones((prev) =>
         append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas,
@@ -88,6 +93,47 @@ export default function ZernioBandeja({ invoke }) {
       return false;
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const actualizarInteres = async (servicioId) => {
+    if (!seleccionada) return;
+    try {
+      const result = await invoke("lead.interes.update", {
+        conversationId: seleccionada.id,
+        servicioId,
+      });
+      const seguimiento = result.seguimiento || {};
+      const fusion = (conversacion) => ({
+        ...conversacion,
+        servicio_interes_actual_id: seguimiento.servicio_interes_actual_id || "",
+        servicio_interes_actual_nombre: seguimiento.servicio_interes_actual_nombre || "",
+      });
+      setConversaciones((prev) => prev.map((c) => c.id === seleccionada.id ? fusion(c) : c));
+      setSeleccionada((previa) => previa ? fusion(previa) : previa);
+      toast.success("Interés comercial actualizado. El origen publicitario se conserva.");
+    } catch (e) {
+      toast.error(mensajeError(e));
+    }
+  };
+
+  const actualizarOrigen = async (cambios) => {
+    if (!seleccionada) return;
+    try {
+      const result = await invoke("lead.origen.update", { conversationId: seleccionada.id, ...cambios });
+      const seguimiento = result.seguimiento || {};
+      const fusion = (conversacion) => ({
+        ...conversacion,
+        origen_lead_tipo: seguimiento.origen_lead_tipo,
+        origen_lead_subtipo: seguimiento.origen_lead_subtipo,
+        origen_lead_confirmado: seguimiento.origen_lead_confirmado,
+        origen_lead_notas: seguimiento.origen_lead_notas,
+      });
+      setConversaciones((prev) => prev.map((c) => c.id === seleccionada.id ? fusion(c) : c));
+      setSeleccionada((previa) => previa ? fusion(previa) : previa);
+      toast.success("Origen del lead actualizado.");
+    } catch (e) {
+      toast.error(mensajeError(e));
     }
   };
 
@@ -179,6 +225,9 @@ export default function ZernioBandeja({ invoke }) {
               enviando={enviando}
               onEnviar={enviar}
               onSeguimiento={actualizarSeguimiento}
+              servicios={servicios}
+              onInteresChange={actualizarInteres}
+              onOrigenChange={actualizarOrigen}
             />
           ) : (
             <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
