@@ -75,16 +75,13 @@ export default function ZernioBandeja({ invoke }) {
     append ? setCargandoMas(true) : setCargando(true);
     setError("");
     try {
-      const [result, catalogo] = await Promise.all([
-      invoke("inbox.list", {
+      const result = await invoke("inbox.list", {
         canal: filtros.canal === "Todos" ? "" : filtros.canal,
         estado: filtros.estado,
         responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
         cursor: append ? cursorActual : ""
-      }),
-      invoke("ads.catalog.list").catch(() => ({ servicios: [] }))]
-      );
-      setServicios(catalogo.servicios || []);
+      });
+      setServicios(result.servicios || []);
       const nuevas = result.conversations || [];
       setConversaciones((prev) =>
       append ? [...prev, ...nuevas.filter((n) => !prev.some((p) => p.id === n.id))] : nuevas
