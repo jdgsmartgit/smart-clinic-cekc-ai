@@ -368,10 +368,24 @@ export default async function (req) {
             if (!accountId) {
               return { conversation_id: r.conversacion_id, error_code: "MISSING_ACCOUNT_ID" };
             }
-            const detail = await zernioRequest(
-              `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}?accountId=${encodeURIComponent(accountId)}`,
-              apiKey,
-            );
+            const detailPath = `/v1/inbox/conversations/${encodeURIComponent(r.conversacion_id)}?accountId=${encodeURIComponent(accountId)}`;
+            let detail;
+            for (let intento = 0; intento < 2; intento++) {
+              try {
+                detail = await zernioRequest(detailPath, apiKey);
+                break;
+              } catch (error) {
+                if (Number(error?.status) !== 429 || intento === 1) throw error;
+                const mensajeEspera = String(error?.message || "");
+                const esperaIndicada = Number(
+                  error?.details?.details?.retryAfterSeconds ||
+                  mensajeEspera.match(/retry after\\s+(\\d+)/i)?.[1] ||
+                  5
+                );
+                const esperaSegundos = Math.min(Math.max(esperaIndicada, 1), 120);
+                await new Promise((resolve) => setTimeout(resolve, esperaSegundos * 1000));
+              }
+            }
             const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
             const metadata = conversation?.metadata && typeof conversation.metadata === "object" ? conversation.metadata : {};
             const attribution = conversation?.adAttribution && typeof conversation.adAttribution === "object" ? conversation.adAttribution : {};
