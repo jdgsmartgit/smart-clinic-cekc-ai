@@ -389,8 +389,7 @@ export default async function (req) {
             };
           } catch (error) {
             const mensaje = String(error?.message || "Error de consulta")
-              .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-              .replace(/https?:\\/\\/[^\\s]+/gi, "[url]")
+              .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
               .slice(0, 180);
             return {
               conversation_id: r.conversacion_id,
