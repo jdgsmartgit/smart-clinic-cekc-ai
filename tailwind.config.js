@@ -50,6 +50,18 @@ module.exports = {
   				'4': 'hsl(var(--chart-4))',
   				'5': 'hsl(var(--chart-5))'
   			},
+  			sage: {
+  				50: '#F9F9F7',
+  				100: '#EFF3F0',
+  				200: '#DCE4DE',
+  				300: '#C3CFC7',
+  				400: '#A3B4AA',
+  				500: '#91A595',
+  				600: '#7D8A80',
+  				700: '#68766C',
+  				800: '#4F5A52',
+  				900: '#333333'
+  			},
   			sidebar: {
   				DEFAULT: 'hsl(var(--sidebar-background))',
   				foreground: 'hsl(var(--sidebar-foreground))',
