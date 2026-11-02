@@ -142,6 +142,68 @@
     "fecha_modificacion": {
       "type": "string",
       "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "origen_lead_tipo": {
+      "type": "string",
+      "enum": [
+        "PAGADO",
+        "ORGANICO",
+        "REFERIDO",
+        "DIRECTO",
+        "OTRO",
+        "NO_IDENTIFICADO"
+      ],
+      "description": "Clasificaci\u00f3n del origen del contacto, separada de su inter\u00e9s comercial."
+    },
+    "origen_lead_subtipo": {
+      "type": "string",
+      "enum": [
+        "ANUNCIO",
+        "HISTORIA",
+        "PUBLICACION",
+        "PERFIL",
+        "MENSAJE_DIRECTO",
+        "WHATSAPP",
+        "LLAMADA",
+        "REFERIDO",
+        "VISITA",
+        "OTRO",
+        "NO_IDENTIFICADO"
+      ],
+      "description": "Contenido o mecanismo espec\u00edfico de captaci\u00f3n cuando se conoce."
+    },
+    "origen_lead_confirmado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si el origen fue validado manualmente."
+    },
+    "origen_lead_notas": {
+      "type": "string",
+      "description": "Detalle manual del origen cuando Zernio no proporciona atribuci\u00f3n."
+    },
+    "anuncio_marketing_id": {
+      "type": "string",
+      "description": "Referencia al registro local del anuncio, sin reemplazar la atribuci\u00f3n original de Zernio."
+    },
+    "servicio_interes_inicial_id": {
+      "type": "string",
+      "description": "Servicio sugerido inicialmente por asociaci\u00f3n confirmada del anuncio."
+    },
+    "servicio_interes_inicial_nombre": {
+      "type": "string"
+    },
+    "servicio_interes_actual_id": {
+      "type": "string",
+      "description": "Servicio de inter\u00e9s comercial vigente, editable por el asesor."
+    },
+    "servicio_interes_actual_nombre": {
+      "type": "string"
+    },
+    "servicio_interes_actualizado_por": {
+      "type": "string"
+    },
+    "servicio_interes_actualizado_at": {
+      "type": "string"
     }
   },
   "required": [

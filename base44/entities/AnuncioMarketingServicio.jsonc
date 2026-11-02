@@ -1,0 +1,71 @@
+{
+  "name": "AnuncioMarketingServicio",
+  "type": "object",
+  "properties": {
+    "anuncio_id": {
+      "type": "string"
+    },
+    "destino_tipo": {
+      "type": "string",
+      "enum": [
+        "SERVICIO",
+        "PROMOCION"
+      ],
+      "default": "SERVICIO"
+    },
+    "servicio_id": {
+      "type": "string"
+    },
+    "servicio_nombre": {
+      "type": "string"
+    },
+    "promocion_id": {
+      "type": "string"
+    },
+    "promocion_nombre": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "confirmado_por": {
+      "type": "string"
+    },
+    "fecha_confirmacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "anuncio_id",
+    "destino_tipo",
+    "tenant_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

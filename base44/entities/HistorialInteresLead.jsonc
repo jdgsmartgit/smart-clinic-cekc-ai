@@ -1,0 +1,66 @@
+{
+  "name": "HistorialInteresLead",
+  "type": "object",
+  "properties": {
+    "conversacion_id": {
+      "type": "string"
+    },
+    "servicio_anterior_id": {
+      "type": "string"
+    },
+    "servicio_anterior_nombre": {
+      "type": "string"
+    },
+    "servicio_nuevo_id": {
+      "type": "string"
+    },
+    "servicio_nuevo_nombre": {
+      "type": "string"
+    },
+    "motivo_cambio": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "cambiado_por": {
+      "type": "string"
+    },
+    "fecha_cambio": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "conversacion_id",
+    "tenant_id",
+    "fecha_cambio"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

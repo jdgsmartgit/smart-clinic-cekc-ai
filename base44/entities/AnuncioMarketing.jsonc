@@ -1,0 +1,113 @@
+{
+  "name": "AnuncioMarketing",
+  "type": "object",
+  "properties": {
+    "plataforma": {
+      "type": "string",
+      "enum": [
+        "instagram",
+        "facebook"
+      ],
+      "default": "instagram"
+    },
+    "origen_registro": {
+      "type": "string",
+      "enum": [
+        "META_ADS",
+        "MANUAL"
+      ],
+      "default": "MANUAL"
+    },
+    "anuncio_id_externo": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "cuenta_publicitaria_id": {
+      "type": "string"
+    },
+    "cuenta_publicitaria_nombre": {
+      "type": "string"
+    },
+    "campana_id": {
+      "type": "string"
+    },
+    "campana_nombre": {
+      "type": "string"
+    },
+    "conjunto_id": {
+      "type": "string"
+    },
+    "conjunto_nombre": {
+      "type": "string"
+    },
+    "publicacion_id": {
+      "type": "string"
+    },
+    "contenido_url": {
+      "type": "string"
+    },
+    "estado_asociacion": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "CONFIRMADA",
+        "DESCARTADA"
+      ],
+      "default": "PENDIENTE"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre",
+    "origen_registro",
+    "estado_asociacion",
+    "tenant_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
