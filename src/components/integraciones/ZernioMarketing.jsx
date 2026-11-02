@@ -129,7 +129,7 @@ export default function ZernioMarketing({ view = "all" }) {
 
   return (
     <div className="space-y-6">
-      {view !== "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
+      {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
           <p className="text-sm text-slate-500 mt-1">Canales conectados y bandeja compartida de mensajes.</p>
