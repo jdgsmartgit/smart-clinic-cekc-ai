@@ -253,13 +253,13 @@ export default function Layout({ children, currentPageName }) {
       </aside>
 
       {/* Main Content */}
-      <main className={`min-h-screen pt-16 lg:pt-0 transition-all duration-300 ${collapsed ? "lg:ml-20" : "lg:ml-72"}`}>
+      <main className={`${currentPageName === "CRM" ? "h-screen overflow-hidden" : "min-h-screen"} pt-16 lg:pt-0 transition-all duration-300 ${collapsed ? "lg:ml-20" : "lg:ml-72"}`}>
         <div
           className={
             (currentPageName === "PatientProfile" || currentPageName === "Inventarios")
               ? ""
               : currentPageName === "CRM"
-                ? "px-4 pb-4 pt-2 md:px-6 md:pb-6 md:pt-3 lg:px-8 lg:pb-8 lg:pt-4"
+                ? "h-full min-h-0 overflow-hidden px-2 py-2"
                 : "p-4 md:p-6 lg:p-8"
           }
         >
