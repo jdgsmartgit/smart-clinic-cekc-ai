@@ -164,6 +164,7 @@ export default function AutoRespuestaPanel() {
           </TabsList>
 
           <TabsContent value="configuracion" className="mt-4 space-y-5">
+            <PruebaAutoRespuesta invoke={invoke} />
             <ConfigAutoRespuestaForm
               config={config}
               estado={estado}
@@ -171,7 +172,6 @@ export default function AutoRespuestaPanel() {
               onGuardar={guardar}
               onVerificar={(fuentes) => invoke("notion.verificar", { fuentes })}
             />
-            <PruebaAutoRespuesta invoke={invoke} />
           </TabsContent>
 
           <TabsContent value="reglas" className="mt-4">
