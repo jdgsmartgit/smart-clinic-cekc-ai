@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
@@ -48,10 +48,22 @@ export default function ConversacionDetalle({
   enviando,
   onEnviar,
   onSeguimiento,
+  servicios = [],
+  onInteresChange,
+  onOrigenChange,
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
+  const [tipoOrigen, setTipoOrigen] = useState(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
+  const [subtipoOrigen, setSubtipoOrigen] = useState(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
+  const [notasOrigen, setNotasOrigen] = useState(conversacion.origen_lead_notas || "");
+  const [guardandoOrigen, setGuardandoOrigen] = useState(false);
   const { nombre: canal, Icon } = canalInfo(conversacion.canal);
+  useEffect(() => {
+    setTipoOrigen(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
+    setSubtipoOrigen(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
+    setNotasOrigen(conversacion.origen_lead_notas || "");
+  }, [conversacion.id, conversacion.origen_lead_tipo, conversacion.origen_lead_subtipo, conversacion.origen_lead_notas]);
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
 
   const enviar = async () => {
@@ -59,6 +71,16 @@ export default function ConversacionDetalle({
     if (!limpio || enviando) return;
     const ok = await onEnviar(limpio);
     if (ok) setTexto("");
+  };
+
+  const guardarOrigen = async () => {
+    if (!onOrigenChange || guardandoOrigen) return;
+    setGuardandoOrigen(true);
+    try {
+      await onOrigenChange({ tipo: tipoOrigen, subtipo: subtipoOrigen, notas: notasOrigen });
+    } finally {
+      setGuardandoOrigen(false);
+    }
   };
 
   return (
@@ -147,6 +169,67 @@ export default function ConversacionDetalle({
             )}
           </div>
         )}
+        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-700">Origen del lead</p>
+            {conversacion.origen_lead_confirmado && <span className="text-[10px] text-emerald-700">Clasificado</span>}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[11px] text-slate-500 space-y-1">Origen
+              <select value={tipoOrigen} onChange={(e) => setTipoOrigen(e.target.value)} disabled={Boolean(conversacion.meta_ad_id)} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                <option value="PAGADO">Publicidad paga</option>
+                <option value="ORGANICO">Orgánico</option>
+                <option value="REFERIDO">Referido</option>
+                <option value="DIRECTO">Directo</option>
+                <option value="OTRO">Otro</option>
+                <option value="NO_IDENTIFICADO">No identificado</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-slate-500 space-y-1">Contenido / subtipo
+              <select value={subtipoOrigen} onChange={(e) => setSubtipoOrigen(e.target.value)} disabled={Boolean(conversacion.meta_ad_id)} className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                <option value="ANUNCIO">Anuncio</option>
+                <option value="HISTORIA">Historia</option>
+                <option value="PUBLICACION">Publicación</option>
+                <option value="PERFIL">Perfil</option>
+                <option value="MENSAJE_DIRECTO">Mensaje directo</option>
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="LLAMADA">Llamada</option>
+                <option value="REFERIDO">Referido</option>
+                <option value="VISITA">Visita</option>
+                <option value="OTRO">Otro</option>
+                <option value="NO_IDENTIFICADO">No identificado</option>
+              </select>
+            </label>
+          </div>
+          {!conversacion.meta_ad_id && (
+            <>
+              <input value={notasOrigen} onChange={(e) => setNotasOrigen(e.target.value)} placeholder="Detalle opcional del origen..." className="w-full h-9 rounded-lg border border-slate-200 px-2.5 text-xs"/>
+              <div className="flex justify-end">
+                <Button size="sm" variant="outline" onClick={guardarOrigen} disabled={guardandoOrigen} className="rounded-lg">
+                  {guardandoOrigen ? "Guardando..." : "Guardar origen"}
+                </Button>
+              </div>
+            </>
+          )}
+          {conversacion.meta_ad_id && <p className="text-[10px] text-slate-500">Origen publicitario confirmado por Zernio. Se conserva como dato original.</p>}
+        </div>
+        <div className="rounded-xl border border-teal-100 bg-teal-50/40 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-700">Interés comercial</p>
+            {conversacion.servicio_interes_inicial_nombre && (
+              <span className="text-[10px] text-slate-500">Inicial: {conversacion.servicio_interes_inicial_nombre}</span>
+            )}
+          </div>
+          <select
+            value={conversacion.servicio_interes_actual_id || ""}
+            onChange={(e) => onInteresChange?.(e.target.value)}
+            className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+          >
+            <option value="">Sin servicio de interés asignado</option>
+            {servicios.map((servicio) => <option key={servicio.id} value={servicio.id}>{servicio.nombre}</option>)}
+          </select>
+          <p className="text-[10px] text-slate-500">Puedes cambiar el interés sin modificar el anuncio ni el origen original.</p>
+        </div>
       </div>
 
       <div className="flex-1 p-3 space-y-2 overflow-y-auto max-h-[360px] bg-slate-50/40">
