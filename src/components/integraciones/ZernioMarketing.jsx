@@ -319,7 +319,7 @@ export default function ZernioMarketing({ view = "all" }) {
                     <p className="text-sm font-semibold text-amber-950">Diagnóstico de atribución en mensajes</p>
                     <p className="text-xs text-amber-800">Lee el historial de hasta 100 mensajes por conversación. Inspecciona referral y adjuntos sin mostrar el texto de los mensajes ni modificar datos.</p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={ejecutarAuditoriaMensajes} disabled={messageAuditLoading || !auditResult?.results?.length} className="rounded-lg gap-2">
+                  <Button size="sm" variant="outline" onClick={ejecutarAuditoriaMensajes} disabled={messageAuditLoading || !auditResult?.results?.length || Boolean(messageAuditResult && !(messageAuditResult.errors || []).length)} className="rounded-lg gap-2">
                     {messageAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
                     {messageAuditLoading ? "Revisando mensajes..." : "Revisar historial de mensajes"}
                   </Button>
