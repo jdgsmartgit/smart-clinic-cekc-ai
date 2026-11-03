@@ -753,7 +753,7 @@ export default function Agenda() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         {/* Toolbar */}
         <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
-          <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2 sm:py-3">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => navigate(-1)} className="rounded-xl h-8 w-8"><ChevronLeft className="w-4 h-4" /></Button>
               <DateInput currentDate={currentDate} onDateChange={setCurrentDate} label={titleLabel()} />
