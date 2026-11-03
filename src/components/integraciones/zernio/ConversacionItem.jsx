@@ -16,7 +16,7 @@ function selloFecha(valor, config) {
 
 export default function ConversacionItem({ conversacion, activa, onSeleccionar }) {
   const { config } = useRegional();
-  const { Icon, burbuja, nombre: nombreCanal } = canalInfo(conversacion.canal);
+  const { Icon, nombre: nombreCanal } = canalInfo(conversacion.canal);
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
   const origen = conversacion.origen_lead_tipo === "PAGADO" || conversacion.atribucion_meta ?
   "PAGADO" :
@@ -62,7 +62,7 @@ export default function ConversacionItem({ conversacion, activa, onSeleccionar }
             <span
               title={`Canal: ${nombreCanal}`}
               aria-label={`Canal: ${nombreCanal}`}
-              className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 opacity-100 ${burbuja}`}>
+              className="inline-flex items-center justify-center w-5 h-5 shrink-0 text-slate-400">
               
               <Icon className="w-3 h-3" />
             </span>
