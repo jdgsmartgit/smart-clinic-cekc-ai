@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -995,6 +995,8 @@ export default function Services() {
   const [search, setSearch] = useState("");
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
+  const [filterEstado, setFilterEstado] = useState("Todos");
+  const [showFilters, setShowFilters] = useState(false);
 
   const { data: servicios = [], isLoading } = useQuery({
     queryKey: ["servicios"],
@@ -1077,7 +1079,9 @@ export default function Services() {
     const matchSearch = !search || s.nombre?.toLowerCase().includes(search.toLowerCase()) || s.descripcion?.toLowerCase().includes(search.toLowerCase());
     const matchTipo = filterTipo === "Todos" || s.tipo_servicio === filterTipo;
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
-    return matchSearch && matchTipo && matchInvasivo;
+    const estado = s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
+    const matchEstado = filterEstado === "Todos" || estado === filterEstado;
+    return matchSearch && matchTipo && matchInvasivo && matchEstado;
   });
 
   if (selected) return (
