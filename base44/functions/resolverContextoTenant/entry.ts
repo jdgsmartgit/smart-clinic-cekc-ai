@@ -26,6 +26,19 @@ Deno.serve(async (req: Request) => {
       memberships = await db.UsuarioTenant.filter({ email: user.email }, undefined, 100);
     }
 
+    // Administrador global designado: rol nativo admin + membresía activa con rol superadmin.
+    // Conserva sus privilegios globales sin quedar limitado al tenant de su membresía ni
+    // perder el rol nativo. Un admin con membresía de otro rol sigue validándose por tenant.
+    const superadminMembership = (memberships || []).find(
+      (item: any) => item.rol === "superadmin" && item.activo !== false
+    );
+    if (superadminMembership && user.role === "admin") {
+      if (user.tenant_id || user.empresa_id || user.sede_id || user.usuario_tenant_id || user.tenant_access_active) {
+        await limpiarClaimsTenant(false);
+      }
+      return Response.json({ ok: true, isSuperAdmin: true, hasMembership: false });
+    }
+
     if (!memberships || memberships.length === 0) {
       // Solo un usuario nativo admin sin ninguna membresía puede conservar acceso de plataforma.
       if (user.role === "admin") {
