@@ -151,6 +151,21 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
           </Select>
         </div>
 
+        {loadingLineas && (
+          <div className="rounded-xl border border-slate-100 p-4 text-sm text-slate-500 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" /> Consultando productos recibidos...
+          </div>
+        )}
+        {errorLineas && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+            {errorLineas}
+          </div>
+        )}
+        {!loadingLineas && !errorLineas && ocId && lineasOC.length === 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            La orden no tiene líneas visibles para devolución. No registres la operación; verifica sus líneas y ámbito de seguridad.
+          </div>
+        )}
         {lineasOC.length > 0 && (
           <div className="space-y-2">
             <Label className="text-xs">Selecciona los productos a devolver</Label>
