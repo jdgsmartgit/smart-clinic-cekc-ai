@@ -3,12 +3,15 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const PURCHASE_PERMISSIONS = new Set(["compras:devoluciones", "compras:editar", "inventarios:editar"]);
 
-function canAccess(membership: any, scope: any) {
-  if (!membership || membership.tenant_id !== scope.tenant_id) return false;
-  if (["superadmin", "admin_tenant"].includes(membership.rol)) return true;
-  if (membership.empresa_id !== scope.empresa_id) return false;
-  if (membership.rol === "admin_empresa") return true;
-  return membership.sede_id === scope.sede_id;
+function getScopeDenialCode(membership: any, scope: any) {
+  if (!membership) return "MEMBERSHIP_REQUIRED";
+  if (membership.tenant_id !== scope.tenant_id) return "TENANT_SCOPE_MISMATCH";
+  if (["superadmin", "admin_tenant"].includes(membership.rol)) return null;
+  if (membership.empresa_id !== scope.empresa_id) return "COMPANY_SCOPE_MISMATCH";
+  if (membership.rol === "admin_empresa") return null;
+  if (membership.sede_id !== scope.sede_id) return "BRANCH_SCOPE_MISMATCH";
+  if (!["admin_sede", "operador"].includes(membership.rol)) return "UNSUPPORTED_MEMBERSHIP_ROLE";
+  return null;
 }
 
 async function hasPermission(db: any, user: any, membership: any, scope: any) {
@@ -48,8 +51,17 @@ Deno.serve(async (req: Request) => {
     if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
       return Response.json({ success: false, error: "La orden no tiene ámbito completo; no se pueden consultar sus líneas.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
     }
-    if (!platformAdmin && !canAccess(membership, scope)) {
-      return Response.json({ success: false, error: "Orden fuera del ámbito autorizado.", code: "ORDER_SCOPE_FORBIDDEN" }, { status: 403 });
+    if (!platformAdmin) {
+      const denialCode = getScopeDenialCode(membership, scope);
+      if (denialCode) {
+        return Response.json({
+          success: false,
+          error: "La membresía activa no coincide con el ámbito requerido por la orden.",
+          code: "ORDER_SCOPE_FORBIDDEN",
+          reason: denialCode,
+          membership_role: membership?.rol || null
+        }, { status: 403 });
+      }
     }
     if (!platformAdmin && !await hasPermission(db, user, membership, scope)) {
       return Response.json({ success: false, error: "No tienes permiso para consultar devoluciones de compra.", code: "PURCHASE_PERMISSION_REQUIRED" }, { status: 403 });
