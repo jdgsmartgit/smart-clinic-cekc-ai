@@ -94,6 +94,9 @@ Deno.serve(async (req: Request) => {
         return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor." }, { status: 403 });
       }
 
+      const orderReturns = await db.Devolucion.filter({ orden_compra_id: order.id }, undefined, 500);
+      const pendingOther = orderReturns.find((d: any) => d.estado === "Procesando" && d.referencia_operacion !== operationId);
+      if (pendingOther) return Response.json({ error: "La orden tiene una devolución anterior parcialmente procesada; requiere conciliación antes de registrar otra.", code: "ORDER_RETURN_PENDING", devolucion_id: pendingOther.id, operacion_id: pendingOther.referencia_operacion || null }, { status: 409 });
       const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
       if (prior?.length) {
         const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
@@ -105,6 +108,7 @@ Deno.serve(async (req: Request) => {
             Number(line.cantidad_devuelta) === Number(item?.cantidad)
           ));
         if (samePayload && tx.length === requested.length) {
+          await db.Devolucion.update(prior[0].id, { estado: "Confirmada", modificado_por: actor });
           const reconciled = await reconcilePurchaseReturnStatus(db, order, actor);
           return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length, ...reconciled });
         }
@@ -112,7 +116,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const orderLines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
-      const previousReturns = await db.Devolucion.filter({ orden_compra_id: order.id }, undefined, 500);
+      const previousReturns = orderReturns;
       const previousLineGroups = await Promise.all(previousReturns.filter((d: any) => d.estado !== "Cancelada").map((d: any) =>
         db.LineaDevolucion.filter({ devolucion_id: d.id }, undefined, 500)));
       const returnedByLine = new Map<string, number>();
@@ -156,7 +160,7 @@ Deno.serve(async (req: Request) => {
         proveedor_nombre: order.proveedor_nombre || "",
         costo_devolucion: Math.max(0, Number(body?.costo_devolucion) || 0),
         costo_asumido_por: body?.costo_asumido_por || undefined,
-        estado: "Confirmada", referencia_operacion: operationId,
+        estado: "Procesando", referencia_operacion: operationId,
         tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
       });
       let created = 0;
@@ -184,6 +188,7 @@ Deno.serve(async (req: Request) => {
         return Response.json({ error: "La devolución se procesó parcialmente y requiere conciliación. No generes otra operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId, transacciones_creadas: created }, { status: 500 });
       }
 
+      await db.Devolucion.update(header.id, { estado: "Confirmada", modificado_por: actor, fecha_modificacion: today });
       const cumulative = new Map(returnedByLine);
       for (const item of prepared) cumulative.set(item.line.id, (cumulative.get(item.line.id) || 0) + item.qty);
       const allReceivedReturned = orderLines.every((l: any) => (Number(l.cantidad_recibida) || 0) <= (cumulative.get(l.id) || 0));
