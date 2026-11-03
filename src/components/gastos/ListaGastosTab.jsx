@@ -11,6 +11,7 @@ import GastoForm from "./GastoForm";
 import { toast } from "sonner";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { usePermisos } from "@/lib/PermisosContext";
 
 const ESTADO_COLORS = {
   Pagado: "bg-green-100 text-green-700",
@@ -21,6 +22,7 @@ const ESTADO_COLORS = {
 export default function ListaGastosTab({ userRole }) {
   const { config: regionalConfig } = useRegional();
   const { filtroSede } = useTenant();
+  const { hasPermiso } = usePermisos();
   const filtro = filtroSede();
   const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
@@ -54,8 +56,8 @@ export default function ListaGastosTab({ userRole }) {
 
   const totalFiltrado = filtered.filter(g => g.estado !== "Anulado").reduce((s, g) => s + (g.valor || 0), 0);
 
-  const canDelete = userRole === "admin";
-  const canEdit = userRole === "admin";
+  const canDelete = hasPermiso("gastos:eliminar");
+  const canEdit = hasPermiso("gastos:editar");
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-4">
