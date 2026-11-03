@@ -8,6 +8,10 @@
     "producto_id": {
       "type": "string"
     },
+    "producto_destino_id": {
+      "type": "string",
+      "description": "Registro de inventario correspondiente en la sede destino"
+    },
     "producto_nombre": {
       "type": "string"
     },
