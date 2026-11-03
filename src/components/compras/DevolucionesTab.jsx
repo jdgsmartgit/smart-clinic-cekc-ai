@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 
-function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, onBack }) {
+function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
@@ -276,7 +276,7 @@ const ALL_COLUMNS = [
   { key: "nota_devolucion", label: "Nota" },
 ];
 
-export default function DevolucionesTab({ userRole }) {
+export default function DevolucionesTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
@@ -303,7 +303,7 @@ export default function DevolucionesTab({ userRole }) {
   });
   const visibleCols = columns.filter(c => c.visible);
 
-  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} nextNumero={nextNumero} acciones={acciones} onBack={() => setShowCreate(false)} />;
+  if (showCreate) return <NuevaDevolucion ordenes={ordenes} nextNumero={nextNumero} acciones={acciones} onBack={() => setShowCreate(false)} />;
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
