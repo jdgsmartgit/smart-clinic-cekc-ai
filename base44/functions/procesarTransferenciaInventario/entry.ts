@@ -127,12 +127,15 @@ Deno.serve(async (req: Request) => {
         }
         return Response.json({ error: "La transferencia ya no está en borrador.", code: "TRANSFER_NOT_DRAFT" }, { status: 409 });
       }
+      if (transfer.operacion_envio_pendiente_id && transfer.operacion_envio_pendiente_id !== operationId) {
+        return Response.json({ error: "Existe un envío anterior pendiente de conciliación. Reintenta con el identificador de esa operación.", code: "PENDING_SEND_OPERATION", operacion_id: transfer.operacion_envio_pendiente_id }, { status: 409 });
+      }
       const existing = await db.TransaccionInventario.filter({
         documento_id: transfer.id, tipo_movimiento: "Transferencia Envío", referencia_operacion: operationId
       }, undefined, 500);
       if ((existing || []).length > 0) {
         if (existing.length !== lines.length) return Response.json({ error: "Envío parcialmente registrado; requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
-        await db.Transferencia.update(transfer.id, { estado: "POR_RECIBIR", operacion_envio_id: operationId, modificado_por: actor });
+        await db.Transferencia.update(transfer.id, { estado: "POR_RECIBIR", operacion_envio_id: operationId, operacion_envio_pendiente_id: null, modificado_por: actor });
         return Response.json({ success: true, duplicate: true, estado: "POR_RECIBIR", transacciones_creadas: existing.length });
       }
 
@@ -162,6 +165,7 @@ Deno.serve(async (req: Request) => {
         return Response.json({ error: "No fue posible preparar el producto equivalente en la sede destino. Revisa posibles duplicados de catálogo.", code: "DESTINATION_CATALOG_PREPARATION_FAILED" }, { status: 409 });
       }
 
+      await db.Transferencia.update(transfer.id, { operacion_envio_pendiente_id: operationId, modificado_por: actor });
       let created = 0;
       try {
         for (const item of prepared) {
@@ -182,7 +186,7 @@ Deno.serve(async (req: Request) => {
         console.error("Envío parcial de transferencia:", { transferId, operationId, created, error });
         return Response.json({ error: "El envío quedó parcialmente procesado y requiere conciliación. No generes otro identificador de operación.", code: "PARTIAL_TRANSFER_REQUIRES_REVIEW", operacion_id: operationId, transacciones_creadas: created }, { status: 500 });
       }
-      await db.Transferencia.update(transfer.id, { estado: "POR_RECIBIR", operacion_envio_id: operationId, modificado_por: actor });
+      await db.Transferencia.update(transfer.id, { estado: "POR_RECIBIR", operacion_envio_id: operationId, operacion_envio_pendiente_id: null, modificado_por: actor });
       return Response.json({ success: true, estado: "POR_RECIBIR", transacciones_creadas: created });
     }
 
