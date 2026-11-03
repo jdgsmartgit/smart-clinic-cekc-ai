@@ -96,7 +96,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "enviar") {
-      if (transfer.estado !== "BORRADOR") return Response.json({ error: "La transferencia ya fue enviada o no está en borrador.", code: "TRANSFER_NOT_DRAFT" }, { status: 409 });
+      if (transfer.estado !== "BORRADOR") {
+        if (["POR_RECIBIR", "RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(transfer.estado)) {
+          return Response.json({ success: true, duplicate: true, estado: transfer.estado, transacciones_creadas: 0 });
+        }
+        return Response.json({ error: "La transferencia ya no está en borrador.", code: "TRANSFER_NOT_DRAFT" }, { status: 409 });
+      }
       const existing = await db.TransaccionInventario.filter({
         documento_id: transfer.id, tipo_movimiento: "Transferencia Envío", referencia_operacion: operationId
       }, undefined, 500);
@@ -145,6 +150,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(transfer.estado)) {
+      if (transfer.estado === "RECIBIDA_TOTAL" && transfer.operacion_recibo_id === operationId) {
+        return Response.json({ success: true, duplicate: true, estado: transfer.estado, transacciones_creadas: 0 });
+      }
       return Response.json({ error: "La transferencia no está habilitada para recepción.", code: "TRANSFER_NOT_RECEIVABLE" }, { status: 409 });
     }
     if (!Array.isArray(receipts) || receipts.length === 0) return Response.json({ error: "Debes enviar cantidades a recibir." }, { status: 400 });
@@ -162,13 +170,21 @@ Deno.serve(async (req: Request) => {
       if (!lineMap.has(lineId)) return Response.json({ error: "Una línea no pertenece a esta transferencia.", code: "TRANSFER_LINE_MISMATCH" }, { status: 403 });
     }
 
+    if (transfer.operacion_recibo_pendiente_id && transfer.operacion_recibo_pendiente_id !== operationId) {
+      return Response.json({ error: "Existe una recepción anterior pendiente de conciliación. Debes reintentar con el identificador de esa operación.", code: "PENDING_RECEIPT_OPERATION", operacion_id: transfer.operacion_recibo_pendiente_id }, { status: 409 });
+    }
     const existing = await db.TransaccionInventario.filter({
       documento_id: transfer.id, tipo_movimiento: "Transferencia Recibo", referencia_operacion: operationId
     }, undefined, 500);
     const expected = [...requested.values()].filter(q => q > 0).length;
     if ((existing || []).length > 0) {
       if (existing.length !== expected) return Response.json({ error: "Recepción parcialmente registrada; requiere conciliación. Conserva el mismo identificador.", code: "PARTIAL_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
-      return Response.json({ success: true, duplicate: true, estado: transfer.estado, transacciones_creadas: existing.length });
+      const alreadyUpdatedLines = await db.LineaTransferencia.filter({ transferencia_id: transfer.id }, undefined, 500);
+      const done = alreadyUpdatedLines.every((line: any) => Number(line.cantidad_recibida || 0) >= Number(line.cantidad_enviada || 0));
+      const recoveredStatus = done ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
+      const recoveredDate = new Date().toISOString().slice(0, 10);
+      await db.Transferencia.update(transfer.id, { estado: recoveredStatus, fecha_recibo: recoveredDate, operacion_recibo_id: operationId, operacion_recibo_pendiente_id: null, modificado_por: actor, recibido_por: actor });
+      return Response.json({ success: true, duplicate: true, estado: recoveredStatus, transacciones_creadas: existing.length });
     }
 
     const prepared = [];
@@ -199,6 +215,7 @@ Deno.serve(async (req: Request) => {
     }
     if (prepared.length === 0) return Response.json({ error: "No hay cantidades mayores que cero para recibir." }, { status: 400 });
 
+    await db.Transferencia.update(transfer.id, { operacion_recibo_pendiente_id: operationId, modificado_por: actor });
     let created = 0;
     const updatedLines = [];
     try {
@@ -253,7 +270,7 @@ Deno.serve(async (req: Request) => {
     const today = new Date().toISOString().slice(0, 10);
     await db.Transferencia.update(transfer.id, {
       estado: newStatus, fecha_recibo: today, operacion_recibo_id: operationId,
-      modificado_por: actor, recibido_por: actor
+      operacion_recibo_pendiente_id: null, modificado_por: actor, recibido_por: actor
     });
     return Response.json({ success: true, estado: newStatus, fecha_recibo: today, transacciones_creadas: created });
   } catch (error) {
