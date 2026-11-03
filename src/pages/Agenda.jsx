@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff, Filter } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, CalendarOff, Filter } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
