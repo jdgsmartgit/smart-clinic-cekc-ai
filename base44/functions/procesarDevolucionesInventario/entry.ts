@@ -1,0 +1,359 @@
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+
+const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
+const SALE_PERMISSIONS = new Set(["ventas:crear", "ventas:editar", "inventarios:editar"]);
+const PURCHASE_PERMISSIONS = new Set(["compras:devoluciones", "compras:editar", "inventarios:editar"]);
+
+function canAccess(membership: any, scope: any) {
+  if (!membership || membership.tenant_id !== scope.tenant_id) return false;
+  if (["superadmin", "admin_tenant"].includes(membership.rol)) return true;
+  if (membership.empresa_id !== scope.empresa_id) return false;
+  if (membership.rol === "admin_empresa") return true;
+  return membership.sede_id === scope.sede_id;
+}
+
+async function getActorContext(db: any, user: any) {
+  const memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
+  const active = (memberships || []).filter((m: any) => m.activo !== false);
+  if (active.length > 1) return { error: "Múltiples membresías activas; operación bloqueada.", status: 409 };
+  const membership = active[0] || null;
+  const platformAdmin = !membership && (memberships || []).length === 0 && user.role === "admin";
+  if (!membership && !platformAdmin) return { error: "Se requiere una membresía activa.", status: 403 };
+  return { membership, platformAdmin, actor: user.full_name || user.email || "Usuario autenticado" };
+}
+
+async function hasPermission(db: any, user: any, membership: any, scope: any, allowed: Set<string>) {
+  if (ADMIN_ROLES.has(membership?.rol)) return true;
+  const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles : [])].filter(Boolean);
+  const rows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
+  const roles = rows.flat().filter((r: any) => r?.activo !== false &&
+    (!r.tenant_id || r.tenant_id === scope.tenant_id) &&
+    (!r.empresa_id || r.empresa_id === scope.empresa_id) &&
+    (!r.sede_id || r.sede_id === scope.sede_id));
+  const permissions = new Set(roles.flatMap((r: any) => Array.isArray(r.permissions) ? r.permissions : []));
+  return [...allowed].some(p => permissions.has(p));
+}
+
+function validOperationId(value: any) {
+  return typeof value === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(value);
+}
+
+Deno.serve(async (req: Request) => {
+  try {
+    if (req.method !== "POST") return Response.json({ error: "Método no permitido." }, { status: 405 });
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: "Autenticación requerida." }, { status: 401 });
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "");
+    const operationId = String(body?.operacion_id || "");
+    if (!validOperationId(operationId)) return Response.json({ error: "Identificador de operación inválido." }, { status: 400 });
+
+    const db = base44.asServiceRole.entities;
+    const auth = await getActorContext(db, user);
+    if (auth.error) return Response.json({ error: auth.error }, { status: auth.status });
+    const { membership, platformAdmin, actor } = auth;
+
+    // ── Devoluciones a proveedor: se confirma y descuenta inventario al registrar ──
+    if (action === "registrar_devolucion_compra") {
+      const orderId = String(body?.orden_compra_id || "");
+      const requested = body?.lineas;
+      if (!orderId || !Array.isArray(requested) || requested.length === 0) {
+        return Response.json({ error: "Orden de compra y líneas requeridas." }, { status: 400 });
+      }
+      const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
+      if (prior?.length) {
+        const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
+        const expected = (await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500)).length;
+        if (tx.length === expected) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
+        return Response.json({ error: "La devolución quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
+      }
+
+      const order = (await db.OrdenCompra.filter({ id: orderId }, undefined, 1))?.[0];
+      if (!order) return Response.json({ error: "Orden de compra no encontrada." }, { status: 404 });
+      if (!["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "DEVOLUCION"].includes(order.estado)) {
+        return Response.json({ error: "La orden no tiene recepción confirmada y no admite devolución.", code: "ORDER_NOT_RETURNABLE" }, { status: 409 });
+      }
+      const scope = { tenant_id: order.tenant_id || null, empresa_id: order.empresa_id || null, sede_id: order.sede_id || null };
+      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La orden no tiene ámbito completo.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
+      if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Orden fuera del ámbito autorizado." }, { status: 403 });
+      if (!platformAdmin && !await hasPermission(db, user, membership, scope, PURCHASE_PERMISSIONS)) {
+        return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor." }, { status: 403 });
+      }
+
+      const orderLines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
+      const previousReturns = await db.Devolucion.filter({ orden_compra_id: order.id }, undefined, 500);
+      const previousLineGroups = await Promise.all(previousReturns.filter((d: any) => d.estado !== "Cancelada").map((d: any) =>
+        db.LineaDevolucion.filter({ devolucion_id: d.id }, undefined, 500)));
+      const returnedByLine = new Map<string, number>();
+      for (const group of previousLineGroups) for (const l of group) {
+        returnedByLine.set(String(l.linea_oc_id), (returnedByLine.get(String(l.linea_oc_id)) || 0) + Number(l.cantidad_devuelta || 0));
+      }
+      const lineMap = new Map(orderLines.map((l: any) => [l.id, l]));
+      const seen = new Set<string>();
+      const prepared = [];
+      for (const item of requested) {
+        const lineId = String(item?.linea_oc_id || "");
+        const qty = Number(item?.cantidad);
+        if (!lineId || !Number.isFinite(qty) || qty <= 0 || seen.has(lineId)) return Response.json({ error: "Línea duplicada o cantidad de devolución inválida." }, { status: 400 });
+        seen.add(lineId);
+        const line: any = lineMap.get(lineId);
+        if (!line) return Response.json({ error: "Una línea no pertenece a la orden de compra.", code: "LINE_SCOPE_MISMATCH" }, { status: 403 });
+        const received = Number(line.cantidad_recibida) || 0;
+        const alreadyReturned = returnedByLine.get(lineId) || 0;
+        const available = Math.max(0, received - alreadyReturned);
+        if (qty > available) return Response.json({ error: `${line.producto_nombre}: disponibles para devolver ${available}; solicitadas ${qty}.`, code: "RETURN_EXCEEDS_RECEIVED" }, { status: 409 });
+        const inv = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
+        if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) {
+          return Response.json({ error: `El producto ${line.producto_nombre} no pertenece al inventario de la sede de la orden.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 403 });
+        }
+        const stock = Number(inv.stock_actual) || 0;
+        if (stock < qty) return Response.json({ error: `Stock insuficiente de ${inv.nombre}. Disponible: ${stock}; solicitado: ${qty}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
+        const unitCost = Number(line.costo_unitario) || 0;
+        prepared.push({ line, inv, qty, unitCost, newStock: stock - qty, note: String(item?.nota_linea || "") });
+      }
+      const total = prepared.reduce((sum: number, x: any) => sum + x.qty * x.unitCost, 0);
+      const today = new Date().toISOString().slice(0, 10);
+      const header = await db.Devolucion.create({
+        numero: String(body?.numero || `DEV-${Date.now().toString().slice(-6)}`),
+        orden_compra_id: order.id, orden_compra_numero: order.numero || "", fecha: today,
+        fecha_devolucion: String(body?.fecha_devolucion || today), fecha_modificacion: today,
+        nota_devolucion: String(body?.nota_devolucion || ""), total_devuelto: total,
+        creado_por: actor, modificado_por: actor, devuelto_por: String(body?.devuelto_por || actor),
+        estado_producto: body?.estado_producto || undefined,
+        accion_requerida_id: String(body?.accion_requerida_id || ""),
+        accion_requerida_nombre: String(body?.accion_requerida_nombre || ""),
+        proveedor_nombre: order.proveedor_nombre || "",
+        costo_devolucion: Math.max(0, Number(body?.costo_devolucion) || 0),
+        costo_asumido_por: body?.costo_asumido_por || undefined,
+        estado: "Confirmada", referencia_operacion: operationId,
+        tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+      });
+      let created = 0;
+      try {
+        for (const item of prepared) {
+          await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, modificado_por: actor });
+          await db.LineaDevolucion.create({
+            devolucion_id: header.id, linea_oc_id: item.line.id, producto_id: item.inv.id,
+            producto_nombre: item.inv.nombre || item.line.producto_nombre, cantidad_devuelta: item.qty,
+            costo_unitario: item.unitCost, subtotal: item.qty * item.unitCost, nota_linea: item.note,
+            tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+          });
+          await db.TransaccionInventario.create({
+            fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OC", tipo: "Salida",
+            documento: header.numero, documento_id: header.id, referencia_operacion: operationId,
+            inventario_id: item.inv.id, producto_codigo: item.inv.codigo || "",
+            producto_nombre: item.inv.nombre || "", cantidad: item.qty, nuevo_stock: item.newStock,
+            precio_unitario: item.unitCost, precio_total: item.qty * item.unitCost,
+            creado_por: actor, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+          });
+          created++;
+        }
+      } catch (error) {
+        console.error("Devolución de compra parcial:", { returnId: header.id, operationId, created, error });
+        return Response.json({ error: "La devolución se procesó parcialmente y requiere conciliación. No generes otra operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId, transacciones_creadas: created }, { status: 500 });
+      }
+
+      const cumulative = new Map(returnedByLine);
+      for (const item of prepared) cumulative.set(item.line.id, (cumulative.get(item.line.id) || 0) + item.qty);
+      const allReceivedReturned = orderLines.every((l: any) => (Number(l.cantidad_recibida) || 0) <= (cumulative.get(l.id) || 0));
+      const anyReturned = [...cumulative.values()].some((n: number) => n > 0);
+      const allReceiptComplete = orderLines.every((l: any) => (Number(l.cantidad_recibida) || 0) >= (Number(l.cantidad_pedida) || 0));
+      const totalReturn = allReceivedReturned && allReceiptComplete;
+      await db.OrdenCompra.update(order.id, {
+        estado: totalReturn ? "DEVOLUCION" : order.estado,
+        estado_devolucion: totalReturn ? "TOTAL" : anyReturned ? "PARCIAL" : "NINGUNA",
+        modificado_por: actor
+      });
+      return Response.json({ success: true, devolucion_id: header.id, estado: header.estado, transacciones_creadas: created, total_devuelto: total });
+    }
+
+    // ── Devoluciones de cliente: borrador, confirmación financiera y recepción física ──
+    if (["crear_devolucion_venta", "confirmar_devolucion_venta", "recibir_devolucion_venta", "cancelar_devolucion_venta"].includes(action)) {
+      const returnId = String(body?.devolucion_venta_id || "");
+      let dev: any = null;
+      if (action === "crear_devolucion_venta") {
+        const facturaId = String(body?.factura_id || "");
+        const requested = body?.lineas;
+        if (!facturaId || !Array.isArray(requested) || requested.length === 0) return Response.json({ error: "Factura y líneas de devolución requeridas." }, { status: 400 });
+        const duplicate = await db.DevolucionVenta.filter({ operacion_creacion_id: operationId }, undefined, 1);
+        if (duplicate?.length) {
+          const existingLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: duplicate[0].id }, undefined, 500);
+          if (existingLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: duplicate[0].id });
+          return Response.json({ error: "El borrador quedó incompleto y requiere revisión.", code: "PARTIAL_RETURN_DRAFT" }, { status: 409 });
+        }
+        const factura = (await db.Factura.filter({ id: facturaId }, undefined, 1))?.[0];
+        if (!factura || factura.estado_factura !== "Facturada" || factura.archivada) return Response.json({ error: "La factura debe estar facturada y activa.", code: "INVOICE_NOT_RETURNABLE" }, { status: 409 });
+        const order = (await db.OrdenVenta.filter({ id: factura.orden_id }, undefined, 1))?.[0];
+        if (!order || order.estado !== "Completada") return Response.json({ error: "La orden de venta no está completada.", code: "ORDER_NOT_COMPLETED" }, { status: 409 });
+        const scope = { tenant_id: factura.tenant_id || null, empresa_id: factura.empresa_id || null, sede_id: factura.sede_id || null };
+        if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id || order.tenant_id !== scope.tenant_id || order.empresa_id !== scope.empresa_id || order.sede_id !== scope.sede_id) return Response.json({ error: "Factura u orden sin ámbito consistente.", code: "SOURCE_SCOPE_MISMATCH" }, { status: 409 });
+        if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Factura fuera del ámbito autorizado." }, { status: 403 });
+        if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para crear devoluciones de venta." }, { status: 403 });
+
+        const originalLines = await db.LineaOrden.filter({ orden_id: order.id }, undefined, 500);
+        const lineMap = new Map(originalLines.map((l: any) => [l.id, l]));
+        const oldReturns = await db.DevolucionVenta.filter({ factura_id: factura.id }, undefined, 500);
+        const oldLineGroups = await Promise.all(oldReturns.filter((d: any) => d.estado !== "Cancelada").map((d: any) => db.LineaDevolucionVenta.filter({ devolucion_venta_id: d.id }, undefined, 500)));
+        const returned = new Map<string, number>();
+        for (const group of oldLineGroups) for (const l of group) returned.set(String(l.linea_orden_id), (returned.get(String(l.linea_orden_id)) || 0) + Number(l.cantidad || 0));
+        const seen = new Set<string>();
+        const prepared = [];
+        for (const item of requested) {
+          const lineId = String(item?.linea_orden_id || "");
+          const qty = Number(item?.cantidad);
+          if (!lineId || !Number.isFinite(qty) || qty <= 0 || seen.has(lineId)) return Response.json({ error: "Línea duplicada o cantidad inválida." }, { status: 400 });
+          seen.add(lineId);
+          const line: any = lineMap.get(lineId);
+          if (!line) return Response.json({ error: "Una línea no pertenece a la orden de la factura.", code: "LINE_SCOPE_MISMATCH" }, { status: 403 });
+          const available = Math.max(0, (Number(line.cantidad) || 0) - (returned.get(lineId) || 0));
+          if (qty > available) return Response.json({ error: `${line.nombre}: cantidad disponible para devolver ${available}; solicitada ${qty}.`, code: "RETURN_EXCEEDS_SOLD" }, { status: 409 });
+          const inventoryId = line.tipo === "Producto" ? String(line.producto_id || "").replace(/^inv_/, "") : "";
+          let inv = null;
+          if (line.tipo === "Producto") {
+            if (inventoryId) inv = (await db.Inventario.filter({ id: inventoryId }, undefined, 1))?.[0] || null;
+            if (!inv && line.codigo) {
+              const candidates = await db.Inventario.filter({ codigo: line.codigo, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id }, undefined, 5);
+              if (candidates.length > 1) return Response.json({ error: `Hay productos duplicados para ${line.nombre} en inventario.`, code: "AMBIGUOUS_INVENTORY_ITEM" }, { status: 409 });
+              inv = candidates[0] || null;
+            }
+            if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: `No se encontró el producto vendido ${line.nombre} en la sede de origen.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 409 });
+          }
+          const unitPrice = Number(line.precio) || 0;
+          prepared.push({ line, qty, inv, unitPrice, subtotal: unitPrice * qty });
+        }
+        const lineTotal = prepared.reduce((sum: number, x: any) => sum + x.subtotal, 0);
+        const refundAmount = Number(body?.monto_reembolso);
+        if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > lineTotal) return Response.json({ error: "El monto de reembolso debe ser válido y no superar el valor de los artículos seleccionados." }, { status: 400 });
+        const types = [...new Set(prepared.map((x: any) => x.line.tipo))];
+        const type = types.includes("Producto") && types.length > 1 ? "Mixto" : types[0] === "Producto" ? "Producto" : "Servicio";
+        const today = new Date().toISOString().slice(0, 10);
+        dev = await db.DevolucionVenta.create({
+          numero: String(body?.numero || `DEV-${Date.now().toString().slice(-6)}`),
+          factura_id: factura.id, factura_numero: factura.numero || "", orden_id: order.id,
+          cliente_nombre: factura.cliente_nombre || "", fecha: today, estado: "Borrador", tipo: type,
+          monto_reembolso: refundAmount, metodo_reembolso_id: String(body?.metodo_reembolso_id || ""),
+          metodo_reembolso_nombre: String(body?.metodo_reembolso_nombre || ""),
+          motivo: String(body?.motivo || ""), notas: String(body?.notas || ""),
+          tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id,
+          operacion_creacion_id: operationId
+        });
+        for (const item of prepared) {
+          await db.LineaDevolucionVenta.create({
+            devolucion_venta_id: dev.id, linea_orden_id: item.line.id, nombre: item.line.nombre,
+            tipo: item.line.tipo, codigo: item.line.codigo || "", precio_unitario: item.unitPrice,
+            cantidad: item.qty, subtotal: item.subtotal, inventario_id: item.inv?.id || "",
+            tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+          });
+        }
+        return Response.json({ success: true, devolucion_id: dev.id, estado: "Borrador" });
+      }
+
+      dev = (await db.DevolucionVenta.filter({ id: returnId }, undefined, 1))?.[0];
+      if (!dev) return Response.json({ error: "Devolución de venta no encontrada." }, { status: 404 });
+      const scope = { tenant_id: dev.tenant_id || null, empresa_id: dev.empresa_id || null, sede_id: dev.sede_id || null };
+      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La devolución no tiene ámbito completo.", code: "RETURN_SCOPE_INCOMPLETE" }, { status: 409 });
+      if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Devolución fuera del ámbito autorizado." }, { status: 403 });
+      if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para gestionar devoluciones de venta." }, { status: 403 });
+
+      if (action === "cancelar_devolucion_venta") {
+        if (dev.estado !== "Borrador") return Response.json({ error: "Solo se pueden cancelar devoluciones en borrador.", code: "RETURN_NOT_DRAFT" }, { status: 409 });
+        await db.DevolucionVenta.update(dev.id, { estado: "Cancelada" });
+        return Response.json({ success: true, estado: "Cancelada" });
+      }
+
+      if (action === "confirmar_devolucion_venta") {
+        if (dev.estado === "Confirmado" || dev.estado === "Devuelto") {
+          if (dev.operacion_confirmacion_id === operationId) return Response.json({ success: true, duplicate: true, estado: dev.estado, gasto_id: dev.gasto_id || null });
+          return Response.json({ error: "La devolución ya fue confirmada.", code: "RETURN_ALREADY_CONFIRMED" }, { status: 409 });
+        }
+        if (dev.estado !== "Borrador") return Response.json({ error: "La devolución no está en borrador.", code: "RETURN_NOT_DRAFT" }, { status: 409 });
+        if (dev.operacion_confirmacion_pendiente_id && dev.operacion_confirmacion_pendiente_id !== operationId) return Response.json({ error: "Existe una confirmación pendiente de conciliación.", code: "PENDING_CONFIRMATION", operacion_id: dev.operacion_confirmacion_pendiente_id }, { status: 409 });
+        await db.DevolucionVenta.update(dev.id, { operacion_confirmacion_pendiente_id: operationId });
+        let gasto = null;
+        const priorExpense = await db.Gasto.filter({ compra_id: dev.id, categoria: "Devolución" }, undefined, 5);
+        if (priorExpense.length > 1) return Response.json({ error: "Hay gastos duplicados asociados a esta devolución; requiere conciliación.", code: "DUPLICATE_REFUND_EXPENSE" }, { status: 409 });
+        gasto = priorExpense[0] || null;
+        if (!gasto) {
+          const metodo = dev.metodo_reembolso_id ? (await db.MetodoPago.filter({ id: dev.metodo_reembolso_id }, undefined, 1))?.[0] : null;
+          const rawType = String(metodo?.tipo || metodo?.nombre || "").toLowerCase();
+          const paymentType = rawType.includes("efectivo") ? "Efectivo"
+            : rawType.includes("transferencia") || rawType.includes("nequi") || rawType.includes("daviplata") ? "Transferencia"
+            : rawType.includes("tarjeta") ? "Tarjeta" : rawType.includes("cheque") ? "Cheque" : "Otro";
+          const today = new Date().toISOString().slice(0, 10);
+          gasto = await db.Gasto.create({
+            numero: `GDV-${dev.numero}`, fecha: today, categoria: "Devolución",
+            descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
+            valor: Number(dev.monto_reembolso) || 0, metodo_pago: paymentType, estado: "Pagado",
+            origen: "Manual", compra_id: dev.id, creado_por: actor,
+            tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+          });
+        }
+        const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
+        if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "La factura de origen no coincide con el ámbito de la devolución." }, { status: 409 });
+        const fullRefund = Number(dev.monto_reembolso) >= Number(factura.total || 0);
+        if (fullRefund) await db.Factura.update(factura.id, { estado_factura: "Reembolsada" });
+        const productLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
+        const hasProducts = productLines.some((l: any) => l.tipo === "Producto");
+        const nextState = hasProducts ? "Confirmado" : "Devuelto";
+        await db.DevolucionVenta.update(dev.id, {
+          estado: nextState, gasto_id: gasto.id, operacion_confirmacion_id: operationId,
+          operacion_confirmacion_pendiente_id: null
+        });
+        return Response.json({ success: true, estado: nextState, gasto_id: gasto.id });
+      }
+
+      if (action === "recibir_devolucion_venta") {
+        if (dev.estado === "Devuelto" && dev.operacion_recepcion_id === operationId) return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: 0 });
+        if (dev.estado !== "Confirmado") return Response.json({ error: "Solo se pueden recibir productos de una devolución confirmada.", code: "RETURN_NOT_CONFIRMED" }, { status: 409 });
+        if (dev.operacion_recepcion_pendiente_id && dev.operacion_recepcion_pendiente_id !== operationId) return Response.json({ error: "Existe una recepción pendiente de conciliación.", code: "PENDING_RETURN_RECEIPT", operacion_id: dev.operacion_recepcion_pendiente_id }, { status: 409 });
+        const lines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
+        const products = lines.filter((l: any) => l.tipo === "Producto");
+        if (!products.length) return Response.json({ error: "La devolución no contiene productos." }, { status: 400 });
+        const existing = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV", referencia_operacion: operationId }, undefined, 500);
+        if (existing.length) {
+          if (existing.length !== products.length) return Response.json({ error: "La recepción quedó parcial y requiere conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
+          await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
+          return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: existing.length });
+        }
+        const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
+        if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "Factura de origen fuera del ámbito." }, { status: 409 });
+        const prepared = [];
+        for (const line of products) {
+          const inv = (await db.Inventario.filter({ id: line.inventario_id }, undefined, 1))?.[0];
+          if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: `Producto de devolución fuera del ámbito: ${line.nombre}.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 409 });
+          const qty = Number(line.cantidad);
+          if (!Number.isFinite(qty) || qty <= 0) return Response.json({ error: "Cantidad de recepción inválida." }, { status: 409 });
+          prepared.push({ line, inv, qty, newStock: (Number(inv.stock_actual) || 0) + qty });
+        }
+        await db.DevolucionVenta.update(dev.id, { operacion_recepcion_pendiente_id: operationId });
+        let created = 0;
+        try {
+          for (const item of prepared) {
+            await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, modificado_por: actor });
+            await db.TransaccionInventario.create({
+              fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OV", tipo: "Ingreso",
+              documento: dev.numero || "", documento_id: dev.id, referencia_operacion: operationId,
+              inventario_id: item.inv.id, producto_codigo: item.inv.codigo || "",
+              producto_nombre: item.inv.nombre || "", cantidad: item.qty, nuevo_stock: item.newStock,
+              precio_unitario: Number(item.line.precio_unitario) || 0,
+              precio_total: Number(item.line.subtotal) || 0, creado_por: actor,
+              tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+            });
+            created++;
+          }
+        } catch (error) {
+          console.error("Recepción parcial de devolución de venta:", { returnId: dev.id, operationId, created, error });
+          return Response.json({ error: "La recepción quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador.", code: "PARTIAL_RETURN_RECEIPT", operacion_id: operationId, transacciones_creadas: created }, { status: 500 });
+        }
+        await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
+        return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: created });
+      }
+    }
+
+    return Response.json({ error: "Acción no reconocida." }, { status: 400 });
+  } catch (error) {
+    console.error("procesarDevolucionesInventario:", error);
+    return Response.json({ error: "No fue posible procesar la devolución." }, { status: 500 });
+  }
+});
