@@ -226,6 +226,8 @@ Deno.serve(async (req: Request) => {
         const lineTotal = prepared.reduce((sum: number, x: any) => sum + x.subtotal, 0);
         const refundAmount = Number(body?.monto_reembolso);
         if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > lineTotal) return Response.json({ error: "El monto de reembolso debe ser válido y no superar el valor de los artículos seleccionados." }, { status: 400 });
+        const priorRefundTotal = oldReturns.filter((d: any) => d.estado !== "Cancelada").reduce((sum: number, d: any) => sum + (Number(d.monto_reembolso) || 0), 0);
+        if (refundAmount + priorRefundTotal > Number(factura.total || 0)) return Response.json({ error: "El reembolso acumulado superaría el total de la factura.", code: "REFUND_EXCEEDS_INVOICE_TOTAL" }, { status: 409 });
         const types = [...new Set(prepared.map((x: any) => x.line.tipo))];
         const type = types.includes("Producto") && types.length > 1 ? "Mixto" : types[0] === "Producto" ? "Producto" : "Servicio";
         const today = new Date().toISOString().slice(0, 10);
@@ -296,7 +298,10 @@ Deno.serve(async (req: Request) => {
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
         }
-        const fullRefund = Number(dev.monto_reembolso) >= Number(factura.total || 0);
+        const invoiceReturns = await db.DevolucionVenta.filter({ factura_id: factura.id }, undefined, 500);
+        const cumulativeRefund = invoiceReturns.filter((d: any) => d.id !== dev.id && d.estado !== "Cancelada")
+          .reduce((sum: number, d: any) => sum + (Number(d.monto_reembolso) || 0), Number(dev.monto_reembolso) || 0);
+        const fullRefund = cumulativeRefund >= Number(factura.total || 0);
         if (fullRefund) await db.Factura.update(factura.id, { estado_factura: "Reembolsada" });
         const productLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
         const hasProducts = productLines.some((l: any) => l.tipo === "Producto");
