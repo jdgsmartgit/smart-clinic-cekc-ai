@@ -78,7 +78,15 @@ Deno.serve(async (req: Request) => {
       documento_id: order.id, tipo_movimiento: "Orden de Compra", referencia_operacion: operationId
     }, undefined, 500);
     if ((existingOperation || []).length > 0) {
-      return Response.json({ success: true, duplicate: true, transacciones_creadas: existingOperation.length, message: "Esta operación ya fue procesada." });
+      const expectedTransactions = receipts.filter((r: any) => Number(r?.cantidad) > 0).length;
+      if (existingOperation.length === expectedTransactions) {
+        return Response.json({ success: true, duplicate: true, transacciones_creadas: existingOperation.length, message: "Esta operación ya fue procesada." });
+      }
+      return Response.json({
+        error: "La operación tiene movimientos parciales registrados y requiere conciliación. No cambies el identificador ni generes otra recepción.",
+        code: "PARTIAL_RECEIPT_REQUIRES_REVIEW", operacion_id: operationId,
+        transacciones_registradas: existingOperation.length, transacciones_esperadas: expectedTransactions
+      }, { status: 409 });
     }
 
     const prepared = [];
