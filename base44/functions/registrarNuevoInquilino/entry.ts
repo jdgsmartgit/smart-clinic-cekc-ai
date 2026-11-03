@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
 
     // --- 4. Invitar usuario y crear UsuarioTenant ---
     // Invitar al usuario en la plataforma Base44
-    await base44.users.inviteUser(email, "admin");
+    await base44.users.inviteUser(email, "user");
 
     // Crear el registro UsuarioTenant con rol tenant_admin
     // (user_id se actualiza luego en el primer login vía TenantContext)
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
       tenant_id: tenant.id,
       empresa_id: empresa.id,
       sede_id: sede.id,
-      rol: "tenant_admin",
+      rol: "admin_tenant",
       activo: true,
       ...auditoria,
     });
