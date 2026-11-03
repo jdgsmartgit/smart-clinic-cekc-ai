@@ -1,7 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 
-const ZERNIO_API = "https://zernio.com/api";
 const MAX_BODY_BYTES = 1024 * 1024;
 const HANDLED_EVENTS = new Set(["webhook.test", "message.received", "referral.received", "conversation.started"]);
 
@@ -25,19 +24,28 @@ async function verifySignature(body: Uint8Array, secret: string, signature: stri
   const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, body));
   return equalConstantTime(hex(digest), signature.trim().toLowerCase());
 }
-async function zernioGet(path: string, apiKey: string) {
-  const res = await fetch(`${ZERNIO_API}${path}`, {
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(3500),
-  });
-  if (!res.ok) throw new Error(`Zernio account verification failed: HTTP ${res.status}`);
-  return await res.json();
-}
-function rows(data: any, key: string): any[] {
-  if (Array.isArray(data?.[key])) return data[key];
-  if (Array.isArray(data?.data?.[key])) return data.data[key];
-  if (Array.isArray(data?.data)) return data.data;
-  return Array.isArray(data) ? data : [];
+async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Array | null> {
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
 }
 
 Deno.serve(async (req: Request) => {
@@ -49,8 +57,8 @@ Deno.serve(async (req: Request) => {
   if (!signature) return json({ error: "Missing webhook signature." }, 401);
 
   try {
-    const rawBody = new Uint8Array(await req.arrayBuffer());
-    if (!rawBody.length || rawBody.byteLength > MAX_BODY_BYTES) return json({ error: "Invalid webhook body size." }, 413);
+    const rawBody = await readBoundedBody(req, MAX_BODY_BYTES);
+    if (!rawBody || !rawBody.length) return json({ error: "Invalid webhook body size." }, 413);
     if (!await verifySignature(rawBody, webhookSecret, signature)) return json({ error: "Invalid webhook signature." }, 401);
 
     let payload: any;
@@ -78,6 +86,7 @@ Deno.serve(async (req: Request) => {
     const account = payload?.account || payload?.message?.account || {};
     const message = payload?.message || {};
     const conversation = payload?.conversation || message?.conversation || {};
+    const messageMetadata = message?.metadata || payload?.metadata || {};
     const accountId = str(account?.accountId || account?.id || payload?.accountId, 200);
     const profileId = str(account?.profileId || account?.profile_id || payload?.profileId, 200);
     const platform = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
@@ -98,18 +107,34 @@ Deno.serve(async (req: Request) => {
     const duplicates = await eventEntity.filter({ tenant_id: workspace.tenant_id, event_id: eventId }, null, 1);
     if (duplicates?.length) return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
 
-    const referral = payload?.referral || payload?.message?.referral || payload?.metadata?.referral || {};
+    // Zernio sends referral directly on referral.received and under
+    // message.metadata.referral for the first inbound message after an ad click.
+    const referral = payload?.referral || messageMetadata?.referral || message?.referral || {};
+    const adAttribution = messageMetadata?.ad || payload?.adAttribution || conversation?.adAttribution || {};
+    // Join using the platform conversation ID; conversation.id may be Zernio's
+    // internal ID and is not necessarily the ID stored by Smart Clinik.
     const conversationId = str(
-      conversation?.conversationId || conversation?.id || message?.conversationId ||
-      message?.conversation_id || payload?.conversationId, 200
+      conversation?.platformConversationId || conversation?.platform_conversation_id ||
+      message?.conversation?.platformConversationId || conversation?.conversationId ||
+      message?.conversationId || message?.conversation_id || payload?.conversationId ||
+      conversation?.id, 200
     );
-    const messageId = str(message?.messageId || message?.id || payload?.messageId, 200);
-    const adId = str(referral?.ad_id || referral?.ads_context_data?.ad_id || payload?.metadata?.meta_ad_id, 200);
-    const ref = str(referral?.ref || payload?.metadata?.meta_ad_ref, 1000);
-    const source = str(referral?.source || payload?.metadata?.meta_ad_source, 120);
-    const referralType = str(referral?.type || payload?.metadata?.meta_ad_type, 120);
-    const adTitle = str(referral?.ads_context_data?.ad_title || payload?.metadata?.meta_ad_title, 500);
-    const adPostId = str(referral?.ads_context_data?.post_id || payload?.metadata?.meta_ad_post_id, 200);
+    const messageId = str(message?.platformMessageId || message?.messageId || message?.id || payload?.messageId, 200);
+    const adId = str(
+      referral?.ad_id || referral?.ads_context_data?.ad_id ||
+      adAttribution?.adId || adAttribution?.id || messageMetadata?.meta_ad_id, 200
+    );
+    const ref = str(referral?.ref || messageMetadata?.meta_ad_ref, 1000);
+    const source = str(referral?.source || messageMetadata?.meta_ad_source, 120);
+    const referralType = str(referral?.type || messageMetadata?.meta_ad_type, 120);
+    const adTitle = str(
+      referral?.ads_context_data?.ad_title || referral?.ads_context_data?.adtitle ||
+      adAttribution?.name || messageMetadata?.meta_ad_title, 500
+    );
+    const adPostId = str(
+      referral?.ads_context_data?.post_id || referral?.ads_context_data?.postid ||
+      adAttribution?.platformPostId || messageMetadata?.meta_ad_post_id, 200
+    );
     const now = new Date().toISOString();
     const resolvedPlatform = platform;
 
@@ -131,8 +156,10 @@ Deno.serve(async (req: Request) => {
       referral_type: referralType,
       event_timestamp: str(payload?.timestamp, 80),
       received_at: now,
-      processing_status: adId || ref ? "PROCESSED" : "RECEIVED",
-      processing_note: adId || ref ? "Attribution metadata captured." : "Event received; no referral metadata in payload.",
+      processing_status: "RECEIVED",
+      processing_note: adId || ref
+        ? "Referral metadata captured; conversation matching is pending."
+        : "Event received; no referral metadata in payload.",
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
     });
 
@@ -154,6 +181,10 @@ Deno.serve(async (req: Request) => {
           updates.meta_ad_source = source || current.meta_ad_source || "";
           updates.meta_ad_type = referralType || current.meta_ad_type || "";
           updates.meta_ad_captured_at = str(payload?.timestamp, 80) || current.meta_ad_captured_at || "";
+          updates.meta_ad_synced = adAttribution?.synced === true;
+          if (typeof adAttribution?.isExternal === "boolean") {
+            updates.meta_ad_is_external = adAttribution.isExternal;
+          }
           updates.origen_lead_tipo = "PAGADO";
           updates.origen_lead_subtipo = "ANUNCIO";
           updates.origen_lead_confirmado = true;
