@@ -86,6 +86,7 @@
     "estado": {
       "type": "string",
       "enum": [
+        "Procesando",
         "Confirmada",
         "Cancelada"
       ],

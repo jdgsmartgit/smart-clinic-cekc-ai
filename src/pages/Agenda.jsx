@@ -735,9 +735,9 @@ export default function Agenda() {
   const todayCitas = citas.filter((c) => c.fecha === toDateStr(new Date()));
 
   return (
-    <div className="px-0 pt-3 pb-24 md:pt-4 lg:p-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
+    <div className="flex flex-col gap-5 px-0 pt-0 pb-24 lg:p-8 w-full lg:max-w-7xl lg:mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="hidden lg:flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
         <div className="hidden lg:flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-9 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
