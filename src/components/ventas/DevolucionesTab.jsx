@@ -43,7 +43,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
 
   const facturasFiltradas = facturas.filter(f =>
-    !f.archivada && (f.estado_factura === "Facturada" || f.estado_factura === "Sin facturar") &&
+    !f.archivada && f.estado_factura === "Facturada" &&
     (!facturaSearch || (f.numero || "").toLowerCase().includes(facturaSearch.toLowerCase()) ||
       (f.cliente_nombre || "").toLowerCase().includes(facturaSearch.toLowerCase()))
   );
@@ -417,6 +417,7 @@ function DevolucionDetalle({ devolucionId, onBack }) {
             <tr>
               <th className="text-left px-4 py-2">Artículo</th>
               <th className="text-left px-4 py-2">Tipo</th>
+              <th className="text-left px-4 py-2">Reingreso</th>
               <th className="text-right px-4 py-2">Cant.</th>
               <th className="text-right px-4 py-2">Precio</th>
               <th className="text-right px-4 py-2">Subtotal</th>
@@ -427,6 +428,7 @@ function DevolucionDetalle({ devolucionId, onBack }) {
               <tr key={l.id} className="hover:bg-slate-50">
                 <td className="px-4 py-2 font-medium text-slate-700">{l.nombre}</td>
                 <td className="px-4 py-2 text-slate-500">{l.tipo}</td>
+                <td className="px-4 py-2 text-xs">{l.tipo === "Producto" ? (l.condicion_reingreso === "No apto" ? <span className="text-amber-700">No apto · excluido de stock</span> : <span className="text-green-700">Apto para inventario</span>) : "—"}</td>
                 <td className="px-4 py-2 text-right">{l.cantidad}</td>
                 <td className="px-4 py-2 text-right">{fmt(l.precio_unitario)}</td>
                 <td className="px-4 py-2 text-right font-semibold">{fmt(l.subtotal)}</td>
