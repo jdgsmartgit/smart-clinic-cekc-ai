@@ -140,6 +140,12 @@ Deno.serve(async (req: Request) => {
     const now = new Date().toISOString();
     const resolvedPlatform = platform;
 
+    // Token aleatorio de alta entropía: el workflow lo transporta desde el trigger
+    // hasta el procesador. Nunca se devuelve a Zernio ni se escribe en logs.
+    const processorTokenBytes = new Uint8Array(32);
+    crypto.getRandomValues(processorTokenBytes);
+    const processorToken = hex(processorTokenBytes);
+
     // Persist only event routing/attribution metadata. Message text and raw payload are not stored.
     await eventEntity.create({
       tenant_id: workspace.tenant_id,
@@ -163,6 +169,7 @@ Deno.serve(async (req: Request) => {
         ? "Referral metadata captured; conversation matching is pending."
         : "Event received; no referral metadata in payload.",
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
+      processor_token: processorToken,
     });
 
     // Receiver responsibility ends after durable persistence. The entity-create
