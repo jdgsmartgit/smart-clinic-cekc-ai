@@ -53,9 +53,11 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
         ...(pageParam ? { cursor: pageParam } : {})
       });
     },
-    getNextPageParam: (lastPage) => lastPage.has_more ? lastPage.next_cursor : undefined,
+    getNextPageParam: (lastPage) => lastPage.has_more && lastPage.next_cursor ? lastPage.next_cursor : undefined,
   });
-  const facturas = facturasQuery.data?.pages.flatMap(page => page.items || []) || [];
+  const facturas = Array.from(new Map(
+    (facturasQuery.data?.pages.flatMap(page => page.items || []) || []).map(factura => [factura.id, factura])
+  ).values());
   const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
 
   const facturasFiltradas = facturas.filter(f => !f.archivada);
