@@ -61,7 +61,6 @@ const PERMISOS_DISPONIBLES = {
     { key: "ventas:editar", label: "Editar ventas" },
     { key: "ventas:cancelar", label: "Cancelar ventas" },
     { key: "ventas:factura", label: "Gestionar facturas" },
-    { key: "ventas:factura:eliminar", label: "Eliminar facturas (solo admins)" },
     { key: "ventas:cierre_caja", label: "Cierre de caja" },
   ],
   "Servicios": [
