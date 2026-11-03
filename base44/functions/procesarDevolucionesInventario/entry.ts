@@ -255,8 +255,17 @@ Deno.serve(async (req: Request) => {
 
       dev = (await db.DevolucionVenta.filter({ id: returnId }, undefined, 1))?.[0];
       if (!dev) return Response.json({ error: "Devolución de venta no encontrada." }, { status: 404 });
-      const scope = { tenant_id: dev.tenant_id || null, empresa_id: dev.empresa_id || null, sede_id: dev.sede_id || null };
-      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La devolución no tiene ámbito completo.", code: "RETURN_SCOPE_INCOMPLETE" }, { status: 409 });
+      const sourceInvoice = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
+      if (!sourceInvoice) return Response.json({ error: "Factura de origen no encontrada.", code: "SOURCE_INVOICE_NOT_FOUND" }, { status: 404 });
+      const scope = { tenant_id: sourceInvoice.tenant_id || null, empresa_id: sourceInvoice.empresa_id || null, sede_id: sourceInvoice.sede_id || null };
+      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La factura de origen no tiene ámbito completo.", code: "RETURN_SCOPE_INCOMPLETE" }, { status: 409 });
+      if ((dev.tenant_id && dev.tenant_id !== scope.tenant_id) || (dev.empresa_id && dev.empresa_id !== scope.empresa_id) || (dev.sede_id && dev.sede_id !== scope.sede_id)) {
+        return Response.json({ error: "La devolución contiene un ámbito distinto al de su factura de origen.", code: "RETURN_SCOPE_MISMATCH" }, { status: 409 });
+      }
+      if (!dev.tenant_id || !dev.empresa_id || !dev.sede_id) {
+        await db.DevolucionVenta.update(dev.id, { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id });
+        dev = { ...dev, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id };
+      }
       if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Devolución fuera del ámbito autorizado." }, { status: 403 });
       if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para gestionar devoluciones de venta." }, { status: 403 });
 
