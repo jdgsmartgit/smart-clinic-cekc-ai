@@ -243,7 +243,7 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
 
         <div className="flex gap-2 pt-2">
           <Button variant="outline" onClick={onBack} className="flex-1 rounded-xl">Cancelar</Button>
-          <Button onClick={handleGuardar} disabled={saving} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
+          <Button onClick={handleGuardar} disabled={saving || loadingLineas || !!errorLineas || (!!ocId && lineasOC.length === 0)} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />} Registrar Devolución
           </Button>
         </div>
