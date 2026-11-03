@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import ListaGastosTab from "@/components/gastos/ListaGastosTab";
 import GastosRecurrentesTab from "@/components/gastos/GastosRecurrentesTab";
 import ReporteGastos from "@/components/gastos/ReporteGastos";
+import { useTenant } from "@/lib/TenantContext";
 
 const TABS = [
   { key: "lista", label: "Gastos", icon: List },
@@ -16,6 +17,7 @@ const TABS = [
 export default function Gastos() {
   const [tab, setTab] = useState("lista");
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const { usuarioTenant, isSuperAdmin } = useTenant();
 
   // Profesionales no pueden ver gastos
   if (user?.role === "profesional") {
@@ -29,7 +31,9 @@ export default function Gastos() {
     );
   }
 
-  const userRole = user?.role || "user";
+  const userRole = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol)
+    ? "admin"
+    : (user?.role || "user");
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
