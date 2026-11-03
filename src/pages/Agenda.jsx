@@ -181,7 +181,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
   const today = toDateStr(new Date());
   return (
     <div className="overflow-x-auto">
-      <div className="grid grid-cols-8 min-w-[700px]">
+      <div className="grid min-w-[700px]" style={{ gridTemplateColumns: "40px repeat(7, minmax(0, 1fr))" }}>
         <div className="border-b border-slate-100 sticky top-0 z-10 bg-white" />
         {week.map((d, i) => {
           const ds = toDateStr(d);
@@ -200,7 +200,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
         })}
         {HOURS_WEEK.map(h => (
           <>
-            <div key={`h${h}`} className="text-right pr-2 py-2 text-xs text-slate-400 border-b border-slate-50">
+            <div key={`h${h}`} className="text-right pr-1 py-2 text-[11px] text-slate-400 border-b border-slate-50">
               {h}:00
             </div>
             {week.map((d, di) => {
@@ -534,11 +534,11 @@ function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionale
     <div style={{ display: "flex", flexDirection: "column" }}>
       {excepcion && <div className={`mx-3 mt-3 rounded-lg border px-4 py-3 text-sm ${excepcion.tipo === "CERRADO" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}><strong>{excepcion.tipo === "CERRADO" ? "AGENDA BLOQUEADA · SEDE CERRADA" : `HORARIO ESPECIAL · ${excepcion.apertura || ""}–${excepcion.cierre || ""}`}</strong>{excepcion.motivo ? ` · ${excepcion.motivo}` : ""}</div>}
       <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: "calc(100vh - 240px)" }}>
-        <div style={{ minWidth: 64 + columnas.length * 180 }}>
+        <div style={{ minWidth: 40 + columnas.length * 180 }}>
 
           {/* Header profesionales */}
           <div style={{ display: "flex", position: "sticky", top: 0, zIndex: 20, borderBottom: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", background: "white" }}>
-            <div style={{ width: 56, flexShrink: 0 }} />
+            <div style={{ width: 40, flexShrink: 0 }} />
             {columnas.map(({ nombre, idx }) => {
               const col = PROF_COLORS[idx % PROF_COLORS.length];
               return (
@@ -559,9 +559,9 @@ function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionale
           <div style={{ display: "flex", position: "relative" }}>
 
             {/* Eje de horas */}
-            <div style={{ width: 56, flexShrink: 0, position: "relative", height: GRID_HEIGHT, borderRight: "1px solid #f1f5f9" }}>
+            <div style={{ width: 40, flexShrink: 0, position: "relative", height: GRID_HEIGHT, borderRight: "1px solid #f1f5f9" }}>
               {hourLabels.map((h, i) => (
-                <div key={h} style={{ position: "absolute", top: i * HOUR_PX - 7, right: 6, fontSize: 10, color: "#94a3b8", fontWeight: 600, lineHeight: 1, userSelect: "none" }}>
+                <div key={h} style={{ position: "absolute", top: i * HOUR_PX - 7, right: 3, fontSize: 10, color: "#94a3b8", fontWeight: 600, lineHeight: 1, userSelect: "none" }}>
                   {String(h).padStart(2, "0")}:00
                 </div>
               ))}

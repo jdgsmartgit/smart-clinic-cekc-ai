@@ -279,6 +279,24 @@ Deno.serve(async (req: Request) => {
         if (!metodo || metodo.activo === false || (metodo.tenant_id && metodo.tenant_id !== scope.tenant_id) || (metodo.empresa_id && metodo.empresa_id !== scope.empresa_id) || (metodo.sede_id && metodo.sede_id !== scope.sede_id)) {
           return Response.json({ error: "El método de reembolso no existe, está inactivo o pertenece a otro ámbito.", code: "INVALID_REFUND_METHOD" }, { status: 409 });
         }
+        const currentLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
+        const originalLines = await db.LineaOrden.filter({ orden_id: dev.orden_id }, undefined, 500);
+        const originalById = new Map(originalLines.map((l: any) => [l.id, l]));
+        const allReturns = await db.DevolucionVenta.filter({ factura_id: factura.id }, undefined, 500);
+        const otherReturns = allReturns.filter((d: any) => d.id !== dev.id && d.estado !== "Cancelada");
+        const otherLineGroups = await Promise.all(otherReturns.map((d: any) => db.LineaDevolucionVenta.filter({ devolucion_venta_id: d.id }, undefined, 500)));
+        const alreadyReturned = new Map<string, number>();
+        for (const group of otherLineGroups) for (const line of group) {
+          alreadyReturned.set(String(line.linea_orden_id), (alreadyReturned.get(String(line.linea_orden_id)) || 0) + Number(line.cantidad || 0));
+        }
+        for (const line of currentLines) {
+          const original: any = originalById.get(String(line.linea_orden_id));
+          if (!original) return Response.json({ error: "Una línea de devolución ya no coincide con la orden de venta original.", code: "RETURN_LINE_SOURCE_MISMATCH" }, { status: 409 });
+          const available = Math.max(0, Number(original.cantidad || 0) - (alreadyReturned.get(String(line.linea_orden_id)) || 0));
+          if (Number(line.cantidad || 0) > available) return Response.json({ error: `${line.nombre}: la cantidad a devolver excede el saldo disponible de ${available}.`, code: "RETURN_EXCEEDS_SOLD" }, { status: 409 });
+        }
+        const cumulativeAmount = otherReturns.reduce((sum: number, d: any) => sum + (Number(d.monto_reembolso) || 0), Number(dev.monto_reembolso) || 0);
+        if (cumulativeAmount > Number(factura.total || 0)) return Response.json({ error: "El reembolso acumulado superaría el total de la factura.", code: "REFUND_EXCEEDS_INVOICE_TOTAL" }, { status: 409 });
         await db.DevolucionVenta.update(dev.id, { operacion_confirmacion_pendiente_id: operationId });
         let gasto = null;
         const priorExpense = await db.Gasto.filter({ devolucion_venta_id: dev.id, categoria: "Devolución" }, undefined, 5);
