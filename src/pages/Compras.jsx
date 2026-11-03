@@ -7,6 +7,7 @@ import OrdenesCompraTab from "@/components/compras/OrdenesCompraTab";
 import TransferenciasTab from "@/components/compras/TransferenciasTab";
 import DevolucionesTab from "@/components/compras/DevolucionesTab";
 import ProveedoresTab from "@/components/gastos/ProveedoresTab";
+import { useTenant } from "@/lib/TenantContext";
 
 const TABS = [
   { key: "ordenes", label: "Órdenes de Compra", icon: PackageCheck },
@@ -25,8 +26,11 @@ function resolveRole(rawRole) {
 export default function Compras() {
   const [tab, setTab] = useState("ordenes");
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const { usuarioTenant, isSuperAdmin } = useTenant();
 
-  const userRole = resolveRole(user?.role);
+  // La interfaz toma el nivel administrativo del ámbito validado, no del rol global de Base44.
+  const esAdminTenant = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
+  const userRole = esAdminTenant ? "admin" : resolveRole(user?.role);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
