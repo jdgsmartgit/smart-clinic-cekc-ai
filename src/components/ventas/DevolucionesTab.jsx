@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
@@ -38,14 +38,27 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const [loadingLineas, setLoadingLineas] = useState(false);
   const [createOperationId, setCreateOperationId] = useState(() => crypto.randomUUID());
 
-  const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
+  const normalizedSearch = facturaSearch.trim();
+  const facturasQuery = useInfiniteQuery({
+    queryKey: ["facturas_devolucion", normalizedSearch],
+    enabled: open,
+    initialPageParam: null,
+    queryFn: ({ pageParam }) => {
+      const query = normalizedSearch
+        ? { estado_factura: "Facturada", $or: [{ numero: { $regex: normalizedSearch } }, { cliente_nombre: { $regex: normalizedSearch } }] }
+        : { estado_factura: "Facturada" };
+      return base44.entities.Factura.filter(query, {
+        sort: "-created_date",
+        limit: 50,
+        ...(pageParam ? { cursor: pageParam } : {})
+      });
+    },
+    getNextPageParam: (lastPage) => lastPage.has_more ? lastPage.next_cursor : undefined,
+  });
+  const facturas = facturasQuery.data?.pages.flatMap(page => page.items || []) || [];
   const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
 
-  const facturasFiltradas = facturas.filter(f =>
-    !f.archivada && f.estado_factura === "Facturada" &&
-    (!facturaSearch || (f.numero || "").toLowerCase().includes(facturaSearch.toLowerCase()) ||
-      (f.cliente_nombre || "").toLowerCase().includes(facturaSearch.toLowerCase()))
-  );
+  const facturasFiltradas = facturas.filter(f => !f.archivada);
 
   const cargarLineas = async (factura) => {
     setFacturaSeleccionada(factura);
@@ -151,7 +164,8 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
             <p className="text-sm text-slate-500">Selecciona la factura sobre la cual se realizará la devolución.</p>
             <Input value={facturaSearch} onChange={e => setFacturaSearch(e.target.value)} placeholder="Buscar por número o cliente..." className="rounded-xl" />
             <div className="max-h-96 overflow-y-auto space-y-1">
-              {facturasFiltradas.length === 0 && <p className="text-center py-8 text-slate-400 text-sm">No hay facturas disponibles</p>}
+              {facturasQuery.isLoading && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-teal-500" /></div>}
+              {!facturasQuery.isLoading && facturasFiltradas.length === 0 && <p className="text-center py-8 text-slate-400 text-sm">No hay facturas disponibles</p>}
               {facturasFiltradas.map(f => (
                 <button key={f.id} onClick={() => cargarLineas(f)}
                   className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-100 hover:border-purple-200 hover:bg-purple-50/30 transition-all text-left">
@@ -166,6 +180,12 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
                   </div>
                 </button>
               ))}
+              {facturasQuery.hasNextPage && (
+                <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => facturasQuery.fetchNextPage()} disabled={facturasQuery.isFetchingNextPage}>
+                  {facturasQuery.isFetchingNextPage ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Cargar más facturas
+                </Button>
+              )}
             </div>
           </div>
         )}
