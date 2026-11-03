@@ -257,7 +257,7 @@ export default function Inventarios() {
         </div>
 
         {/* Tab Content */}
-        <TabsContent value="inventarios" className="flex-1 overflow-auto m-0 p-4 space-y-4">
+        <TabsContent value="inventarios" className="flex-1 overflow-auto m-0 p-4 space-y-4">\n          <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
           {/* Resumen: desplegable en móvil/tablet, visible en escritorio */}
           <div className="hidden lg:grid grid-cols-3 sm:grid-cols-6 gap-2">
             {statsCards.map(s => (
