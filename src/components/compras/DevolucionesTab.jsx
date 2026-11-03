@@ -48,76 +48,49 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
     const lineasSel = lineasOC.filter(l => seleccionadas[l.id] && +(cantidades[l.id] || 0) > 0);
     if (!oc) return toast.error("Selecciona una orden de compra");
     if (lineasSel.length === 0) return toast.error("Selecciona al menos un producto con cantidad > 0");
-
-    // Validate: can't return more than received
     for (const l of lineasSel) {
       const qty = +(cantidades[l.id] || 0);
-      if (qty > (l.cantidad_recibida || 0)) return toast.error(`${l.producto_nombre}: no puede devolver más de ${l.cantidad_recibida || 0} (recibido)`);
+      if (!Number.isFinite(qty) || qty <= 0 || qty > (l.cantidad_recibida || 0)) {
+        return toast.error(`${l.producto_nombre}: cantidad inválida o superior a lo recibido.`);
+      }
     }
 
     setSaving(true);
-    const total = lineasSel.reduce((s, l) => s + +(cantidades[l.id] || 0) * l.costo_unitario, 0);
-    const creado_por = user?.full_name || user?.email || "";
-    const hoy = new Date().toISOString().split("T")[0];
-    const accionSel = acciones.find(a => a.id === accionId);
-
-    const dev = await base44.entities.Devolucion.create({
-      numero: nextNumero, orden_compra_id: oc.id, orden_compra_numero: oc.numero,
-      fecha: hoy, fecha_devolucion: fechaDevolucion || hoy,
-      nota_devolucion: notaDoc, total_devuelto: total, creado_por,
-      devuelto_por: devueltoPor, estado_producto: estadoProducto,
-      accion_requerida_id: accionId, accion_requerida_nombre: accionSel?.accion || "",
-      proveedor_nombre: oc.proveedor_nombre || "",
-      costo_devolucion: costoDevolucion !== "" ? +costoDevolucion : 0,
-      costo_asumido_por: costoAsumidoPor,
-    });
-
-    for (const l of lineasSel) {
-      const qty = +(cantidades[l.id] || 0);
-      await base44.entities.LineaDevolucion.create({
-        devolucion_id: dev.id, linea_oc_id: l.id, producto_id: l.producto_id,
-        producto_nombre: l.producto_nombre, cantidad_devuelta: qty,
-        costo_unitario: l.costo_unitario, subtotal: qty * l.costo_unitario,
-        nota_linea: notasLinea[l.id] || "",
+    try {
+      const accionSel = acciones.find(a => a.id === accionId);
+      const operacionId = crypto.randomUUID();
+      const response = await base44.functions.invoke("procesarDevolucionesInventario", {
+        action: "registrar_devolucion_compra",
+        operacion_id: operacionId,
+        numero: nextNumero,
+        orden_compra_id: oc.id,
+        fecha_devolucion: fechaDevolucion || new Date().toISOString().slice(0, 10),
+        nota_devolucion: notaDoc,
+        devuelto_por: devueltoPor,
+        estado_producto: estadoProducto || undefined,
+        accion_requerida_id: accionId,
+        accion_requerida_nombre: accionSel?.accion || "",
+        costo_devolucion: costoDevolucion !== "" ? Number(costoDevolucion) : 0,
+        costo_asumido_por: costoAsumidoPor || undefined,
+        lineas: lineasSel.map(l => ({
+          linea_oc_id: l.id,
+          cantidad: Number(cantidades[l.id]),
+          nota_linea: notasLinea[l.id] || ""
+        }))
       });
-      // Descontar del inventario
-      const prod = inventario.find(p => p.id === l.producto_id);
-      if (prod) await base44.entities.Inventario.update(prod.id, { stock_actual: Math.max(0, (prod.stock_actual || 0) - qty) });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible registrar la devolución.");
+      qc.invalidateQueries({ queryKey: ["devoluciones"] });
+      qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
+      qc.invalidateQueries({ queryKey: ["inventario"] });
+      qc.invalidateQueries({ queryKey: ["transacciones_inventario"] });
+      toast.success(result.duplicate ? "La devolución ya estaba registrada." : "Devolución registrada y salida de inventario procesada.");
+      onBack();
+    } catch (error) {
+      toast.error(error?.message || "Error al registrar devolución");
+    } finally {
+      setSaving(false);
     }
-
-    // Determine new OC state based on pending quantities
-    const totalDevueltoPorLinea = {};
-    lineasSel.forEach(l => { totalDevueltoPorLinea[l.id] = +(cantidades[l.id] || 0); });
-
-    // Check if all received quantities are fully returned
-    const allFullyReturned = lineasOC.every(l => {
-      const devQty = totalDevueltoPorLinea[l.id] || 0;
-      const recibida = l.cantidad_recibida || 0;
-      return devQty >= recibida;
-    });
-
-    // Check pending quantities across all lines
-    const hayPendientes = lineasOC.some(l => (l.cantidad_pendiente || 0) > 0);
-
-    let nuevoEstado = oc.estado;
-    let nuevoEstadoDev = "PARCIAL";
-
-    if (allFullyReturned && !hayPendientes) {
-      // All received and all returned → full return
-      nuevoEstado = "DEVOLUCION";
-      nuevoEstadoDev = "TOTAL";
-    } else {
-      // Partial return — keep current receive state or POR_RECIBIR if pending
-      nuevoEstadoDev = "PARCIAL";
-      if (hayPendientes) nuevoEstado = oc.estado; // keep POR_RECIBIR / RECIBIDA_PARCIAL
-    }
-
-    await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, estado_devolucion: nuevoEstadoDev, modificado_por: creado_por });
-
-    qc.invalidateQueries({ queryKey: ["devoluciones", "ordenes_compra", "inventario"] });
-    toast.success("Devolución registrada");
-    setSaving(false);
-    onBack();
   };
 
   // Allow devolution from OC that has received quantities (any state except BORRADOR and DEVOLUCION total)
