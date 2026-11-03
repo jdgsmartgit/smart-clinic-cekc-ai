@@ -37,6 +37,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const [metodoPagoId, setMetodoPagoId] = useState("");
   const [metodoPagoNombre, setMetodoPagoNombre] = useState("");
   const [loadingLineas, setLoadingLineas] = useState(false);
+  const [createOperationId, setCreateOperationId] = useState(() => crypto.randomUUID());
 
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
   const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
@@ -105,7 +106,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
       if (!metodoPagoId) throw new Error("Selecciona el método de reembolso");
       const response = await base44.functions.invoke("procesarDevolucionesInventario", {
         action: "crear_devolucion_venta",
-        operacion_id: crypto.randomUUID(),
+        operacion_id: createOperationId,
         numero: `DEV-${Date.now().toString().slice(-6)}`,
         factura_id: facturaSeleccionada.id,
         monto_reembolso: Number(montoReembolso),
@@ -134,7 +135,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const resetForm = () => {
     setStep(1); setFacturaSearch(""); setFacturaSeleccionada(null);
     setLineasFactura([]); setSeleccionadas([]); setMotivo(""); setNotas("");
-    setMontoReembolso(0); setMetodoPagoId(""); setMetodoPagoNombre("");
+    setMontoReembolso(0); setMetodoPagoId(""); setMetodoPagoNombre(""); setCreateOperationId(crypto.randomUUID());
   };
 
   return (
@@ -300,9 +301,6 @@ function DevolucionDetalle({ devolucionId, onBack }) {
     queryFn: () => base44.entities.LineaDevolucionVenta.filter({ devolucion_venta_id: devolucionId }),
   });
 
-  const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios"], queryFn: () => base44.entities.Inventario.list() });
-  const { data: categoriasGasto = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
-
   const confirmarMutation = useMutation({
     mutationFn: async () => {
       const operationId = dev.operacion_confirmacion_pendiente_id || crypto.randomUUID();
@@ -322,7 +320,10 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       queryClient.invalidateQueries({ queryKey: ["gastos"] });
       toast.success("Devolución confirmada y gasto registrado automáticamente");
     },
-    onError: () => toast.error("Error al confirmar devolución"),
+    onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
+      toast.error(error?.message || "Error al confirmar devolución");
+    },
   });
 
   const recibirMutation = useMutation({
@@ -344,7 +345,10 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       queryClient.invalidateQueries({ queryKey: ["transacciones_inventario"] });
       toast.success("Artículos recibidos en inventario");
     },
-    onError: () => toast.error("Error al procesar recepción"),
+    onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
+      toast.error(error?.message || "Error al procesar recepción");
+    },
   });
 
   const cancelarMutation = useMutation({
