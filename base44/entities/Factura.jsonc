@@ -50,7 +50,9 @@
       "enum": [
         "Pendiente",
         "Pagada Parcial",
-        "Pagada Total"
+        "Pagada Total",
+        "Reembolsada Parcial",
+        "Reembolsada Total"
       ],
       "default": "Pendiente"
     },
