@@ -78,12 +78,17 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   const eliminarLinea = (idx) => setLineas(p => p.filter((_, i) => i !== idx));
 
   const handleSave = async () => {
-    if (!form.sede_origen || !form.sede_destino) return toast.error("Sede origen y destino requeridas");
+    if (!form.sede_origen_id || !form.sede_destino_id) return toast.error("Sede origen y destino requeridas");
+    if (form.sede_origen_id === form.sede_destino_id) return toast.error("Las sedes deben ser diferentes");
     if (lineas.length === 0) return toast.error("Agrega al menos un producto");
     setSaving(true);
     const creado_por = user?.full_name || user?.email || "";
-    const nueva = await base44.entities.Transferencia.create({ ...form, numero: nextNumero, estado: "BORRADOR", creado_por });
-    for (const l of lineas) await base44.entities.LineaTransferencia.create({ transferencia_id: nueva.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_enviada: l.cantidad_enviada, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_enviada });
+    const origin = sedes.find(s => s.id === form.sede_origen_id);
+    const destination = sedes.find(s => s.id === form.sede_destino_id);
+    if (!origin || !destination) { setSaving(false); return toast.error("No fue posible validar las sedes seleccionadas"); }
+    const scope = scopeData();
+    const nueva = await base44.entities.Transferencia.create({ ...form, sede_origen: origin.nombre, sede_destino: destination.nombre, numero: nextNumero, estado: "BORRADOR", creado_por, ...scope });
+    for (const l of lineas) await base44.entities.LineaTransferencia.create({ transferencia_id: nueva.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_enviada: l.cantidad_enviada, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_enviada, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: origin.id });
     await b44.functions.invoke("recalcularOrdenado", {});
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success("Transferencia creada");
