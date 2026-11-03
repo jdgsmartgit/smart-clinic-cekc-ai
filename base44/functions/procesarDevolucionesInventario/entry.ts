@@ -271,14 +271,19 @@ Deno.serve(async (req: Request) => {
         }
         if (dev.estado !== "Borrador") return Response.json({ error: "La devolución no está en borrador.", code: "RETURN_NOT_DRAFT" }, { status: 409 });
         if (dev.operacion_confirmacion_pendiente_id && dev.operacion_confirmacion_pendiente_id !== operationId) return Response.json({ error: "Existe una confirmación pendiente de conciliación.", code: "PENDING_CONFIRMATION", operacion_id: dev.operacion_confirmacion_pendiente_id }, { status: 409 });
+        const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
+        if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "La factura de origen no coincide con el ámbito de la devolución." }, { status: 409 });
+        const metodo = dev.metodo_reembolso_id ? (await db.MetodoPago.filter({ id: dev.metodo_reembolso_id }, undefined, 1))?.[0] : null;
+        if (!metodo || metodo.activo === false || (metodo.tenant_id && metodo.tenant_id !== scope.tenant_id) || (metodo.empresa_id && metodo.empresa_id !== scope.empresa_id) || (metodo.sede_id && metodo.sede_id !== scope.sede_id)) {
+          return Response.json({ error: "El método de reembolso no existe, está inactivo o pertenece a otro ámbito.", code: "INVALID_REFUND_METHOD" }, { status: 409 });
+        }
         await db.DevolucionVenta.update(dev.id, { operacion_confirmacion_pendiente_id: operationId });
         let gasto = null;
         const priorExpense = await db.Gasto.filter({ devolucion_venta_id: dev.id, categoria: "Devolución" }, undefined, 5);
         if (priorExpense.length > 1) return Response.json({ error: "Hay gastos duplicados asociados a esta devolución; requiere conciliación.", code: "DUPLICATE_REFUND_EXPENSE" }, { status: 409 });
         gasto = priorExpense[0] || null;
         if (!gasto) {
-          const metodo = dev.metodo_reembolso_id ? (await db.MetodoPago.filter({ id: dev.metodo_reembolso_id }, undefined, 1))?.[0] : null;
-          const rawType = String(metodo?.tipo || metodo?.nombre || "").toLowerCase();
+          const rawType = String(metodo.tipo || metodo.nombre || "").toLowerCase();
           const paymentType = rawType.includes("efectivo") ? "Efectivo"
             : rawType.includes("transferencia") || rawType.includes("nequi") || rawType.includes("daviplata") ? "Transferencia"
             : rawType.includes("tarjeta") ? "Tarjeta" : rawType.includes("cheque") ? "Cheque" : "Otro";
@@ -291,8 +296,6 @@ Deno.serve(async (req: Request) => {
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
         }
-        const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
-        if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "La factura de origen no coincide con el ámbito de la devolución." }, { status: 409 });
         const fullRefund = Number(dev.monto_reembolso) >= Number(factura.total || 0);
         if (fullRefund) await db.Factura.update(factura.id, { estado_factura: "Reembolsada" });
         const productLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
