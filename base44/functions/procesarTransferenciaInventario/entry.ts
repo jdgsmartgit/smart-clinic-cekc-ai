@@ -140,7 +140,10 @@ Deno.serve(async (req: Request) => {
       }
 
       const prepared = [];
+      const sourceProductIds = new Set<string>();
       for (const line of lines) {
+        if (sourceProductIds.has(String(line.producto_id))) return Response.json({ error: "La transferencia contiene productos duplicados. Consolida las líneas antes de enviar.", code: "DUPLICATE_TRANSFER_PRODUCT" }, { status: 409 });
+        sourceProductIds.add(String(line.producto_id));
         const qty = Number(line.cantidad_enviada);
         if (!Number.isFinite(qty) || qty <= 0) return Response.json({ error: "Cantidad enviada inválida.", code: "INVALID_TRANSFER_QUANTITY" }, { status: 400 });
         const inv = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
