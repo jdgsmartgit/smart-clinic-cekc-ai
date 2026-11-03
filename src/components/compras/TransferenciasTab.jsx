@@ -97,92 +97,65 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   };
 
   const handleConfirmar = async () => {
-    const mod = user?.full_name || user?.email || "";
-    for (const l of lineas) {
-      const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
-      const prod = freshList[0];
-      if (prod) {
-        const nuevoStock = Math.max(0, (prod.stock_actual || 0) - l.cantidad_enviada);
-        await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
-        await base44.entities.TransaccionInventario.create({
-          fecha: new Date().toISOString(),
-          tipo_movimiento: "Transferencia Envío",
-          tipo: "Salida",
-          documento: trf?.numero || "",
-          documento_id: trf?.id || "",
-          inventario_id: prod.id,
-          producto_codigo: prod.codigo || "",
-          producto_nombre: prod.nombre || "",
-          cantidad: l.cantidad_enviada,
-          nuevo_stock: nuevoStock,
-          precio_unitario: prod.precio_compra || 0,
-          precio_total: l.cantidad_enviada * (prod.precio_compra || 0),
-          creado_por: mod,
-        });
-      }
-    }
-    await base44.entities.Transferencia.update(trf.id, { estado: "POR_RECIBIR", modificado_por: mod });
-    await b44.functions.invoke("recalcularOrdenado", {});
-    qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
-    toast.success("Transferencia confirmada. Stock descontado de sede origen.");
-    setTrf(p => ({ ...p, estado: "POR_RECIBIR", modificado_por: mod }));
+    setSaving(true);
+    try {
+      const operationId = sendOperationId || crypto.randomUUID();
+      setSendOperationId(operationId);
+      const result = await b44.functions.invoke("procesarTransferenciaInventario", {
+        transferencia_id: trf.id, accion: "enviar", operacion_id: operationId
+      });
+      if (!result?.success) throw new Error(result?.error || "No fue posible enviar la transferencia.");
+      await b44.functions.invoke("recalcularOrdenado", {});
+      await qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
+      const refreshed = (await base44.entities.Transferencia.filter({ id: trf.id }))[0];
+      if (refreshed) setTrf(refreshed);
+      setSendOperationId("");
+      toast.success(result.duplicate ? "El envío ya estaba registrado." : "Transferencia enviada. Stock descontado del origen.");
+    } catch (error) {
+      toast.error(error?.message || "Error al enviar la transferencia.");
+    } finally { setSaving(false); }
   };
 
   const handleRecibir = async () => {
     for (const l of lineas) {
       const pendiente = l.cantidad_pendiente ?? (l.cantidad_enviada - (l.cantidad_recibida || 0));
-      const aRecibir = +(recQtys[l.id] ?? 0);
-      if (aRecibir > pendiente) return toast.error(`${l.producto_nombre}: no puede recibir más de ${pendiente}`);
+      const qty = Number(recQtys[l.id] ?? 0);
+      if (!Number.isFinite(qty) || qty < 0) return toast.error(`${l.producto_nombre}: cantidad inválida`);
+      if (qty > pendiente) return toast.error(`${l.producto_nombre}: no puede recibir más de ${pendiente}`);
     }
+    const recepciones = lineas.map(l => ({ linea_id: l.id, cantidad: Number(recQtys[l.id] ?? 0) }));
+    if (!recepciones.some(r => r.cantidad > 0)) return toast.error("Ingresa al menos una cantidad para recibir.");
     setSaving(true);
-    const mod = user?.full_name || user?.email || "";
-    const updated = [];
-    for (const l of lineas) {
-      const recibida = +(recQtys[l.id] ?? 0);
-      const totalRecibida = (l.cantidad_recibida || 0) + recibida;
-      const pendiente = l.cantidad_enviada - totalRecibida;
-      await base44.entities.LineaTransferencia.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
-      if (recibida > 0) {
-        const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
-        const prod = freshList[0];
-        if (prod) {
-          const nuevoStock = (prod.stock_actual || 0) + recibida;
-          await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
-          await base44.entities.TransaccionInventario.create({
-            fecha: new Date().toISOString(),
-            tipo_movimiento: "Transferencia Recibo",
-            tipo: "Ingreso",
-            documento: trf?.numero || "",
-            documento_id: trf?.id || "",
-            inventario_id: prod.id,
-            producto_codigo: prod.codigo || "",
-            producto_nombre: prod.nombre || "",
-            cantidad: recibida,
-            nuevo_stock: nuevoStock,
-            precio_unitario: prod.precio_compra || 0,
-            precio_total: recibida * (prod.precio_compra || 0),
-            creado_por: mod,
-          });
-        }
-      }
-      updated.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
-    }
-    const allDone = updated.every(l => l.cantidad_recibida >= l.cantidad_enviada);
-    const nuevoEstado = allDone ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
-    const hoy = new Date().toISOString().split("T")[0];
-    const recibido_por = user?.full_name || user?.email || "";
-    await base44.entities.Transferencia.update(trf.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
-    await b44.functions.invoke("recalcularOrdenado", {});
-    setTrf(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
-    setLineas(updated); setReceiving(false); setRecQtys({});
-    setSaving(false);
+    try {
+      const operationId = receiveOperationId || crypto.randomUUID();
+      setReceiveOperationId(operationId);
+      const result = await b44.functions.invoke("procesarTransferenciaInventario", {
+        transferencia_id: trf.id, accion: "recibir", operacion_id: operationId, recepciones
+      });
+      if (!result?.success) throw new Error(result?.error || "No fue posible recibir la transferencia.");
+      await b44.functions.invoke("recalcularOrdenado", {});
+      await qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
+      const [refreshed, refreshedLines] = await Promise.all([
+        base44.entities.Transferencia.filter({ id: trf.id }),
+        base44.entities.LineaTransferencia.filter({ transferencia_id: trf.id })
+      ]);
+      if (refreshed[0]) setTrf(refreshed[0]);
+      setLineas(refreshedLines);
+      setReceiving(false); setRecQtys({}); setReceiveOperationId("");
+      toast.success(result.duplicate ? "La recepción ya estaba registrada." : "Recepción registrada en la sede destino.");
+    } catch (error) {
+      toast.error(error?.message || "Error al recibir la transferencia.");
+    } finally { setSaving(false); }
   };
 
   const handleCancelar = async () => {
-    await base44.entities.Transferencia.update(trf.id, { estado: "CANCELADA" });
-    qc.invalidateQueries({ queryKey: ["transferencias"] });
-    toast.success("Transferencia cancelada");
-    setTrf(p => ({ ...p, estado: "CANCELADA" }));
+    try {
+      const result = await b44.functions.invoke("procesarTransferenciaInventario", { transferencia_id: trf.id, accion: "cancelar" });
+      if (!result?.success) throw new Error(result?.error || "No fue posible cancelar.");
+      qc.invalidateQueries({ queryKey: ["transferencias"] });
+      toast.success("Transferencia cancelada");
+      setTrf(p => ({ ...p, estado: "CANCELADA" }));
+    } catch (error) { toast.error(error?.message || "Error al cancelar."); }
   };
 
   if (!isNew && !trf) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>;
