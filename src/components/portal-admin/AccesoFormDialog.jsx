@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
@@ -22,6 +23,7 @@ const DEFAULT_PERMISOS = {
 };
 
 export default function AccesoFormDialog({ open, onClose, acceso }) {
+  const { scopeData } = useTenant();
   const queryClient = useQueryClient();
   const isEditing = !!acceso;
 
@@ -59,7 +61,8 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
         estado: acceso.estado || "Pendiente",
         notas_admin: acceso.notas_admin || "",
         permisos: { ...DEFAULT_PERMISOS, ...(acceso.permisos || {}) },
-        password: acceso.password || ""
+        // La contraseña nunca se vuelve a leer desde el registro; solo se permite reemplazarla.
+        password: ""
       });
       setPatientSearch(acceso.patient_nombre || "");
     } else {
@@ -82,9 +85,15 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
   };
 
   const saveMutation = useMutation({
-    mutationFn: (data) => isEditing
-      ? base44.entities.PortalAcceso.update(acceso.id, data)
-      : base44.entities.PortalAcceso.create(data),
+    mutationFn: (data) => {
+      const payload = { ...data };
+      if (isEditing) {
+        // Un campo vacío significa conservar la contraseña existente.
+        if (!payload.password) delete payload.password;
+        return base44.entities.PortalAcceso.update(acceso.id, payload);
+      }
+      return base44.entities.PortalAcceso.create({ ...payload, ...scopeData() });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["portal_accesos"] });
       toast.success(isEditing ? "Acceso actualizado" : "Acceso creado");
@@ -184,14 +193,14 @@ export default function AccesoFormDialog({ open, onClose, acceso }) {
           {/* Contraseña */}
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
             <Label className="text-amber-800 font-semibold">Contraseña de acceso al portal</Label>
-            <p className="text-xs text-amber-600">El admin establece la contraseña que el paciente usará para ingresar al portal.</p>
+            <p className="text-xs text-amber-600">{isEditing ? "Deja este campo vacío para conservar la contraseña actual. Solo se guardará si ingresas una nueva." : "Establece la contraseña inicial que el paciente usará para ingresar al portal."}</p>
             <div className="relative">
               <Input
                 type={showPassword ? "text" : "password"}
                 value={form.password}
                 onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                 className="mt-1 rounded-xl pr-10"
-                placeholder="Ingresa una contraseña segura..."
+                placeholder={isEditing ? "Nueva contraseña (opcional)" : "Ingresa una contraseña..."}
               />
               <button
                 type="button"
