@@ -34,6 +34,27 @@ async function hasPermission(db: any, user: any, membership: any, scope: any, al
   return [...allowed].some(p => permissions.has(p));
 }
 
+async function reconcilePurchaseReturnStatus(db: any, order: any, actor: string) {
+  const orderLines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
+  const returns = await db.Devolucion.filter({ orden_compra_id: order.id }, undefined, 500);
+  const groups = await Promise.all(returns.filter((d: any) => d.estado !== "Cancelada").map((d: any) =>
+    db.LineaDevolucion.filter({ devolucion_id: d.id }, undefined, 500)));
+  const returned = new Map<string, number>();
+  for (const group of groups) for (const line of group) {
+    returned.set(String(line.linea_oc_id), (returned.get(String(line.linea_oc_id)) || 0) + Number(line.cantidad_devuelta || 0));
+  }
+  const allReceivedReturned = orderLines.every((line: any) =>
+    (Number(line.cantidad_recibida) || 0) <= (returned.get(String(line.id)) || 0));
+  const allReceiptComplete = orderLines.every((line: any) =>
+    (Number(line.cantidad_recibida) || 0) >= (Number(line.cantidad_pedida) || 0));
+  const anyReturned = [...returned.values()].some((qty: number) => qty > 0);
+  const total = allReceivedReturned && allReceiptComplete;
+  const estado = total ? "DEVOLUCION" : order.estado;
+  const estadoDevolucion = total ? "TOTAL" : anyReturned ? "PARCIAL" : "NINGUNA";
+  await db.OrdenCompra.update(order.id, { estado, estado_devolucion: estadoDevolucion, modificado_por: actor });
+  return { estado, estado_devolucion: estadoDevolucion };
+}
+
 function validOperationId(value: any) {
   return typeof value === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(value);
 }
@@ -83,7 +104,10 @@ Deno.serve(async (req: Request) => {
             line.linea_oc_id === String(item?.linea_oc_id || "") &&
             Number(line.cantidad_devuelta) === Number(item?.cantidad)
           ));
-        if (samePayload && tx.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
+        if (samePayload && tx.length === requested.length) {
+          const reconciled = await reconcilePurchaseReturnStatus(db, order, actor);
+          return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length, ...reconciled });
+        }
         return Response.json({ error: "La operación ya existe con datos distintos o quedó parcialmente procesada; requiere conciliación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
       }
 
