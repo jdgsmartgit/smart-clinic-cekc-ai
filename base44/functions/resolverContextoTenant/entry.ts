@@ -8,15 +8,33 @@ Deno.serve(async (req: Request) => {
 
     const db = base44.asServiceRole.entities;
 
+    const limpiarClaimsTenant = async (demoteAdmin = false) => {
+      const claims = {
+        tenant_id: null,
+        empresa_id: null,
+        sede_id: null,
+        usuario_tenant_id: null,
+        usuario_tenant_rol: null,
+        tenant_access_active: false,
+        ...(demoteAdmin ? { role: "user" } : {}),
+      };
+      await db.User.update(user.id, claims);
+    };
+
     let memberships = await db.UsuarioTenant.filter({ user_id: user.id }, null, 100);
     if ((!memberships || memberships.length === 0) && user.email) {
       memberships = await db.UsuarioTenant.filter({ email: user.email }, null, 100);
     }
 
     if (!memberships || memberships.length === 0) {
+      // Solo un usuario nativo admin sin ninguna membresía puede conservar acceso de plataforma.
       if (user.role === "admin") {
+        if (user.tenant_id || user.empresa_id || user.sede_id || user.tenant_access_active) {
+          await limpiarClaimsTenant(false);
+        }
         return Response.json({ ok: true, isSuperAdmin: true, hasMembership: false });
       }
+      await limpiarClaimsTenant(false);
       return Response.json({
         error: "Tu usuario no tiene una membresía activa en CEKC. Solicita al administrador que revise tu acceso.",
         code: "MEMBERSHIP_NOT_FOUND"
@@ -25,6 +43,8 @@ Deno.serve(async (req: Request) => {
 
     const activeMemberships = memberships.filter((item: any) => item.activo !== false);
     if (activeMemberships.length !== 1) {
+      // Revoca claims residuales y elimina privilegio global si existe cualquier membresía registrada.
+      await limpiarClaimsTenant(user.role === "admin");
       return Response.json({
         error: activeMemberships.length === 0
           ? "Tu usuario tiene una membresía registrada, pero ninguna está activa."
