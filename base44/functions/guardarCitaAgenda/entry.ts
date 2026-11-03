@@ -17,7 +17,7 @@ async function validarBloqueoColaborador(base44: any, cita: any) {
   const inicioCita = new Date(`${cita.fecha}T${cita.hora}:00`).getTime();
   if (!Number.isFinite(inicioCita)) return;
   const finCita = inicioCita + duracion * 60000;
-  const bloqueos = await base44.entities.BloqueoDisponibilidad.filter({
+  const bloqueos = await base44.asServiceRole.entities.BloqueoDisponibilidad.filter({
     tenant_id: cita.tenant_id, empresa_id: cita.empresa_id, sede_id: cita.sede_id, estado: "ACTIVO"
   });
   const normalizar = (valor: string) => String(valor || "").trim().toLowerCase();
@@ -48,7 +48,7 @@ async function validarExcepcion(base44: any, cita: any, existente?: any) {
   }
   await validarBloqueoColaborador(base44, cita);
 
-  const horarioRows = await base44.entities.HorarioAtencion.filter({
+  const horarioRows = await base44.asServiceRole.entities.HorarioAtencion.filter({
     tenant_id: cita.tenant_id,
     empresa_id: cita.empresa_id,
     sede_id: cita.sede_id,
@@ -87,19 +87,48 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'No autorizado' }, { status: 401 });
 
     const payload = await req.json();
-    let usuarioTenant = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
-    if (!usuarioTenant?.length && user.email) usuarioTenant = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
-    const scopeUsuario = usuarioTenant?.[0] || null;
+    const db = base44.asServiceRole.entities;
+    let membresias = await db.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+    if ((!membresias || membresias.length === 0) && user.email) {
+      membresias = await db.UsuarioTenant.filter({ email: user.email }, null, 100);
+    }
+    const membresiasActivas = (membresias || []).filter((item: any) => item.activo !== false);
+    if (membresiasActivas.length > 1) {
+      return Response.json({ error: 'El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad.' }, { status: 409 });
+    }
+    const scopeUsuario = membresiasActivas[0] || null;
+    const esSuperAdminPlataforma = !scopeUsuario && (membresias || []).length === 0 && user.role === 'admin';
+    if (!scopeUsuario && !esSuperAdminPlataforma) {
+      return Response.json({ error: 'El usuario no tiene una membresía activa ni privilegios de plataforma válidos.' }, { status: 403 });
+    }
+
+    const validarAmbito = async (cita: any) => {
+      if (!cita.tenant_id || !cita.empresa_id || !cita.sede_id) return false;
+      const [tenants, empresas, sedes] = await Promise.all([
+        db.Tenant.filter({ id: cita.tenant_id }, null, 1),
+        db.Empresa.filter({ id: cita.empresa_id, tenant_id: cita.tenant_id }, null, 1),
+        db.Sede.filter({ id: cita.sede_id, tenant_id: cita.tenant_id, empresa_id: cita.empresa_id }, null, 1),
+      ]);
+      const tenant = tenants?.[0];
+      const empresa = empresas?.[0];
+      const sede = sedes?.[0];
+      if (!tenant || tenant.estado !== 'Activo' || !empresa || empresa.estado !== 'Activa' || !sede || sede.estado !== 'Activa') return false;
+      if (scopeUsuario && (
+        cita.tenant_id !== scopeUsuario.tenant_id ||
+        cita.empresa_id !== scopeUsuario.empresa_id ||
+        (scopeUsuario.sede_id && cita.sede_id !== scopeUsuario.sede_id)
+      )) return false;
+      return true;
+    };
 
     if (payload.action === 'crear') {
       const cita = payload.cita || {};
       if (!cita.tenant_id || !cita.empresa_id || !cita.sede_id) throw new Error('La cita debe tener tenant, empresa y sede asignados.');
-      if (scopeUsuario && (cita.tenant_id !== scopeUsuario.tenant_id || cita.empresa_id !== scopeUsuario.empresa_id || (scopeUsuario.sede_id && cita.sede_id !== scopeUsuario.sede_id))) {
-        return Response.json({ error: 'La cita no pertenece al ámbito autorizado para este usuario.' }, { status: 403 });
+      if (!(await validarAmbito(cita))) {
+        return Response.json({ error: 'La cita no pertenece a un ámbito activo y autorizado para este usuario.' }, { status: 403 });
       }
-      if (!scopeUsuario && user.role !== 'admin') return Response.json({ error: 'El usuario no tiene un ámbito de clínica asignado.' }, { status: 403 });
       await validarExcepcion(base44, cita);
-      const creada = await base44.entities.Cita.create(cita);
+      const creada = await db.Cita.create(cita);
       return Response.json({ success: true, cita: creada });
     }
 
@@ -107,19 +136,18 @@ export default async function(req: Request): Promise<Response> {
       if (!payload.cita_id || !payload.cambios || typeof payload.cambios !== 'object') {
         return Response.json({ error: 'Faltan datos para actualizar la cita.' }, { status: 400 });
       }
-      const existente = await base44.entities.Cita.get(payload.cita_id);
+      const existente = await db.Cita.get(payload.cita_id);
       if (!existente) return Response.json({ error: 'Cita no encontrada.' }, { status: 404 });
+      if (!(await validarAmbito(existente))) {
+        return Response.json({ error: 'La cita no pertenece a un ámbito activo y autorizado para este usuario.' }, { status: 403 });
+      }
 
       const cambios = { ...payload.cambios };
       // El ámbito de la cita existente no puede cambiarse desde esta operación.
       for (const key of ['tenant_id', 'empresa_id', 'sede_id']) delete cambios[key];
-      if (scopeUsuario && (existente.tenant_id !== scopeUsuario.tenant_id || existente.empresa_id !== scopeUsuario.empresa_id || (scopeUsuario.sede_id && existente.sede_id !== scopeUsuario.sede_id))) {
-        return Response.json({ error: 'La cita no pertenece al ámbito autorizado para este usuario.' }, { status: 403 });
-      }
-      if (!scopeUsuario && user.role !== 'admin') return Response.json({ error: 'El usuario no tiene un ámbito de clínica asignado.' }, { status: 403 });
       const destino = { ...existente, ...cambios };
       await validarExcepcion(base44, destino, existente);
-      const actualizada = await base44.entities.Cita.update(payload.cita_id, cambios);
+      const actualizada = await db.Cita.update(payload.cita_id, cambios);
       return Response.json({ success: true, cita: actualizada });
     }
 
