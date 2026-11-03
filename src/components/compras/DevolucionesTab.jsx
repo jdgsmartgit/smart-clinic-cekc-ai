@@ -31,9 +31,6 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
   const [costoDevolucion, setCostoDevolucion] = useState("");
   const [costoAsumidoPor, setCostoAsumidoPor] = useState("");
   const [saving, setSaving] = useState(false);
-  const [user, setUser] = useState(null);
-
-  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
 
   useEffect(() => {
     if (!ocId) { setOc(null); setLineasOC([]); return; }
@@ -94,7 +91,7 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
   };
 
   // Allow devolution from OC that has received quantities (any state except BORRADOR and DEVOLUCION total)
-  const ocOptions = ordenes.filter(o => !["BORRADOR", "DEVOLUCION"].includes(o.estado) || o.estado_devolucion !== "TOTAL");
+  const ocOptions = ordenes.filter(o => ["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL"].includes(o.estado) && o.estado_devolucion !== "TOTAL");
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-5">
@@ -291,7 +288,6 @@ export default function DevolucionesTab({ userRole }) {
 
   const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones"], queryFn: () => base44.entities.Devolucion.list("-created_date") });
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list() });
-  const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
 
   const nextNumero = `DEV-${String((devoluciones.length || 0) + 1).padStart(5, "0")}`;
   const filtered = devoluciones.filter(d => (d.numero || "").toLowerCase().includes(search.toLowerCase()) || (d.orden_compra_numero || "").toLowerCase().includes(search.toLowerCase()));
@@ -307,7 +303,7 @@ export default function DevolucionesTab({ userRole }) {
   });
   const visibleCols = columns.filter(c => c.visible);
 
-  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} inventario={inventario} nextNumero={nextNumero} acciones={acciones} onBack={() => setShowCreate(false)} />;
+  if (showCreate) return <NuevaDevolucion userRole={userRole} ordenes={ordenes} nextNumero={nextNumero} acciones={acciones} onBack={() => setShowCreate(false)} />;
   if (selectedId) return <DetalleDevolucion devId={selectedId} onBack={() => setSelectedId(null)} />;
 
   return (
