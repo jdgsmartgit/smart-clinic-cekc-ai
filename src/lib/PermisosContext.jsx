@@ -27,17 +27,29 @@ export function PermisosProvider({ children }) {
         }
         setIsAdmin(false);
 
-        // Cargar roles asignados al usuario
-        const assignedRoleIds = user.assigned_roles || [];
+        // Cargar exclusivamente los roles asignados. Consultarlos por ID individual
+        // evita depender del soporte de operadores $in del filtro del SDK en cliente.
+        const assignedRoleIds = [...new Set(user.assigned_roles || [])].filter(Boolean);
         if (assignedRoleIds.length === 0) {
           setPermisos([]);
           return;
         }
 
-        // Recuperar únicamente los roles asignados y validar su alcance jerárquico.
-        // Los roles globales (sin tenant/empresa/sede) funcionan como plantillas asignadas;
-        // los roles con ámbito explícito solo aplican dentro de ese ámbito.
-        const roles = await base44.entities.Role.filter({ id: { $in: assignedRoleIds } });
+        const roleResults = await Promise.all(
+          assignedRoleIds.map(async (roleId) => {
+            try {
+              const result = await base44.entities.Role.filter({ id: roleId });
+              return Array.isArray(result) ? result : [];
+            } catch (error) {
+              console.warn("No se pudo cargar el rol asignado:", roleId, error);
+              return [];
+            }
+          })
+        );
+        const roles = roleResults.flat();
+
+        // Los roles globales asignados funcionan como plantillas; los roles
+        // con ámbito explícito solo aplican dentro del contexto activo.
         const rolesAsignados = roles.filter((r) =>
           r.activo !== false &&
           assignedRoleIds.includes(r.id) &&
