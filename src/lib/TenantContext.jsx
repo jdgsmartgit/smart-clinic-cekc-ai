@@ -7,6 +7,9 @@ export function TenantProvider({ children, authenticatedUser }) {
   const [contexto, setContexto] = useState({ tenant: null, empresa: null, sede: null });
   const [loading, setLoading] = useState(true);
   const [usuarioTenant, setUsuarioTenant] = useState(null);
+  const [hasMembership, setHasMembership] = useState(false);
+  const [membershipError, setMembershipError] = useState("");
+  const [membershipLookupFailed, setMembershipLookupFailed] = useState(false);
 
   const cargarContexto = useCallback(async (ut) => {
     const [tenantData, empresaData] = await Promise.all([
@@ -42,19 +45,30 @@ export function TenantProvider({ children, authenticatedUser }) {
         const user = authenticatedUser || await base44.auth.me();
         if (!user) { setLoading(false); return; }
 
-        // Buscar por user_id primero, luego por email como fallback
-        let registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 1);
-        if (registros.length === 0) {
-          registros = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 1);
+        // Buscar todas las membresías para evitar seleccionar arbitrariamente una.
+        let registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+        if (registros.length === 0 && user.email) {
+          registros = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
         }
 
         if (registros.length === 0) {
-          // Admin puro de Base44 sin UsuarioTenant → acceso total (SuperAdmin)
+          // Solo un admin nativo sin ninguna membresía registrada puede ser SuperAdmin.
           setLoading(false);
           return;
         }
 
-        const ut = registros[0];
+        setHasMembership(true);
+        const membresiasActivas = registros.filter(registro => registro.activo !== false);
+        if (membresiasActivas.length !== 1) {
+          setMembershipError(
+            membresiasActivas.length === 0
+              ? "Tu usuario tiene una membresía registrada, pero ninguna está activa. Solicita al administrador que revise tu acceso."
+              : "Tu usuario tiene más de una membresía activa. El acceso se bloqueó para evitar seleccionar un tenant incorrecto."
+          );
+          return;
+        }
+
+        const ut = membresiasActivas[0];
 
         // Sincronizar user_id si no está guardado o es distinto
         if (ut.user_id !== user.id) {
@@ -76,6 +90,8 @@ export function TenantProvider({ children, authenticatedUser }) {
         await cargarContexto(ut);
       } catch (e) {
         console.warn("TenantContext init error:", e);
+        setMembershipLookupFailed(true);
+        setMembershipError("No fue posible validar tu membresía. El acceso queda bloqueado por seguridad; intenta nuevamente o contacta al administrador.");
       } finally {
         setLoading(false);
       }
@@ -106,6 +122,8 @@ export function TenantProvider({ children, authenticatedUser }) {
   // isSuperAdmin requiere rol nativo admin y ausencia de membresía.
   // La falta de UsuarioTenant por sí sola nunca concede privilegios globales.
   const isSuperAdmin = !loading
+    && !hasMembership
+    && !membershipLookupFailed
     && authenticatedUser?.role === "admin"
     && contexto.tenant === null
     && contexto.empresa === null
@@ -135,6 +153,7 @@ export function TenantProvider({ children, authenticatedUser }) {
       ...contexto,
       usuarioTenant,
       isSuperAdmin,
+      membershipError,
       needsOnboarding,
       tenantSuspendido,
       loading,
