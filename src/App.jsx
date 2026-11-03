@@ -71,6 +71,22 @@ const OnboardingGuard = ({ children }) => {
   return children;
 };
 
+const TenantMembershipGuard = ({ children }) => {
+  const { membershipError, loading } = useTenant();
+  if (loading) return null;
+  if (membershipError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
+        <div className="max-w-lg rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-800">Acceso bloqueado</h1>
+          <p className="mt-2 text-sm text-slate-600">{membershipError}</p>
+        </div>
+      </div>
+    );
+  }
+  return children;
+};
+
 const AppRoutes = () => (
   <Routes>
     <Route path="/Onboarding" element={<Onboarding />} />
@@ -135,8 +151,10 @@ const AuthenticatedApp = () => {
   return (
     <TenantProvider authenticatedUser={user}>
       <PermisosProvider>
-        <NavigationTracker />
-        <AppRoutes />
+        <TenantMembershipGuard>
+          <NavigationTracker />
+          <AppRoutes />
+        </TenantMembershipGuard>
       </PermisosProvider>
     </TenantProvider>
   );
