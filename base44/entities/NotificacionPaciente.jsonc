@@ -48,5 +48,11 @@
     "paciente_id",
     "titulo",
     "mensaje"
-  ]
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
 }
