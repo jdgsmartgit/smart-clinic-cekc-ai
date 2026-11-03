@@ -53,7 +53,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
 
   useEffect(() => {
     if (trfId) {
-      base44.entities.Transferencia.filter({ id: trfId }).then(r => { if (r[0]) { setTrf(r[0]); setForm(r[0]); setReceiveOperationId(r[0].operacion_recibo_pendiente_id || ""); } });
+      base44.entities.Transferencia.filter({ id: trfId }).then(r => { if (r[0]) { setTrf(r[0]); setForm(r[0]); setReceiveOperationId(r[0].operacion_recibo_pendiente_id || ""); setSendOperationId(r[0].operacion_envio_pendiente_id || ""); } });
       base44.entities.LineaTransferencia.filter({ transferencia_id: trfId }).then(setLineas);
     }
   }, [trfId]);
