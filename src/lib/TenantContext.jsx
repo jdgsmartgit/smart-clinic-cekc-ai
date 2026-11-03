@@ -103,8 +103,13 @@ export function TenantProvider({ children, authenticatedUser }) {
     && !usuarioTenant?.empresa_id
     && (contexto.tenant === null || contexto.tenant?.estado === "Activo");
 
-  // isSuperAdmin: admin de Base44 sin UsuarioTenant asignado
-  const isSuperAdmin = !loading && contexto.tenant === null && contexto.empresa === null && usuarioTenant === null;
+  // isSuperAdmin requiere rol nativo admin y ausencia de membresía.
+  // La falta de UsuarioTenant por sí sola nunca concede privilegios globales.
+  const isSuperAdmin = !loading
+    && authenticatedUser?.role === "admin"
+    && contexto.tenant === null
+    && contexto.empresa === null
+    && usuarioTenant === null;
 
   // tenantSuspendido: el tenant existe pero está inactivo/suspendido
   const tenantSuspendido = !loading && contexto.tenant && contexto.tenant.estado !== "Activo";
