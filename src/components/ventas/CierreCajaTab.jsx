@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useRegional } from "@/lib/RegionalContext";
 import { useTenant } from "@/lib/TenantContext";
+import { usePermisos } from "@/lib/PermisosContext";
 import { fmtMonto } from "@/utils/formatDate";
 
 /**
@@ -39,6 +40,7 @@ function getTodayLocal(tz) {
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
   const { tenant, empresa, sede, filtroSede } = useTenant();
+  const { hasPermiso } = usePermisos();
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
@@ -80,7 +82,7 @@ export default function CierreCajaTab() {
   // ── Cierre ya existente para hoy ──────────────────────────────────────────
   // Bloquea doble cierre en el mismo día contable.
   const cierreHoy = cierres.find(c => c.fecha === todayLocal);
-  const isAdmin = user?.role === "admin";
+  const isAdmin = hasPermiso("ventas:cierre_caja");
 
   // ── Último cierre anterior (caja acumulativa) ─────────────────────────────
   // Busca el cierre más reciente ANTES de hoy, aunque hayan pasado varios días
