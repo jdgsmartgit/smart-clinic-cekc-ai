@@ -181,7 +181,9 @@ Deno.serve(async (req: Request) => {
           updates.meta_ad_source = source || current.meta_ad_source || "";
           updates.meta_ad_type = referralType || current.meta_ad_type || "";
           updates.meta_ad_captured_at = str(payload?.timestamp, 80) || current.meta_ad_captured_at || "";
-          updates.meta_ad_synced = adAttribution?.synced === true;
+          if (typeof adAttribution?.synced === "boolean") {
+            updates.meta_ad_synced = adAttribution.synced;
+          }
           if (typeof adAttribution?.isExternal === "boolean") {
             updates.meta_ad_is_external = adAttribution.isExternal;
           }
