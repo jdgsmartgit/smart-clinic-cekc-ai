@@ -157,7 +157,7 @@ export default function Patients() {
               size="icon"
               aria-label="Filtrar pacientes por estado"
               title="Filtrar por estado"
-              className="h-10 w-10 shrink-0 rounded-xl bg-white my-1">
+              className="h-10 w-10 shrink-0 rounded-xl bg-white my-1 [&_svg]:size-4">
               
               <Filter className="w-4 h-4 text-slate-500" />
             </Button>
