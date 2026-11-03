@@ -243,7 +243,7 @@ export default function SuperAdmin() {
 
   // Solo pueden entrar: superadmin puro (role=admin sin tenant) o admin con rol superadmin/admin_tenant en UsuarioTenant
   const rolPermitido = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
-  if (!currentUser || currentUser.role !== "admin" || !rolPermitido) return (
+  if (!currentUser || !rolPermitido) return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center p-8">
       <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center">
         <ShieldOff className="w-8 h-8 text-red-400" />
