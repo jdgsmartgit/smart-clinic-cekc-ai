@@ -49,10 +49,21 @@
     "received_at": {
       "type": "string"
     },
+    "processing_started_at": {
+      "type": "string"
+    },
+    "processed_at": {
+      "type": "string"
+    },
+    "processing_attempts": {
+      "type": "number",
+      "default": 0
+    },
     "processing_status": {
       "type": "string",
       "enum": [
         "RECEIVED",
+        "PROCESSING",
         "PROCESSED",
         "IGNORED",
         "ERROR"
