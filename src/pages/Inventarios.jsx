@@ -258,8 +258,8 @@ export default function Inventarios() {
 
         {/* Tab Content */}
         <TabsContent value="inventarios" className="flex-1 overflow-auto m-0 p-4 space-y-4">
-          {/* Stats cards */}
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          {/* Resumen: desplegable en móvil/tablet, visible en escritorio */}
+          <div className="hidden lg:grid grid-cols-3 sm:grid-cols-6 gap-2">
             {statsCards.map(s => (
               <div key={s.label} onClick={() => s.status && setFilterStatus(filterStatus === s.status ? "all" : s.status)}
                 className={`bg-white rounded-xl p-3 border border-slate-100 shadow-sm ${s.status ? "cursor-pointer hover:border-slate-300" : ""} ${filterStatus === s.status ? "ring-2 ring-teal-400" : ""}`}>
@@ -268,9 +268,70 @@ export default function Inventarios() {
               </div>
             ))}
           </div>
+          <div className="lg:hidden space-y-2">
+            <Button type="button" variant="outline" onClick={() => setShowStatsMobile(v => !v)} className="w-full h-9 justify-between rounded-xl bg-white">
+              <span className="text-xs font-medium">Resumen de inventario</span>
+              {showStatsMobile ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </Button>
+            {showStatsMobile && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {statsCards.map(s => (
+                  <div key={s.label} onClick={() => s.status && setFilterStatus(filterStatus === s.status ? "all" : s.status)}
+                    className={`bg-white rounded-xl p-3 border border-slate-100 shadow-sm ${s.status ? "cursor-pointer hover:border-slate-300" : ""} ${filterStatus === s.status ? "ring-2 ring-teal-400" : ""}`}>
+                    <p className={`font-bold ${s.small ? "text-sm" : "text-xl"} ${s.color} leading-tight`}>{s.value}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-tight">{s.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-          {/* Filters */}
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
+          {/* Barra y acciones compactas para móvil/tablet */}
+          <div className="lg:hidden flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar producto..." className="pl-9 rounded-xl h-9 text-sm" />
+            </div>
+            <Button type="button" variant="outline" size="icon" onClick={() => setShowAjuste(true)} aria-label="Ajuste de inventario" title="Ajuste de inventario" className="h-9 w-9 shrink-0 rounded-xl border-amber-300 text-amber-700"><SlidersHorizontal className="w-4 h-4" /></Button>
+            <Button type="button" size="icon" onClick={() => { setEditId(null); setForm(empty); setShowForm(true); }} aria-label="Agregar producto" title="Agregar producto" className="h-9 w-9 shrink-0 rounded-xl bg-teal-500 text-white"><Plus className="w-4 h-4" /></Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => setShowMobileFilters(true)} aria-label="Filtros" title="Filtros" className={`h-9 w-9 shrink-0 rounded-xl ${filterCategoria !== "all" || filterOrigen !== "all" || filterStatus !== "all" ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}><SlidersHorizontal className="w-4 h-4" /></Button>
+          </div>
+
+          {/* Filtros en panel para móvil/tablet */}
+          <Dialog open={showMobileFilters} onOpenChange={setShowMobileFilters}>
+            <DialogContent className="max-w-md">
+              <DialogHeader><DialogTitle>Filtros de inventario</DialogTitle></DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div className="space-y-2">
+                  <Label>Categoría</Label>
+                  <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+                    <SelectTrigger className="rounded-xl"><SelectValue placeholder="Todas las categorías" /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">Todas las categorías</SelectItem>{categoriasProducto.map(c => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Origen</Label>
+                  <Select value={filterOrigen} onValueChange={setFilterOrigen}>
+                    <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">Todos los orígenes</SelectItem>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Estado del stock</Label>
+                  <Select value={filterStatus} onValueChange={setFilterStatus}>
+                    <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos</SelectItem><SelectItem value="out">Stock Out</SelectItem><SelectItem value="low">Stock Bajo</SelectItem><SelectItem value="high">Stock Alto</SelectItem><SelectItem value="ok">Normal</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="button" variant="ghost" onClick={() => { setFilterCategoria("all"); setFilterOrigen("all"); setFilterStatus("all"); setSearch(""); }} className="w-full text-xs">Limpiar filtros y búsqueda</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Filtros completos en escritorio */}
+          <div className="hidden lg:block bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
             <div className="flex flex-wrap gap-2 items-center">
               <div className="relative flex-1 min-w-[160px]">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -278,31 +339,28 @@ export default function Inventarios() {
               </div>
               <Select value={filterCategoria} onValueChange={setFilterCategoria}>
                 <SelectTrigger className="rounded-xl h-8 text-xs w-40"><SelectValue placeholder="Categoría" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas las categorías</SelectItem>
-                  {categoriasProducto.map(c => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}
-                </SelectContent>
+                <SelectContent><SelectItem value="all">Todas las categorías</SelectItem>{categoriasProducto.map(c => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}</SelectContent>
               </Select>
               <Select value={filterOrigen} onValueChange={setFilterOrigen}>
                 <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Origen" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos los orígenes</SelectItem>
-                  {ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                </SelectContent>
+                <SelectContent><SelectItem value="all">Todos los orígenes</SelectItem>{ORIGENES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
               </Select>
               <Select value={filterStatus} onValueChange={setFilterStatus}>
                 <SelectTrigger className="rounded-xl h-8 text-xs w-36"><SelectValue placeholder="Estado stock" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos</SelectItem>
-                  <SelectItem value="out">Stock Out</SelectItem>
-                  <SelectItem value="low">Stock Bajo</SelectItem>
-                  <SelectItem value="high">Stock Alto</SelectItem>
-                  <SelectItem value="ok">Normal</SelectItem>
-                </SelectContent>
+                <SelectContent><SelectItem value="all">Todos</SelectItem><SelectItem value="out">Stock Out</SelectItem><SelectItem value="low">Stock Bajo</SelectItem><SelectItem value="high">Stock Alto</SelectItem><SelectItem value="ok">Normal</SelectItem></SelectContent>
               </Select>
               {(filterCategoria !== "all" || filterOrigen !== "all" || filterStatus !== "all" || search) && (
                 <Button variant="ghost" onClick={() => { setSearch(""); setFilterCategoria("all"); setFilterOrigen("all"); setFilterStatus("all"); }} className="h-8 text-xs text-slate-500 rounded-xl">Limpiar filtros</Button>
               )}
+            </div>
+          </div>
+
+          {/* Separador y sección importar/exportar para móvil/tablet */}
+          <div className="lg:hidden border-t border-slate-200 pt-3">
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} className="flex-1 h-9 rounded-xl gap-2 text-xs"><Upload className="w-4 h-4" />Importar CSV</Button>
+              <Button type="button" variant="outline" onClick={() => exportCSV(filtered)} className="flex-1 h-9 rounded-xl gap-2 text-xs"><Download className="w-4 h-4" />Exportar CSV</Button>
+              <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
             </div>
           </div>
 
