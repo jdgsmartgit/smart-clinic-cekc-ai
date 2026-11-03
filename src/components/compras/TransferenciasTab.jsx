@@ -25,11 +25,15 @@ const ESTADO_STYLE = {
 
 function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioProp, nextNumero, onBack }) {
   const qc = useQueryClient();
+  const { scopeData, empresa, sede, usuarioTenant } = useTenant();
+  const { data: sedes = [] } = useQuery({ queryKey: ["sedes_transferencia", empresa?.id], queryFn: () => empresa?.id ? base44.entities.Sede.filter({ empresa_id: empresa.id }, "nombre", 200) : [], enabled: !!empresa?.id });
   const [trf, setTrf] = useState(null);
   const [lineas, setLineas] = useState([]);
-  const [form, setForm] = useState({ fecha: new Date().toISOString().split("T")[0], sede_origen: "", sede_destino: "", notas: "" });
+  const [form, setForm] = useState({ fecha: new Date().toISOString().split("T")[0], sede_origen: "", sede_destino: "", sede_origen_id: "", sede_destino_id: "", notas: "" });
   const [receiving, setReceiving] = useState(false);
   const [recQtys, setRecQtys] = useState({});
+  const [sendOperationId, setSendOperationId] = useState("");
+  const [receiveOperationId, setReceiveOperationId] = useState("");
   const [recErrors, setRecErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
@@ -39,6 +43,13 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
 
   useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
   useEffect(() => { setInventario(inventarioProp || []); }, [inventarioProp]);
+  useEffect(() => {
+    if (isNew && sedes.length && !form.sede_origen_id) {
+      const currentId = sede?.id || usuarioTenant?.sede_id || "";
+      const current = sedes.find(s => s.id === currentId);
+      if (current) setForm(p => ({ ...p, sede_origen_id: current.id, sede_origen: current.nombre }));
+    }
+  }, [isNew, sedes, sede?.id, usuarioTenant?.sede_id, form.sede_origen_id]);
 
   useEffect(() => {
     if (trfId) {
@@ -48,6 +59,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
   }, [trfId]);
 
   const refreshInventario = () => base44.entities.Inventario.list().then(setInventario);
+  const inventarioOrigen = inventario.filter(p => p.sede_id === form.sede_origen_id);
 
   const totalEnviado = lineas.reduce((s, l) => s + (l.cantidad_enviada || 0), 0);
   const totalRecibido = lineas.reduce((s, l) => s + (l.cantidad_recibida || 0), 0);
