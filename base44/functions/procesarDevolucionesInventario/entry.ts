@@ -243,6 +243,7 @@ Deno.serve(async (req: Request) => {
             devolucion_venta_id: dev.id, linea_orden_id: item.line.id, nombre: item.line.nombre,
             tipo: item.line.tipo, codigo: item.line.codigo || "", precio_unitario: item.unitPrice,
             cantidad: item.qty, subtotal: item.subtotal, inventario_id: item.inv?.id || "",
+            condicion_reingreso: item.condicion_reingreso === "No apto" ? "No apto" : "Apto",
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
         }
@@ -271,7 +272,7 @@ Deno.serve(async (req: Request) => {
         if (dev.operacion_confirmacion_pendiente_id && dev.operacion_confirmacion_pendiente_id !== operationId) return Response.json({ error: "Existe una confirmación pendiente de conciliación.", code: "PENDING_CONFIRMATION", operacion_id: dev.operacion_confirmacion_pendiente_id }, { status: 409 });
         await db.DevolucionVenta.update(dev.id, { operacion_confirmacion_pendiente_id: operationId });
         let gasto = null;
-        const priorExpense = await db.Gasto.filter({ compra_id: dev.id, categoria: "Devolución" }, undefined, 5);
+        const priorExpense = await db.Gasto.filter({ devolucion_venta_id: dev.id, categoria: "Devolución" }, undefined, 5);
         if (priorExpense.length > 1) return Response.json({ error: "Hay gastos duplicados asociados a esta devolución; requiere conciliación.", code: "DUPLICATE_REFUND_EXPENSE" }, { status: 409 });
         gasto = priorExpense[0] || null;
         if (!gasto) {
@@ -285,7 +286,7 @@ Deno.serve(async (req: Request) => {
             numero: `GDV-${dev.numero}`, fecha: today, categoria: "Devolución",
             descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
             valor: Number(dev.monto_reembolso) || 0, metodo_pago: paymentType, estado: "Pagado",
-            origen: "Manual", compra_id: dev.id, creado_por: actor,
+            origen: "Manual", devolucion_venta_id: dev.id, creado_por: actor,
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
         }
