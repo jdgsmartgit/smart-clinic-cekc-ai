@@ -1059,9 +1059,20 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const action = texto(body.action);
 
-    const membresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id, activo: true }, null, 1);
-    const membresia = membresias?.[0] || null;
-    const esAdmin = user.role === "admin" || ROLES_ADMIN.includes(membresia?.rol);
+    let todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+    if ((!todasLasMembresias || todasLasMembresias.length === 0) && user.email) {
+      todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
+    }
+    const membresias = (todasLasMembresias || []).filter((item) => item.activo !== false);
+    if (membresias.length > 1) {
+      return json({ error: "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad." }, 409);
+    }
+    const membresia = membresias[0] || null;
+    const esSuperAdminPlataforma = user.role === "admin" && (todasLasMembresias || []).length === 0;
+    if (!membresia && !esSuperAdminPlataforma) {
+      return json({ error: "El usuario no tiene una membresía activa ni privilegios de plataforma válidos." }, 403);
+    }
+    const esAdmin = esSuperAdminPlataforma || ROLES_ADMIN.includes(membresia?.rol);
     const permisos = await permisosDeUsuario(base44, user);
     const puedeBandeja = esAdmin || permisos.includes(PERMISO_MENSAJERIA);
 
@@ -1307,15 +1318,18 @@ export default async function (req) {
       const solicitado = texto(body.tenantId);
       let configuraciones = [];
       if (solicitado) {
-        if (!esAdmin && solicitado !== tenantId) {
+        if (membresia && solicitado !== tenantId) {
           return json({ error: "No puedes procesar la automatización de otro tenant." }, 403);
+        }
+        if (!membresia && !esSuperAdminPlataforma) {
+          return json({ error: "Solo un superadministrador de plataforma puede seleccionar un tenant." }, 403);
         }
         configuraciones = await servicioConfig.filter({ tenant_id: solicitado }, null, 1);
         if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
         if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
       } else {
-        if (user.role !== "admin" && membresia) {
-          return json({ error: "Solo un administrador puede procesar todos los tenants." }, 403);
+        if (!esSuperAdminPlataforma) {
+          return json({ error: "Solo un superadministrador de plataforma puede procesar todos los tenants." }, 403);
         }
         configuraciones = await servicioConfig.filter({ activa: true }, null, 10);
       }
