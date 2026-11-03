@@ -1,0 +1,47 @@
+import { MessageCircle, GitBranch, Megaphone, Bot } from "lucide-react";
+
+const ITEMS = [
+  { id: "bandeja", label: "Inbox", icon: MessageCircle },
+  { id: "pipeline", label: "Pipeline", icon: GitBranch },
+  { id: "anuncios", label: "Catálogo de anuncios", icon: Megaphone, soloAdmin: true },
+  { id: "automatizacion", label: "Automatización IA", icon: Bot, soloAdmin: true },
+];
+
+// Navegación inferior solo-iconos para pantallas pequeñas y móvil.
+export default function InboxNavInferior({ value, onChange, esAdminMarketing, ocultar }) {
+  if (ocultar) return null;
+  const visibles = ITEMS.filter((item) => !item.soloAdmin || esAdminMarketing);
+
+  return (
+    <nav
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div className="flex items-stretch justify-around">
+        {visibles.map(({ id, label, icon: Icon }) => {
+          const activo = value === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChange(id)}
+              aria-label={label}
+              aria-current={activo ? "page" : undefined}
+              title={label}
+              className={`relative flex h-14 flex-1 items-center justify-center transition-colors ${
+                activo ? "text-teal-700" : "text-slate-400 active:text-slate-600"
+              }`}
+            >
+              <Icon className={`h-[22px] w-[22px] transition-transform ${activo ? "scale-110" : ""}`} />
+              <span
+                className={`absolute bottom-1.5 h-1 w-1 rounded-full transition-opacity ${
+                  activo ? "bg-teal-600 opacity-100" : "opacity-0"
+                }`}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

@@ -29,6 +29,7 @@ import {
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
 import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
 import CatalogoAnuncios from "@/components/integraciones/zernio/CatalogoAnuncios";
+import InboxNavInferior from "@/components/integraciones/zernio/InboxNavInferior";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
@@ -324,7 +325,7 @@ export default function ZernioMarketing({ view = "all" }) {
       }
 
       {view === "inbox" &&
-      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className="h-full min-h-0 flex flex-col space-y-0">
+      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className={`h-full min-h-0 flex flex-col space-y-0 ${chatMovil ? "pb-0" : "pb-14 lg:pb-0"}`}>
           {view === "inbox" && esAdminMarketing && seccionInbox === "bandeja" && (
             <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -450,7 +451,7 @@ export default function ZernioMarketing({ view = "all" }) {
               </div>
             </section>
           )}
-          <div className={chatMovil ? "hidden lg:block shrink-0" : "shrink-0"}>
+          <div className="hidden shrink-0 lg:block">
             <TabsList className="bg-slate-100 items-left justify-left">
               <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
               <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>
@@ -458,6 +459,12 @@ export default function ZernioMarketing({ view = "all" }) {
               {esAdminMarketing && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
             </TabsList>
           </div>
+          <InboxNavInferior
+            value={seccionInbox}
+            onChange={setSeccionInbox}
+            esAdminMarketing={esAdminMarketing}
+            ocultar={chatMovil}
+          />
           {seccionInbox === "bandeja" && <ZernioBandeja invoke={invoke} onVistaChatChange={setChatMovil} />}
           {seccionInbox === "pipeline" && (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
