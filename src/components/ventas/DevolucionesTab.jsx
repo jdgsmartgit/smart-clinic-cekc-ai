@@ -103,45 +103,24 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const crearMutation = useMutation({
     mutationFn: async () => {
       if (!metodoPagoId) throw new Error("Selecciona el método de reembolso");
-      const today = format(new Date(), "yyyy-MM-dd");
-      const numero = `DEV-${Date.now().toString().slice(-6)}`;
-      const tiposUnicos = [...new Set(seleccionadas.map(s => s.tipo))];
-      const tipo = tiposUnicos.includes("Producto") && tiposUnicos.length > 1 ? "Mixto"
-        : tiposUnicos[0] === "Producto" ? "Producto" : "Servicio";
-
-      // Crear encabezado de devolución
-      const dev = await base44.entities.DevolucionVenta.create({
-        numero,
+      const response = await base44.functions.invoke("procesarDevolucionesInventario", {
+        action: "crear_devolucion_venta",
+        operacion_id: crypto.randomUUID(),
+        numero: `DEV-${Date.now().toString().slice(-6)}`,
         factura_id: facturaSeleccionada.id,
-        factura_numero: facturaSeleccionada.numero,
-        orden_id: facturaSeleccionada.orden_id || "",
-        cliente_nombre: facturaSeleccionada.cliente_nombre || "",
-        fecha: today,
-        estado: "Borrador",
-        tipo,
-        monto_reembolso: montoReembolso,
+        monto_reembolso: Number(montoReembolso),
         metodo_reembolso_id: metodoPagoId,
         metodo_reembolso_nombre: metodoPagoNombre,
         motivo,
         notas,
-      });
-
-      // Crear líneas
-      for (const s of seleccionadas) {
-        await base44.entities.LineaDevolucionVenta.create({
-          devolucion_venta_id: dev.id,
+        lineas: seleccionadas.map(s => ({
           linea_orden_id: s.lineaOrdenId,
-          nombre: s.nombre,
-          tipo: s.tipo,
-          codigo: s.codigo,
-          precio_unitario: s.precio,
-          cantidad: s.cantDevolver,
-          subtotal: s.subtotal,
-          inventario_id: s.inventario_id || "",
-        });
-      }
-
-      return dev;
+          cantidad: Number(s.cantDevolver)
+        }))
+      });
+      const result = response?.data ?? response;
+      if (!result?.success || !result?.devolucion_id) throw new Error(result?.error || "No fue posible crear la devolución.");
+      return { id: result.devolucion_id };
     },
     onSuccess: (dev) => {
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
@@ -326,56 +305,15 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const confirmarMutation = useMutation({
     mutationFn: async () => {
-      // 1. Actualizar estado de la devolución
-      await base44.entities.DevolucionVenta.update(devolucionId, { estado: "Confirmado" });
-
-      // 2. Actualizar estado de pago de la factura
-      if (dev.factura_id) {
-        const facturas = await base44.entities.Factura.filter({ id: dev.factura_id });
-        const factura = facturas[0];
-        if (factura) {
-          const estadoPago = dev.monto_reembolso >= (factura.total || 0)
-            ? "Reembolsada total"
-            : "Reembolsada parcial";
-          await base44.entities.Factura.update(dev.factura_id, { estado_pago: estadoPago });
-        }
-      }
-
-      // 3. Crear gasto automático con categoría "Devolución"
-      // Mapear tipo de método de pago al enum del Gasto
-      const mapMetodoPago = (tipo) => {
-        if (!tipo) return "Otro";
-        const t = tipo.toLowerCase();
-        if (t.includes("efectivo")) return "Efectivo";
-        if (t.includes("transferencia")) return "Transferencia";
-        if (t.includes("tarjeta")) return "Tarjeta";
-        if (t.includes("cheque")) return "Cheque";
-        return "Otro";
-      };
-
-      // Obtener tipo del método de pago seleccionado
-      let metodoPagoTipo = "Otro";
-      if (dev.metodo_reembolso_id) {
-        const metodos = await base44.entities.MetodoPago.filter({ id: dev.metodo_reembolso_id });
-        const metodo = metodos[0];
-        metodoPagoTipo = mapMetodoPago(metodo?.tipo || metodo?.nombre || "");
-      }
-
-      const today = new Date().toISOString().slice(0, 10);
-      const numeroGasto = `GDV-${Date.now().toString().slice(-6)}`;
-      const gasto = await base44.entities.Gasto.create({
-        numero: numeroGasto,
-        fecha: today,
-        categoria: "Devolución",
-        descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
-        valor: dev.monto_reembolso || 0,
-        metodo_pago: metodoPagoTipo,
-        estado: "Pagado",
-        origen: "Manual",
+      const operationId = dev.operacion_confirmacion_pendiente_id || crypto.randomUUID();
+      const response = await base44.functions.invoke("procesarDevolucionesInventario", {
+        action: "confirmar_devolucion_venta",
+        operacion_id: operationId,
+        devolucion_venta_id: devolucionId
       });
-
-      // 4. Guardar referencia del gasto en la devolución
-      await base44.entities.DevolucionVenta.update(devolucionId, { gasto_id: gasto.id });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la devolución.");
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
@@ -389,33 +327,15 @@ function DevolucionDetalle({ devolucionId, onBack }) {
 
   const recibirMutation = useMutation({
     mutationFn: async () => {
-      const lineasProducto = lineas.filter(l => l.tipo === "Producto" || (!l.tipo && l.inventario_id));
-      for (const linea of lineasProducto) {
-        if (linea.inventario_id) {
-          const freshList = await base44.entities.Inventario.filter({ id: linea.inventario_id });
-          const inv = freshList[0];
-          if (inv) {
-            const nuevoStock = (inv.stock_actual || 0) + linea.cantidad;
-            await base44.entities.Inventario.update(linea.inventario_id, { stock_actual: nuevoStock });
-            await base44.entities.TransaccionInventario.create({
-              fecha: new Date().toISOString(),
-              tipo_movimiento: "Devolución de OV",
-              tipo: "Ingreso",
-              documento: dev?.numero || "",
-              documento_id: devolucionId,
-              inventario_id: inv.id,
-              producto_codigo: inv.codigo || "",
-              producto_nombre: inv.nombre || "",
-              cantidad: linea.cantidad,
-              nuevo_stock: nuevoStock,
-              precio_unitario: linea.precio_unitario || 0,
-              precio_total: linea.subtotal || 0,
-              creado_por: "",
-            });
-          }
-        }
-      }
-      await base44.entities.DevolucionVenta.update(devolucionId, { estado: "Devuelto" });
+      const operationId = dev.operacion_recepcion_pendiente_id || crypto.randomUUID();
+      const response = await base44.functions.invoke("procesarDevolucionesInventario", {
+        action: "recibir_devolucion_venta",
+        operacion_id: operationId,
+        devolucion_venta_id: devolucionId
+      });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible recibir los productos.");
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
@@ -428,7 +348,16 @@ function DevolucionDetalle({ devolucionId, onBack }) {
   });
 
   const cancelarMutation = useMutation({
-    mutationFn: () => base44.entities.DevolucionVenta.update(devolucionId, { estado: "Cancelada" }),
+    mutationFn: async () => {
+      const response = await base44.functions.invoke("procesarDevolucionesInventario", {
+        action: "cancelar_devolucion_venta",
+        operacion_id: crypto.randomUUID(),
+        devolucion_venta_id: devolucionId
+      });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible cancelar la devolución.");
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
