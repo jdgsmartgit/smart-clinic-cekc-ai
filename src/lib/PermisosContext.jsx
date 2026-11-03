@@ -34,21 +34,16 @@ export function PermisosProvider({ children }) {
           return;
         }
 
-        // Filtrar roles por scope del tenant
-        const filtro = sede?.id
-          ? { sede_id: sede.id }
-          : empresa?.id
-          ? { empresa_id: empresa.id }
-          : tenant?.id
-          ? { tenant_id: tenant.id }
-          : {};
-
-        const roles = Object.keys(filtro).length > 0
-          ? await base44.entities.Role.filter(filtro)
-          : await base44.entities.Role.list();
-
-        const rolesAsignados = roles.filter(
-          (r) => r.activo !== false && assignedRoleIds.includes(r.id)
+        // Recuperar únicamente los roles asignados y validar su alcance jerárquico.
+        // Los roles globales (sin tenant/empresa/sede) funcionan como plantillas asignadas;
+        // los roles con ámbito explícito solo aplican dentro de ese ámbito.
+        const roles = await base44.entities.Role.filter({ id: { $in: assignedRoleIds } });
+        const rolesAsignados = roles.filter((r) =>
+          r.activo !== false &&
+          assignedRoleIds.includes(r.id) &&
+          (!r.tenant_id || r.tenant_id === tenant?.id) &&
+          (!r.empresa_id || r.empresa_id === empresa?.id) &&
+          (!r.sede_id || r.sede_id === sede?.id)
         );
 
         // Aplanar todos los permisos de todos los roles asignados (sin duplicados)
