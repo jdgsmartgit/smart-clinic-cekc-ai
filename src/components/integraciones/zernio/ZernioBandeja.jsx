@@ -39,7 +39,7 @@ conversacion.lead_id,
 conversacion.ultimo_mensaje];
 
 
-export default function ZernioBandeja({ invoke }) {
+export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [conversaciones, setConversaciones] = useState([]);
   const [equipo, setEquipo] = useState([]);
   const [canales, setCanales] = useState([]);
@@ -55,6 +55,7 @@ export default function ZernioBandeja({ invoke }) {
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
+  const [vistaChat, setVistaChat] = useState(false);
 
   const terminoBusqueda = normalizarTexto(busqueda);
   const conversacionesVisibles = conversaciones.
@@ -119,7 +120,14 @@ export default function ZernioBandeja({ invoke }) {
 
   const abrir = (conversacion) => {
     setSeleccionada(conversacion);
+    setVistaChat(true);
+    onVistaChatChange?.(true);
     cargarMensajes(conversacion);
+  };
+
+  const volverALaLista = () => {
+    setVistaChat(false);
+    onVistaChatChange?.(false);
   };
 
   const enviar = async (texto) => {
@@ -205,7 +213,7 @@ export default function ZernioBandeja({ invoke }) {
   };
 
   return (
-    <section className="crm-inbox-container flex-1 min-h-0 flex flex-col rounded-2xl border bg-white p-3 space-y-3 border-slate-200 overflow-hidden">
+    <section className="crm-inbox-container flex-1 min-h-0 flex flex-col bg-white p-0 space-y-0 border-0 rounded-none overflow-hidden lg:p-3 lg:space-y-3 lg:border lg:rounded-2xl lg:border-slate-200">
       <style>{`
         .crm-inbox-container { container-type: inline-size; }
         @container (max-width: 1200px) {
@@ -214,17 +222,22 @@ export default function ZernioBandeja({ invoke }) {
         @container (max-width: 980px) {
           .crm-inbox-columns { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
         }
+        @media (max-width: 1023px) {
+          .crm-inbox-columns { grid-template-columns: minmax(0, 1fr); }
+        }
       `}</style>
-      <BandejaFiltros
-        filtros={filtros}
-        onChange={setFiltros}
-        canales={canales}
-        equipo={equipo}
-        busqueda={busqueda}
-        onBusquedaChange={setBusqueda}
-        sugerencias={sugerenciasBusqueda}
-        onRefrescar={() => cargar()}
-        loading={cargando} />
+      <div className={vistaChat ? "hidden lg:block" : "px-3 py-2.5 border-b border-slate-100 lg:p-0 lg:border-0"}>
+        <BandejaFiltros
+          filtros={filtros}
+          onChange={setFiltros}
+          canales={canales}
+          equipo={equipo}
+          busqueda={busqueda}
+          onBusquedaChange={setBusqueda}
+          sugerencias={sugerenciasBusqueda}
+          onRefrescar={() => cargar()}
+          loading={cargando} />
+      </div>
       
 
       {error &&
@@ -234,7 +247,7 @@ export default function ZernioBandeja({ invoke }) {
       }
 
       <div className="crm-inbox-columns flex-1 min-h-0 grid lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
-        <div className="min-h-0 flex flex-col border border-slate-100 rounded-xl overflow-hidden">
+        <div className={`${vistaChat ? "hidden lg:flex" : "flex"} min-h-0 flex-col border-0 rounded-none overflow-hidden lg:border lg:border-slate-100 lg:rounded-xl`}>
           <div className="flex-1 min-h-0 divide-y divide-slate-100 overflow-y-auto">
             {cargando && conversaciones.length === 0 &&
             <div className="flex justify-center py-10">
@@ -269,7 +282,7 @@ export default function ZernioBandeja({ invoke }) {
           }
         </div>
 
-        <div className="min-h-0 border border-slate-100 rounded-xl overflow-hidden">
+        <div className={`${vistaChat ? "flex" : "hidden"} lg:block min-h-0 flex-col border-0 rounded-none overflow-hidden lg:border lg:border-slate-100 lg:rounded-xl`}>
           {seleccionada ?
           <ConversacionDetalle
             conversacion={seleccionada}
@@ -282,7 +295,8 @@ export default function ZernioBandeja({ invoke }) {
             servicios={servicios}
             onInteresChange={actualizarInteres}
             onOrigenChange={actualizarOrigen}
-            onHistorialInteres={cargarHistorialInteres} /> :
+            onHistorialInteres={cargarHistorialInteres}
+            onVolver={volverALaLista} /> :
 
 
           <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">

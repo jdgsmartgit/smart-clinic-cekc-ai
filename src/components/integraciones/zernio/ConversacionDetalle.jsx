@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
 import { canalInfo, inicialDe } from "./canales";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 
@@ -35,11 +35,11 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, enviando, onEnviar, onSeguimiento,
-  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres
+  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
-  const [panelAbierto, setPanelAbierto] = useState(true);
+  const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
   const { nombre: canal, Icon, burbuja: burbujaEnviado } = canalInfo(conversacion.canal);
 
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
@@ -64,9 +64,17 @@ export default function ConversacionDetalle({
         }
       `}</style>
       <div className={`crm-conversation-grid flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "crm-contact-open lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
-        <div className="flex flex-col min-h-[420px] min-w-0">
-          <div className="relative p-3 border-b border-slate-100 shrink-0">
+        <div className="flex flex-col min-h-0 min-w-0 lg:min-h-[420px]">
+          <div className="relative p-2.5 sm:p-3 border-b border-slate-100 shrink-0 bg-white">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+              <button
+                type="button"
+                onClick={onVolver}
+                aria-label="Volver a la lista de contactos"
+                className="lg:hidden -ml-1 inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors shrink-0">
+                
+                <ArrowLeft className="w-5 h-5" />
+              </button>
               <div className="flex items-center gap-2.5 min-w-0">
                 {conversacion.contacto_avatar ? <img src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 rounded-full object-cover border border-slate-100 shrink-0" /> :
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
@@ -75,8 +83,8 @@ export default function ConversacionDetalle({
                   <p className="text-[11px] text-slate-500 flex items-center gap-1"><Icon className="w-3 h-3" /> {canal}{conversacion.cuenta_nombre ? ` · ${conversacion.cuenta_nombre}` : ""}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-slate-200 overflow-visible">
+              <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="inline-flex shrink-0 rounded-lg border border-slate-200 overflow-visible">
                   <button
                     type="button"
                     onClick={() => onSeguimiento({ estado: "Pendiente" })}
@@ -105,7 +113,7 @@ export default function ConversacionDetalle({
                     {equipo.map((miembro) => <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>)}
                   </select>
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-400" title="Las etapas del embudo se configurarán próximamente">
+                <label className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-400" title="Las etapas del embudo se configurarán próximamente">
                   
                   <select disabled aria-label="Etapa del embudo" className={`${selectClass} cursor-not-allowed bg-slate-50 text-slate-400`}>
                     <option value="">Etapa del embudo</option>

@@ -69,6 +69,7 @@ export default function ZernioMarketing({ view = "all" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [seccionInbox, setSeccionInbox] = useState("bandeja");
+  const [chatMovil, setChatMovil] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditResult, setAuditResult] = useState(null);
   const [auditError, setAuditError] = useState("");
@@ -449,13 +450,15 @@ export default function ZernioMarketing({ view = "all" }) {
               </div>
             </section>
           )}
-          <TabsList className="bg-slate-100 items-left justify-left">
-            <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
-            <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>
-            {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
-            {esAdminMarketing && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
-          </TabsList>
-          {seccionInbox === "bandeja" && <ZernioBandeja invoke={invoke} />}
+          <div className={chatMovil ? "hidden lg:block shrink-0" : "shrink-0"}>
+            <TabsList className="bg-slate-100 items-left justify-left">
+              <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
+              <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>
+              {esAdminMarketing && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
+              {esAdminMarketing && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
+            </TabsList>
+          </div>
+          {seccionInbox === "bandeja" && <ZernioBandeja invoke={invoke} onVistaChatChange={setChatMovil} />}
           {seccionInbox === "pipeline" && (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
               <div className="mx-auto flex min-h-[360px] max-w-3xl flex-col items-center justify-center text-center">
