@@ -116,6 +116,10 @@
     "costeo_periodo": {
       "type": "string",
       "description": "Per\u00edodo de costeo YYYY-MM; se define al preparar la distribuci\u00f3n"
+    },
+    "devolucion_venta_id": {
+      "type": "string",
+      "description": "Referencia a la devoluci\u00f3n de venta que origina este gasto de reembolso."
     }
   },
   "required": [
