@@ -15,6 +15,31 @@ function validOperationId(value: unknown) {
   return typeof value === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(value);
 }
 
+async function resolveDestinationInventory(db: any, source: any, tenantId: string, companyId: string, destinationSedeId: string, actor: string) {
+  const key = source.codigo ? { codigo: source.codigo } : { nombre: source.nombre };
+  const matches = await db.Inventario.filter({
+    ...key, tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSedeId
+  }, undefined, 20);
+  if (matches.length > 1) throw new Error(`Catálogo destino ambiguo para ${source.nombre}`);
+  if (matches[0]) return matches[0];
+  return await db.Inventario.create({
+    nombre: source.nombre, codigo: source.codigo || "",
+    descripcion: source.descripcion || "", marca: source.marca || "",
+    categoria: source.categoria || "", foto_url: source.foto_url || "",
+    fotos: Array.isArray(source.fotos) ? source.fotos : [],
+    stock_actual: 0, stock_minimo: source.stock_minimo || 0,
+    stock_maximo: source.stock_maximo || 0, precio_compra: source.precio_compra || 0,
+    precio_venta: source.precio_venta || 0, unidad: source.unidad || "",
+    paquete: source.paquete || "", inventariable: source.inventariable !== false,
+    venta_publica: source.venta_publica === true, comision_venta: source.comision_venta === true,
+    peso_neto: source.peso_neto || 0, largo: source.largo || 0,
+    ancho: source.ancho || 0, alto: source.alto || 0,
+    proveedor: source.proveedor || "", origen: "Transferencia",
+    tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSedeId,
+    creado_por: actor, modificado_por: actor
+  });
+}
+
 Deno.serve(async (req: Request) => {
   try {
     if (req.method !== "POST") return Response.json({ error: "Método no permitido." }, { status: 405 });
@@ -123,6 +148,18 @@ Deno.serve(async (req: Request) => {
         const stock = Number(inv.stock_actual) || 0;
         if (stock < qty) return Response.json({ error: `Stock insuficiente de ${inv.nombre}. Disponible: ${stock}; solicitado: ${qty}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
         prepared.push({ line, inv, qty, newStock: stock - qty });
+      }
+
+      // Crear o resolver el artículo equivalente en destino antes del envío. Así el stock ordenado se asigna a la sede correcta.
+      try {
+        for (const item of prepared) {
+          const destinationInv = await resolveDestinationInventory(db, item.inv, tenantId, companyId, destinationSede.id, actor);
+          await db.LineaTransferencia.update(item.line.id, { producto_destino_id: destinationInv.id });
+          item.destinationInv = destinationInv;
+        }
+      } catch (error) {
+        console.error("Preparación de catálogo destino:", { transferId, error });
+        return Response.json({ error: "No fue posible preparar el producto equivalente en la sede destino. Revisa posibles duplicados de catálogo.", code: "DESTINATION_CATALOG_PREPARATION_FAILED" }, { status: 409 });
       }
 
       let created = 0;
