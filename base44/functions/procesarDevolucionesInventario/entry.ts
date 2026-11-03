@@ -84,14 +84,14 @@ Deno.serve(async (req: Request) => {
       }
       const order = (await db.OrdenCompra.filter({ id: orderId }, undefined, 1))?.[0];
       if (!order) return Response.json({ error: "Orden de compra no encontrada." }, { status: 404 });
-      if (!["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "DEVOLUCION"].includes(order.estado)) {
-        return Response.json({ error: "La orden no tiene recepción confirmada y no admite devolución.", code: "ORDER_NOT_RETURNABLE" }, { status: 409 });
-      }
       const scope = { tenant_id: order.tenant_id || null, empresa_id: order.empresa_id || null, sede_id: order.sede_id || null };
       if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La orden no tiene ámbito completo.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
       if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Orden fuera del ámbito autorizado." }, { status: 403 });
       if (!platformAdmin && !await hasPermission(db, user, membership, scope, PURCHASE_PERMISSIONS)) {
         return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor." }, { status: 403 });
+      }
+      if (!["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "DEVOLUCION"].includes(order.estado)) {
+        return Response.json({ error: "La orden no tiene recepción confirmada y no admite devolución.", code: "ORDER_NOT_RETURNABLE" }, { status: 409 });
       }
 
       const orderReturns = await db.Devolucion.filter({ orden_compra_id: order.id }, undefined, 500);
@@ -212,13 +212,16 @@ Deno.serve(async (req: Request) => {
         const requested = body?.lineas;
         if (!facturaId || !Array.isArray(requested) || requested.length === 0) return Response.json({ error: "Factura y líneas de devolución requeridas." }, { status: 400 });
         const factura = (await db.Factura.filter({ id: facturaId }, undefined, 1))?.[0];
-        if (!factura || factura.estado_factura !== "Facturada" || factura.archivada) return Response.json({ error: "La factura debe estar facturada y activa.", code: "INVOICE_NOT_RETURNABLE" }, { status: 409 });
-        const order = (await db.OrdenVenta.filter({ id: factura.orden_id }, undefined, 1))?.[0];
-        if (!order || order.estado !== "Completada") return Response.json({ error: "La orden de venta no está completada.", code: "ORDER_NOT_COMPLETED" }, { status: 409 });
+        if (!factura) return Response.json({ error: "Factura de origen no encontrada." }, { status: 404 });
         const scope = { tenant_id: factura.tenant_id || null, empresa_id: factura.empresa_id || null, sede_id: factura.sede_id || null };
-        if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id || order.tenant_id !== scope.tenant_id || order.empresa_id !== scope.empresa_id || order.sede_id !== scope.sede_id) return Response.json({ error: "Factura u orden sin ámbito consistente.", code: "SOURCE_SCOPE_MISMATCH" }, { status: 409 });
+        if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La factura de origen no tiene ámbito completo.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
         if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Factura fuera del ámbito autorizado." }, { status: 403 });
         if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para crear devoluciones de venta." }, { status: 403 });
+        if (factura.estado_factura !== "Facturada" || factura.archivada) return Response.json({ error: "La factura debe estar facturada y activa.", code: "INVOICE_NOT_RETURNABLE" }, { status: 409 });
+        const order = (await db.OrdenVenta.filter({ id: factura.orden_id }, undefined, 1))?.[0];
+        if (!order) return Response.json({ error: "Orden de venta de origen no encontrada.", code: "SOURCE_ORDER_NOT_FOUND" }, { status: 404 });
+        if (order.tenant_id !== scope.tenant_id || order.empresa_id !== scope.empresa_id || order.sede_id !== scope.sede_id) return Response.json({ error: "Factura u orden sin ámbito consistente.", code: "SOURCE_SCOPE_MISMATCH" }, { status: 409 });
+        if (order.estado !== "Completada") return Response.json({ error: "La orden de venta no está completada.", code: "ORDER_NOT_COMPLETED" }, { status: 409 });
         const duplicate = await db.DevolucionVenta.filter({ operacion_creacion_id: operationId }, undefined, 1);
         if (duplicate?.length) {
           const existingLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: duplicate[0].id }, undefined, 500);
