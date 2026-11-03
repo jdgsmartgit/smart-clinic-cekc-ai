@@ -20,6 +20,8 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
   const [ocId, setOcId] = useState("");
   const [oc, setOc] = useState(null);
   const [lineasOC, setLineasOC] = useState([]);
+  const [loadingLineas, setLoadingLineas] = useState(false);
+  const [errorLineas, setErrorLineas] = useState("");
   const [seleccionadas, setSeleccionadas] = useState({});
   const [cantidades, setCantidades] = useState({});
   const [notasLinea, setNotasLinea] = useState({});
