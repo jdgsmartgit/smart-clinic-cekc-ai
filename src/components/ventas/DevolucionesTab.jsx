@@ -41,7 +41,6 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
 
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
   const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
-  const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios"], queryFn: () => base44.entities.Inventario.list() });
 
   const facturasFiltradas = facturas.filter(f =>
     !f.archivada && (f.estado_factura === "Facturada" || f.estado_factura === "Sin facturar") &&
@@ -69,8 +68,6 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
     if (idx >= 0) {
       setSeleccionadas(prev => prev.filter(s => s.lineaOrdenId !== linea.id));
     } else {
-      // Buscar inventario si es producto
-      const invItem = inventarios.find(i => i.nombre === linea.nombre || i.codigo === linea.codigo);
       setSeleccionadas(prev => [...prev, {
         lineaOrdenId: linea.id,
         nombre: linea.nombre,
@@ -79,7 +76,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
         cantidad: linea.cantidad,
         cantDevolver: 1,
         subtotal: linea.precio,
-        inventario_id: invItem?.id || null,
+        condicionReingreso: "Apto",
         codigo: linea.codigo || "",
       }]);
     }
@@ -116,7 +113,8 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
         notas,
         lineas: seleccionadas.map(s => ({
           linea_orden_id: s.lineaOrdenId,
-          cantidad: Number(s.cantDevolver)
+          cantidad: Number(s.cantDevolver),
+          condicion_reingreso: s.condicionReingreso || "Apto"
         }))
       });
       const result = response?.data ?? response;
@@ -212,6 +210,18 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
                           <span className="text-xs text-slate-400">Subtotal: {fmt(sel.subtotal)}</span>
                         </div>
                       )}
+                      {sel && sel.tipo === "Producto" && (
+                        <div className="mt-2 flex items-center gap-2" onClick={e => e.stopPropagation()}>
+                          <Label className="text-xs text-slate-500">Condición de reingreso:</Label>
+                          <Select value={sel.condicionReingreso || "Apto"} onValueChange={value => setSeleccionadas(prev => prev.map(item => item.lineaOrdenId === linea.id ? { ...item, condicionReingreso: value } : item))}>
+                            <SelectTrigger className="h-8 w-44 rounded-lg text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Apto">Apto para inventario</SelectItem>
+                              <SelectItem value="No apto">No apto (no sumar stock)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -244,7 +254,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
               <p className="text-xs text-slate-500 uppercase font-semibold">Artículos seleccionados</p>
               {seleccionadas.map(s => (
                 <div key={s.lineaOrdenId} className="flex justify-between text-sm">
-                  <span className="text-slate-700">{s.nombre} x{s.cantDevolver}</span>
+                  <span className="text-slate-700">{s.nombre} x{s.cantDevolver}{s.tipo === "Producto" ? ` · ${s.condicionReingreso === "No apto" ? "No reingresa a stock" : "Apto para stock"}` : ""}</span>
                   <span className="font-medium">{fmt(s.subtotal)}</span>
                 </div>
               ))}
