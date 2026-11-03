@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Loader2, ChevronRight, ArrowLeft, Trash2, CheckCircle, Package, RefreshCcw, XCircle, AlertTriangle, Download, FileText, ChevronDown } from "lucide-react";
+import { Plus, Search, Loader2, ChevronRight, ArrowLeft, CheckCircle, Package, RefreshCcw, XCircle, AlertTriangle, Download, FileText, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { format } from "date-fns";
 
 const ESTADO_COLOR = {
   Borrador: "bg-slate-100 text-slate-600",
