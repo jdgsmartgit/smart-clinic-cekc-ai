@@ -82,6 +82,19 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Confirmada",
+        "Cancelada"
+      ],
+      "default": "Confirmada",
+      "description": "Estado operativo de la devoluci\u00f3n al proveedor."
+    },
+    "referencia_operacion": {
+      "type": "string",
+      "description": "Identificador de idempotencia para registrar la devoluci\u00f3n."
     }
   },
   "required": [
