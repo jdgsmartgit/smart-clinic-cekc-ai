@@ -47,28 +47,28 @@ Deno.serve(async (req) => {
     const gastos = allGastos.filter(g => g.estado !== "Anulado" && toLocalDate(g.fecha || g.created_date, TZ) === fecha);
     const cierres = allCierres.filter(c => toLocalDate(c.fecha || c.created_date, TZ) === fecha);
 
-    // Collect all unique sede keys
-    const sedeKeys = [...new Set([
-      ...trans.map(t => t.sede_id || "__default__"),
-      ...gastos.map(g => g.sede_id || "__default__"),
-    ])];
+    // La unidad de agregación es el scope completo, no solo la sede.
+    // Dos tenants pueden compartir IDs de sede nulos o equivalentes.
+    const scopeKey = (record) => JSON.stringify([
+      record?.tenant_id || null,
+      record?.empresa_id || null,
+      record?.sede_id || null,
+    ]);
+    const scopeRecords = [...trans, ...gastos, ...cierres];
+    const scopeKeys = [...new Set(scopeRecords.map(scopeKey))];
 
-    if (sedeKeys.length === 0) {
+    if (scopeKeys.length === 0) {
       return Response.json({ success: true, message: "Sin actividad para la fecha", fecha });
     }
 
     const results = [];
 
-    for (const sedeKey of sedeKeys) {
-      const isDefault = sedeKey === "__default__";
-      const sedeTrans = isDefault ? trans.filter(t => !t.sede_id) : trans.filter(t => t.sede_id === sedeKey);
-      const sedeGastos = isDefault ? gastos.filter(g => !g.sede_id) : gastos.filter(g => g.sede_id === sedeKey);
-      const sedeCierre = cierres.find(c => isDefault ? !c.sede_id : c.sede_id === sedeKey);
-
-      const refRec = sedeTrans[0] || sedeGastos[0];
-      const tenant_id = refRec?.tenant_id || null;
-      const empresa_id = refRec?.empresa_id || null;
-      const sede_id = isDefault ? null : sedeKey;
+    for (const key of scopeKeys) {
+      const [tenant_id, empresa_id, sede_id] = JSON.parse(key);
+      const matchesScope = (record) => scopeKey(record) === key;
+      const sedeTrans = trans.filter(matchesScope);
+      const sedeGastos = gastos.filter(matchesScope);
+      const sedeCierre = cierres.find(matchesScope);
 
       // Ingresos por método
       const daviplata     = sedeTrans.filter(t => /daviplata/i.test(t.metodo)).reduce((s, t) => s + (Number(t.monto) || 0), 0);
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
         .reduce((s, g) => s + (Number(g.valor) || 0), 0);
 
       // Caja calculado = saldo anterior + efectivo cobrado hoy - gastos en efectivo hoy
-      const prevBal = prevBalances.find(b => isDefault ? !b.sede_id : b.sede_id === sedeKey);
+      const prevBal = prevBalances.find(matchesScope);
       const saldoAnterior = prevBal?.caja_calculado ?? 0;
       const caja_calculado = saldoAnterior + efectivo - gastos_en_efectivo;
 
@@ -100,13 +100,13 @@ Deno.serve(async (req) => {
         tenant_id, empresa_id, sede_id,
       };
 
-      const existing = existingToday.find(b => isDefault ? !b.sede_id : b.sede_id === sedeKey);
+      const existing = existingToday.find(matchesScope);
       if (existing) {
         await base44.asServiceRole.entities.BalanceDiario.update(existing.id, data);
-        results.push({ action: "updated", sede_id: sedeKey, fecha });
+        results.push({ action: "updated", tenant_id, empresa_id, sede_id, fecha });
       } else {
         await base44.asServiceRole.entities.BalanceDiario.create(data);
-        results.push({ action: "created", sede_id: sedeKey, fecha });
+        results.push({ action: "created", tenant_id, empresa_id, sede_id, fecha });
       }
     }
 
