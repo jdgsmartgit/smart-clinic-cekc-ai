@@ -735,11 +735,11 @@ export default function Agenda() {
   const todayCitas = citas.filter((c) => c.fecha === toDateStr(new Date()));
 
   return (
-    <div className="p-2 md:p-4 lg:p-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
+    <div className="p-2 md:p-4 lg:p-8 pb-24 lg:pb-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
-        <div className="flex items-center gap-2">
+        <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
+        <div className="hidden lg:flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-9 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
             <CalendarOff className="w-4 h-4" />
           </Button>
@@ -855,6 +855,21 @@ export default function Agenda() {
           </div>
         </div>
       }
+
+      {/* Menu inferior · solo movil y tablet */}
+      <div
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-100 px-3 py-2 flex items-center gap-2"
+        style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))", boxShadow: "0 -2px 10px rgba(0,0,0,0.06)" }}>
+
+        <Button variant="outline" onClick={() => setShowBloqueos(true)} className="flex-1 rounded-xl h-10 gap-2 text-xs font-medium">
+          <CalendarOff className="w-4 h-4" />
+          Bloqueos
+        </Button>
+        <Button onClick={() => setShowNueva(true)} className="flex-1 rounded-xl h-10 gap-2 text-xs font-medium bg-gradient-to-r from-teal-500 to-teal-600 text-white">
+          <Plus className="w-4 h-4" />
+          Nueva cita
+        </Button>
+      </div>
 
       <NuevaCitaForm open={showNueva} onClose={() => {setShowNueva(false);queryClient.invalidateQueries({ queryKey: ["citas"] });}} />
       <BloqueosDisponibilidad open={showBloqueos} onClose={() => setShowBloqueos(false)} empleados={empleados} />
