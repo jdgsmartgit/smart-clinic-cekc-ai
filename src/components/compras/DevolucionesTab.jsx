@@ -321,11 +321,9 @@ export default function DevolucionesTab() {
           filename="devoluciones"
           headers={visibleCols.map(c => ({ key: c.key, label: c.label }))}
         />
-        {(userRole === "admin" || userRole === "user") && (
-          <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
-            <Plus className="w-4 h-4" /> Nueva Devolución
-          </Button>
-        )}
+        <Button onClick={() => setShowCreate(true)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
+          <Plus className="w-4 h-4" /> Nueva Devolución
+        </Button>
       </div>
 
       {showColConfig && (
