@@ -123,11 +123,6 @@ const PERMISOS_DISPONIBLES = {
     { key: "formularios:editar", label: "Editar formularios" },
     { key: "formularios:eliminar", label: "Eliminar formularios" },
   ],
-  "Portal Paciente (Admin)": [
-    { key: "portal:ver", label: "Ver portal admin" },
-    { key: "portal:invitar", label: "Invitar pacientes" },
-    { key: "portal:gestionar", label: "Gestionar accesos" },
-  ],
   "Marketing": [
     { key: "marketing:mensajeria", label: "Acceder a la bandeja de mensajes compartida" },
     { key: "marketing:pipeline", label: "Acceder al pipeline comercial" },
