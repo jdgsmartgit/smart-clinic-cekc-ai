@@ -420,9 +420,11 @@ export default function SuperAdmin() {
                   <button onClick={ev => { ev.stopPropagation(); setModal({ type: "empresa", data: e }); }} className="p-1 hover:bg-white rounded-lg">
                     <Pencil className="w-3 h-3 text-slate-400" />
                   </button>
-                  <button onClick={ev => { ev.stopPropagation(); if (confirm("¿Eliminar empresa?")) deleteEmpresa.mutate(e.id); }} className="p-1 hover:bg-red-50 rounded-lg">
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                  </button>
+                  {isSuperAdmin && (
+                    <button onClick={ev => { ev.stopPropagation(); if (confirm("¿Eliminar empresa?")) deleteEmpresa.mutate(e.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                      <Trash2 className="w-3 h-3 text-red-400" />
+                    </button>
+                  )}
                   <ChevronRight className="w-3 h-3 text-slate-300" />
                 </div>
               </div>
@@ -461,9 +463,11 @@ export default function SuperAdmin() {
                   <button onClick={() => setModal({ type: "sede", data: s })} className="p-1 hover:bg-white rounded-lg">
                     <Pencil className="w-3 h-3 text-slate-400" />
                   </button>
-                  <button onClick={() => { if (confirm("¿Eliminar sede?")) deleteSede.mutate(s.id); }} className="p-1 hover:bg-red-50 rounded-lg">
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                  </button>
+                  {isSuperAdmin && (
+                    <button onClick={() => { if (confirm("¿Eliminar sede?")) deleteSede.mutate(s.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                      <Trash2 className="w-3 h-3 text-red-400" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -505,9 +509,11 @@ export default function SuperAdmin() {
                   <button onClick={() => setModal({ type: "usuario", data: u })} className="p-1 hover:bg-slate-100 rounded-lg">
                     <Pencil className="w-3 h-3 text-slate-400" />
                   </button>
-                  <button onClick={() => { if (confirm("¿Eliminar usuario?")) deleteUsuario.mutate(u.id); }} className="p-1 hover:bg-red-50 rounded-lg">
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                  </button>
+                  {u.activo !== false && (
+                    <button onClick={() => { if (confirm("¿Desactivar el acceso de este usuario?")) deleteUsuario.mutate(u.id); }} className="p-1 hover:bg-amber-50 rounded-lg" title="Desactivar acceso">
+                      <ShieldOff className="w-3 h-3 text-amber-500" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
