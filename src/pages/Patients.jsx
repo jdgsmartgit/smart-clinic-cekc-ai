@@ -10,12 +10,11 @@ import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import SearchBar from "../components/patients/SearchBar";
 import PatientCard from "../components/patients/PatientCard";
 
@@ -150,18 +149,26 @@ export default function Patients() {
             placeholder="Buscar por nombre, documento, teléfono o correo..."
           />
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger aria-label="Filtrar pacientes por estado" title="Filtrar por estado" className="w-10 h-10 lg:w-44 lg:h-12 rounded-xl bg-white px-2 lg:px-3 justify-center lg:justify-start">
-            <Filter className="w-4 h-4 lg:mr-2 text-slate-500" />
-            <span className="hidden lg:inline"><SelectValue placeholder="Estado" /></span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos (activos)</SelectItem>
-            <SelectItem value="active">Activos</SelectItem>
-            <SelectItem value="inactive">Inactivos</SelectItem>
-            <SelectItem value="archived">Archivados</SelectItem>
-          </SelectContent>
-        </Select>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Filtrar pacientes por estado"
+              title="Filtrar por estado"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white"
+            >
+              <Filter className="w-4 h-4 text-slate-500" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuItem onSelect={() => setStatusFilter("all")}>Todos</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setStatusFilter("active")}>Activos</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setStatusFilter("inactive")}>Inactivos</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setStatusFilter("archived")}>Archivados</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="flex lg:hidden items-center gap-2 shrink-0">
           <ImportExportButtons
             entityName="pacientes"
