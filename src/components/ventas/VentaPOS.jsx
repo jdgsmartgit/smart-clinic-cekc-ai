@@ -212,31 +212,13 @@ export default function VentaPOS() {
     setCostoPendiente({ ordenId: ov.id, factura: fac, pagoIds });
     await intentarCosteo({ ordenId: ov.id, factura: fac, pagoIds });
 
-    // Descontar stock de productos de inventario (ids con prefijo inv_)
-    const productosInventario = items.filter(i => i.tipo === "Producto" && String(i.id).startsWith("inv_"));
-    for (const it of productosInventario) {
-      const invId = String(it.id).replace("inv_", "");
-      const freshList = await base44.entities.Inventario.filter({ id: invId });
-      const prod = freshList[0];
-      if (prod) {
-        const nuevoStock = Math.max(0, (prod.stock_actual || 0) - it.cantidad);
-        await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock });
-        await base44.entities.TransaccionInventario.create({
-          fecha: new Date().toISOString(),
-          tipo_movimiento: "Factura",
-                  tipo: "Salida",
-                  documento: fac?.numero || ov?.numero || "",
-                  documento_id: fac?.id || ov?.id || "",
-          inventario_id: prod.id,
-          producto_codigo: prod.codigo || it.codigo || "",
-          producto_nombre: prod.nombre || it.nombre || "",
-          cantidad: it.cantidad,
-          nuevo_stock: nuevoStock,
-          precio_unitario: it.precio || 0,
-          precio_total: it.precio * it.cantidad || 0,
-          creado_por: "",
-        });
-      }
+    // El backend deriva líneas, ámbito y stock desde documentos persistidos.
+    const movimientoRes = await base44.functions.invoke("procesarVentaInventario", {
+      factura_id: fac.id,
+    });
+    const movimiento = movimientoRes?.data ?? movimientoRes;
+    if (movimiento?.success !== true) {
+      throw new Error(movimiento?.error || "No se confirmó el descuento de inventario.");
     }
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "inventarios_venta", "inventario", "transacciones_inventario"] });
     setStep(2);
