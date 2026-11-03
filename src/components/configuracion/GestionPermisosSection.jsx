@@ -426,12 +426,18 @@ export default function GestionPermisosSection() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded-lg">{(rol.permissions || []).length} permisos</span>
-                      <button onClick={() => { setEditingRol(rol); setShowNewRol(false); }} className="p-1.5 hover:bg-white rounded-lg">
-                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
-                      </button>
-                      <button onClick={() => deleteRol.mutate(rol.id)} className="p-1.5 hover:bg-red-50 rounded-lg">
-                        <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                      </button>
+                      {rol.tenant_id ? (
+                        <>
+                          <button onClick={() => { setEditingRol(rol); setShowNewRol(false); }} className="p-1.5 hover:bg-white rounded-lg" title="Editar rol del tenant">
+                            <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                          </button>
+                          <button onClick={() => deleteRol.mutate(rol.id)} className="p-1.5 hover:bg-red-50 rounded-lg" title="Desactivar rol">
+                            <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400">Plantilla global · Solo lectura</span>
+                      )}
                     </div>
                   </div>
                 )}
