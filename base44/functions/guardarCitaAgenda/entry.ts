@@ -88,9 +88,9 @@ export default async function(req: Request): Promise<Response> {
 
     const payload = await req.json();
     const db = base44.asServiceRole.entities;
-    let membresias = await db.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+    let membresias = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
     if ((!membresias || membresias.length === 0) && user.email) {
-      membresias = await db.UsuarioTenant.filter({ email: user.email }, null, 100);
+      membresias = await db.UsuarioTenant.filter({ email: user.email }, undefined, 100);
     }
     const membresiasActivas = (membresias || []).filter((item: any) => item.activo !== false);
     if (membresiasActivas.length > 1) {
@@ -105,9 +105,9 @@ export default async function(req: Request): Promise<Response> {
     const validarAmbito = async (cita: any) => {
       if (!cita.tenant_id || !cita.empresa_id || !cita.sede_id) return false;
       const [tenants, empresas, sedes] = await Promise.all([
-        db.Tenant.filter({ id: cita.tenant_id }, null, 1),
-        db.Empresa.filter({ id: cita.empresa_id, tenant_id: cita.tenant_id }, null, 1),
-        db.Sede.filter({ id: cita.sede_id, tenant_id: cita.tenant_id, empresa_id: cita.empresa_id }, null, 1),
+        db.Tenant.filter({ id: cita.tenant_id }, undefined, 1),
+        db.Empresa.filter({ id: cita.empresa_id, tenant_id: cita.tenant_id }, undefined, 1),
+        db.Sede.filter({ id: cita.sede_id, tenant_id: cita.tenant_id, empresa_id: cita.empresa_id }, undefined, 1),
       ]);
       const tenant = tenants?.[0];
       const empresa = empresas?.[0];
