@@ -1092,43 +1092,19 @@ export default function Services() {
 
   return (
     <div className="p-6 max-lg:p-3 lg:p-8 max-w-5xl mx-auto space-y-6 max-lg:space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold text-slate-800">Servicios</h1>
-          <p className="text-slate-500 text-sm mt-1">Gestiona los servicios y su configuración de sesiones</p>
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar servicios..." className="pl-9 rounded-xl min-w-0" />
+          {search && <button onClick={() => setSearch("")} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><X className="w-3.5 h-3.5" /></button>}
         </div>
-        <div className="flex items-center gap-2 max-lg:ml-auto">
-          <ImportExportButtons
-            iconOnlyOnMobile
-            entityName="servicios"
-            columns={[
-              { key: "nombre", label: "Nombre" },
-              { key: "tipo_servicio", label: "Tipo" },
-              { key: "precio", label: "Precio" },
-              { key: "duracion_minutos", label: "Duración (min)" },
-              { key: "numero_sesiones", label: "N° Sesiones" },
-              { key: "descripcion", label: "Descripción" },
-            ]}
-            data={servicios}
-            onImport={async (rows) => {
-              for (const row of rows) {
-                if (row.nombre && row.tipo_servicio) {
-                  await base44.entities.Servicio.create({ ...row, precio: row.precio ? parseFloat(row.precio) : undefined });
-                }
-              }
-              queryClient.invalidateQueries({ queryKey: ["servicios"] });
-            }}
-          />
-          <Button
-            onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }}
-            aria-label="Nuevo servicio"
-            title="Nuevo servicio"
-            className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl max-lg:h-9 max-lg:w-9 max-lg:p-0"
-          >
-            <Plus className="w-4 h-4 mr-2 max-lg:mr-0" />
-            <span className="max-lg:hidden">Nuevo Servicio</span>
-          </Button>
-        </div>
+        <Button type="button" variant="outline" size="icon" onClick={() => setShowFilters(true)} aria-label="Filtros y herramientas" title="Filtros y herramientas" className={`h-9 w-9 shrink-0 rounded-xl ${(filterEstado !== "Todos" || filterTipo !== "Todos" || filterInvasivo !== "Todos") ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}>
+          <SlidersHorizontal className="w-4 h-4" />
+        </Button>
+        <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
+          <Plus className="w-4 h-4 lg:mr-2" />
+          <span className="hidden lg:inline">Nuevo Servicio</span>
+        </Button>
       </div>
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
