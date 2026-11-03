@@ -96,7 +96,7 @@ function ReglasPuntosSection() {
       <div>
         <Label className="text-xs">Mensaje de cómo se acumulan puntos</Label>
         <Textarea value={form.mensaje_acumulacion} onChange={e => setForm(p => ({ ...p, mensaje_acumulacion: e.target.value }))} className="mt-1 rounded-xl resize-none" rows={2} />
-        <p className="text-[11px] text-slate-400 mt-1">Visible para los pacientes en el portal</p>
+        <p className="text-[11px] text-slate-400 mt-1">Texto informativo del programa para los pacientes</p>
       </div>
 
       <div>
