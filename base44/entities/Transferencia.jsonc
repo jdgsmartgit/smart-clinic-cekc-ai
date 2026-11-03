@@ -11,6 +11,22 @@
     "sede_destino": {
       "type": "string"
     },
+    "sede_origen_id": {
+      "type": "string",
+      "description": "ID de la sede de origen"
+    },
+    "sede_destino_id": {
+      "type": "string",
+      "description": "ID de la sede de destino"
+    },
+    "operacion_envio_id": {
+      "type": "string",
+      "description": "Identificador idempotente del env\u00edo"
+    },
+    "operacion_recibo_id": {
+      "type": "string",
+      "description": "Identificador idempotente de la recepci\u00f3n"
+    },
     "fecha": {
       "type": "string",
       "format": "date"
