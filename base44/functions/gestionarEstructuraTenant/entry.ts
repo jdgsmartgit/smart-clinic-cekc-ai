@@ -115,6 +115,15 @@ Deno.serve(async (req: Request) => {
       if (changes.rol && !ROLES_TENANT.includes(String(changes.rol))) {
         return Response.json({ error: "Rol no permitido." }, { status: 400 });
       }
+      const targetIsAdmin = ["admin_tenant", "superadmin"].includes(rows[0].rol);
+      const removesAdmin = changes.rol && !["admin_tenant", "superadmin"].includes(String(changes.rol));
+      if (targetIsAdmin && removesAdmin) {
+        const activeAdmins = (await db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100))
+          .filter((m: any) => ["admin_tenant", "superadmin"].includes(m.rol));
+        if (activeAdmins.length <= 1) {
+          return Response.json({ error: "No puedes retirar el último administrador activo del tenant." }, { status: 409 });
+        }
+      }
       const updated = await db.UsuarioTenant.update(id, changes);
       return Response.json({ ok: true, usuario: updated });
     }
@@ -124,6 +133,13 @@ Deno.serve(async (req: Request) => {
       const rows = await db.UsuarioTenant.filter({ id, tenant_id: tenantId }, undefined, 1);
       if (!rows?.[0]) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
       if (rows[0].user_id === user.id) return Response.json({ error: "No puedes desactivar tu propia membresía." }, { status: 409 });
+      if (["admin_tenant", "superadmin"].includes(rows[0].rol)) {
+        const activeAdmins = (await db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100))
+          .filter((m: any) => ["admin_tenant", "superadmin"].includes(m.rol));
+        if (activeAdmins.length <= 1) {
+          return Response.json({ error: "No puedes desactivar el último administrador activo del tenant." }, { status: 409 });
+        }
+      }
       const updated = await db.UsuarioTenant.update(id, { activo: false });
       return Response.json({ ok: true, usuario: updated });
     }
