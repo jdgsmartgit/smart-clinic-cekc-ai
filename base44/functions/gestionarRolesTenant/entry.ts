@@ -81,7 +81,6 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "guardar_rol") {
-      if (platformAdmin) return Response.json({ error: "La edición de plantillas globales debe realizarse mediante administración de plataforma." }, { status: 403 });
       const data = body.data && typeof body.data === "object" ? body.data : {};
       const nombre = String(data.nombre || "").trim();
       if (!nombre) return Response.json({ error: "El nombre del rol es obligatorio." }, { status: 400 });
@@ -93,14 +92,15 @@ Deno.serve(async (req: Request) => {
         descripcion: String(data.descripcion || "").trim(),
         permissions,
         activo: data.activo !== false,
-        tenant_id: membership.tenant_id,
-        empresa_id: membership.rol === "admin_tenant" || membership.rol === "superadmin" ? null : membership.empresa_id,
-        sede_id: membership.rol === "admin_tenant" || membership.rol === "admin_empresa" || membership.rol === "superadmin" ? null : membership.sede_id
+        tenant_id: platformAdmin ? null : membership.tenant_id,
+        empresa_id: platformAdmin ? null : membership.rol === "admin_tenant" || membership.rol === "superadmin" ? null : membership.empresa_id,
+        sede_id: platformAdmin ? null : membership.rol === "admin_tenant" || membership.rol === "admin_empresa" || membership.rol === "superadmin" ? null : membership.sede_id
       };
       const id = String(body.id || "");
       if (id) {
         const existing = await db.Role.filter({ id }, undefined, 1);
-        if (!existing?.[0] || !canManageRole(existing[0], membership)) {
+        const editable = existing?.[0] && (platformAdmin ? !existing[0].tenant_id : canManageRole(existing[0], membership));
+        if (!editable) {
           return Response.json({ error: "Rol fuera del ámbito autorizado o no editable." }, { status: 404 });
         }
         const updated = await db.Role.update(id, payload);
@@ -111,11 +111,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "eliminar_rol") {
-      if (platformAdmin) return Response.json({ error: "Las plantillas globales no se eliminan desde administración de tenant." }, { status: 403 });
       const id = String(body.id || "");
       const found = await db.Role.filter({ id }, undefined, 1);
       const role = found?.[0];
-      if (!role || !canManageRole(role, membership)) {
+      const editable = role && (platformAdmin ? !role.tenant_id : canManageRole(role, membership));
+      if (!editable) {
         return Response.json({ error: "Rol fuera del ámbito autorizado o no editable." }, { status: 404 });
       }
       // Desactivar conserva referencias históricas y evita romper asignaciones.
@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "asignar_roles") {
       const targetUserId = String(body.user_id || "");
-      const selected = Array.isArray(body.role_ids) ? [...new Set(body.role_ids.map(String))] : [];
+      const selected: string[] = Array.isArray(body.role_ids) ? [...new Set((body.role_ids as unknown[]).map(String))] : [];
       if (!targetUserId) return Response.json({ error: "Falta user_id." }, { status: 400 });
       const targetMemberships = await db.UsuarioTenant.filter({ user_id: targetUserId }, undefined, 100);
       const targetMembership = (targetMemberships || []).find((m: any) =>
@@ -139,23 +139,23 @@ Deno.serve(async (req: Request) => {
       if (!targetMembership) return Response.json({ error: "El usuario no pertenece al ámbito que administras." }, { status: 404 });
 
       const allRoles = await db.Role.list("-created_date", 500);
-      const allowedRoles = allRoles.filter((r: any) => {
-        if (!roleFitsScope(r, membership || { tenant_id: null })) return false;
+      const allowedRoles = platformAdmin ? allRoles : allRoles.filter((r: any) => {
+        if (!roleFitsScope(r, membership)) return false;
         if (!r.tenant_id) {
           const perms = Array.isArray(r.permissions) ? r.permissions : [];
           return !perms.some((p: string) => DENIED_TEMPLATE_PERMISSIONS.has(p));
         }
         return true;
       });
-      const allowedIds = new Set(allowedRoles.map((r: any) => r.id));
-      if (selected.some((id: string) => !allowedIds.has(id))) {
-        return Response.json({ error: "La selección contiene roles fuera del ámbito o plantillas privilegiadas." }, { status: 403 });
-      }
 
       const targetUsers = await db.User.filter({ id: targetUserId }, undefined, 1);
       const target = targetUsers?.[0];
       if (!target) return Response.json({ error: "Usuario no encontrado." }, { status: 404 });
-      const currentIds = Array.isArray(target.assigned_roles) ? target.assigned_roles : [];
+      const currentIds: string[] = Array.isArray(target.assigned_roles) ? target.assigned_roles : [];
+      const allowedIds = new Set(allowedRoles.map((r: any) => r.id));
+      if (selected.some((id: string) => !allowedIds.has(id) && !currentIds.includes(id))) {
+        return Response.json({ error: "La selección contiene roles fuera del ámbito o plantillas privilegiadas." }, { status: 403 });
+      }
       const eligibleIds = new Set(allowedRoles.map((r: any) => r.id));
       const preserved = currentIds.filter((id: string) => !eligibleIds.has(id));
       const updated = await db.User.update(targetUserId, { assigned_roles: [...new Set([...preserved, ...selected])] });
