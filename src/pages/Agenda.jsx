@@ -770,7 +770,46 @@ export default function Agenda() {
               )}
             </div>
 
-
+            <div className="hidden lg:block">
+              {view !== "dia" ? (
+                <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
+                  <SelectTrigger className="w-9 h-8 rounded-xl border-slate-200 px-2" aria-label="Filtrar por profesional" title="Filtrar por profesional">
+                    <UsersRound className="w-4 h-4 shrink-0" />
+                    <SelectValue placeholder="Profesional" className="sr-only" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todas las profesionales</SelectItem>
+                    {empleados.map((e) => (
+                      <SelectItem key={e.id} value={`${e.nombre} ${e.apellido}`}>{e.nombre} {e.apellido}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="relative" data-prof-picker>
+                  <Button variant="outline" size="icon" onClick={() => setShowProfPicker((v) => !v)} className="rounded-xl h-8 w-9" aria-label="Filtrar profesionales" title={profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length ? "Todas las profesionales" : `${profSeleccionadas.size} profesionales seleccionadas`}>
+                    <UsersRound className="w-4 h-4" />
+                  </Button>
+                  {showProfPicker && (
+                    <div data-prof-picker className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
+                      <button className="w-full text-left px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 rounded-lg mb-1" onClick={() => { setProfSeleccionadas(null); setShowProfPicker(false); }}>Seleccionar todas</button>
+                      <div className="border-t border-slate-100 pt-1 space-y-0.5">
+                        {todasProfesionales.map(({ nombre, idx }) => {
+                          const col = PROF_COLORS[idx % PROF_COLORS.length];
+                          const checked = profSeleccionadas === null || profSeleccionadas.has(nombre);
+                          return (
+                            <label key={nombre} className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-slate-50 select-none">
+                              <Checkbox checked={checked} onCheckedChange={() => toggleProf(nombre)} className="w-4 h-4" />
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
+                              <span className="text-xs text-slate-700 truncate">{nombre}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
