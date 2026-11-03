@@ -10,95 +10,52 @@ export function TenantProvider({ children, authenticatedUser }) {
   const [hasMembership, setHasMembership] = useState(false);
   const [membershipError, setMembershipError] = useState("");
   const [membershipLookupFailed, setMembershipLookupFailed] = useState(false);
-
-  const cargarContexto = useCallback(async (ut) => {
-    const [tenantData, empresaData] = await Promise.all([
-      ut.tenant_id ? base44.entities.Tenant.filter({ id: ut.tenant_id }, null, 1) : Promise.resolve([]),
-      ut.empresa_id ? base44.entities.Empresa.filter({ id: ut.empresa_id }, null, 1) : Promise.resolve([]),
-    ]);
-    const tenant = tenantData[0] || null;
-    const empresa = empresaData[0] || null;
-
-    if (tenant && tenant.estado !== "Activo") {
-      console.warn("TenantContext: tenant suspendido o inactivo", tenant.estado);
-    }
-
-    let sede = null;
-    if (ut.sede_id) {
-      const sedeData = await base44.entities.Sede.filter({ id: ut.sede_id }, null, 1);
-      sede = sedeData[0] || null;
-    } else if (empresa) {
-      const savedSedeId = localStorage.getItem(`sede_${empresa.id}`);
-      if (savedSedeId) {
-        const sedeData = await base44.entities.Sede.filter({ id: savedSedeId }, null, 1);
-        sede = sedeData[0] || null;
-      }
-    }
-
-    setContexto({ tenant, empresa, sede });
-  }, []);
+  const [platformSuperAdmin, setPlatformSuperAdmin] = useState(false);
 
   useEffect(() => {
     const initContext = async () => {
       try {
-        // Usar el user ya autenticado si se pasó como prop, sino obtenerlo
         const user = authenticatedUser || await base44.auth.me();
-        if (!user) { setLoading(false); return; }
-
-        // Buscar todas las membresías para evitar seleccionar arbitrariamente una.
-        let registros = await base44.entities.UsuarioTenant.filter({ user_id: user.id }, null, 100);
-        if (registros.length === 0 && user.email) {
-          registros = await base44.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
-        }
-
-        if (registros.length === 0) {
-          // Solo un admin nativo sin ninguna membresía registrada puede ser SuperAdmin.
-          setLoading(false);
+        if (!user) {
+          setMembershipLookupFailed(true);
+          setMembershipError("No fue posible validar la sesión del usuario.");
           return;
         }
 
-        setHasMembership(true);
-        const membresiasActivas = registros.filter(registro => registro.activo !== false);
-        if (membresiasActivas.length !== 1) {
-          setMembershipError(
-            membresiasActivas.length === 0
-              ? "Tu usuario tiene una membresía registrada, pero ninguna está activa. Solicita al administrador que revise tu acceso."
-              : "Tu usuario tiene más de una membresía activa. El acceso se bloqueó para evitar seleccionar un tenant incorrecto."
-          );
-          return;
+        // La resolución y sincronización de claims se ejecutan en backend con validación de identidad.
+        const response = await base44.functions.invoke("resolverContextoTenant", {});
+        const result = response?.data ?? response;
+
+        if (!result?.ok) {
+          throw new Error(result?.error || "No fue posible validar la membresía.");
         }
 
-        const ut = membresiasActivas[0];
+        setHasMembership(Boolean(result.hasMembership));
+        setPlatformSuperAdmin(Boolean(result.isSuperAdmin));
 
-        // Sincronizar user_id si no está guardado o es distinto
-        if (ut.user_id !== user.id) {
-          await base44.entities.UsuarioTenant.update(ut.id, {
-            user_id: user.id,
-            modificado_por: user.email,
-            fecha_modificacion: (() => {
-              const now = new Date();
-              const ms = now.getTime() + (-5 * 60 * 60 * 1000);
-              const d = new Date(ms);
-              const p = n => String(n).padStart(2, "0");
-              return `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
-            })(),
-          });
-          ut.user_id = user.id;
-        }
+        if (result.isSuperAdmin) return;
 
-        setUsuarioTenant(ut);
-        await cargarContexto(ut);
+        setUsuarioTenant(result.usuarioTenant || null);
+        setContexto({
+          tenant: result.tenant || null,
+          empresa: result.empresa || null,
+          sede: result.sede || null,
+        });
       } catch (e) {
         console.warn("TenantContext init error:", e);
         setMembershipLookupFailed(true);
-        setMembershipError("No fue posible validar tu membresía. El acceso queda bloqueado por seguridad; intenta nuevamente o contacta al administrador.");
+        setMembershipError(
+          e?.response?.data?.error ||
+          e?.message ||
+          "No fue posible validar tu membresía. El acceso queda bloqueado por seguridad; intenta nuevamente o contacta al administrador."
+        );
       } finally {
         setLoading(false);
       }
     };
 
     initContext();
-  }, [authenticatedUser, cargarContexto]);
+  }, [authenticatedUser]);
 
   // Persiste la selección de sede en localStorage
   const setContextoWithPersist = useCallback((nuevoContexto) => {
@@ -122,9 +79,9 @@ export function TenantProvider({ children, authenticatedUser }) {
   // isSuperAdmin requiere rol nativo admin y ausencia de membresía.
   // La falta de UsuarioTenant por sí sola nunca concede privilegios globales.
   const isSuperAdmin = !loading
+    && platformSuperAdmin
     && !hasMembership
     && !membershipLookupFailed
-    && authenticatedUser?.role === "admin"
     && contexto.tenant === null
     && contexto.empresa === null
     && usuarioTenant === null;
