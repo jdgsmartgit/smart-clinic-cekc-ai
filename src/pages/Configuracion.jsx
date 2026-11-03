@@ -99,7 +99,7 @@ export default function Configuracion() {
   const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("cfg_active_tab") || localStorage.getItem("cfg_active_tab") || "notificaciones";
-    if (requestedTab === "admin_portal") {
+    if (!CATEGORIES.flatMap((cat) => cat.items).some((item) => item.id === requestedTab)) {
       localStorage.setItem("cfg_active_tab", "notificaciones");
       return "notificaciones";
     }
@@ -162,19 +162,6 @@ export default function Configuracion() {
                 {isOpen && (
                   <div className="ml-3 mt-0.5 mb-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
                     {cat.items.map((item) => {
-                      if (item.isLink) {
-                        return (
-                          <Link
-                            key={item.id}
-                            to={item.isLink}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors group"
-                          >
-                            <item.icon className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-500" />
-                            <span className="flex-1">{item.label}</span>
-                            <ExternalLink className="w-3 h-3 text-slate-300" />
-                          </Link>
-                        );
-                      }
                       if (item.isPlaceholder) {
                         return (
                           <div key={item.id} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-300 cursor-not-allowed">
@@ -257,19 +244,6 @@ export default function Configuracion() {
             {/* Vertical items list */}
             <div className="space-y-2">
               {CATEGORIES.find((c) => c.id === openCat)?.items.map((item) => {
-                if (item.isLink) {
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.isLink}
-                      className="flex items-center gap-4 px-4 py-4 rounded-2xl border border-slate-100 bg-white"
-                    >
-                      <item.icon className="w-5 h-5 text-slate-400 shrink-0" />
-                      <span className="flex-1 text-[15px] font-medium text-slate-700">{item.label}</span>
-                      <ExternalLink className="w-4 h-4 text-slate-300" />
-                    </Link>
-                  );
-                }
                 if (item.isPlaceholder) {
                   return (
                     <div
