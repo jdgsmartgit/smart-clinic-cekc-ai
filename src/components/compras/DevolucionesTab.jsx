@@ -31,6 +31,7 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
   const [costoDevolucion, setCostoDevolucion] = useState("");
   const [costoAsumidoPor, setCostoAsumidoPor] = useState("");
   const [saving, setSaving] = useState(false);
+  const [operationId] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     if (!ocId) { setOc(null); setLineasOC([]); return; }
@@ -55,10 +56,9 @@ function NuevaDevolucion({ userRole, ordenes, inventario, nextNumero, acciones, 
     setSaving(true);
     try {
       const accionSel = acciones.find(a => a.id === accionId);
-      const operacionId = crypto.randomUUID();
       const response = await base44.functions.invoke("procesarDevolucionesInventario", {
         action: "registrar_devolucion_compra",
-        operacion_id: operacionId,
+        operacion_id: operationId,
         numero: nextNumero,
         orden_compra_id: oc.id,
         fecha_devolucion: fechaDevolucion || new Date().toISOString().slice(0, 10),
