@@ -248,7 +248,7 @@ export default function Inventarios() {
 
           {/* Actions */}
           <div className="hidden lg:flex gap-2 py-2 flex-shrink-0 ml-2">
-            <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
+
             <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
             <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
             <Button variant="outline" onClick={() => setShowAjuste(true)} className="rounded-xl gap-2 text-xs h-8 border-amber-300 text-amber-700 hover:bg-amber-50"><SlidersHorizontal className="w-3.5 h-3.5" /> Ajuste</Button>
@@ -360,7 +360,7 @@ export default function Inventarios() {
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} className="flex-1 h-9 rounded-xl gap-2 text-xs"><Upload className="w-4 h-4" />Importar CSV</Button>
               <Button type="button" variant="outline" onClick={() => exportCSV(filtered)} className="flex-1 h-9 rounded-xl gap-2 text-xs"><Download className="w-4 h-4" />Exportar CSV</Button>
-              <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
+  
             </div>
           </div>
 
