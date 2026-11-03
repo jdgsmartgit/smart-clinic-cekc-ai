@@ -220,7 +220,8 @@ Deno.serve(async (req: Request) => {
             if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: `No se encontró el producto vendido ${line.nombre} en la sede de origen.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 409 });
           }
           const unitPrice = Number(line.precio) || 0;
-          prepared.push({ line, qty, inv, unitPrice, subtotal: unitPrice * qty });
+          const condition = item?.condicion_reingreso === "No apto" ? "No apto" : "Apto";
+          prepared.push({ line, qty, inv, unitPrice, subtotal: unitPrice * qty, condition });
         }
         const lineTotal = prepared.reduce((sum: number, x: any) => sum + x.subtotal, 0);
         const refundAmount = Number(body?.monto_reembolso);
@@ -243,7 +244,7 @@ Deno.serve(async (req: Request) => {
             devolucion_venta_id: dev.id, linea_orden_id: item.line.id, nombre: item.line.nombre,
             tipo: item.line.tipo, codigo: item.line.codigo || "", precio_unitario: item.unitPrice,
             cantidad: item.qty, subtotal: item.subtotal, inventario_id: item.inv?.id || "",
-            condicion_reingreso: item.condicion_reingreso === "No apto" ? "No apto" : "Apto",
+            condicion_reingreso: item.condition,
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
         }
@@ -311,8 +312,13 @@ Deno.serve(async (req: Request) => {
         const lines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
         const products = lines.filter((l: any) => l.tipo === "Producto");
         if (!products.length) return Response.json({ error: "La devolución no contiene productos." }, { status: 400 });
+        const stockableProducts = products.filter((l: any) => l.condicion_reingreso !== "No apto");
+        if (!stockableProducts.length) {
+          await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId });
+          return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: 0, no_reingresados: products.length });
+        }
         const existing = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV", referencia_operacion: operationId }, undefined, 500);
-        if (existing.length === products.length) {
+        if (existing.length === stockableProducts.length) {
           await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
           return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: existing.length });
         }
@@ -323,7 +329,7 @@ Deno.serve(async (req: Request) => {
         const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
         if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "Factura de origen fuera del ámbito." }, { status: 409 });
         const prepared = [];
-        for (const line of products) {
+        for (const line of stockableProducts) {
           const inv = (await db.Inventario.filter({ id: line.inventario_id }, undefined, 1))?.[0];
           if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: `Producto de devolución fuera del ámbito: ${line.nombre}.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 409 });
           const qty = Number(line.cantidad);
@@ -351,7 +357,7 @@ Deno.serve(async (req: Request) => {
           return Response.json({ error: "La recepción quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador.", code: "PARTIAL_RETURN_RECEIPT", operacion_id: operationId, transacciones_creadas: created }, { status: 500 });
         }
         await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
-        return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: created });
+        return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: created, no_reingresados: products.length - stockableProducts.length });
       }
     }
 
