@@ -61,14 +61,6 @@ Deno.serve(async (req: Request) => {
       if (!orderId || !Array.isArray(requested) || requested.length === 0) {
         return Response.json({ error: "Orden de compra y líneas requeridas." }, { status: 400 });
       }
-      const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
-      if (prior?.length) {
-        const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
-        const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
-        if (tx.length === requested.length && savedLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
-        return Response.json({ error: "La devolución quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
-      }
-
       const order = (await db.OrdenCompra.filter({ id: orderId }, undefined, 1))?.[0];
       if (!order) return Response.json({ error: "Orden de compra no encontrada." }, { status: 404 });
       if (!["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "DEVOLUCION"].includes(order.estado)) {
@@ -79,6 +71,14 @@ Deno.serve(async (req: Request) => {
       if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Orden fuera del ámbito autorizado." }, { status: 403 });
       if (!platformAdmin && !await hasPermission(db, user, membership, scope, PURCHASE_PERMISSIONS)) {
         return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor." }, { status: 403 });
+      }
+
+      const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
+      if (prior?.length) {
+        const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
+        const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
+        if (tx.length === requested.length && savedLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
+        return Response.json({ error: "La devolución quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
       }
 
       const orderLines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
@@ -176,12 +176,6 @@ Deno.serve(async (req: Request) => {
         const facturaId = String(body?.factura_id || "");
         const requested = body?.lineas;
         if (!facturaId || !Array.isArray(requested) || requested.length === 0) return Response.json({ error: "Factura y líneas de devolución requeridas." }, { status: 400 });
-        const duplicate = await db.DevolucionVenta.filter({ operacion_creacion_id: operationId }, undefined, 1);
-        if (duplicate?.length) {
-          const existingLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: duplicate[0].id }, undefined, 500);
-          if (existingLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: duplicate[0].id });
-          return Response.json({ error: "El borrador quedó incompleto y requiere revisión.", code: "PARTIAL_RETURN_DRAFT" }, { status: 409 });
-        }
         const factura = (await db.Factura.filter({ id: facturaId }, undefined, 1))?.[0];
         if (!factura || factura.estado_factura !== "Facturada" || factura.archivada) return Response.json({ error: "La factura debe estar facturada y activa.", code: "INVOICE_NOT_RETURNABLE" }, { status: 409 });
         const order = (await db.OrdenVenta.filter({ id: factura.orden_id }, undefined, 1))?.[0];
@@ -190,6 +184,12 @@ Deno.serve(async (req: Request) => {
         if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id || order.tenant_id !== scope.tenant_id || order.empresa_id !== scope.empresa_id || order.sede_id !== scope.sede_id) return Response.json({ error: "Factura u orden sin ámbito consistente.", code: "SOURCE_SCOPE_MISMATCH" }, { status: 409 });
         if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Factura fuera del ámbito autorizado." }, { status: 403 });
         if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para crear devoluciones de venta." }, { status: 403 });
+        const duplicate = await db.DevolucionVenta.filter({ operacion_creacion_id: operationId }, undefined, 1);
+        if (duplicate?.length) {
+          const existingLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: duplicate[0].id }, undefined, 500);
+          if (existingLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: duplicate[0].id });
+          return Response.json({ error: "El borrador quedó incompleto y requiere revisión.", code: "PARTIAL_RETURN_DRAFT" }, { status: 409 });
+        }
 
         const originalLines = await db.LineaOrden.filter({ orden_id: order.id }, undefined, 500);
         const lineMap = new Map(originalLines.map((l: any) => [l.id, l]));
@@ -262,12 +262,12 @@ Deno.serve(async (req: Request) => {
       if ((dev.tenant_id && dev.tenant_id !== scope.tenant_id) || (dev.empresa_id && dev.empresa_id !== scope.empresa_id) || (dev.sede_id && dev.sede_id !== scope.sede_id)) {
         return Response.json({ error: "La devolución contiene un ámbito distinto al de su factura de origen.", code: "RETURN_SCOPE_MISMATCH" }, { status: 409 });
       }
+      if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Devolución fuera del ámbito autorizado." }, { status: 403 });
+      if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para gestionar devoluciones de venta." }, { status: 403 });
       if (!dev.tenant_id || !dev.empresa_id || !dev.sede_id) {
         await db.DevolucionVenta.update(dev.id, { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id });
         dev = { ...dev, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id };
       }
-      if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Devolución fuera del ámbito autorizado." }, { status: 403 });
-      if (!platformAdmin && !await hasPermission(db, user, membership, scope, SALE_PERMISSIONS)) return Response.json({ error: "No tienes permiso para gestionar devoluciones de venta." }, { status: 403 });
 
       if (action === "cancelar_devolucion_venta") {
         if (dev.estado !== "Borrador") return Response.json({ error: "Solo se pueden cancelar devoluciones en borrador.", code: "RETURN_NOT_DRAFT" }, { status: 409 });

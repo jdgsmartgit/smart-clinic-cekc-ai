@@ -735,7 +735,7 @@ export default function Agenda() {
   const todayCitas = citas.filter((c) => c.fecha === toDateStr(new Date()));
 
   return (
-    <div className="p-2 md:p-4 lg:p-8 pb-24 lg:pb-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
+    <div className="px-0 pt-3 pb-24 md:pt-4 lg:p-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
