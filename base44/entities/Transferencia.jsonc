@@ -25,7 +25,11 @@
     },
     "operacion_recibo_id": {
       "type": "string",
-      "description": "Identificador idempotente de la recepci\u00f3n"
+      "description": "\u00daltima operaci\u00f3n de recepci\u00f3n completada"
+    },
+    "operacion_recibo_pendiente_id": {
+      "type": "string",
+      "description": "Operaci\u00f3n de recepci\u00f3n en curso o pendiente de conciliaci\u00f3n"
     },
     "fecha": {
       "type": "string",
