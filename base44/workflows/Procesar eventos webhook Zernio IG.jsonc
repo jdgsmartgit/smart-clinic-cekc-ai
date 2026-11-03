@@ -1,0 +1,34 @@
+{
+  "name": "Procesar eventos webhook Zernio IG",
+  "description": "Procesa de forma as\u00edncrona eventos Instagram firmados y persistidos en ZernioWebhookEvent.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "ZernioWebhookEvent"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "procesar_zernio_webhook_ig",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "procesar_evento": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "procesarZernioWebhookEvent",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}
