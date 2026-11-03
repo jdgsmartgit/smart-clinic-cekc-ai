@@ -329,8 +329,8 @@ export default function ZernioMarketing({ view = "all" }) {
 
       {view === "inbox" &&
       <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className={`h-full min-h-0 flex flex-col space-y-0 ${chatMovil ? "pb-0" : "pb-14 lg:pb-0"}`}>
-          {view === "inbox" && esAdminMarketing && seccionInbox === "bandeja" && (
-            <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
+          {view === "inbox" && esAdminMarketing && seccionInbox === "automatizacion" && (
+            <section className="order-last shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-amber-950">Diagnóstico de atribución Instagram</p>
