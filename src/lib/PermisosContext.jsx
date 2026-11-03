@@ -8,7 +8,7 @@ export function PermisosProvider({ children }) {
   const [permisos, setPermisos] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { tenant, empresa, sede, loading: tenantLoading } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant, isSuperAdmin, loading: tenantLoading } = useTenant();
 
   useEffect(() => {
     if (tenantLoading) return;
@@ -18,12 +18,14 @@ export function PermisosProvider({ children }) {
         const user = await base44.auth.me();
         if (!user) return;
 
-        // Admin nativo de Base44 tiene todos los permisos
-        if (user.role === "admin") {
+        // Solo el SuperAdmin de plataforma recibe permisos globales.
+        // Los administradores de CEKC se autorizan mediante UsuarioTenant + roles asignados.
+        if (isSuperAdmin) {
           setIsAdmin(true);
-          setPermisos(["*"]); // wildcard: acceso total
+          setPermisos(["*"]);
           return;
         }
+        setIsAdmin(false);
 
         // Cargar roles asignados al usuario
         const assignedRoleIds = user.assigned_roles || [];
@@ -60,7 +62,7 @@ export function PermisosProvider({ children }) {
     };
 
     cargar();
-  }, [tenantLoading, tenant?.id, empresa?.id, sede?.id]);
+  }, [tenantLoading, tenant?.id, empresa?.id, sede?.id, usuarioTenant?.id, isSuperAdmin]);
 
   const hasPermiso = (key) => {
     if (isAdmin) return true;
