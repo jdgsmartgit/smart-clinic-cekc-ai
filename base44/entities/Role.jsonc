@@ -42,7 +42,31 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.tenant_id}}"
+          "$and": [
+            {
+              "data.tenant_id": "{{user.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.empresa_id": "{{user.empresa_id}}"
+                },
+                {
+                  "data.empresa_id": null
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "data.sede_id": "{{user.sede_id}}"
+                },
+                {
+                  "data.sede_id": null
+                }
+              ]
+            }
+          ]
         },
         {
           "$and": [
