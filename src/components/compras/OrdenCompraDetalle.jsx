@@ -36,6 +36,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const [form, setForm] = useState({ fecha: new Date().toISOString().split("T")[0], proveedor_id: "", proveedor_nombre: "", notas: "" });
   const [receiving, setReceiving] = useState(false);
   const [recQtys, setRecQtys] = useState({});
+  const [receiptOperationId, setReceiptOperationId] = useState("");
   const [recErrors, setRecErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [selectedProductoId, setSelectedProductoId] = useState("");
@@ -172,10 +173,11 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
     try {
       const result = await b44.functions.invoke("procesarRecepcionCompra", {
         orden_compra_id: oc.id,
-        operacion_id: crypto.randomUUID(),
+        operacion_id: receiptOperationId || crypto.randomUUID(),
         recepciones
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la recepción.");
+      setReceiptOperationId("");
 
       await b44.functions.invoke("recalcularOrdenado", {});
       await qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
@@ -260,7 +262,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
           )}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir Productos</Button>}
           {receiving && <>
-            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); }} className="rounded-xl">Cancelar</Button>
+            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); setReceiptOperationId(""); }} className="rounded-xl">Cancelar</Button>
             <Button onClick={handleRecibir} disabled={saving || Object.values(recErrors).some(Boolean)} className="rounded-xl bg-green-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar Recepción</Button>
           </>}
         </div>
