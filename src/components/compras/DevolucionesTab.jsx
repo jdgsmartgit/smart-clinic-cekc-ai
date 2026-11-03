@@ -260,6 +260,7 @@ function DetalleDevolucion({ devId, onBack }) {
 
 const ALL_COLUMNS = [
   { key: "numero", label: "Número", required: true },
+  { key: "estado", label: "Estado" },
   { key: "orden_compra_numero", label: "OC Relacionada" },
   { key: "proveedor_nombre", label: "Proveedor" },
   { key: "fecha", label: "Fecha" },
@@ -284,7 +285,7 @@ export default function DevolucionesTab() {
   const [selectedId, setSelectedId] = useState(null);
   const [showColConfig, setShowColConfig] = useState(false);
   const { data: acciones = [] } = useQuery({ queryKey: ["acciones_devolucion"], queryFn: () => base44.entities.AccionDevolucion.list() });
-  const [columns, setColumns] = useState(ALL_COLUMNS.map(c => ({ ...c, visible: ["numero","orden_compra_numero","proveedor_nombre","fecha","fecha_devolucion","creado_por","estado_producto","accion_requerida_nombre","total_devuelto"].includes(c.key) })));
+  const [columns, setColumns] = useState(ALL_COLUMNS.map(c => ({ ...c, visible: ["numero","estado","orden_compra_numero","proveedor_nombre","fecha","fecha_devolucion","creado_por","estado_producto","accion_requerida_nombre","total_devuelto"].includes(c.key) })));
 
   const { data: devoluciones = [] } = useQuery({ queryKey: ["devoluciones"], queryFn: () => base44.entities.Devolucion.list("-created_date") });
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_compra"], queryFn: () => base44.entities.OrdenCompra.list() });
@@ -373,6 +374,7 @@ export default function DevolucionesTab() {
                       </div>
                     </td>
                   );
+                  if (col.key === "estado") return <td key={col.key} className="px-3 py-2.5"><span className={`text-xs px-2 py-0.5 rounded-lg ${d.estado === "Procesando" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{d.estado || "Histórica"}</span></td>;
                   if (col.key === "orden_compra_numero") return <td key={col.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.orden_compra_numero || "—"}</td>;
                   if (col.key === "proveedor_nombre") return <td key={col.key} className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.proveedor_nombre || "—"}</td>;
                   if (col.key === "fecha") return <td key={col.key} className="px-3 py-2.5 text-center text-slate-500 text-xs whitespace-nowrap">{d.fecha}</td>;
