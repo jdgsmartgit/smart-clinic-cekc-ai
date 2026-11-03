@@ -1,5 +1,12 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 
+function safeTokenMatch(expected: string, supplied: string): boolean {
+  if (!expected || !supplied || expected.length !== supplied.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+  return diff === 0;
+}
+
 /**
  * Internal workflow target for ZernioWebhookEvent create events.
  * It accepts only an existing persisted event record ID; payload fields are
@@ -10,20 +17,23 @@ Deno.serve(async (req: Request) => {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
-    const candidate = body?.data || body?.event?.data || body;
-    const eventRecordId = String(candidate?.id || candidate?.record_id || "").trim();
-    if (!eventRecordId || eventRecordId.length > 128) {
-      return Response.json({ error: "A persisted webhook event record ID is required." }, { status: 400 });
+    const eventRecordId = String(body?.eventRecordId || "").trim();
+    const processorToken = String(body?.processorToken || "").trim();
+    if (!eventRecordId || eventRecordId.length > 128 || !processorToken || processorToken.length !== 64) {
+      return Response.json({ error: "Valid internal event credentials are required." }, { status: 401 });
     }
 
     const events = await base44.asServiceRole.entities.ZernioWebhookEvent.filter({ id: eventRecordId }, null, 1);
     const event = events?.[0];
-    if (!event) return Response.json({ error: "Persisted webhook event not found." }, { status: 404 });
+    if (!event || !safeTokenMatch(String(event.processor_token || ""), processorToken)) {
+      return Response.json({ error: "Invalid internal event credentials." }, { status: 401 });
+    }
     if (event.canal !== "instagram") {
       await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
         processing_status: "IGNORED",
         processing_note: "Ignored: channel is outside Instagram-only scope.",
         processed_at: new Date().toISOString(),
+        processor_token: "",
       });
       return Response.json({ success: true, status: "IGNORED" });
     }
@@ -45,6 +55,7 @@ Deno.serve(async (req: Request) => {
           processing_status: "PROCESSED",
           processing_note: "Processed: event contains no explicit referral attribution; no origin classification applied.",
           processed_at: new Date().toISOString(),
+          processor_token: "",
         });
         return Response.json({ success: true, status: "PROCESSED", attribution: "NONE" });
       }
@@ -104,6 +115,7 @@ Deno.serve(async (req: Request) => {
           ? "Explicit ad attribution applied to the matching Instagram conversation."
           : "Referral reference retained as unidentified; organic origin was not inferred.",
         processed_at: new Date().toISOString(),
+        processor_token: "",
       });
       return Response.json({ success: true, status: "PROCESSED", attribution: event.referral_ad_id ? "PAID_AD" : "UNIDENTIFIED_REF" });
     } catch (processingError) {
