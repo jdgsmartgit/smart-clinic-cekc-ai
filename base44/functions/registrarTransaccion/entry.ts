@@ -1,9 +1,17 @@
-import { createClientFromRequest } from "npm:@base44/sdk@0.8.40";
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
 
 const MOVIMIENTO_PERMITIDO = "Orden Insumo";
 const TIPOS_PERMITIDOS = new Set(["Ingreso", "Salida"]);
 const ROLES_TENANT = new Set(["admin_tenant", "superadmin"]);
 const ROLES_EMPRESA = new Set(["admin_empresa"]);
+const ROLES_ADMIN = new Set(["admin_tenant", "superadmin", "admin_empresa", "admin_sede"]);
+const PERMISOS_SESION_INSUMOS = new Set([
+  "inventarios:editar",
+  "inventarios:ajuste",
+  "tratamiento:sesion:crear",
+  "tratamiento:sesion:editar",
+  "tratamiento:sesion:eliminar"
+]);
 
 function membershipCanAccessScope(membership: any, scope: any) {
   if (!membership || membership.tenant_id !== scope.tenant_id) return false;
@@ -101,6 +109,23 @@ Deno.serve(async (req: Request) => {
 
     if (!platformAdmin && !membershipCanAccessScope(membership, scope)) {
       return Response.json({ error: "La sesión está fuera del ámbito autorizado." }, { status: 403 });
+    }
+
+    if (!platformAdmin && !ROLES_ADMIN.has(membership.rol)) {
+      const assignedRoleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles : [])].filter(Boolean);
+      const roleRows = await Promise.all(assignedRoleIds.map((roleId: string) =>
+        db.Role.filter({ id: roleId }, undefined, 1)
+      ));
+      const roles = roleRows.flat().filter((role: any) =>
+        role?.activo !== false &&
+        (!role.tenant_id || role.tenant_id === scope.tenant_id) &&
+        (!role.empresa_id || role.empresa_id === scope.empresa_id) &&
+        (!role.sede_id || role.sede_id === scope.sede_id)
+      );
+      const permissions = new Set(roles.flatMap((role: any) => Array.isArray(role.permissions) ? role.permissions : []));
+      if (![...PERMISOS_SESION_INSUMOS].some((permission) => permissions.has(permission))) {
+        return Response.json({ error: "No tienes permisos para registrar consumo de insumos." }, { status: 403 });
+      }
     }
 
     const actor = user.full_name || user.email || "Usuario autenticado";
