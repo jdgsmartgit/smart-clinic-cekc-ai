@@ -51,6 +51,15 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "condicion_reingreso": {
+      "type": "string",
+      "enum": [
+        "Apto",
+        "No apto"
+      ],
+      "default": "Apto",
+      "description": "Determina si el producto devuelto puede reingresar al stock vendible."
     }
   },
   "required": [
