@@ -988,7 +988,7 @@ export default function Services() {
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "" });
+  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "" });
   const [search, setSearch] = useState("");
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
@@ -1041,11 +1041,11 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", total_costo_servicio_m: "", is_invasive: false });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false });
     setShowForm(true);
   };
 
@@ -1061,6 +1061,7 @@ export default function Services() {
       tipo_precio: form.tipo_precio,
       duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
       numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
+      sesiones_regalo: form.sesiones_regalo === "" ? 0 : parseInt(form.sesiones_regalo),
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
       ...(editingId ? {} : { activo: true, estado_comercial: "ACTIVO", tipo_servicio_especial: "NINGUNO" }),
@@ -1163,6 +1164,10 @@ export default function Services() {
               <div>
                 <Label>N° de sesiones</Label>
                 <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
+              </div>
+              <div>
+                <Label>Sesiones regalo</Label>
+                <Input type="number" min="0" value={form.sesiones_regalo} onChange={e => setForm(p => ({ ...p, sesiones_regalo: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">

@@ -36,6 +36,12 @@
       "type": "number",
       "description": "N\u00famero de sesiones del servicio"
     },
+    "sesiones_regalo": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "N\u00famero de sesiones de regalo incluidas con el servicio"
+    },
     "is_invasive": {
       "type": "boolean",
       "default": false,
