@@ -159,12 +159,14 @@ function RolForm({ rol, onClose, onSaved, enrichData }) {
   const mutation = useMutation({
     mutationFn: (data) => {
       const payload = enrichData ? enrichData(data) : data;
-      return isEdit
-        ? base44.entities.Role.update(rol.id, payload)
-        : base44.entities.Role.create(payload);
+      return base44.functions.invoke("gestionarRolesTenant", {
+        action: "guardar_rol",
+        id: isEdit ? rol.id : undefined,
+        data: payload,
+      });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["roles"] });
+      qc.invalidateQueries({ queryKey: ["gestion_roles_tenant"] });
       toast.success(isEdit ? "Rol actualizado" : "Rol creado");
       onSaved?.();
       onClose();
@@ -274,9 +276,13 @@ function AsignarRolesUsuario({ usuario, roles, onClose }) {
   const [selectedRoles, setSelectedRoles] = useState(usuario.assigned_roles || []);
 
   const mutation = useMutation({
-    mutationFn: () => base44.entities.User.update(usuario.id, { assigned_roles: selectedRoles }),
+    mutationFn: () => base44.functions.invoke("gestionarRolesTenant", {
+      action: "asignar_roles",
+      user_id: usuario.id,
+      role_ids: selectedRoles,
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["usuarios_permisos"] });
+      qc.invalidateQueries({ queryKey: ["gestion_roles_tenant"] });
       toast.success("Roles actualizados");
       onClose();
     },
@@ -337,32 +343,27 @@ export default function GestionPermisosSection() {
   const [asignandoUsuario, setAsignandoUsuario] = useState(null);
   const [showInvitar, setShowInvitar] = useState(false);
 
-  // Filtro de scope para este tenant
-  const scopeFiltro = sede?.id
-    ? { sede_id: sede.id }
-    : empresa?.id
-    ? { empresa_id: empresa.id }
-    : tenant?.id
-    ? { tenant_id: tenant.id }
-    : {};
-
-  const tenantScope = { tenant_id: tenant?.id, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
-
-  const { data: roles = [] } = useQuery({
-    queryKey: ["roles", tenant?.id, empresa?.id, sede?.id],
-    queryFn: () => Object.keys(scopeFiltro).length > 0
-      ? base44.entities.Role.filter(scopeFiltro)
-      : base44.entities.Role.list(),
+  const { data: gestion = { roles: [], usuarios: [] } } = useQuery({
+    queryKey: ["gestion_roles_tenant", tenant?.id, empresa?.id, sede?.id],
+    queryFn: async () => {
+      const response = await base44.functions.invoke("gestionarRolesTenant", { action: "listar" });
+      const data = response?.data ?? response;
+      if (!data?.ok) throw new Error(data?.error || "No fue posible cargar roles y usuarios.");
+      return { roles: data.roles || [], usuarios: data.usuarios || [] };
+    },
+    enabled: Boolean(tenant?.id),
   });
-  const { data: usuarios = [] } = useQuery({ queryKey: ["usuarios_permisos"], queryFn: () => base44.entities.User.list() });
+  const roles = gestion.roles;
+  const usuarios = gestion.usuarios;
 
   const deleteRol = useMutation({
-    mutationFn: (id) => base44.entities.Role.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles"] }); toast.success("Rol eliminado"); },
+    mutationFn: (id) => base44.functions.invoke("gestionarRolesTenant", { action: "eliminar_rol", id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gestion_roles_tenant"] }); toast.success("Rol desactivado"); },
+    onError: (error) => toast.error(error?.message || "No fue posible desactivar el rol"),
   });
 
-  // Enriquecer el formulario con scope del tenant al guardar
-  const enrichWithScope = (data) => ({ ...data, ...tenantScope });
+  // El backend determina y valida el scope a partir de UsuarioTenant.
+  const enrichWithScope = (data) => data;
 
   const getRolesUsuario = (usuario) => {
     const ids = usuario.assigned_roles || [];
