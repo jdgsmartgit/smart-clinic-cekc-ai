@@ -1189,89 +1189,70 @@ export default function Services() {
         </DialogContent>
       </Dialog>
 
-      {/* Search & Filters */}
       {tiposServicioError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">No se pudo cargar el catálogo de tipos de servicio: {tiposServicioErrorDetail?.message || "Error de lectura"}. <button className="underline font-medium" onClick={() => refetchTiposServicio()}>Reintentar</button></div>}
-      <div className="flex flex-row items-center gap-2 max-lg:gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar servicios..."
-            className="pl-9 rounded-xl min-w-0"
-          />
-          {search && (
-            <button onClick={() => setSearch("")} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-        <div className="hidden lg:block">
-          <Select value={filterTipo} onValueChange={setFilterTipo}>
-            <SelectTrigger className="w-44 rounded-xl">
-              <SelectValue placeholder="Tipo" />
-            </SelectTrigger>
-            <SelectContent>
-              {[{ codigo: "Todos", nombre: "Todos" }, ...tiposServicioActivos].map(t => (
-                <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="hidden lg:block">
-          <Select value={filterInvasivo} onValueChange={setFilterInvasivo}>
-            <SelectTrigger className="w-40 rounded-xl">
-              <SelectValue placeholder="Invasivo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Todos">Todos</SelectItem>
-              <SelectItem value="Sí">Invasivo</SelectItem>
-              <SelectItem value="No">No invasivo</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex lg:hidden items-center gap-2 shrink-0">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Filtrar por tipo de servicio"
-                title={filterTipo === "Todos" ? "Tipo de servicio" : nombreTipoServicio(filterTipo)}
-                className={`h-9 w-9 rounded-xl ${filterTipo !== "Todos" ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}
-              >
-                <Package className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
-              <DropdownMenuItem onSelect={() => setFilterTipo("Todos")}>Todos los tipos</DropdownMenuItem>
-              {tiposServicioActivos.map(t => (
-                <DropdownMenuItem key={t.codigo} onSelect={() => setFilterTipo(t.codigo)}>{t.nombre}</DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Filtrar servicios invasivos"
-                title={filterInvasivo === "Todos" ? "Filtro invasivo" : filterInvasivo === "Sí" ? "Invasivos" : "No invasivos"}
-                className={`h-9 w-9 rounded-xl ${filterInvasivo !== "Todos" ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}
-              >
-                <Zap className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setFilterInvasivo("Todos")}>Todos</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setFilterInvasivo("Sí")}>Invasivos</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setFilterInvasivo("No")}>No invasivos</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+      <Dialog open={showFilters} onOpenChange={setShowFilters}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Filtros y herramientas</DialogTitle></DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-2">
+              <Label>Activos</Label>
+              <Select value={filterEstado} onValueChange={setFilterEstado}>
+                <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos los estados</SelectItem>
+                  <SelectItem value="ACTIVO">Activos</SelectItem>
+                  <SelectItem value="INACTIVO">Inactivos</SelectItem>
+                  <SelectItem value="DESCONTINUADO">Descontinuados</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Tipo o categoría de servicios</Label>
+              <Select value={filterTipo} onValueChange={setFilterTipo}>
+                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Todos los tipos" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos los tipos</SelectItem>
+                  {tiposServicioActivos.map(t => <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Invasivos</Label>
+              <Select value={filterInvasivo} onValueChange={setFilterInvasivo}>
+                <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos</SelectItem>
+                  <SelectItem value="Sí">Invasivos</SelectItem>
+                  <SelectItem value="No">No invasivos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+              <Label className="mb-3 block">Importar y exportar</Label>
+              <ImportExportButtons
+                entityName="servicios"
+                columns={[
+                  { key: "nombre", label: "Nombre" },
+                  { key: "tipo_servicio", label: "Tipo" },
+                  { key: "precio", label: "Precio" },
+                  { key: "duracion_minutos", label: "Duración (min)" },
+                  { key: "numero_sesiones", label: "N° Sesiones" },
+                  { key: "descripcion", label: "Descripción" },
+                ]}
+                data={servicios}
+                onImport={async (rows) => {
+                  for (const row of rows) {
+                    if (row.nombre && row.tipo_servicio) {
+                      await base44.entities.Servicio.create({ ...row, precio: row.precio ? parseFloat(row.precio) : undefined });
+                    }
+                  }
+                  queryClient.invalidateQueries({ queryKey: ["servicios"] });
+                }}
+              />
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>
