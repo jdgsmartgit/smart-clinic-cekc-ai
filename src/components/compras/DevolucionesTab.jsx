@@ -70,7 +70,10 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
       })
       .catch(error => {
         if (!active) return;
-        setErrorLineas(error?.message || "Error consultando los productos recibidos.");
+        const details = error?.response?.data || error?.data || error?.response?.body || {};
+        const message = details?.error || details?.message || error?.message || "Error consultando los productos recibidos.";
+        const code = details?.code ? ` [${details.code}]` : "";
+        setErrorLineas(`${message}${code}`);
       })
       .finally(() => {
         if (active) setLoadingLineas(false);
