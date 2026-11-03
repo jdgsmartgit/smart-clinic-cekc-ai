@@ -329,7 +329,12 @@ Deno.serve(async (req: Request) => {
         const cumulativeRefund = invoiceReturns.filter((d: any) => d.id !== dev.id && d.estado !== "Cancelada")
           .reduce((sum: number, d: any) => sum + (Number(d.monto_reembolso) || 0), Number(dev.monto_reembolso) || 0);
         const fullRefund = cumulativeRefund >= Number(factura.total || 0);
-        if (fullRefund) await db.Factura.update(factura.id, { estado_factura: "Reembolsada" });
+        if (cumulativeRefund > 0) {
+          await db.Factura.update(factura.id, {
+            estado_factura: fullRefund ? "Reembolsada" : "Facturada",
+            estado_pago: fullRefund ? "Reembolsada Total" : "Reembolsada Parcial"
+          });
+        }
         const productLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
         const hasProducts = productLines.some((l: any) => l.tipo === "Producto");
         const nextState = hasProducts ? "Confirmado" : "Devuelto";
