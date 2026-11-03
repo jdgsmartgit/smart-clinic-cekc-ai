@@ -1059,7 +1059,7 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const action = texto(body.action);
 
-    let todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+    let todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
     if ((!todasLasMembresias || todasLasMembresias.length === 0) && user.email) {
       todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
     }
