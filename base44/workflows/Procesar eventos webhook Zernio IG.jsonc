@@ -24,7 +24,10 @@
           "call": "invoke_backend_function",
           "with": {
             "function_name": "procesarZernioWebhookEvent",
-            "args": {}
+            "args": {
+              "eventRecordId": "${ .trigger.entity_id }",
+              "processorToken": "${ .trigger.data.processor_token }"
+            }
           },
           "then": "end"
         }
