@@ -73,7 +73,9 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
         const details = error?.response?.data || error?.data || error?.response?.body || {};
         const message = details?.error || details?.message || error?.message || "Error consultando los productos recibidos.";
         const code = details?.code ? ` [${details.code}]` : "";
-        setErrorLineas(`${message}${code}`);
+        const reason = details?.reason ? ` · Motivo: ${details.reason}` : "";
+        const role = details?.membership_role ? ` · Rol: ${details.membership_role}` : "";
+        setErrorLineas(`${message}${code}${reason}${role}`);
       })
       .finally(() => {
         if (active) setLoadingLineas(false);
