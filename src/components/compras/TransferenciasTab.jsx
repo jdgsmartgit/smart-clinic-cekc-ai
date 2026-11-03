@@ -178,7 +178,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
         </div>
         <div className="flex gap-2 flex-wrap">
           {isNew && <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-teal-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Crear</Button>}
-          {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar</Button>
+          {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar</Button>}
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button variant="outline" onClick={handleCancelar} className="rounded-xl text-red-600 border-red-200">Cancelar</Button>}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir</Button>}
           {receiving && <>
@@ -219,7 +219,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
             <SelectContent>{inventarioOrigen.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre} · Stock: {p.stock_actual || 0}</SelectItem>)}</SelectContent>
           </Select>
           <Button onClick={agregarLinea} variant="outline" className="rounded-xl gap-1"><Plus className="w-4 h-4" /> Agregar</Button>
-          {form.sede_origen_id === (sede?.id || usuarioTenant?.sede_id) && <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>
+          {form.sede_origen_id === (sede?.id || usuarioTenant?.sede_id) && <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>}
         </div>
       )}
 
