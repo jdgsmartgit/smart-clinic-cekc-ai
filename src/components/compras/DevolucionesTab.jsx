@@ -36,11 +36,49 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
   const [operationId] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
-    if (!ocId) { setOc(null); setLineasOC([]); return; }
+    let active = true;
+    if (!ocId) {
+      setOc(null);
+      setLineasOC([]);
+      setErrorLineas("");
+      setLoadingLineas(false);
+      setSeleccionadas({});
+      setCantidades({});
+      setNotasLinea({});
+      return () => { active = false; };
+    }
+
     const found = ordenes.find(o => o.id === ocId);
     setOc(found || null);
-    if (found) base44.entities.LineaOrdenCompra.filter({ orden_compra_id: ocId }).then(setLineasOC);
-  }, [ocId]);
+    setLineasOC([]);
+    setErrorLineas("");
+    setSeleccionadas({});
+    setCantidades({});
+    setNotasLinea({});
+
+    if (!found) {
+      setErrorLineas("No fue posible identificar la orden seleccionada.");
+      return () => { active = false; };
+    }
+
+    setLoadingLineas(true);
+    base44.functions.invoke("obtenerLineasOrdenCompra", { orden_compra_id: ocId })
+      .then(response => {
+        if (!active) return;
+        const result = response?.data ?? response;
+        if (!result?.success) throw new Error(result?.error || "No fue posible cargar los productos de la orden.");
+        setLineasOC(Array.isArray(result.lineas) ? result.lineas : []);
+      })
+      .catch(error => {
+        if (!active) return;
+        setErrorLineas(error?.message || "Error consultando los productos recibidos.");
+      })
+      .finally(() => {
+        if (active) setLoadingLineas(false);
+      });
+
+    return () => { active = false; };
+  }, [ocId, ordenes]);
 
   const toggleLinea = (id) => setSeleccionadas(p => ({ ...p, [id]: !p[id] }));
 
