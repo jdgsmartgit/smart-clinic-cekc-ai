@@ -21,7 +21,11 @@
     },
     "operacion_envio_id": {
       "type": "string",
-      "description": "Identificador idempotente del env\u00edo"
+      "description": "\u00daltima operaci\u00f3n de env\u00edo completada"
+    },
+    "operacion_envio_pendiente_id": {
+      "type": "string",
+      "description": "Operaci\u00f3n de env\u00edo en curso o pendiente de conciliaci\u00f3n"
     },
     "operacion_recibo_id": {
       "type": "string",
