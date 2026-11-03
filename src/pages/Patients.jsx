@@ -102,7 +102,7 @@ export default function Patients() {
               : `${totalRegistered} pacientes registrados`}
           </p>
         </div>
-        <div className="flex items-center gap-2 max-lg:ml-auto">
+        <div className="hidden lg:flex items-center gap-2">
           <ImportExportButtons
             entityName="pacientes"
             iconOnlyOnMobile
@@ -151,9 +151,9 @@ export default function Patients() {
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[132px] sm:w-44 h-12 rounded-xl bg-white max-lg:h-10 max-lg:w-[112px] max-lg:px-2">
-            <Filter className="w-4 h-4 mr-2 text-slate-400" />
-            <SelectValue placeholder="Estado" />
+          <SelectTrigger aria-label="Filtrar pacientes por estado" title="Filtrar por estado" className="w-10 h-10 lg:w-44 lg:h-12 rounded-xl bg-white px-2 lg:px-3 justify-center lg:justify-start">
+            <Filter className="w-4 h-4 lg:mr-2 text-slate-500" />
+            <span className="hidden lg:inline"><SelectValue placeholder="Estado" /></span>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos (activos)</SelectItem>
@@ -162,6 +162,37 @@ export default function Patients() {
             <SelectItem value="archived">Archivados</SelectItem>
           </SelectContent>
         </Select>
+        <div className="flex lg:hidden items-center gap-2 shrink-0">
+          <ImportExportButtons
+            entityName="pacientes"
+            iconOnlyOnMobile
+            columns={[
+              { key: "first_name", label: "Nombres" },
+              { key: "last_name", label: "Apellidos" },
+              { key: "document_type", label: "Tipo Documento" },
+              { key: "document_number", label: "N° Documento" },
+              { key: "birth_date", label: "Fecha Nacimiento" },
+              { key: "sex", label: "Sexo" },
+              { key: "phone", label: "Teléfono" },
+              { key: "email", label: "Email" },
+              { key: "address", label: "Dirección" },
+              { key: "status", label: "Estado" },
+            ]}
+            data={patients}
+            onImport={async (rows) => {
+              for (const row of rows) {
+                if (row.first_name && row.last_name) {
+                  await base44.entities.Patient.create({ ...row, ...scopeData() });
+                }
+              }
+            }}
+          />
+          <Link to={createPageUrl("NewPatient")}>
+            <Button aria-label="Nuevo paciente" title="Nuevo paciente" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white shadow-lg shadow-teal-200 rounded-xl h-9 w-9 px-0">
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          </Link>
+        </div>
       </motion.div>
 
       {/* Patient List */}
