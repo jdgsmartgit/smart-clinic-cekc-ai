@@ -179,7 +179,6 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
         recepciones
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la recepción.");
-      setReceiptOperationId("");
 
       await b44.functions.invoke("recalcularOrdenado", {});
       await qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
@@ -191,6 +190,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
       if (refreshedOrder) setOc(refreshedOrder);
       setReceiving(false);
       setRecQtys({});
+      setReceiptOperationId("");
       toast.success(result.duplicate ? "Esta recepción ya había sido procesada." : "Recepción registrada correctamente.");
     } catch (error) {
       toast.error(error?.message || "Error al registrar la recepción.");
