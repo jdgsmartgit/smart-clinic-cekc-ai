@@ -10,12 +10,12 @@ import PanelDatosConversacion from "./PanelDatosConversacion";
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
 
-function Burbuja({ mensaje, config }) {
+function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" }) {
   const adjuntos = mensaje.adjuntos || [];
   return (
     <div className={`flex ${mensaje.propio ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm space-y-1 ${
-      mensaje.propio ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-800"}`
+      mensaje.propio ? burbujaEnviado : "bg-slate-100 text-slate-800"}`
       }>
         {mensaje.texto && <p className="whitespace-pre-wrap break-words">{mensaje.texto}</p>}
         {!mensaje.texto && adjuntos.length === 0 && <p className="italic opacity-70">Mensaje sin texto</p>}
@@ -40,7 +40,7 @@ export default function ConversacionDetalle({
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
   const [panelAbierto, setPanelAbierto] = useState(true);
-  const { nombre: canal, Icon } = canalInfo(conversacion.canal);
+  const { nombre: canal, Icon, burbuja: burbujaEnviado } = canalInfo(conversacion.canal);
 
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
   const nombre = conversacion.contacto_nombre || conversacion.nombre || conversacion.contact?.name || "Contacto sin nombre";
@@ -125,7 +125,7 @@ export default function ConversacionDetalle({
           <div className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
             {!cargandoMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
-            {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} />)}
+            {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
           </div>
           <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex items-end gap-2 shrink-0 bg-white">
             <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
