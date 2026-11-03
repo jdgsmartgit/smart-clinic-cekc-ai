@@ -336,7 +336,7 @@ function AsignarRolesUsuario({ usuario, roles, onClose }) {
 
 export default function GestionPermisosSection() {
   const qc = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
+  const { tenant, empresa, sede, isSuperAdmin } = useTenant();
   const [activeView, setActiveView] = useState("roles"); // "roles" | "usuarios"
   const [editingRol, setEditingRol] = useState(null);
   const [showNewRol, setShowNewRol] = useState(false);
@@ -351,7 +351,7 @@ export default function GestionPermisosSection() {
       if (!data?.ok) throw new Error(data?.error || "No fue posible cargar roles y usuarios.");
       return { roles: data.roles || [], usuarios: data.usuarios || [] };
     },
-    enabled: Boolean(tenant?.id),
+    enabled: Boolean(tenant?.id) || isSuperAdmin,
   });
   const roles = gestion.roles;
   const usuarios = gestion.usuarios;
@@ -426,7 +426,7 @@ export default function GestionPermisosSection() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded-lg">{(rol.permissions || []).length} permisos</span>
-                      {rol.tenant_id ? (
+                      {rol.tenant_id || isSuperAdmin ? (
                         <>
                           <button onClick={() => { setEditingRol(rol); setShowNewRol(false); }} className="p-1.5 hover:bg-white rounded-lg" title="Editar rol del tenant">
                             <Pencil className="w-3.5 h-3.5 text-slate-400" />
