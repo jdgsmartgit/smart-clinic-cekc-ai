@@ -190,7 +190,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
           const bloqueosDia = bloqueosEnFecha(bloqueos, ds);
           const cerrado = excepcion?.tipo === "CERRADO";
           return (
-            <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 z-10 ${cerrado ? "bg-rose-100" : excepcion ? "bg-amber-50" : isToday ? "bg-teal-50" : "bg-white"}`}>
+            <div key={i} className={`text-center py-3 border-b border-slate-100 sticky top-0 bg-teal-50 z-0 ${cerrado ? "bg-rose-100" : excepcion ? "bg-amber-50" : isToday ? "" : "bg-white"}`}>
               <div className="text-xs text-slate-500">{DAYS[d.getDay()]}</div>
               <div className={`text-lg font-bold ${isToday ? "text-teal-600" : "text-slate-800"}`}>{d.getDate()}</div>
               {excepcion && <div className={`text-[9px] font-bold ${cerrado ? "text-rose-700" : "text-amber-700"}`}>{cerrado ? "CERRADO" : "ESPECIAL"}</div>}
