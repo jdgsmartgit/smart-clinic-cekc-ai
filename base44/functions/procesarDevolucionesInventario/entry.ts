@@ -72,7 +72,10 @@ Deno.serve(async (req: Request) => {
 
     const db = base44.asServiceRole.entities;
     const auth = await getActorContext(db, user);
-    if (auth.error) return Response.json({ error: auth.error }, { status: auth.status });
+    if (auth.error) {
+      console.warn("DEVOLUCION_COMPRA_AUTH_REJECT", { stage: "actor_context", status: auth.status, reason: auth.error });
+      return Response.json({ error: auth.error }, { status: auth.status });
+    }
     const { membership, platformAdmin, actor } = auth;
 
     // ── Devoluciones a proveedor: se confirma y descuenta inventario al registrar ──
@@ -86,9 +89,13 @@ Deno.serve(async (req: Request) => {
       if (!order) return Response.json({ error: "Orden de compra no encontrada." }, { status: 404 });
       const scope = { tenant_id: order.tenant_id || null, empresa_id: order.empresa_id || null, sede_id: order.sede_id || null };
       if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return Response.json({ error: "La orden no tiene ámbito completo.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
-      if (!platformAdmin && !canAccess(membership, scope)) return Response.json({ error: "Orden fuera del ámbito autorizado." }, { status: 403 });
+      if (!platformAdmin && !canAccess(membership, scope)) {
+        console.warn("DEVOLUCION_COMPRA_AUTH_REJECT", { stage: "order_scope", code: "ORDER_SCOPE_FORBIDDEN", role: membership?.rol || null });
+        return Response.json({ error: "Orden fuera del ámbito autorizado.", code: "ORDER_SCOPE_FORBIDDEN" }, { status: 403 });
+      }
       if (!platformAdmin && !await hasPermission(db, user, membership, scope, PURCHASE_PERMISSIONS)) {
-        return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor." }, { status: 403 });
+        console.warn("DEVOLUCION_COMPRA_AUTH_REJECT", { stage: "purchase_permission", code: "PURCHASE_PERMISSION_REQUIRED", role: membership?.rol || null });
+        return Response.json({ error: "No tienes permiso para registrar devoluciones a proveedor.", code: "PURCHASE_PERMISSION_REQUIRED" }, { status: 403 });
       }
       if (!["RECIBIDA_PARCIAL", "RECIBIDA_TOTAL", "DEVOLUCION"].includes(order.estado)) {
         return Response.json({ error: "La orden no tiene recepción confirmada y no admite devolución.", code: "ORDER_NOT_RETURNABLE" }, { status: 409 });
@@ -132,13 +139,17 @@ Deno.serve(async (req: Request) => {
         if (!lineId || !Number.isFinite(qty) || qty <= 0 || seen.has(lineId)) return Response.json({ error: "Línea duplicada o cantidad de devolución inválida." }, { status: 400 });
         seen.add(lineId);
         const line: any = lineMap.get(lineId);
-        if (!line) return Response.json({ error: "Una línea no pertenece a la orden de compra.", code: "LINE_SCOPE_MISMATCH" }, { status: 403 });
+        if (!line) {
+          console.warn("DEVOLUCION_COMPRA_AUTH_REJECT", { stage: "order_line_relation", code: "LINE_SCOPE_MISMATCH" });
+          return Response.json({ error: "Una línea no pertenece a la orden de compra.", code: "LINE_SCOPE_MISMATCH" }, { status: 403 });
+        }
         const received = Number(line.cantidad_recibida) || 0;
         const alreadyReturned = returnedByLine.get(lineId) || 0;
         const available = Math.max(0, received - alreadyReturned);
         if (qty > available) return Response.json({ error: `${line.producto_nombre}: disponibles para devolver ${available}; solicitadas ${qty}.`, code: "RETURN_EXCEEDS_RECEIVED" }, { status: 409 });
         const inv = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
         if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) {
+          console.warn("DEVOLUCION_COMPRA_AUTH_REJECT", { stage: "inventory_scope", code: "INVENTORY_SCOPE_MISMATCH", role: membership?.rol || null });
           return Response.json({ error: `El producto ${line.producto_nombre} no pertenece al inventario de la sede de la orden.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 403 });
         }
         const stock = Number(inv.stock_actual) || 0;
