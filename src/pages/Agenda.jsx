@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, CalendarOff } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff, CalendarDays } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,52 +14,44 @@ import BloqueosDisponibilidad from "../components/agenda/BloqueosDisponibilidad"
 
 const DAYS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 
-// ── Input de fecha editable ───────────────────────────────────────────────
+// ── Selector de fecha compacto ────────────────────────────────────────────
 function DateInput({ currentDate, onDateChange, label }) {
-  const [editing, setEditing] = useState(false);
-  const [inputVal, setInputVal] = useState("");
   const inputRef = useRef(null);
 
-  const startEdit = () => {
-    setInputVal(toDateStr(currentDate));
-    setEditing(true);
-    setTimeout(() => inputRef.current?.select(), 0);
+  const abrirCalendario = () => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (typeof input.showPicker === "function") input.showPicker();
+    else input.click();
   };
 
-  const commit = () => {
-    setEditing(false);
-    if (!inputVal) return;
-    const d = new Date(inputVal + "T00:00:00");
-    if (!isNaN(d.getTime())) onDateChange(d);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") commit();
-    if (e.key === "Escape") setEditing(false);
-  };
-
-  if (editing) {
-    return (
+  return (
+    <div className="relative">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        onClick={abrirCalendario}
+        title={`Seleccionar fecha · ${label}`}
+        aria-label={`Seleccionar fecha. Fecha actual: ${label}`}
+        className="rounded-xl h-8 w-8"
+      >
+        <CalendarDays className="w-4 h-4" />
+      </Button>
       <input
         ref={inputRef}
         type="date"
-        value={inputVal}
-        onChange={e => setInputVal(e.target.value)}
-        onBlur={commit}
-        onKeyDown={handleKeyDown}
-        className="font-semibold text-slate-700 text-sm text-center border border-teal-400 rounded-lg px-2 h-8 outline-none focus:ring-2 focus:ring-teal-300 w-[160px]"
+        value={toDateStr(currentDate)}
+        onChange={(e) => {
+          if (!e.target.value) return;
+          const [year, month, day] = e.target.value.split("-").map(Number);
+          onDateChange(new Date(year, month - 1, day));
+        }}
+        aria-label="Seleccionar fecha de agenda"
+        tabIndex={-1}
+        className="pointer-events-none absolute h-px w-px opacity-0"
       />
-    );
-  }
-
-  return (
-    <button
-      onClick={startEdit}
-      title="Haz clic para ir a una fecha (AAAA-MM-DD)"
-      className="font-semibold text-slate-700 text-sm min-w-[200px] text-center px-2 h-8 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-    >
-      {label}
-    </button>
+    </div>
   );
 }
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -748,11 +740,11 @@ export default function Agenda() {
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800">Agenda</h1><p className="text-slate-500 text-sm mt-1">Gestión de citas y horarios</p></div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setShowBloqueos(true)} className="rounded-xl" title="Permisos, incapacidades y otros bloqueos">
-            <CalendarOff className="w-4 h-4 mr-2" /> Bloqueos
+          <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-9 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
+            <CalendarOff className="w-4 h-4" />
           </Button>
-          <Button onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl" title="Nueva Cita (Alt+N)">
-            <Plus className="w-4 h-4 mr-2" /> Nueva Cita <span className="ml-1 text-xs opacity-60 hidden sm:inline">Alt+N</span>
+          <Button size="icon" onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl h-9 w-9" title="Nueva cita (Alt+N)" aria-label="Nueva cita">
+            <Plus className="w-4 h-4" />
           </Button>
         </div>
       </div>
@@ -780,7 +772,10 @@ export default function Agenda() {
 
             {view !== "dia" && (
               <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
-                <SelectTrigger className="w-44 h-8 text-xs rounded-xl border-slate-200"><SelectValue placeholder="Profesional" /></SelectTrigger>
+                <SelectTrigger className="w-9 h-8 rounded-xl border-slate-200 px-2" aria-label="Filtrar por profesional" title="Filtrar por profesional">
+                <UsersRound className="w-4 h-4 shrink-0" />
+                <SelectValue placeholder="Profesional" className="sr-only" />
+              </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todas las profesionales</SelectItem>
                   {empleados.map(e => (
@@ -792,11 +787,8 @@ export default function Agenda() {
 
             {view === "dia" && (
               <div className="relative" data-prof-picker>
-                <Button variant="outline" size="sm" onClick={() => setShowProfPicker(v => !v)} className="rounded-xl text-xs h-8 gap-1.5">
-                  {profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length
-                    ? "Todas las profesionales"
-                    : `${profSeleccionadas.size} profesional${profSeleccionadas.size !== 1 ? "es" : ""}`}
-                  <ChevronRight className={`w-3 h-3 transition-transform ${showProfPicker ? "rotate-90" : ""}`} />
+                <Button variant="outline" size="icon" onClick={() => setShowProfPicker(v => !v)} className="rounded-xl h-8 w-9" aria-label="Filtrar profesionales" title={profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length ? "Todas las profesionales" : `${profSeleccionadas.size} profesionales seleccionadas`}>
+                  <UsersRound className="w-4 h-4" />
                 </Button>
                 {showProfPicker && (
                   <div data-prof-picker className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
