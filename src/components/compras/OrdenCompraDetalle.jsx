@@ -171,9 +171,11 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
     setSaving(true);
     try {
+      const operationId = receiptOperationId || crypto.randomUUID();
+      setReceiptOperationId(operationId);
       const result = await b44.functions.invoke("procesarRecepcionCompra", {
         orden_compra_id: oc.id,
-        operacion_id: receiptOperationId || crypto.randomUUID(),
+        operacion_id: operationId,
         recepciones
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la recepción.");
