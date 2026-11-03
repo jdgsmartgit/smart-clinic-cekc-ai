@@ -347,12 +347,14 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       if (!result?.success) throw new Error(result?.error || "No fue posible recibir los productos.");
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
       queryClient.invalidateQueries({ queryKey: ["inventarios"] });
       queryClient.invalidateQueries({ queryKey: ["transacciones_inventario"] });
-      toast.success("Artículos recibidos en inventario");
+      toast.success(result?.no_reingresados
+        ? `Recepción registrada. ${result.no_reingresados} producto(s) no aptos excluidos del stock.`
+        : "Artículos recibidos en inventario");
     },
     onError: (error) => {
       queryClient.invalidateQueries({ queryKey: ["devolucion_venta", devolucionId] });
