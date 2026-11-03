@@ -4,7 +4,7 @@ import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
-import { canalInfo, inicialDe } from "./canales";
+import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 
 const selectClass =

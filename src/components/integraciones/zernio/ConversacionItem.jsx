@@ -1,7 +1,7 @@
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearFechaCorta, formatearHora } from "@/utils/fechaRegional";
 import { CheckCircle2, UserRound, Megaphone, Leaf } from "lucide-react";
-import { canalInfo, inicialDe } from "./canales";
+import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 
 // Hora si el mensaje es de hoy; fecha y hora si es anterior. Respeta la Config. Regional.
 function selloFecha(valor, config) {

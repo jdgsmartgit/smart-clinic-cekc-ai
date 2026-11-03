@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw, Search } from "lucide-react";
-import { canalInfo } from "./canales";
+import { canalInfo } from "@/components/integraciones/zernio/canales.jsx";
 
 const selectClass =
   "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
