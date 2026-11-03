@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { motion } from "framer-motion";
 import {
   Users, UserPlus, ShieldCheck, ShieldOff, Trash2, Pencil,
@@ -43,6 +44,7 @@ const fmt = (dt) => {
 };
 
 export default function PortalAdmin() {
+  const { usuarioTenant, isSuperAdmin, loading: tenantLoading } = useTenant();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [filterEstado, setFilterEstado] = useState("Todos");
@@ -91,6 +93,8 @@ export default function PortalAdmin() {
     return acc;
   }, {});
 
+  const puedeAdministrarPortal = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
+
   const filtrados = accesos.filter(a => {
     const q = search.toLowerCase();
     const matchSearch = !search ||
@@ -107,6 +111,14 @@ export default function PortalAdmin() {
     if (estado === "Bloqueado") return "Activo";
     return "Activo";
   };
+
+  if (tenantLoading) {
+    return <div className="p-8 text-center text-slate-500">Validando permisos...</div>;
+  }
+
+  if (!puedeAdministrarPortal) {
+    return <div className="p-8 text-center text-slate-600">No tienes permisos para administrar el portal de pacientes.</div>;
+  }
 
   return (
     <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
