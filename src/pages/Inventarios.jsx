@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
-import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List, Cpu } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Search, Loader2, Upload, Download, SlidersHorizontal, Wand2, Camera, X, ChevronLeft, ChevronRight, ExternalLink, ArrowUp, ArrowDown, List, Cpu, ChevronDown, ChevronUp } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +91,8 @@ export default function Inventarios() {
   const [filterCategoria, setFilterCategoria] = useState("all");
   const [filterOrigen, setFilterOrigen] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [showStatsMobile, setShowStatsMobile] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -245,7 +247,7 @@ export default function Inventarios() {
           </TabsList>
 
           {/* Actions */}
-          <div className="flex gap-2 py-2 flex-shrink-0 ml-2">
+          <div className="hidden lg:flex gap-2 py-2 flex-shrink-0 ml-2">
             <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleImport} />
             <Button variant="outline" onClick={() => fileRef.current?.click()} className="rounded-xl gap-2 text-xs h-8"><Upload className="w-3.5 h-3.5" /> Importar CSV</Button>
             <Button variant="outline" onClick={() => exportCSV(filtered)} className="rounded-xl gap-2 text-xs h-8"><Download className="w-3.5 h-3.5" /> Exportar CSV</Button>
