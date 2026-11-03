@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import FinanciacionExterna from "../pages/FinanciacionExterna";
 import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
-import PortalAdmin from "../pages/PortalAdmin";
 import SuperAdmin from "../pages/SuperAdmin";
 import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, Smartphone, ShieldCheck, ExternalLink, MapPinned } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
@@ -86,15 +85,6 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "portal",
-    label: "Portal Pacientes",
-    icon: Smartphone,
-    items: [
-      { id: "admin_portal", label: "Admin Portal", icon: ShieldCheck },
-      { id: "portal_paciente", label: "Portal Paciente", icon: Smartphone, isLink: "/portal" },
-    ]
-  },
-  {
     id: "admin",
     label: "Admin",
     icon: Lock,
@@ -110,6 +100,10 @@ export default function Configuracion() {
   const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("cfg_active_tab") || localStorage.getItem("cfg_active_tab") || "notificaciones";
+    if (requestedTab === "admin_portal") {
+      localStorage.setItem("cfg_active_tab", "notificaciones");
+      return "notificaciones";
+    }
     if (requestedTab === "horarios") {
       localStorage.setItem("cfg_active_tab", "notificaciones");
       return "notificaciones";
@@ -366,10 +360,9 @@ export default function Configuracion() {
         {activeTab === "colaboradores" && <Personal />}
         {activeTab === "formularios_link" && <Formularios />}
         {activeTab === "datos_clinica" && <ConfiguracionDatosClinica />}
-        {activeTab === "admin_portal" && <PortalAdmin />}
         {activeTab === "super_admin" && <SuperAdmin />}
 
-        {!["financiacion_ext","colaboradores","formularios_link","datos_clinica","admin_portal","super_admin"].includes(activeTab) && (
+        {!["financiacion_ext","colaboradores","formularios_link","datos_clinica","super_admin"].includes(activeTab) && (
         <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
