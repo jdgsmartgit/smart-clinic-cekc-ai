@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff, CalendarDays } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +30,12 @@ function DateInput({ currentDate, onDateChange, label }) {
       <Button
         type="button"
         variant="outline"
-        size="icon"
+        size="sm"
         onClick={abrirCalendario}
         title={`Seleccionar fecha · ${label}`}
         aria-label={`Seleccionar fecha. Fecha actual: ${label}`}
-        className="rounded-xl h-8 w-8">
-        
-        <CalendarDays className="w-4 h-4" />
+        className="rounded-xl h-8 px-2 text-xs font-semibold tabular-nums">
+        {String(currentDate.getDate()).padStart(2, "0")}/{String(currentDate.getMonth() + 1).padStart(2, "0")}
       </Button>
       <input
         ref={inputRef}
@@ -753,18 +752,18 @@ export default function Agenda() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         {/* Toolbar */}
         <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2 sm:py-3">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-nowrap items-center gap-1 sm:gap-3 px-2 sm:px-5 py-2 sm:py-3">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="h-8 w-8 opacity-90 rounded-[10px]"><ChevronLeft className="w-4 h-4" /></Button>
               <DateInput currentDate={currentDate} onDateChange={setCurrentDate} label={titleLabel()} />
               <Button variant="ghost" size="icon" onClick={() => navigate(1)} className="h-8 w-8 rounded-none text-xs"><ChevronRight className="w-4 h-4" /></Button>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs">Hoy</Button>
+            <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())} className="rounded-xl text-xs px-2 sm:px-4 shrink-0">Hoy</Button>
 
-            <div className="flex items-center gap-1 ml-auto bg-slate-100 rounded-xl p-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 ml-auto bg-slate-100 rounded-xl p-1 shrink-0">
               {["mes", "semana", "dia"].map((v) =>
               <button key={v} onClick={() => setView(v)}
-              className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-colors ${view === v ? "bg-white shadow text-teal-700" : "text-slate-500 hover:text-slate-700"}`}>
+              className={`px-2 sm:px-3 py-1.5 text-xs rounded-lg font-medium transition-colors ${view === v ? "bg-white shadow text-teal-700" : "text-slate-500 hover:text-slate-700"}`}>
                   {v === "semana" ? "Sem" : v.charAt(0).toUpperCase() + v.slice(1)}
                 </button>
               )}
