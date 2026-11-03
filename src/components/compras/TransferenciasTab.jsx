@@ -292,14 +292,17 @@ export default function TransferenciasTab({ userRole }) {
   const [selectedId, setSelectedId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [cols, setCols] = useState(DEFAULT_COLS_TRF);
-  const { filtroSede } = useTenant();
+  const { filtroSede, sede, usuarioTenant, empresa, tenant } = useTenant();
   const filtro = filtroSede();
+  const filtroTransferencias = empresa?.id ? { empresa_id: empresa.id } : tenant?.id ? { tenant_id: tenant.id } : {};
+  const currentSedeId = sede?.id || usuarioTenant?.sede_id || "";
 
-  const { data: transferencias = [] } = useQuery({ queryKey: ["transferencias", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Transferencia.filter(filtro, "-created_date") : base44.entities.Transferencia.list("-created_date") });
+  const { data: transferencias = [] } = useQuery({ queryKey: ["transferencias", filtroTransferencias], queryFn: () => Object.keys(filtroTransferencias).length ? base44.entities.Transferencia.filter(filtroTransferencias, "-created_date") : base44.entities.Transferencia.list("-created_date") });
   const { data: inventario = [] } = useQuery({ queryKey: ["inventario", filtro], queryFn: () => Object.keys(filtro).length ? base44.entities.Inventario.filter(filtro) : base44.entities.Inventario.list() });
 
   const nextNumero = `TRF-${String((transferencias.length || 0) + 1).padStart(5, "0")}`;
-  const filtered = transferencias.filter(t => (t.numero || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_origen || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_destino || "").toLowerCase().includes(search.toLowerCase()));
+  const visiblesPorSede = currentSedeId ? transferencias.filter(t => t.sede_origen_id === currentSedeId || t.sede_destino_id === currentSedeId) : transferencias;
+  const filtered = visiblesPorSede.filter(t => (t.numero || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_origen || "").toLowerCase().includes(search.toLowerCase()) || (t.sede_destino || "").toLowerCase().includes(search.toLowerCase()));
 
   if (showCreate || selectedId) {
     return <TransferenciaDetalle trfId={selectedId} isNew={showCreate} userRole={userRole} inventario={inventario} nextNumero={nextNumero} onBack={() => { setSelectedId(null); setShowCreate(false); }} />;
