@@ -31,8 +31,9 @@ Deno.serve(async (req) => {
 
   // Sumar cantidad_pendiente por producto_id de Transferencias activas
   for (const l of lineasTRF) {
-    if (trfActivasIds.has(l.transferencia_id) && l.producto_id) {
-      ordenadoMap[l.producto_id] = (ordenadoMap[l.producto_id] || 0) + (l.cantidad_pendiente || 0);
+    const productoDestinoId = l.producto_destino_id || l.producto_id;
+    if (trfActivasIds.has(l.transferencia_id) && productoDestinoId) {
+      ordenadoMap[productoDestinoId] = (ordenadoMap[productoDestinoId] || 0) + (l.cantidad_pendiente || 0);
     }
   }
 
