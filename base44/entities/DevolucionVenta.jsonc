@@ -76,6 +76,26 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "operacion_creacion_id": {
+      "type": "string",
+      "description": "Identificador de idempotencia de creaci\u00f3n del borrador."
+    },
+    "operacion_confirmacion_id": {
+      "type": "string",
+      "description": "Identificador de idempotencia de confirmaci\u00f3n y registro del gasto."
+    },
+    "operacion_confirmacion_pendiente_id": {
+      "type": "string",
+      "description": "Operaci\u00f3n de confirmaci\u00f3n pendiente de conciliaci\u00f3n."
+    },
+    "operacion_recepcion_id": {
+      "type": "string",
+      "description": "Identificador de idempotencia del reingreso de productos."
+    },
+    "operacion_recepcion_pendiente_id": {
+      "type": "string",
+      "description": "Operaci\u00f3n de recepci\u00f3n pendiente de conciliaci\u00f3n."
     }
   },
   "required": [
