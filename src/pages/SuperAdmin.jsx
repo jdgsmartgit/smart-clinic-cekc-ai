@@ -110,6 +110,13 @@ export default function SuperAdmin() {
     return { ...data, creado_por: by, fecha_creacion: ts, modificado_por: by, fecha_modificacion: ts };
   };
 
+  const invokeStructure = async (payload) => {
+    const response = await base44.functions.invoke("gestionarEstructuraTenant", payload);
+    const result = response?.data ?? response;
+    if (!result?.ok) throw new Error(result?.error || "No fue posible completar la operación.");
+    return result;
+  };
+
   // --- QUERIES ---
   // Tenants: solo si es SuperAdmin puro
   const { data: allTenants = [], isFetching: fetchingTenants } = useQuery({
@@ -139,9 +146,11 @@ export default function SuperAdmin() {
   });
   const { data: allUsuarios = [] } = useQuery({
     queryKey: ["sa_all_usuarios", scopedTenantId],
-    queryFn: () => scopedTenantId
-      ? base44.entities.UsuarioTenant.filter({ tenant_id: scopedTenantId }, "-created_date", 5000)
-      : base44.entities.UsuarioTenant.list("-created_date", 5000),
+    queryFn: async () => {
+      if (!scopedTenantId) return base44.entities.UsuarioTenant.list("-created_date", 5000);
+      const result = await invokeStructure({ action: "listar_usuarios", tenant_id: scopedTenantId });
+      return result.usuarios || [];
+    },
     enabled: statsEnabled,
   });
 
@@ -161,7 +170,10 @@ export default function SuperAdmin() {
 
   const { data: usuarios = [], isFetching: fetchingUsuarios } = useQuery({
     queryKey: ["sa_usuarios", selectedTenant?.id, usuarioPage],
-    queryFn: () => base44.entities.UsuarioTenant.filter({ tenant_id: selectedTenant.id }, "-created_date", PAGE_SIZE * usuarioPage),
+    queryFn: async () => {
+      const result = await invokeStructure({ action: "listar_usuarios", tenant_id: selectedTenant.id });
+      return (result.usuarios || []).slice(0, PAGE_SIZE * usuarioPage);
+    },
     enabled: !!selectedTenant,
   });
   const usuarioHasMore = usuarios.length === PAGE_SIZE * usuarioPage;
@@ -172,15 +184,30 @@ export default function SuperAdmin() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); toast.success("Tenant guardado"); setModal(null); },
   });
   const saveEmpresa = useMutation({
-    mutationFn: d => d.id ? base44.entities.Empresa.update(d.id, withAudit(d, true)) : base44.entities.Empresa.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
+    mutationFn: d => invokeStructure({
+      action: d.id ? "actualizar_empresa" : "crear_empresa",
+      tenant_id: selectedTenant.id,
+      id: d.id,
+      data: withAudit(d, Boolean(d.id)),
+    }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_empresas"] }); qc.invalidateQueries({ queryKey: ["sa_all_empresas"] }); toast.success("Empresa guardada"); setModal(null); },
   });
   const saveSede = useMutation({
-    mutationFn: d => d.id ? base44.entities.Sede.update(d.id, withAudit(d, true)) : base44.entities.Sede.create(withAudit({ ...d, empresa_id: selectedEmpresa.id, tenant_id: selectedTenant.id })),
+    mutationFn: d => invokeStructure({
+      action: d.id ? "actualizar_sede" : "crear_sede",
+      tenant_id: selectedTenant.id,
+      id: d.id,
+      data: withAudit({ ...d, empresa_id: selectedEmpresa.id }, Boolean(d.id)),
+    }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); qc.invalidateQueries({ queryKey: ["sa_all_sedes"] }); toast.success("Sede guardada"); setModal(null); },
   });
   const saveUsuario = useMutation({
-    mutationFn: d => d.id ? base44.entities.UsuarioTenant.update(d.id, withAudit(d, true)) : base44.entities.UsuarioTenant.create(withAudit({ ...d, tenant_id: selectedTenant.id })),
+    mutationFn: d => invokeStructure({
+      action: d.id ? "actualizar_usuario" : "crear_usuario",
+      tenant_id: selectedTenant.id,
+      id: d.id,
+      data: withAudit(d, Boolean(d.id)),
+    }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
   });
   const deleteTenant = useMutation({
@@ -196,8 +223,8 @@ export default function SuperAdmin() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_sedes"] }); qc.invalidateQueries({ queryKey: ["sa_all_sedes"] }); },
   });
   const deleteUsuario = useMutation({
-    mutationFn: id => base44.entities.UsuarioTenant.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); },
+    mutationFn: id => invokeStructure({ action: "desactivar_usuario", tenant_id: selectedTenant.id, id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Acceso del usuario desactivado"); },
   });
 
   // --- FIELD CONFIGS ---
