@@ -27,6 +27,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu";
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -1084,14 +1087,15 @@ export default function Services() {
   );
 
   return (
-    <div className="p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
+    <div className="p-6 max-lg:p-3 lg:p-8 max-w-5xl mx-auto space-y-6 max-lg:space-y-3">
       <div className="flex items-center justify-between">
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold text-slate-800">Servicios</h1>
           <p className="text-slate-500 text-sm mt-1">Gestiona los servicios y su configuración de sesiones</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-lg:ml-auto">
           <ImportExportButtons
+            iconOnlyOnMobile
             entityName="servicios"
             columns={[
               { key: "nombre", label: "Nombre" },
@@ -1111,8 +1115,14 @@ export default function Services() {
               queryClient.invalidateQueries({ queryKey: ["servicios"] });
             }}
           />
-          <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl">
-            <Plus className="w-4 h-4 mr-2" /> Nuevo Servicio
+          <Button
+            onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }}
+            aria-label="Nuevo servicio"
+            title="Nuevo servicio"
+            className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl max-lg:h-9 max-lg:w-9 max-lg:p-0"
+          >
+            <Plus className="w-4 h-4 mr-2 max-lg:mr-0" />
+            <span className="max-lg:hidden">Nuevo Servicio</span>
           </Button>
         </div>
       </div>
@@ -1201,41 +1211,86 @@ export default function Services() {
 
       {/* Search & Filters */}
       {tiposServicioError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">No se pudo cargar el catálogo de tipos de servicio: {tiposServicioErrorDetail?.message || "Error de lectura"}. <button className="underline font-medium" onClick={() => refetchTiposServicio()}>Reintentar</button></div>}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="flex flex-row items-center gap-2 max-lg:gap-2">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Buscar servicios..."
-            className="pl-9 rounded-xl"
+            className="pl-9 rounded-xl min-w-0"
           />
           {search && (
-            <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <button onClick={() => setSearch("")} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-        <Select value={filterTipo} onValueChange={setFilterTipo}>
-          <SelectTrigger className="w-44 rounded-xl">
-            <SelectValue placeholder="Tipo" />
-          </SelectTrigger>
-          <SelectContent>
-            {[{ codigo: "Todos", nombre: "Todos" }, ...tiposServicioActivos].map(t => (
-              <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={filterInvasivo} onValueChange={setFilterInvasivo}>
-          <SelectTrigger className="w-40 rounded-xl">
-            <SelectValue placeholder="Invasivo" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Todos">Todos</SelectItem>
-            <SelectItem value="Sí">Invasivo</SelectItem>
-            <SelectItem value="No">No invasivo</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="hidden lg:block">
+          <Select value={filterTipo} onValueChange={setFilterTipo}>
+            <SelectTrigger className="w-44 rounded-xl">
+              <SelectValue placeholder="Tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              {[{ codigo: "Todos", nombre: "Todos" }, ...tiposServicioActivos].map(t => (
+                <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="hidden lg:block">
+          <Select value={filterInvasivo} onValueChange={setFilterInvasivo}>
+            <SelectTrigger className="w-40 rounded-xl">
+              <SelectValue placeholder="Invasivo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos</SelectItem>
+              <SelectItem value="Sí">Invasivo</SelectItem>
+              <SelectItem value="No">No invasivo</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex lg:hidden items-center gap-2 shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Filtrar por tipo de servicio"
+                title={filterTipo === "Todos" ? "Tipo de servicio" : nombreTipoServicio(filterTipo)}
+                className={`h-9 w-9 rounded-xl ${filterTipo !== "Todos" ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}
+              >
+                <Package className="w-4 h-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
+              <DropdownMenuItem onSelect={() => setFilterTipo("Todos")}>Todos los tipos</DropdownMenuItem>
+              {tiposServicioActivos.map(t => (
+                <DropdownMenuItem key={t.codigo} onSelect={() => setFilterTipo(t.codigo)}>{t.nombre}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Filtrar servicios invasivos"
+                title={filterInvasivo === "Todos" ? "Filtro invasivo" : filterInvasivo === "Sí" ? "Invasivos" : "No invasivos"}
+                className={`h-9 w-9 rounded-xl ${filterInvasivo !== "Todos" ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}
+              >
+                <Zap className="w-4 h-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setFilterInvasivo("Todos")}>Todos</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setFilterInvasivo("Sí")}>Invasivos</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setFilterInvasivo("No")}>No invasivos</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       {isLoading ? (
