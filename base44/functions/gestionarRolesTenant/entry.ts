@@ -10,7 +10,7 @@ function roleFitsScope(role: any, membership: any) {
     return !role.empresa_id && !role.sede_id;
   }
   if (role.tenant_id !== membership.tenant_id) return false;
-  if (membership.rol === "admin_empresa" && role.empresa_id && role.empresa_id !== membership.empresa_id) return false;
+  if (membership.rol === "admin_empresa" && role.empresa_id !== membership.empresa_id) return false;
   if (membership.rol === "admin_sede") {
     if (role.empresa_id !== membership.empresa_id || role.sede_id !== membership.sede_id) return false;
   }
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
         if (!roleFitsScope(r, membership)) return false;
         if (!r.tenant_id) {
           const perms = Array.isArray(r.permissions) ? r.permissions : [];
-          return !perms.some((p: string) => DENIED_TEMPLATE_PERMISSIONS.has(p));
+          return !perms.some((p: string) => DENIED_TEMPLATE_PERMISSIONS.has(p) || p === "*");
         }
         return true;
       });
