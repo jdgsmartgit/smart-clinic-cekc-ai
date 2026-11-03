@@ -765,7 +765,7 @@ export default function Agenda() {
               {["mes", "semana", "dia"].map((v) =>
               <button key={v} onClick={() => setView(v)}
               className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-colors ${view === v ? "bg-white shadow text-teal-700" : "text-slate-500 hover:text-slate-700"}`}>
-                  {v.charAt(0).toUpperCase() + v.slice(1)}
+                  {v === "semana" ? "Sem" : v.charAt(0).toUpperCase() + v.slice(1)}
                 </button>
               )}
             </div>
