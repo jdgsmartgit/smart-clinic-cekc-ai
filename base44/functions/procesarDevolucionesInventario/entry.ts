@@ -77,8 +77,14 @@ Deno.serve(async (req: Request) => {
       if (prior?.length) {
         const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
         const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
-        if (tx.length === requested.length && savedLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
-        return Response.json({ error: "La devolución quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
+        const samePayload = prior[0].orden_compra_id === order.id &&
+          savedLines.length === requested.length &&
+          requested.every((item: any) => savedLines.some((line: any) =>
+            line.linea_oc_id === String(item?.linea_oc_id || "") &&
+            Number(line.cantidad_devuelta) === Number(item?.cantidad)
+          ));
+        if (samePayload && tx.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
+        return Response.json({ error: "La operación ya existe con datos distintos o quedó parcialmente procesada; requiere conciliación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
       }
 
       const orderLines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
@@ -187,8 +193,14 @@ Deno.serve(async (req: Request) => {
         const duplicate = await db.DevolucionVenta.filter({ operacion_creacion_id: operationId }, undefined, 1);
         if (duplicate?.length) {
           const existingLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: duplicate[0].id }, undefined, 500);
-          if (existingLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: duplicate[0].id });
-          return Response.json({ error: "El borrador quedó incompleto y requiere revisión.", code: "PARTIAL_RETURN_DRAFT" }, { status: 409 });
+          const samePayload = duplicate[0].factura_id === factura.id &&
+            existingLines.length === requested.length &&
+            requested.every((item: any) => existingLines.some((line: any) =>
+              line.linea_orden_id === String(item?.linea_orden_id || "") &&
+              Number(line.cantidad) === Number(item?.cantidad)
+            ));
+          if (samePayload) return Response.json({ success: true, duplicate: true, devolucion_id: duplicate[0].id });
+          return Response.json({ error: "El identificador de operación ya existe con otros datos o el borrador quedó incompleto.", code: "PARTIAL_RETURN_DRAFT" }, { status: 409 });
         }
 
         const originalLines = await db.LineaOrden.filter({ orden_id: order.id }, undefined, 500);
