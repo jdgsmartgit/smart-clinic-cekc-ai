@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
 import { usePermisos } from "@/lib/PermisosContext";
+import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -59,6 +60,8 @@ export default function Layout({ children, currentPageName }) {
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
   const { hasPermiso, isAdmin } = usePermisos();
+  const { usuarioTenant } = useTenant();
+  const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -175,8 +178,8 @@ export default function Layout({ children, currentPageName }) {
           {/* Navigation */}
           <nav className={`flex-1 py-4 space-y-1 overflow-y-auto ${collapsed ? "px-2" : "px-4"}`}>
             {navItems.map((item) => {
-              // Ocultar "Super Admin" a no-admins nativos de Base44
-              if (item.soloAdmin && !isAdmin) return null;
+              // SuperAdmin de plataforma y administradores del tenant pueden abrir el módulo.
+              if (item.soloAdmin && !isAdmin && !puedeAdministrarTenant) return null;
               // Ocultar items sin permiso (excepto admins que ven todo)
               if (item.permisoRequerido && !hasPermiso(item.permisoRequerido)) return null;
               const isActive = currentPageName === item.page;
