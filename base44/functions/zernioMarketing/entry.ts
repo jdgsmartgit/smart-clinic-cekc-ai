@@ -257,7 +257,7 @@ export default async function (req) {
       user_id: user.id,
     }, undefined, 100);
     if ((!memberships || memberships.length === 0) && user.email) {
-      memberships = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
+      memberships = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, undefined, 100);
     }
     const activeMemberships = (memberships || []).filter((item) => item.activo !== false);
     if (activeMemberships.length !== 1) {
