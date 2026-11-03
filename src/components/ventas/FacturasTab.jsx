@@ -3,7 +3,7 @@ import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Search, Download, Archive, RotateCcw, FileText, ChevronDown, Trash2 } from "lucide-react";
+import { Search, Download, Archive, RotateCcw, FileText, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 import FacturaDetalle from "./FacturaDetalleDialog";
-import { usePermisos } from "@/lib/PermisosContext";
 
 // fmt se define dentro del componente para usar config regional (ver useFmt hook abajo)
 const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg-slate-100 text-slate-600", Cancelada: "bg-red-100 text-red-700", Reembolsada: "bg-purple-100 text-purple-700" };
@@ -27,13 +26,10 @@ export default function FacturasTab({ archivadas = false }) {
   const fmt = useFmt();
   const { config: regionalConfig } = useRegional();
   const queryClient = useQueryClient();
-  const { hasPermiso, isAdmin } = usePermisos();
-  const puedeEliminar = isAdmin || hasPermiso("ventas:factura:eliminar");
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [filtroPago, setFiltroPago] = useState("Todos");
   const [selected, setSelected] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list("-created_date") });
 
@@ -45,17 +41,6 @@ export default function FacturasTab({ archivadas = false }) {
     mutationFn: (id) => base44.entities.Factura.update(id, { archivada: false, estado_factura: "Facturada" }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["facturas_todas"] }); toast.success("Factura restaurada"); }
   });
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.functions.invoke("eliminarFactura", { factura_id: id }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["facturas_todas"] });
-      queryClient.invalidateQueries({ queryKey: ["ordenes_venta"] });
-      queryClient.invalidateQueries({ queryKey: ["transacciones"] });
-      toast.success("Factura eliminada y balances revertidos");
-      setConfirmDelete(null);
-    }
-  });
-
   const lista = facturas.filter(f => f.archivada === archivadas);
   const filtradas = lista.filter(f => {
     const matchSearch = (f.numero || "").includes(search) || (f.cliente_nombre || "").toLowerCase().includes(search.toLowerCase()) || (f.orden_numero || "").includes(search);
@@ -146,7 +131,6 @@ export default function FacturasTab({ archivadas = false }) {
                     <button onClick={() => setShowAudit(f)} className="p-1.5 hover:bg-slate-100 rounded-lg" title="Ver auditoría"><FileText className="w-4 h-4 text-slate-400" /></button>
                     {!archivadas && <button onClick={() => archiveMutation.mutate(f.id)} className="p-1.5 hover:bg-orange-100 rounded-lg" title="Archivar"><Archive className="w-4 h-4 text-orange-400" /></button>}
                     {archivadas && <button onClick={() => restoreMutation.mutate(f.id)} className="p-1.5 hover:bg-green-100 rounded-lg" title="Restaurar"><RotateCcw className="w-4 h-4 text-green-500" /></button>}
-                    {puedeEliminar && <button onClick={() => setConfirmDelete(f)} className="p-1.5 hover:bg-red-100 rounded-lg" title="Eliminar factura"><Trash2 className="w-4 h-4 text-red-400" /></button>}
                   </td>
                 </tr>
               ))}
@@ -158,27 +142,6 @@ export default function FacturasTab({ archivadas = false }) {
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
         {selected && <FacturaDetalle factura={selected} onClose={() => setSelected(null)} />}
-      </Dialog>
-
-      {/* Confirm Delete Dialog */}
-      <Dialog open={!!confirmDelete} onOpenChange={o => !o && setConfirmDelete(null)}>
-        {confirmDelete && (
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle className="text-red-600 flex items-center gap-2"><Trash2 className="w-5 h-5" /> Eliminar Factura</DialogTitle>
-            </DialogHeader>
-            <div className="py-3">
-              <p className="text-sm text-slate-600">¿Estás seguro de que deseas <strong>eliminar permanentemente</strong> la factura <span className="font-mono font-semibold text-slate-800">{confirmDelete.numero}</span>?</p>
-              <p className="text-xs text-red-500 mt-2">Esta acción no se puede deshacer.</p>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setConfirmDelete(null)} className="flex-1 rounded-xl">Cancelar</Button>
-              <Button onClick={() => deleteMutation.mutate(confirmDelete.id)} disabled={deleteMutation.isPending} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white">
-                {deleteMutation.isPending ? "Eliminando..." : "Sí, eliminar"}
-              </Button>
-            </div>
-          </DialogContent>
-        )}
       </Dialog>
 
       <Dialog open={!!showAudit} onOpenChange={o => !o && setShowAudit(null)}>
