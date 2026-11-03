@@ -52,13 +52,14 @@ Deno.serve(async (req: Request) => {
         ? allRoles
         : allRoles.filter((r: any) => roleFitsScope(r, membership));
       const membershipsInScope = platformAdmin
-        ? await db.UsuarioTenant.list("-created_date", 500)
-        : await db.UsuarioTenant.filter({ tenant_id: membership.tenant_id }, "-created_date", 500)
-            .then((items: any[]) => (items || []).filter((m: any) => {
+        ? (await db.UsuarioTenant.list("-created_date", 500)).filter((m: any) => m.activo !== false)
+        : (await db.UsuarioTenant.filter({ tenant_id: membership.tenant_id }, "-created_date", 500))
+            .filter((m: any) => {
+              if (m.activo === false) return false;
               if (membership.rol === "admin_empresa") return m.empresa_id === membership.empresa_id;
               if (membership.rol === "admin_sede") return m.sede_id === membership.sede_id;
               return true;
-            }));
+            });
       const usuarios = [];
       for (const item of membershipsInScope || []) {
         if (!item.user_id) continue;
@@ -156,7 +157,12 @@ Deno.serve(async (req: Request) => {
       if (selected.some((id: string) => !allowedIds.has(id) && !currentIds.includes(id))) {
         return Response.json({ error: "La selección contiene roles fuera del ámbito o plantillas privilegiadas." }, { status: 403 });
       }
-      const eligibleIds = new Set(allowedRoles.map((r: any) => r.id));
+      // Los roles globales ya asignados pueden mantenerse o retirarse,
+      // pero no añadirse si contienen privilegios reservados.
+      const manageableExistingGlobalIds = platformAdmin ? [] : allRoles
+        .filter((r: any) => !r.tenant_id && roleFitsScope(r, membership) && currentIds.includes(r.id))
+        .map((r: any) => r.id);
+      const eligibleIds = new Set([...allowedRoles.map((r: any) => r.id), ...manageableExistingGlobalIds]);
       const preserved = currentIds.filter((id: string) => !eligibleIds.has(id));
       const updated = await db.User.update(targetUserId, { assigned_roles: [...new Set([...preserved, ...selected])] });
       return Response.json({ ok: true, assigned_roles: updated.assigned_roles || [] });
