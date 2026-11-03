@@ -738,7 +738,7 @@ export default function Agenda() {
     <div className="p-2 md:p-4 lg:p-8 w-full lg:max-w-7xl lg:mx-auto space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
+        <div><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-9 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
             <CalendarOff className="w-4 h-4" />
