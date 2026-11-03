@@ -253,19 +253,31 @@ export default async function (req) {
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return json({ error: "Autenticación requerida" }, 401);
 
-    const memberships = await base44.asServiceRole.entities.UsuarioTenant.filter({
+    let memberships = await base44.asServiceRole.entities.UsuarioTenant.filter({
       user_id: user.id,
-      activo: true,
-    });
-    const membership = memberships?.[0];
-    if (!membership || !membership.tenant_id) {
-      return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
+    }, null, 100);
+    if ((!memberships || memberships.length === 0) && user.email) {
+      memberships = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, null, 100);
+    }
+    const activeMemberships = (memberships || []).filter((item) => item.activo !== false);
+    if (activeMemberships.length !== 1) {
+      return json({
+        error: activeMemberships.length > 1
+          ? "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad."
+          : "El usuario no tiene una membresía activa con tenant asignado.",
+      }, activeMemberships.length > 1 ? 409 : 403);
+    }
+    const membership = activeMemberships[0];
+    if (!membership.tenant_id) {
+      return json({ error: "La membresía no tiene un tenant asignado." }, 403);
     }
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
-    const esAdmin = ALLOWED_ROLES.includes(membership.rol) || user.role === "admin";
+    // Los privilegios del módulo proceden exclusivamente de UsuarioTenant.
+    // El rol nativo admin no debe elevar a un usuario que ya pertenece a un tenant.
+    const esAdmin = ALLOWED_ROLES.includes(membership.rol);
     const puedeMensajeria = esAdmin || (await permisosDeUsuario(base44, user)).includes(PERMISO_MENSAJERIA);
     const accionEquipo = action.startsWith("inbox.") || action === "accounts.list" || action.startsWith("lead.") || action === "ads.catalog.list";
     if (!esAdmin && !(accionEquipo && puedeMensajeria)) {
