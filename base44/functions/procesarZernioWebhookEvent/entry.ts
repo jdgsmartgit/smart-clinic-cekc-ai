@@ -7,11 +7,11 @@ function safeTokenMatch(expected: string, supplied: string): boolean {
   return diff === 0;
 }
 
-/**
- * Internal workflow target for ZernioWebhookEvent create events.
- * It accepts only an existing persisted event record ID; payload fields are
- * never trusted for tenant routing or attribution.
- */
+function retryAt(attempt: number): string {
+  const delayMs = Math.min(16 * 60_000, 60_000 * (2 ** Math.max(0, attempt - 1)));
+  return new Date(Date.now() + delayMs).toISOString();
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
   try {
@@ -28,33 +28,52 @@ Deno.serve(async (req: Request) => {
     if (!event || !safeTokenMatch(String(event.processor_token || ""), processorToken)) {
       return Response.json({ error: "Invalid internal event credentials." }, { status: 401 });
     }
+    if (event.processing_status === "PROCESSED" || event.processing_status === "IGNORED") {
+      return Response.json({ success: true, duplicate: true, status: event.processing_status });
+    }
+
+    const attempts = Number(event.processing_attempts) || 0;
+    if (attempts >= 5) {
+      await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
+        processing_status: "ERROR",
+        next_attempt_at: "",
+        last_error_code: "MAX_ATTEMPTS_REACHED",
+        processing_note: "Maximum retry count reached; manual review required.",
+      });
+      return Response.json({ success: false, status: "ERROR", reason: "MAX_ATTEMPTS_REACHED" }, { status: 202 });
+    }
+    if (event.next_attempt_at && new Date(event.next_attempt_at).getTime() > Date.now()) {
+      return Response.json({ success: false, status: event.processing_status, reason: "RETRY_NOT_DUE" }, { status: 202 });
+    }
     if (event.canal !== "instagram") {
       await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
         processing_status: "IGNORED",
         processing_note: "Ignored: channel is outside Instagram-only scope.",
         processed_at: new Date().toISOString(),
+        next_attempt_at: "",
         processor_token: "",
       });
       return Response.json({ success: true, status: "IGNORED" });
     }
-    if (event.processing_status === "PROCESSED" || event.processing_status === "IGNORED") {
-      return Response.json({ success: true, duplicate: true, status: event.processing_status });
-    }
 
-    const now = new Date().toISOString();
+    const attempt = attempts + 1;
     await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
       processing_status: "PROCESSING",
-      processing_started_at: now,
-      processing_attempts: (Number(event.processing_attempts) || 0) + 1,
-      processing_note: "Attribution processing started.",
+      processing_started_at: new Date().toISOString(),
+      processing_attempts: attempt,
+      next_attempt_at: "",
+      last_error_code: "",
+      processing_note: `Attribution processing started (attempt ${attempt}/5).`,
     });
 
     try {
       if (!event.referral_ad_id && !event.referral_ref) {
         await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
           processing_status: "PROCESSED",
-          processing_note: "Processed: event contains no explicit referral attribution; no origin classification applied.",
+          processing_note: "Processed: no explicit referral attribution; no origin classification applied.",
           processed_at: new Date().toISOString(),
+          next_attempt_at: "",
+          last_error_code: "",
           processor_token: "",
         });
         return Response.json({ success: true, status: "PROCESSED", attribution: "NONE" });
@@ -63,7 +82,9 @@ Deno.serve(async (req: Request) => {
       if (!event.conversation_id) {
         await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
           processing_status: "ERROR",
-          processing_note: "Referral exists but conversation_id is missing; eligible for retry after payload mapping correction.",
+          last_error_code: "MISSING_CONVERSATION_ID",
+          next_attempt_at: retryAt(attempt),
+          processing_note: "Referral exists but conversation_id is missing; bounded retry scheduled.",
         });
         return Response.json({ success: false, status: "ERROR", reason: "MISSING_CONVERSATION_ID" }, { status: 202 });
       }
@@ -77,14 +98,18 @@ Deno.serve(async (req: Request) => {
       if (!matches?.length) {
         await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
           processing_status: "ERROR",
-          processing_note: "Referral captured but no matching CRM conversation exists yet; retry required.",
+          last_error_code: "CONVERSATION_NOT_FOUND",
+          next_attempt_at: retryAt(attempt),
+          processing_note: "CRM conversation not found yet; bounded retry scheduled.",
         });
         return Response.json({ success: false, status: "ERROR", reason: "CONVERSATION_NOT_FOUND" }, { status: 202 });
       }
       if (matches.length !== 1) {
         await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
           processing_status: "ERROR",
-          processing_note: "Ambiguous CRM conversation match; no attribution changes applied.",
+          last_error_code: "AMBIGUOUS_CONVERSATION",
+          next_attempt_at: "",
+          processing_note: "Ambiguous CRM conversation match; no attribution changes applied. Manual review required.",
         });
         return Response.json({ success: false, status: "ERROR", reason: "AMBIGUOUS_CONVERSATION" }, { status: 202 });
       }
@@ -115,13 +140,17 @@ Deno.serve(async (req: Request) => {
           ? "Explicit ad attribution applied to the matching Instagram conversation."
           : "Referral reference retained as unidentified; organic origin was not inferred.",
         processed_at: new Date().toISOString(),
+        next_attempt_at: "",
+        last_error_code: "",
         processor_token: "",
       });
       return Response.json({ success: true, status: "PROCESSED", attribution: event.referral_ad_id ? "PAID_AD" : "UNIDENTIFIED_REF" });
     } catch (processingError) {
       await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
         processing_status: "ERROR",
-        processing_note: "Processing failed; event is eligible for retry.",
+        last_error_code: "PROCESSING_EXCEPTION",
+        next_attempt_at: retryAt(attempt),
+        processing_note: "Processing failed; bounded retry scheduled.",
       }).catch(() => undefined);
       throw processingError;
     }
