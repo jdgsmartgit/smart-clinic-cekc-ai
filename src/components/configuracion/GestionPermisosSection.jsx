@@ -130,6 +130,9 @@ const PERMISOS_DISPONIBLES = {
   ],
   "Marketing": [
     { key: "marketing:mensajeria", label: "Acceder a la bandeja de mensajes compartida" },
+    { key: "marketing:pipeline", label: "Acceder al pipeline comercial" },
+    { key: "marketing:anuncios", label: "Consultar catálogo de anuncios" },
+    { key: "marketing:automatizacion_ia", label: "Gestionar automatización IA" },
   ],
   "Configuración": [
     { key: "configuracion:ver", label: "Ver configuración" },
