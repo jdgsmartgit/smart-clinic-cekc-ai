@@ -10,7 +10,7 @@ import { toast } from "sonner";
 // columns: [{ key, label }]
 // data: array of objects
 // onImport(rows): called with parsed rows after import
-export default function ImportExportButtons({ columns, data = [], onImport, entityName = "datos" }) {
+export default function ImportExportButtons({ columns, data = [], onImport, entityName = "datos", iconOnlyOnMobile = false }) {
   const fileRef = useRef();
   const [importing, setImporting] = useState(false);
 
@@ -79,8 +79,8 @@ export default function ImportExportButtons({ columns, data = [], onImport, enti
       {/* Export */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="rounded-xl gap-2">
-            <Download className="w-4 h-4" /> Exportar
+          <Button variant="outline" size="sm" aria-label="Exportar" title="Exportar" className={`rounded-xl gap-2 ${iconOnlyOnMobile ? "max-lg:h-9 max-lg:w-9 max-lg:px-0 max-lg:gap-0" : ""}`}>
+            <Download className="w-4 h-4" />{iconOnlyOnMobile ? <span className="hidden lg:inline">Exportar</span> : " Exportar"}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -99,12 +99,14 @@ export default function ImportExportButtons({ columns, data = [], onImport, enti
       <Button
         variant="outline"
         size="sm"
-        className="rounded-xl gap-2"
+        className={`rounded-xl gap-2 ${iconOnlyOnMobile ? "max-lg:h-9 max-lg:w-9 max-lg:px-0 max-lg:gap-0" : ""}`}
+        aria-label="Importar"
+        title="Importar"
         disabled={importing}
         onClick={() => fileRef.current?.click()}
       >
         {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-        Importar
+        {iconOnlyOnMobile ? <span className="hidden lg:inline">Importar</span> : "Importar"}
       </Button>
       <input
         ref={fileRef}
