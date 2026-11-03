@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, CalendarOff, Filter } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -773,7 +773,7 @@ export default function Agenda() {
               {view !== "dia" ?
               <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
                   <SelectTrigger className="w-9 h-8 rounded-xl border-slate-200 px-2" aria-label="Filtrar por profesional" title="Filtrar por profesional">
-                    <Filter className="w-4 h-4 shrink-0" />
+                    <UsersRound className="w-4 h-4 shrink-0" />
                     <SelectValue placeholder="Profesional" className="sr-only" />
                   </SelectTrigger>
                   <SelectContent>
@@ -786,7 +786,7 @@ export default function Agenda() {
 
               <div className="relative" data-prof-picker>
                   <Button variant="outline" size="icon" onClick={() => setShowProfPicker((v) => !v)} className="rounded-xl h-8 w-9" aria-label="Filtrar profesionales" title={profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length ? "Todas las profesionales" : `${profSeleccionadas.size} profesionales seleccionadas`}>
-                    <Filter className="w-4 h-4" />
+                    <UsersRound className="w-4 h-4" />
                   </Button>
                   {showProfPicker &&
                 <div data-prof-picker className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
@@ -869,7 +869,7 @@ export default function Agenda() {
         {view !== "dia" ?
         <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
             <SelectTrigger className="w-11 h-10 rounded-xl border-slate-200 px-2 justify-center" aria-label="Filtrar por profesional" title="Filtrar por profesional">
-              <Filter className="w-4 h-4 shrink-0" />
+              <UsersRound className="w-4 h-4 shrink-0" />
               <SelectValue placeholder="Profesional" className="sr-only" />
             </SelectTrigger>
             <SelectContent>
@@ -882,7 +882,7 @@ export default function Agenda() {
 
         <div className="relative" data-prof-picker>
             <Button variant="outline" size="icon" onClick={() => setShowProfPicker((v) => !v)} className="rounded-xl h-10 w-11" aria-label="Filtrar profesionales" title={profSeleccionadas === null || profSeleccionadas.size === todasProfesionales.length ? "Todas las profesionales" : `${profSeleccionadas.size} profesionales seleccionadas`}>
-              <Filter className="w-4 h-4" />
+              <UsersRound className="w-4 h-4" />
             </Button>
             {showProfPicker &&
           <div data-prof-picker className="absolute right-0 bottom-full mb-2 z-50 bg-white border border-slate-200 rounded-xl shadow-lg p-2 min-w-[220px]">
