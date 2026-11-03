@@ -64,8 +64,8 @@ Deno.serve(async (req: Request) => {
       const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
       if (prior?.length) {
         const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
-        const expected = (await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500)).length;
-        if (tx.length === expected) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
+        const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
+        if (tx.length === requested.length && savedLines.length === requested.length) return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length });
         return Response.json({ error: "La devolución quedó parcialmente procesada y requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_RETURN_REQUIRES_REVIEW", operacion_id: operationId }, { status: 409 });
       }
 
@@ -311,10 +311,13 @@ Deno.serve(async (req: Request) => {
         const products = lines.filter((l: any) => l.tipo === "Producto");
         if (!products.length) return Response.json({ error: "La devolución no contiene productos." }, { status: 400 });
         const existing = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV", referencia_operacion: operationId }, undefined, 500);
-        if (existing.length) {
-          if (existing.length !== products.length) return Response.json({ error: "La recepción quedó parcial y requiere conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
+        if (existing.length === products.length) {
           await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
           return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: existing.length });
+        }
+        if (existing.length > 0) return Response.json({ error: "La recepción quedó parcial y requiere conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
+        if (dev.operacion_recepcion_pendiente_id) {
+          return Response.json({ error: "Existe una recepción iniciada que no puede reejecutarse automáticamente; requiere conciliación del stock y del kardex.", code: "PENDING_RETURN_RECEIPT", operacion_id: dev.operacion_recepcion_pendiente_id }, { status: 409 });
         }
         const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
         if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "Factura de origen fuera del ámbito." }, { status: 409 });
