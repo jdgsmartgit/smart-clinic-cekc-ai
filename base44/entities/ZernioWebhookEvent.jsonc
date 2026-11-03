@@ -79,6 +79,14 @@
     "processor_token": {
       "type": "string",
       "description": "Token aleatorio de un solo uso para autorizar el procesamiento interno del evento; no exponer en UI ni respuestas."
+    },
+    "next_attempt_at": {
+      "type": "string",
+      "description": "Fecha desde la cual el evento puede reintentarse."
+    },
+    "last_error_code": {
+      "type": "string",
+      "description": "C\u00f3digo t\u00e9cnico controlado del \u00faltimo error de procesamiento."
     }
   },
   "required": [
