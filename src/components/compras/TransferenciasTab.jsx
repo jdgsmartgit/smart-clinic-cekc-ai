@@ -178,11 +178,11 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
         </div>
         <div className="flex gap-2 flex-wrap">
           {isNew && <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-teal-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Crear</Button>}
-          {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} className="rounded-xl bg-blue-500 text-white gap-2"><CheckCircle className="w-4 h-4" /> Confirmar</Button>}
+          {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button onClick={handleConfirmar} disabled={saving} className="rounded-xl bg-blue-500 text-white gap-2">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Confirmar</Button>
           {!isNew && estado === "BORRADOR" && userRole === "admin" && <Button variant="outline" onClick={handleCancelar} className="rounded-xl text-red-600 border-red-200">Cancelar</Button>}
           {canReceive && !receiving && <Button onClick={() => setReceiving(true)} className="rounded-xl bg-green-500 text-white gap-2"><PackageOpen className="w-4 h-4" /> Recibir</Button>}
           {receiving && <>
-            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); }} className="rounded-xl">Cancelar</Button>
+            <Button variant="outline" onClick={() => { setReceiving(false); setRecQtys({}); setRecErrors({}); setReceiveOperationId(""); }} className="rounded-xl">Cancelar</Button>
             <Button onClick={handleRecibir} disabled={saving || Object.values(recErrors).some(Boolean)} className="rounded-xl bg-green-500 text-white">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirmar Recepción"}</Button>
           </>}
         </div>
@@ -191,8 +191,8 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
       {isNew ? (
         <div className="bg-white rounded-2xl border border-slate-100 p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div><Label className="text-xs">Fecha *</Label><Input type="date" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} className="rounded-xl mt-1" /></div>
-          <div><Label className="text-xs">Sede Origen *</Label><Input value={form.sede_origen} onChange={e => setForm(f => ({ ...f, sede_origen: e.target.value }))} placeholder="Ej: Sede Norte" className="rounded-xl mt-1" /></div>
-          <div><Label className="text-xs">Sede Destino *</Label><Input value={form.sede_destino} onChange={e => setForm(f => ({ ...f, sede_destino: e.target.value }))} placeholder="Ej: Sede Sur" className="rounded-xl mt-1" /></div>
+          <div><Label className="text-xs">Sede Origen *</Label><Select value={form.sede_origen_id} onValueChange={id => { const s = sedes.find(x => x.id === id); setForm(f => ({ ...f, sede_origen_id: id, sede_origen: s?.nombre || "" })); }}><SelectTrigger className="rounded-xl mt-1"><SelectValue placeholder="Seleccionar origen" /></SelectTrigger><SelectContent>{sedes.map(s => <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label className="text-xs">Sede Destino *</Label><Select value={form.sede_destino_id} onValueChange={id => { const s = sedes.find(x => x.id === id); setForm(f => ({ ...f, sede_destino_id: id, sede_destino: s?.nombre || "" })); }}><SelectTrigger className="rounded-xl mt-1"><SelectValue placeholder="Seleccionar destino" /></SelectTrigger><SelectContent>{sedes.filter(s => s.id !== form.sede_origen_id).map(s => <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>)}</SelectContent></Select></div>
           <div className="md:col-span-3"><Label className="text-xs">Notas</Label><Textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} className="rounded-xl resize-none mt-1" rows={2} /></div>
         </div>
       ) : (
@@ -216,10 +216,10 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
         <div className="flex gap-2">
           <Select value={selectedProductoId} onValueChange={setSelectedProductoId}>
             <SelectTrigger className="rounded-xl flex-1"><SelectValue placeholder="Agregar producto..." /></SelectTrigger>
-            <SelectContent>{inventario.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}</SelectContent>
+            <SelectContent>{inventarioOrigen.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre} · Stock: {p.stock_actual || 0}</SelectItem>)}</SelectContent>
           </Select>
           <Button onClick={agregarLinea} variant="outline" className="rounded-xl gap-1"><Plus className="w-4 h-4" /> Agregar</Button>
-          <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>
+          {form.sede_origen_id === (sede?.id || usuarioTenant?.sede_id) && <Button onClick={() => setShowNuevoProd(true)} variant="outline" className="rounded-xl gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"><Package className="w-4 h-4" /> Crear Producto</Button>
         </div>
       )}
 
