@@ -21,9 +21,9 @@ Deno.serve(async (req: Request) => {
       await db.User.update(user.id, claims);
     };
 
-    let memberships = await db.UsuarioTenant.filter({ user_id: user.id }, null, 100);
+    let memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
     if ((!memberships || memberships.length === 0) && user.email) {
-      memberships = await db.UsuarioTenant.filter({ email: user.email }, null, 100);
+      memberships = await db.UsuarioTenant.filter({ email: user.email }, undefined, 100);
     }
 
     if (!memberships || memberships.length === 0) {
@@ -55,10 +55,10 @@ Deno.serve(async (req: Request) => {
 
     const membership = activeMemberships[0];
     const [tenants, empresas, sedes] = await Promise.all([
-      db.Tenant.filter({ id: membership.tenant_id }, null, 1),
-      db.Empresa.filter({ id: membership.empresa_id, tenant_id: membership.tenant_id }, null, 1),
+      db.Tenant.filter({ id: membership.tenant_id }, undefined, 1),
+      db.Empresa.filter({ id: membership.empresa_id, tenant_id: membership.tenant_id }, undefined, 1),
       membership.sede_id
-        ? db.Sede.filter({ id: membership.sede_id, tenant_id: membership.tenant_id, empresa_id: membership.empresa_id }, null, 1)
+        ? db.Sede.filter({ id: membership.sede_id, tenant_id: membership.tenant_id, empresa_id: membership.empresa_id }, undefined, 1)
         : Promise.resolve([])
     ]);
 
