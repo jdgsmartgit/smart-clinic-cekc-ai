@@ -158,61 +158,41 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   };
 
   const handleRecibir = async () => {
-    // Validate quantities (no negatives)
     for (const l of lineas) {
       const pendiente = l.cantidad_pendiente ?? (l.cantidad_pedida - (l.cantidad_recibida || 0));
-      const aRecibir = +(recQtys[l.id] ?? 0);
+      const aRecibir = Number(recQtys[l.id] ?? 0);
+      if (!Number.isFinite(aRecibir) || aRecibir < 0) return toast.error(`${l.producto_nombre}: cantidad inválida`);
       if (aRecibir > pendiente) return toast.error(`${l.producto_nombre}: no puede recibir más de ${pendiente} unidades pendientes`);
     }
+
+    const recepciones = lineas.map(l => ({ linea_id: l.id, cantidad: Number(recQtys[l.id] ?? 0) }));
+    if (!recepciones.some(r => r.cantidad > 0)) return toast.error("Ingresa al menos una cantidad para recibir.");
+
     setSaving(true);
-    const mod = user?.full_name || user?.email || "";
-    const updatedLineas = [];
-    for (const l of lineas) {
-      const recibida = +(recQtys[l.id] ?? 0);
-      const totalRecibida = (l.cantidad_recibida || 0) + recibida;
-      const pendiente = l.cantidad_pedida - totalRecibida;
-      await base44.entities.LineaOrdenCompra.update(l.id, { cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
-      if (recibida > 0) {
-        const freshList = await base44.entities.Inventario.filter({ id: l.producto_id });
-        const prod = freshList[0];
-        if (prod) {
-          const stockActual = prod.stock_actual || 0;
-          const nuevoStock = stockActual + recibida;
-          const costoProm = nuevoStock > 0 ? (stockActual * (prod.precio_compra || 0) + recibida * l.costo_unitario) / nuevoStock : l.costo_unitario;
-          await base44.entities.Inventario.update(prod.id, { stock_actual: nuevoStock, precio_compra: Math.round(costoProm) });
-          await base44.entities.TransaccionInventario.create({
-            fecha: new Date().toISOString(),
-            tipo_movimiento: "Orden de Compra",
-            tipo: "Ingreso",
-            documento: oc?.numero || "",
-            documento_id: oc?.id || "",
-            inventario_id: prod.id,
-            producto_codigo: prod.codigo || "",
-            producto_nombre: prod.nombre || "",
-            cantidad: recibida,
-            nuevo_stock: nuevoStock,
-            precio_unitario: l.costo_unitario || 0,
-            precio_total: recibida * (l.costo_unitario || 0),
-            creado_por: mod,
-            ...scopeData(),
-          });
-        }
-      }
-      updatedLineas.push({ ...l, cantidad_recibida: totalRecibida, cantidad_pendiente: Math.max(0, pendiente) });
+    try {
+      const result = await b44.functions.invoke("procesarRecepcionCompra", {
+        orden_compra_id: oc.id,
+        operacion_id: crypto.randomUUID(),
+        recepciones
+      });
+      if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la recepción.");
+
+      await b44.functions.invoke("recalcularOrdenado", {});
+      await qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
+      await qc.invalidateQueries({ queryKey: ["inventario"] });
+
+      const refreshedLines = await base44.entities.LineaOrdenCompra.filter({ orden_compra_id: oc.id });
+      const refreshedOrder = (await base44.entities.OrdenCompra.filter({ id: oc.id }))[0];
+      setLineas(refreshedLines);
+      if (refreshedOrder) setOc(refreshedOrder);
+      setReceiving(false);
+      setRecQtys({});
+      toast.success(result.duplicate ? "Esta recepción ya había sido procesada." : "Recepción registrada correctamente.");
+    } catch (error) {
+      toast.error(error?.message || "Error al registrar la recepción.");
+    } finally {
+      setSaving(false);
     }
-    const allReceived = updatedLineas.every(l => l.cantidad_recibida >= l.cantidad_pedida);
-    const nuevoEstado = allReceived ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
-    const hoy = new Date().toISOString().split("T")[0];
-    const recibido_por = user?.full_name || user?.email || "";
-    await base44.entities.OrdenCompra.update(oc.id, { estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por });
-    await b44.functions.invoke("recalcularOrdenado", {});
-    qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
-    qc.invalidateQueries({ queryKey: ["inventario"] });
-    setOc(p => ({ ...p, estado: nuevoEstado, fecha_recibo: hoy, modificado_por: mod, recibido_por }));
-    setLineas(updatedLineas);
-    setReceiving(false);
-    setRecQtys({});
-    setSaving(false);
   };
 
   if (!isNew && !oc) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>;
