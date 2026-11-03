@@ -10,10 +10,10 @@ function roleFitsScope(role: any, membership: any) {
     return !role.empresa_id && !role.sede_id;
   }
   if (role.tenant_id !== membership.tenant_id) return false;
-  if (role.empresa_id && role.empresa_id !== membership.empresa_id) return false;
-  if (role.sede_id && role.sede_id !== membership.sede_id) return false;
-  if (membership.rol === "admin_empresa" && role.sede_id) return false;
-  if (membership.rol === "admin_sede" && role.sede_id !== membership.sede_id) return false;
+  if (membership.rol === "admin_empresa" && role.empresa_id && role.empresa_id !== membership.empresa_id) return false;
+  if (membership.rol === "admin_sede") {
+    if (role.empresa_id !== membership.empresa_id || role.sede_id !== membership.sede_id) return false;
+  }
   return true;
 }
 
@@ -94,8 +94,8 @@ Deno.serve(async (req: Request) => {
         permissions,
         activo: data.activo !== false,
         tenant_id: membership.tenant_id,
-        empresa_id: membership.rol === "admin_tenant" || membership.rol === "superadmin" ? (membership.empresa_id || null) : membership.empresa_id,
-        sede_id: membership.rol === "admin_tenant" || membership.rol === "superadmin" ? (membership.sede_id || null) : membership.sede_id
+        empresa_id: membership.rol === "admin_tenant" || membership.rol === "superadmin" ? null : membership.empresa_id,
+        sede_id: membership.rol === "admin_tenant" || membership.rol === "admin_empresa" || membership.rol === "superadmin" ? null : membership.sede_id
       };
       const id = String(body.id || "");
       if (id) {
