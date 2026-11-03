@@ -165,37 +165,9 @@ Deno.serve(async (req: Request) => {
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
     });
 
-    // Apply explicit attribution to an existing Instagram conversation.
-    // Assignments are repeatable; never infer ORGANIC from missing attribution.
-    if ((adId || ref) && conversationId && resolvedPlatform === "instagram") {
-      const matches = await base44.asServiceRole.entities.ZernioConversacion.filter({
-        tenant_id: workspace.tenant_id, profile_id: profileId, conversacion_id: conversationId,
-      }, null, 2);
-      if (matches?.length === 1) {
-        const current = matches[0];
-        const updates: Record<string, unknown> = {
-          modificado_por: "zernio_webhook",
-          fecha_modificacion: now.slice(0, 16).replace("T", " "),
-        };
-        if (adId) {
-          updates.meta_ad_id = adId;
-          updates.meta_ad_title = adTitle || current.meta_ad_title || "";
-          updates.meta_ad_post_id = adPostId || current.meta_ad_post_id || "";
-          updates.meta_ad_source = source || current.meta_ad_source || "";
-          updates.meta_ad_type = referralType || current.meta_ad_type || "";
-          updates.meta_ad_captured_at = str(payload?.timestamp, 80) || current.meta_ad_captured_at || "";
-          updates.origen_lead_tipo = "PAGADO";
-          updates.origen_lead_subtipo = "ANUNCIO";
-          updates.origen_lead_confirmado = true;
-        } else if (ref && !current.meta_ad_id) {
-          updates.origen_lead_tipo = "NO_IDENTIFICADO";
-          updates.origen_lead_subtipo = "NO_IDENTIFICADO";
-          updates.origen_lead_confirmado = false;
-          updates.origen_lead_notas = "Referencia de enlace recibida; requiere clasificación.";
-        }
-        await base44.asServiceRole.entities.ZernioConversacion.update(current.id, updates);
-      }
-    }
+    // Receiver responsibility ends after durable persistence. The entity-create
+    // workflow processes attribution asynchronously; no CRM mutation here.
+
 
     return json({ success: true, accepted: true, event_id: eventId, persisted: true });
   } catch (error) {
