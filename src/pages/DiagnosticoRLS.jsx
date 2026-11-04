@@ -146,6 +146,11 @@ export default function DiagnosticoRLS() {
             />
           </div>
           <p className="text-xs text-slate-500">
+            <div>
+            <Label htmlFor="ids-p0" className="text-xs">IDs de muestra P0 (JSON; pegar desde la sesión propietaria al probar otro tenant)</Label>
+            <Input id="ids-p0" value={idsP0} onChange={(e) => setIdsP0(e.target.value)} placeholder='{"Cotizacion":"id", "LineaOrden":"id"}' className="mt-1" />
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
             Tenant propietario de la prueba: <span className="font-mono">{TENANT_PROPIETARIO}</span> · Referencia del pago:{" "}
             <span className="font-mono">{REFERENCIA_PAGO}</span> · Gasto: <span className="font-mono">{ID_GASTO}</span> (DEV-830468).
             Ejecuta la herramienta dentro del entorno (Test) donde existen esos registros.
