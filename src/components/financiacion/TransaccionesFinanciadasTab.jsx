@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 import { fmtMonto } from "@/utils/formatDate";
 import { Plus, Pencil, Trash2, X, Check, Loader2, Calculator, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,9 @@ const fmtAudit = (dateStr, timezone) => {
 
 export default function TransaccionesFinanciadasTab() {
   const { config: rc } = useRegional();
+  const { tenant, empresa, sede, scopeData } = useTenant();
+  const tenantId = tenant?.id;
+  const scope = scopeData();
   const qc = useQueryClient();
   const fmt = (n) => fmtMonto(n ?? 0, rc);
   const [dialog, setDialog] = useState({ open: false, record: null });
@@ -45,8 +49,9 @@ export default function TransaccionesFinanciadasTab() {
   const [syncResult, setSyncResult] = useState(null);
 
   const { data: transacciones = [], isLoading } = useQuery({
-    queryKey: ["transacciones_financiadas"],
-    queryFn: () => base44.entities.TransaccionFinanciada.list("-fecha_factura")
+    queryKey: ["transacciones_financiadas", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.TransaccionFinanciada.filter({ tenant_id: tenantId }, "-fecha_factura")
   });
 
   const { data: proveedores = [] } = useQuery({
@@ -78,14 +83,16 @@ export default function TransaccionesFinanciadasTab() {
 
   const handleSave = async () => {
     setSaving(true);
-    if (dialog.record?.id) await base44.entities.TransaccionFinanciada.update(dialog.record.id, form);else
-    await base44.entities.TransaccionFinanciada.create(form);
+    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
+    if (dialog.record?.id) await base44.entities.TransaccionFinanciada.update(dialog.record.id, { ...form, ...scope });
+    else await base44.entities.TransaccionFinanciada.create({ ...form, ...scope });
     setSaving(false);
     setDialog({ open: false, record: null });
     qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
   };
 
   const handleDel = async (id) => {
+    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
     await base44.entities.TransaccionFinanciada.delete(id);
     qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
   };
