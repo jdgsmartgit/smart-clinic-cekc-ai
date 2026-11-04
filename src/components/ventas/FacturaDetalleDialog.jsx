@@ -156,6 +156,9 @@ export default function FacturaDetalle({ factura, onClose }) {
         ? fechaHora.slice(0, 10) + " " + fechaHora.slice(11, 16)
         : new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + new Date().toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
       const secuencia = transacciones.length + 1;
+      if (!factura.tenant_id || !factura.empresa_id || !factura.sede_id) {
+        throw new Error("La factura no tiene ámbito completo. No es posible registrar el abono.");
+      }
       await base44.entities.TransaccionPago.create({
         factura_id: factura.id,
         factura_numero: factura.numero,
@@ -164,7 +167,10 @@ export default function FacturaDetalle({ factura, onClose }) {
         cliente_id: factura.cliente_id || null,
         cliente_nombre: factura.cliente_nombre || null,
         metodo, monto: montoNum, referencia, fecha: fechaLocal,
-        secuencia
+        secuencia,
+        tenant_id: factura.tenant_id,
+        empresa_id: factura.empresa_id,
+        sede_id: factura.sede_id
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
