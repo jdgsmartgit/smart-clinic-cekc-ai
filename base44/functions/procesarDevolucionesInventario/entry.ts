@@ -59,6 +59,17 @@ function validOperationId(value: any) {
   return typeof value === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(value);
 }
 
+function fechaLocalEnZonaHoraria(instante: Date, zonaHoraria: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zonaHoraria || "America/Bogota",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instante);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value || "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 Deno.serve(async (req: Request) => {
   try {
     if (req.method !== "POST") return Response.json({ error: "Método no permitido." }, { status: 405 });
@@ -371,9 +382,17 @@ Deno.serve(async (req: Request) => {
           const paymentType = rawType.includes("efectivo") ? "Efectivo"
             : rawType.includes("transferencia") || rawType.includes("nequi") || rawType.includes("daviplata") ? "Transferencia"
             : rawType.includes("tarjeta") ? "Tarjeta" : rawType.includes("cheque") ? "Cheque" : "Otro";
-          const today = new Date().toISOString().slice(0, 10);
+          // La fecha contable debe corresponder al día local de la sede,
+          // nunca al día UTC (que puede ser el siguiente después de las 19:00 en Bogotá).
+          const regionalConfigs = await db.ConfiguracionRegional.filter({
+            tenant_id: scope.tenant_id,
+            empresa_id: scope.empresa_id,
+            sede_id: scope.sede_id,
+          }, undefined, 5);
+          const zonaHoraria = regionalConfigs.find((config: any) => config.zona_horaria)?.zona_horaria || "America/Bogota";
+          const fechaContable = fechaLocalEnZonaHoraria(new Date(), zonaHoraria);
           gasto = await db.Gasto.create({
-            numero: `GDV-${dev.numero}`, fecha: today, categoria: "Devolución",
+            numero: `GDV-${dev.numero}`, fecha: fechaContable, categoria: "Devolución",
             descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
             valor: Number(dev.monto_reembolso) || 0, metodo_pago: paymentType, estado: "Pagado",
             origen: "Manual", devolucion_venta_id: dev.id, creado_por: actor,
