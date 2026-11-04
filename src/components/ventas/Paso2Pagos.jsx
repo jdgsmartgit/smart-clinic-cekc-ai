@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Badge } from "@/components/ui/badge";
+import { useTenant } from "@/lib/TenantContext";
 
 const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0 }).format(n || 0);
 
@@ -14,8 +15,10 @@ const DEFAULT_METODOS = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transf
 export default function Paso2Pagos({ orden, cliente, items, totales, onBack, onComplete }) {
   const [pagos, setPagos] = useState([{ metodo: "Efectivo", monto: totales.total, referencia: "" }]);
   const [completando, setCompletando] = useState(false);
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
 
-  const { data: metodosDB = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
+  const { data: metodosDB = [] } = useQuery({ queryKey: ["metodos_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.MetodoPago.filter({ tenant_id: tenantId }) });
   const metodos = metodosDB.length > 0 ? metodosDB.map(m => m.nombre) : DEFAULT_METODOS;
 
   const totalPagado = pagos.reduce((s, p) => s + (p.monto || 0), 0);
