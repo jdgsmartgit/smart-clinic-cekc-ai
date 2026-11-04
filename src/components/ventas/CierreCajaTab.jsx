@@ -40,6 +40,7 @@ function getTodayLocal(tz) {
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
   const { tenant, empresa, sede, filtroSede } = useTenant();
+  const tenantId = tenant?.id;
   const { hasPermiso } = usePermisos();
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const fmt = (n) => fmtMonto(n, regionalConfig);
@@ -48,7 +49,7 @@ export default function CierreCajaTab() {
   const [notas, setNotas] = useState("");
 
   // Scope de tenant para filtrar y persistir
-  const scopeFiltro = filtroSede();
+  const scopeFiltro = tenantId ? { ...filtroSede(), tenant_id: tenantId } : null;
   const tenantScope = {
     tenant_id: tenant?.id || null,
     empresa_id: empresa?.id || null,
@@ -57,21 +58,18 @@ export default function CierreCajaTab() {
 
   const { data: trans = [] } = useQuery({
     queryKey: ["transacciones", scopeFiltro],
-    queryFn: () => Object.keys(scopeFiltro).length > 0
-      ? base44.entities.TransaccionPago.filter(scopeFiltro, "-created_date")
-      : base44.entities.TransaccionPago.list("-created_date"),
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.TransaccionPago.filter(scopeFiltro, "-created_date"),
   });
   const { data: cierres = [] } = useQuery({
     queryKey: ["cierres_caja", scopeFiltro],
-    queryFn: () => Object.keys(scopeFiltro).length > 0
-      ? base44.entities.CierreCaja.filter(scopeFiltro, "-created_date")
-      : base44.entities.CierreCaja.list("-created_date"),
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.CierreCaja.filter(scopeFiltro, "-created_date"),
   });
   const { data: gastosHoyData = [] } = useQuery({
     queryKey: ["gastos", scopeFiltro],
-    queryFn: () => Object.keys(scopeFiltro).length > 0
-      ? base44.entities.Gasto.filter(scopeFiltro, "-created_date")
-      : base44.entities.Gasto.list("-created_date"),
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.Gasto.filter(scopeFiltro, "-created_date"),
   });
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
