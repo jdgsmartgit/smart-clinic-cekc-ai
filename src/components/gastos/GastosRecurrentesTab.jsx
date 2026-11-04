@@ -30,8 +30,8 @@ export default function GastosRecurrentesTab() {
   const filtro = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const filtroActivo = tenantId ? { tenant_id: tenantId } : null;
   const { data: recurrentes = [] } = useQuery({ queryKey: ["gastos_recurrentes", filtroActivo], enabled: !!tenantId, queryFn: () => base44.entities.GastoRecurrente.filter(filtroActivo) });
-  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
-  const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.CategoriaGasto.filter({ tenant_id: tenantId }) });
+  const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.Proveedor.filter({ tenant_id: tenantId }) });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
