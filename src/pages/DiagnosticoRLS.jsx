@@ -65,7 +65,10 @@ export default function DiagnosticoRLS() {
     setErrorGeneral(null);
     try {
       const pagoConsulta = await ejecutarConsulta(() =>
-        base44.entities.TransaccionPago.filter({ referencia: REFERENCIA_PAGO }, { limit: 5 })
+        base44.entities.TransaccionPago.filter(
+          { referencia: { $regex: REFERENCIA_PAGO, $options: "i" } },
+          { limit: 5 }
+        )
       );
       const idParaBuscar = idPago.trim() || pagoConsulta.registros[0]?.id || "";
       const pagoPorId = idParaBuscar
