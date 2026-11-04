@@ -21,14 +21,15 @@ export default function GastosRecurrentesTab() {
   const fmt = (n) => fmtMonto(n || 0, regionalConfig);
   const qc = useQueryClient();
   const { tenant, empresa, sede } = useTenant();
-  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const tenantId = tenant?.id;
+  const tenantScope = { tenant_id: tenantId, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
   const filtro = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
-  const filtroActivo = Object.values(filtro).some(v => v !== null) ? filtro : {};
-  const { data: recurrentes = [] } = useQuery({ queryKey: ["gastos_recurrentes", filtroActivo], queryFn: () => Object.keys(filtroActivo).length ? base44.entities.GastoRecurrente.filter(filtroActivo) : base44.entities.GastoRecurrente.list() });
+  const filtroActivo = tenantId ? { tenant_id: tenantId } : null;
+  const { data: recurrentes = [] } = useQuery({ queryKey: ["gastos_recurrentes", filtroActivo], enabled: !!tenantId, queryFn: () => base44.entities.GastoRecurrente.filter(filtroActivo) });
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
   const { data: proveedores = [] } = useQuery({ queryKey: ["proveedores"], queryFn: () => base44.entities.Proveedor.list() });
   const { data: gastosCount = [] } = useQuery({ queryKey: ["gastos_count"], queryFn: () => base44.entities.Gasto.list() });
@@ -41,8 +42,9 @@ export default function GastosRecurrentesTab() {
     mutationFn: () => {
       if (!form.categoria) throw new Error("Categoría requerida");
       if (!form.valor || +form.valor <= 0) throw new Error("Valor debe ser mayor a 0");
-      const data = { ...form, valor: +form.valor };
-      return editing ? base44.entities.GastoRecurrente.update(editing, data) : base44.entities.GastoRecurrente.create({ ...data, ...tenantScope });
+      if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
+      const data = { ...form, valor: +form.valor, ...tenantScope };
+      return editing ? base44.entities.GastoRecurrente.update(editing, data) : base44.entities.GastoRecurrente.create(data);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["gastos_recurrentes"] }); toast.success("Guardado"); setShowForm(false); },
     onError: (err) => toast.error(err.message),
