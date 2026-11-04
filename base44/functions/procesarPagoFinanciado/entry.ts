@@ -19,6 +19,11 @@ Deno.serve(async (req) => {
 
     const { metodo, monto, factura_id, factura_numero, orden_id, orden_numero, fecha, sede_id, empresa_id, tenant_id } = transaccionPago;
 
+    // Un pago sin tenant no puede generar una obligación financiera multi-tenant.
+    if (!tenant_id) {
+      return Response.json({ error: 'Transacción de pago sin tenant_id; operación bloqueada' }, { status: 403 });
+    }
+
     if (!metodo || !monto || monto <= 0) {
       return Response.json({ skipped: true, reason: 'Monto inválido o sin método' });
     }
@@ -107,7 +112,8 @@ Deno.serve(async (req) => {
     const existing = factura_id
       ? await base44.asServiceRole.entities.TransaccionFinanciada.filter({
           factura_id: factura_id,
-          proveedor_id: proveedorId
+          proveedor_id: proveedorId,
+          tenant_id
         })
       : [];
 
@@ -161,6 +167,9 @@ Deno.serve(async (req) => {
         fecha_estimada_desembolso: fechaDesembolso,
         negociacion_id: negociacion.id,
         negociacion_nombre: negociacion.nombre,
+        tenant_id,
+        empresa_id: empresa_id || prev.empresa_id || null,
+        sede_id: sede_id || prev.sede_id || null,
       });
       resultado = { accion: 'actualizado', id: prev.id };
     } else {
