@@ -386,13 +386,16 @@ function Toggle({ checked, onChange }) {
 
 function MetodosPagoSection() {
   const qc = useQueryClient();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const scope = { tenant_id: tenant?.id || usuarioTenant?.tenant_id || null, empresa_id: empresa?.id || usuarioTenant?.empresa_id || null, sede_id: sede?.id || usuarioTenant?.sede_id || null };
+  const tenantId = scope.tenant_id;
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_METODO);
 
-  const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.list() });
-  const { data: proveedoresFinancieros = [] } = useQuery({ queryKey: ["proveedores_financieros"], queryFn: () => base44.entities.ProveedorFinanciero.filter({ estado: true }) });
-  const createM = useMutation({ mutationFn: (d) => base44.entities.MetodoPago.create(d), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método creado");} });
-  const updateM = useMutation({ mutationFn: ({ id, d }) => base44.entities.MetodoPago.update(id, d), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método actualizado");} });
+  const { data: metodos = [] } = useQuery({ queryKey: ["metodos_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.MetodoPago.filter({ tenant_id: tenantId }) });
+  const { data: proveedoresFinancieros = [] } = useQuery({ queryKey: ["proveedores_financieros", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.ProveedorFinanciero.filter({ estado: true, tenant_id: tenantId }) });
+  const createM = useMutation({ mutationFn: (d) => base44.entities.MetodoPago.create({ ...d, ...scope }), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método creado");} });
+  const updateM = useMutation({ mutationFn: ({ id, d }) => base44.entities.MetodoPago.update(id, { ...d, ...scope }), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);setEditing(null);toast.success("Método actualizado");} });
   const deleteM = useMutation({ mutationFn: (id) => base44.entities.MetodoPago.delete(id), onSuccess: () => {qc.invalidateQueries(["metodos_pago"]);toast.success("Método eliminado");} });
 
   const openNew = () => {setForm(EMPTY_METODO);setEditing("new");};
@@ -704,7 +707,7 @@ function CategoriasGastoSection() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(null);
 
-  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto_cfg"], queryFn: () => base44.entities.CategoriaGasto.list("nombre") });
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto_cfg", scope.tenant_id], enabled: !!scope.tenant_id, queryFn: () => base44.entities.CategoriaGasto.filter({ tenant_id: scope.tenant_id }, "nombre") });
   const { data: areasCosteo = [] } = useQuery({
     queryKey: ["areas_costeo_categoria_gasto", scope],
     enabled: !!(scope.tenant_id && scope.empresa_id && scope.sede_id),
@@ -714,7 +717,7 @@ function CategoriasGastoSection() {
     },
   });
   const createC = useMutation({ mutationFn: (d) => base44.entities.CategoriaGasto.create({ ...d, ...scope }), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); setEditing(null); setForm(null); toast.success("Categoría creada"); }, onError: e => toast.error(e.message || "No se pudo crear la categoría") });
-  const updateC = useMutation({ mutationFn: ({ id, d }) => base44.entities.CategoriaGasto.update(id, d), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); setEditing(null); setForm(null); toast.success("Categoría actualizada"); }, onError: e => toast.error(e.message || "No se pudo actualizar la categoría") });
+  const updateC = useMutation({ mutationFn: ({ id, d }) => base44.entities.CategoriaGasto.update(id, { ...d, ...scope }), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); setEditing(null); setForm(null); toast.success("Categoría actualizada"); }, onError: e => toast.error(e.message || "No se pudo actualizar la categoría") });
   const deleteC = useMutation({ mutationFn: (id) => base44.entities.CategoriaGasto.delete(id), onSuccess: () => { qc.invalidateQueries(["categorias_gasto_cfg"]); qc.invalidateQueries(["categorias_gasto"]); toast.success("Categoría eliminada"); }, onError: e => toast.error(e.message || "No se pudo eliminar la categoría") });
 
   const openNew = () => { setForm({ ...defaults, ...scope }); setEditing("new"); };
