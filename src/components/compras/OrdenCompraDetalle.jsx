@@ -116,37 +116,65 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const handleSave = async () => {
     if (!form.fecha) return toast.error("Fecha requerida");
     if (lineas.length === 0) return toast.error("Agrega al menos un producto");
+    if (saving) return;
     setSaving(true);
-    const prov = proveedores.find(p => p.id === form.proveedor_id);
-    const creado_por = user?.full_name || user?.email || "";
-    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "BORRADOR", estado_devolucion: "NINGUNA", creado_por, ...scopeData() };
-    const nuevaOC = await base44.entities.OrdenCompra.create(ocData);
-    for (const l of lineas) {
-      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
+    let nuevaOC = null;
+    let lineasCreadas = 0;
+    try {
+      const prov = proveedores.find(p => p.id === form.proveedor_id);
+      const creado_por = user?.full_name || user?.email || "";
+      const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "BORRADOR", estado_devolucion: "NINGUNA", creado_por, ...scopeData() };
+      nuevaOC = await base44.entities.OrdenCompra.create(ocData);
+      for (const l of lineas) {
+        await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
+        lineasCreadas += 1;
+      }
+      await b44.functions.invoke("recalcularOrdenado", {});
+      await qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
+      toast.success("OC creada");
+      onBack();
+    } catch (error) {
+      console.error("Error creando orden de compra:", error);
+      if (nuevaOC) {
+        toast.error(`La OC ${nuevaOC.numero || nextNumero} quedó creada parcialmente (${lineasCreadas}/${lineas.length} líneas). No reintentes; verifica la orden antes de continuar.`, { duration: 10000 });
+      } else {
+        toast.error(error?.message || "No fue posible crear la orden de compra.");
+      }
+    } finally {
+      setSaving(false);
     }
-    await b44.functions.invoke("recalcularOrdenado", {});
-    qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
-    toast.success("OC creada");
-    setSaving(false);
-    onBack();
   };
 
   const handleSaveAndConfirm = async () => {
     if (!form.fecha) return toast.error("Fecha requerida");
     if (lineas.length === 0) return toast.error("Agrega al menos un producto");
+    if (saving) return;
     setSaving(true);
-    const prov = proveedores.find(p => p.id === form.proveedor_id);
-    const creado_por = user?.full_name || user?.email || "";
-    const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "POR_RECIBIR", estado_devolucion: "NINGUNA", creado_por, ...scopeData() };
-    const nuevaOC = await base44.entities.OrdenCompra.create(ocData);
-    for (const l of lineas) {
-      await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
+    let nuevaOC = null;
+    let lineasCreadas = 0;
+    try {
+      const prov = proveedores.find(p => p.id === form.proveedor_id);
+      const creado_por = user?.full_name || user?.email || "";
+      const ocData = { numero: nextNumero, fecha: form.fecha, proveedor_id: form.proveedor_id, proveedor_nombre: prov?.nombre || "", notas: form.notas, subtotal, estado: "POR_RECIBIR", estado_devolucion: "NINGUNA", creado_por, ...scopeData() };
+      nuevaOC = await base44.entities.OrdenCompra.create(ocData);
+      for (const l of lineas) {
+        await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
+        lineasCreadas += 1;
+      }
+      await b44.functions.invoke("recalcularOrdenado", {});
+      await qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
+      toast.success("OC confirmada");
+      onBack();
+    } catch (error) {
+      console.error("Error confirmando orden de compra:", error);
+      if (nuevaOC) {
+        toast.error(`La OC ${nuevaOC.numero || nextNumero} quedó creada parcialmente (${lineasCreadas}/${lineas.length} líneas). No reintentes; verifica la orden antes de continuar.`, { duration: 10000 });
+      } else {
+        toast.error(error?.message || "No fue posible crear la orden de compra.");
+      }
+    } finally {
+      setSaving(false);
     }
-    await b44.functions.invoke("recalcularOrdenado", {});
-    qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
-    toast.success("OC confirmada");
-    setSaving(false);
-    onBack();
   };
 
   const handleConfirmar = async () => {
