@@ -85,6 +85,11 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
   }, [ocId, ordenes]);
 
   const toggleLinea = (id) => setSeleccionadas(p => ({ ...p, [id]: !p[id] }));
+  const inventarioBloqueado = lineasOC.some(l =>
+    !l.inventario_diagnostico?.exists ||
+    (l.inventario_diagnostico?.missing_scope_fields?.length || 0) > 0 ||
+    (l.inventario_diagnostico?.conflicting_scope_fields?.length || 0) > 0
+  );
 
   const completarAmbitoInventario = async (linea) => {
     if (!ocId || !linea?.producto_id) return;
@@ -283,7 +288,7 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
 
         <div className="flex gap-2 pt-2">
           <Button variant="outline" onClick={onBack} className="flex-1 rounded-xl">Cancelar</Button>
-          <Button onClick={handleGuardar} disabled={saving || loadingLineas || !!errorLineas || (!!ocId && lineasOC.length === 0)} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
+          <Button onClick={handleGuardar} disabled={saving || loadingLineas || !!errorLineas || (!!ocId && lineasOC.length === 0) || inventarioBloqueado} className="flex-1 rounded-xl bg-red-500 hover:bg-red-600 text-white gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />} Registrar Devolución
           </Button>
         </div>
