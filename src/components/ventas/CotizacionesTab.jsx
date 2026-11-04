@@ -506,7 +506,8 @@ export default function CotizacionesTab() {
         notas: campos.notas,
         total,
         fecha_modificacion: fechaHoraLocal,
-        modificado_por: usuarioActual
+        modificado_por: usuarioActual,
+        ...scopeData()
       });
       // Sincronizar líneas: borrar las existentes y recrear
       const lineasExistentes = await base44.entities.LineaCotizacion.filter({ cotizacion_id: id });
@@ -527,7 +528,8 @@ export default function CotizacionesTab() {
           cargos_linea: l.cargos_linea || 0,
           subtotal_linea: l.subtotal_linea || 0,
           precio_total: l.precio_total || 0,
-          nota_linea: l.nota_linea || ""
+          nota_linea: l.nota_linea || "",
+          ...scopeData()
         });
       }
     },
