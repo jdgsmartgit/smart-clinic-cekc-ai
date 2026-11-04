@@ -15,7 +15,9 @@ const ID_GASTO = "6aea92b2986c8626261126f5";
 const esDenegacion = (e) => {
   const status = e?.status ?? e?.response?.status ?? null;
   const mensaje = String(e?.message || "");
-  return status === 403 || /permission|denied|forbidden|not authorized|no autorizado/i.test(mensaje);
+  // Base44 puede responder 404 "not found" cuando RLS oculta un registro ajeno.
+  // Se clasifica como INACCESIBLE; otros errores HTTP siguen siendo ERROR.
+  return status === 403 || status === 404 || /permission|denied|forbidden|not authorized|no autorizado|not found|no encontrado/i.test(mensaje);
 };
 
 const ejecutarConsulta = async (fn) => {
