@@ -908,12 +908,16 @@ function IntegracionesSection() {
 
 function SimpleEntitySection({ title, queryKey, entity, namePlaceholder = "Nombre", descPlaceholder = "Descripción opcional" }) {
   const qc = useQueryClient();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const scope = { tenant_id: tenant?.id || usuarioTenant?.tenant_id || null, empresa_id: empresa?.id || usuarioTenant?.empresa_id || null, sede_id: sede?.id || usuarioTenant?.sede_id || null };
+  const tenantId = scope.tenant_id;
+  const isTenantScoped = ["tipos_pago", "frecuencias_pago"].includes(queryKey);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ nombre: "", descripcion: "" });
 
-  const { data: items = [] } = useQuery({ queryKey: [queryKey], queryFn: () => entity.list("nombre") });
-  const createM = useMutation({ mutationFn: (d) => entity.create(d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Creado correctamente"); } });
-  const updateM = useMutation({ mutationFn: ({ id, d }) => entity.update(id, d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Actualizado correctamente"); } });
+  const { data: items = [] } = useQuery({ queryKey: [queryKey, tenantId], enabled: !isTenantScoped || !!tenantId, queryFn: () => isTenantScoped ? entity.filter({ tenant_id: tenantId }, "nombre") : entity.list("nombre") });
+  const createM = useMutation({ mutationFn: (d) => entity.create(isTenantScoped ? { ...d, ...scope } : d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Creado correctamente"); } });
+  const updateM = useMutation({ mutationFn: ({ id, d }) => entity.update(id, isTenantScoped ? { ...d, ...scope } : d), onSuccess: () => { qc.invalidateQueries([queryKey]); setEditing(null); toast.success("Actualizado correctamente"); } });
   const deleteM = useMutation({ mutationFn: (id) => entity.delete(id), onSuccess: () => { qc.invalidateQueries([queryKey]); toast.success("Eliminado correctamente"); } });
 
   const openNew = () => { setForm({ nombre: "", descripcion: "" }); setEditing("new"); };
