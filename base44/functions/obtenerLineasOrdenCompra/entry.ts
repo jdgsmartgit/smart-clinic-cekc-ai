@@ -80,17 +80,56 @@ Deno.serve(async (req: Request) => {
       }, { status: 409 });
     }
 
-    const safeLines = (lines || []).map((line: any) => ({
-      id: line.id,
-      orden_compra_id: line.orden_compra_id,
-      producto_id: line.producto_id,
-      producto_nombre: line.producto_nombre || "",
-      producto_codigo: line.producto_codigo || "",
-      cantidad_pedida: Number(line.cantidad_pedida) || 0,
-      cantidad_recibida: Number(line.cantidad_recibida) || 0,
-      cantidad_pendiente: Number(line.cantidad_pendiente) || 0,
-      costo_unitario: Number(line.costo_unitario) || 0,
-      subtotal: Number(line.subtotal) || 0
+    // Reparación explícita y acotada: completar únicamente campos de ámbito vacíos
+    // del registro Inventario enlazado a una línea de esta orden.
+    const repairProductId = String(body?.reparar_producto_id || "");
+    if (repairProductId) {
+      const matchingLines = (lines || []).filter((line: any) => String(line.producto_id) === repairProductId);
+      if (matchingLines.length !== 1) {
+        return Response.json({ success: false, error: "El producto no está relacionado de forma única con esta orden.", code: "PRODUCT_RELATION_NOT_UNIQUE" }, { status: 409 });
+      }
+      const inv = (await db.Inventario.filter({ id: repairProductId }, undefined, 1))?.[0];
+      if (!inv) return Response.json({ success: false, error: "El producto no existe en Inventario. No se creará automáticamente.", code: "INVENTORY_NOT_FOUND" }, { status: 404 });
+      const fields = ["tenant_id", "empresa_id", "sede_id"];
+      const conflicts = fields.filter((field: string) => inv[field] && inv[field] !== scope[field as keyof typeof scope]);
+      if (conflicts.length) {
+        return Response.json({ success: false, error: "El producto tiene identificadores de ámbito que contradicen la orden. No se modificó.", code: "INVENTORY_SCOPE_CONFLICT", fields: conflicts }, { status: 409 });
+      }
+      const patch: Record<string, string> = {};
+      for (const field of fields) if (!inv[field]) patch[field] = scope[field as keyof typeof scope] as string;
+      if (Object.keys(patch).length) await db.Inventario.update(inv.id, patch);
+      const verified = (await db.Inventario.filter({ id: inv.id }, undefined, 1))?.[0];
+      const stillMissing = fields.filter((field: string) => verified?.[field] !== scope[field as keyof typeof scope]);
+      if (stillMissing.length) {
+        return Response.json({ success: false, error: "No fue posible verificar todos los identificadores de ámbito.", code: "INVENTORY_SCOPE_REPAIR_UNVERIFIED", fields: stillMissing }, { status: 500 });
+      }
+      return Response.json({ success: true, repaired: Object.keys(patch).length > 0, fields_updated: Object.keys(patch), message: Object.keys(patch).length ? "Ámbito del inventario completado y verificado." : "El ámbito del inventario ya estaba completo." });
+    }
+
+    const safeLines = await Promise.all((lines || []).map(async (line: any) => {
+      const inv = line.producto_id
+        ? (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0]
+        : null;
+      const scopeFields = ["tenant_id", "empresa_id", "sede_id"];
+      const missing = inv ? scopeFields.filter((field: string) => !inv[field]) : [];
+      const conflicts = inv ? scopeFields.filter((field: string) => inv[field] && inv[field] !== scope[field as keyof typeof scope]) : [];
+      return {
+        id: line.id,
+        orden_compra_id: line.orden_compra_id,
+        producto_id: line.producto_id,
+        producto_nombre: line.producto_nombre || "",
+        producto_codigo: line.producto_codigo || "",
+        cantidad_pedida: Number(line.cantidad_pedida) || 0,
+        cantidad_recibida: Number(line.cantidad_recibida) || 0,
+        cantidad_pendiente: Number(line.cantidad_pendiente) || 0,
+        costo_unitario: Number(line.costo_unitario) || 0,
+        subtotal: Number(line.subtotal) || 0,
+        inventario_diagnostico: {
+          exists: !!inv,
+          missing_scope_fields: missing,
+          conflicting_scope_fields: conflicts
+        }
+      };
     }));
     return Response.json({ success: true, orden_compra_id: order.id, total: safeLines.length, lineas: safeLines });
   } catch (error) {
