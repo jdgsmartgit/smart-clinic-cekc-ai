@@ -46,9 +46,19 @@ function AbonoRow({ factura, patientId }) {
       const montoNum = parseFloat(monto);
       const fechaPago = fechaHora ? fechaHora.slice(0, 10) : hoy;
       const horaPago = fechaHora ? fechaHora.slice(11, 16) : "";
+      if (!factura.tenant_id || !factura.empresa_id || !factura.sede_id) {
+        throw new Error("La factura no tiene ámbito completo. No es posible registrar el abono.");
+      }
       await base44.entities.TransaccionPago.create({
         orden_id: factura.orden_id, factura_id: factura.id,
-        metodo: metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago
+        factura_numero: factura.numero || "",
+        orden_numero: factura.orden_numero || "",
+        cliente_id: factura.cliente_id || null,
+        cliente_nombre: factura.cliente_nombre || "",
+        metodo: metodo, monto: montoNum, referencia, fecha: fechaPago, hora: horaPago,
+        tenant_id: factura.tenant_id,
+        empresa_id: factura.empresa_id,
+        sede_id: factura.sede_id
       });
       const nuevoTotalPagado = totalPagado + montoNum;
       const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
