@@ -38,7 +38,7 @@ function AbonoRow({ factura, patientId }) {
 
   const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
   const saldoPendiente = Math.max(0, (factura.total || 0) - totalPagado);
-  const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago !== "Pagada Total" && saldoPendiente > 0;
+  const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago === "Pagada Parcial";
 
   const abonoMutation = useMutation({
     mutationFn: async () => {
