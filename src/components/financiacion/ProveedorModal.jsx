@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Loader2, Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTenant } from "@/lib/TenantContext";
 
 const TABS = ["Info General", "Configuración", "Negociaciones", "Descuentos"];
 
@@ -25,6 +26,9 @@ function Sel({ label, value, onChange, options }) {
 
 export default function ProveedorModal({ open, proveedor, onClose, onSaved }) {
   const qc = useQueryClient();
+  const { tenant, empresa, sede, scopeData } = useTenant();
+  const tenantId = tenant?.id;
+  const scope = scopeData();
   const [tab, setTab] = useState(0);
   const [form, setForm] = useState(EMPTY_P);
   const [saving, setSaving] = useState(false);
@@ -37,8 +41,8 @@ export default function ProveedorModal({ open, proveedor, onClose, onSaved }) {
 
   const { data: negociaciones = [] } = useQuery({
     queryKey: ["negociaciones", provId],
-    queryFn: () => provId ? base44.entities.NegociacionFinanciera.filter({ proveedor_id: provId }) : Promise.resolve([]),
-    enabled: !!provId,
+    queryFn: () => provId && tenantId ? base44.entities.NegociacionFinanciera.filter({ proveedor_id: provId, tenant_id: tenantId }) : Promise.resolve([]),
+    enabled: !!provId && !!tenantId,
   });
 
   const { data: descuentos = [] } = useQuery({
@@ -59,14 +63,16 @@ export default function ProveedorModal({ open, proveedor, onClose, onSaved }) {
 
   const handleSave = async () => {
     setSaving(true);
-    if (proveedor?.id) await base44.entities.ProveedorFinanciero.update(proveedor.id, form);
-    else await base44.entities.ProveedorFinanciero.create(form);
+    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
+    if (proveedor?.id) await base44.entities.ProveedorFinanciero.update(proveedor.id, { ...form, ...scope });
+    else await base44.entities.ProveedorFinanciero.create({ ...form, ...scope });
     setSaving(false);
     onSaved();
   };
 
   const saveNeg = async () => {
-    const data = { ...negForm, proveedor_id: provId, proveedor_nombre: proveedor?.nombre };
+    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
+    const data = { ...negForm, proveedor_id: provId, proveedor_nombre: proveedor?.nombre, ...scope };
     if (editNeg?.id) await base44.entities.NegociacionFinanciera.update(editNeg.id, data);
     else await base44.entities.NegociacionFinanciera.create(data);
     qc.invalidateQueries({ queryKey: ["negociaciones", provId] });
