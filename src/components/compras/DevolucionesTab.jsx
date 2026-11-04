@@ -86,6 +86,28 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
 
   const toggleLinea = (id) => setSeleccionadas(p => ({ ...p, [id]: !p[id] }));
 
+  const completarAmbitoInventario = async (linea) => {
+    if (!ocId || !linea?.producto_id) return;
+    setLoadingLineas(true);
+    try {
+      const response = await base44.functions.invoke("obtenerLineasOrdenCompra", {
+        orden_compra_id: ocId,
+        reparar_producto_id: linea.producto_id
+      });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible completar el ámbito del inventario.");
+      toast.success(result.message || "Ámbito del inventario verificado.");
+      const refreshed = await base44.functions.invoke("obtenerLineasOrdenCompra", { orden_compra_id: ocId });
+      const refreshedData = refreshed?.data ?? refreshed;
+      if (!refreshedData?.success) throw new Error(refreshedData?.error || "No fue posible verificar nuevamente las líneas.");
+      setLineasOC(Array.isArray(refreshedData.lineas) ? refreshedData.lineas : []);
+    } catch (error) {
+      toast.error(error?.message || "Error al completar el ámbito del inventario.");
+    } finally {
+      setLoadingLineas(false);
+    }
+  };
+
   const handleGuardar = async () => {
     const lineasSel = lineasOC.filter(l => seleccionadas[l.id] && +(cantidades[l.id] || 0) > 0);
     if (!oc) return toast.error("Selecciona una orden de compra");
@@ -181,6 +203,20 @@ function NuevaDevolucion({ ordenes, nextNumero, acciones, onBack }) {
                   <p className="text-xs text-slate-400 ml-auto">Recibido: {l.cantidad_recibida || 0} · Pendiente: {l.cantidad_pendiente || 0}</p>
                 </div>
                 {(l.cantidad_recibida || 0) === 0 && <p className="text-xs text-slate-400 pl-7">Sin cantidad recibida, no se puede devolver</p>}
+                {l.inventario_diagnostico && !l.inventario_diagnostico.exists && (
+                  <p className="text-xs text-red-700 pl-7 mt-1">El producto no existe en Inventario. No se puede completar el ámbito automáticamente.</p>
+                )}
+                {l.inventario_diagnostico?.conflicting_scope_fields?.length > 0 && (
+                  <p className="text-xs text-red-700 pl-7 mt-1">El inventario tiene identificadores de tenant, empresa o sede que contradicen la orden. Requiere revisión.</p>
+                )}
+                {l.inventario_diagnostico?.exists && l.inventario_diagnostico?.missing_scope_fields?.length > 0 && !l.inventario_diagnostico?.conflicting_scope_fields?.length && (
+                  <div className="pl-7 mt-2 flex flex-wrap items-center gap-2">
+                    <p className="text-xs text-amber-700">Faltan datos de ámbito: {l.inventario_diagnostico.missing_scope_fields.join(", ")}</p>
+                    <Button type="button" size="sm" variant="outline" disabled={loadingLineas || saving} onClick={() => completarAmbitoInventario(l)}>
+                      Completar ámbito desde OC
+                    </Button>
+                  </div>
+                )}
                 {seleccionadas[l.id] && (
                   <div className="grid grid-cols-2 gap-2 mt-2 pl-7">
                     <div>
