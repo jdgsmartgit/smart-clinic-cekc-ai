@@ -55,13 +55,15 @@ export default function TransaccionesFinanciadasTab() {
   });
 
   const { data: proveedores = [] } = useQuery({
-    queryKey: ["proveedores_financieros"],
-    queryFn: () => base44.entities.ProveedorFinanciero.list()
+    queryKey: ["proveedores_financieros", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.ProveedorFinanciero.filter({ tenant_id: tenantId })
   });
 
   const { data: negociaciones = [] } = useQuery({
-    queryKey: ["negociaciones_activas"],
-    queryFn: () => base44.entities.NegociacionFinanciera.filter({ activo: true })
+    queryKey: ["negociaciones_activas", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.NegociacionFinanciera.filter({ activo: true, tenant_id: tenantId })
   });
 
   const { data: descuentos = [] } = useQuery({
