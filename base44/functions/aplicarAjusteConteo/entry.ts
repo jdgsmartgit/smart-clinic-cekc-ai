@@ -12,15 +12,25 @@ Deno.serve(async (req) => {
     }
 
     const count = await base44.entities.InventoryCount.get(count_id);
+    if (!count?.tenant_id || count.tenant_id !== user.tenant_id) {
+      return Response.json({ error: 'Conteo fuera del tenant activo o sin scope válido' }, { status: 403 });
+    }
+    const scope = {
+      tenant_id: count.tenant_id,
+      empresa_id: count.empresa_id || null,
+      sede_id: count.sede_id || null,
+    };
     const consecutivo = count?.consecutivo || count_id;
 
     let ajustados = 0;
     for (const line_id of line_ids) {
       const line = await base44.entities.InventoryCountLine.get(line_id);
-      if (!line || !line.adjustment_required || line.adjustment_applied) continue;
+      if (!line || line.count_id !== count_id || line.tenant_id !== scope.tenant_id || !line.adjustment_required || line.adjustment_applied) continue;
 
       const inventario = await base44.entities.Inventario.get(line.product_id);
-      if (!inventario) continue;
+      if (!inventario || inventario.tenant_id !== scope.tenant_id) {
+        return Response.json({ error: 'Producto fuera del tenant del conteo' }, { status: 403 });
+      }
 
       const final_diff = line.final_difference || 0;
       if (final_diff === 0) continue;
@@ -47,13 +57,15 @@ Deno.serve(async (req) => {
         creado_por: user.email,
         modificado_por: user.email,
         autorizado_por: user.email,
-        fecha_ajuste: new Date().toISOString().split('T')[0]
+        fecha_ajuste: new Date().toISOString().split('T')[0],
+        ...scope
       });
 
       // Mark line as applied
       await base44.entities.InventoryCountLine.update(line_id, {
         adjustment_applied: true,
-        apply_adjustment: true
+        apply_adjustment: true,
+        ...scope
       });
 
       ajustados++;
