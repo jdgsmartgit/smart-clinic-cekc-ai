@@ -36,7 +36,8 @@ const fmt = (n) => n != null && n !== "" ? new Intl.NumberFormat("es-CO", { styl
 
 export default function Personal() {
   const queryClient = useQueryClient();
-  const { filtroSede, scopeData } = useTenant();
+  const { filtroSede, scopeData, tenant } = useTenant();
+  const tenantId = tenant?.id;
   const filtro = filtroSede();
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -52,8 +53,8 @@ export default function Personal() {
   const { data: cargos = [] } = useQuery({ queryKey: ["cargos"], queryFn: () => base44.entities.Cargo.list("nombre") });
   const { data: sedes = [] } = useQuery({ queryKey: ["sedes"], queryFn: () => base44.entities.Sede.list("nombre") });
   const { data: tiposContrato = [] } = useQuery({ queryKey: ["tipos_contrato"], queryFn: () => base44.entities.TipoContrato.list("nombre") });
-  const { data: tiposPago = [] } = useQuery({ queryKey: ["tipos_pago"], queryFn: () => base44.entities.TipoPago.list("nombre") });
-  const { data: frecuenciasPago = [] } = useQuery({ queryKey: ["frecuencias_pago"], queryFn: () => base44.entities.FrecuenciaPago.list("nombre") });
+  const { data: tiposPago = [] } = useQuery({ queryKey: ["tipos_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.TipoPago.filter({ tenant_id: tenantId }, "nombre") });
+  const { data: frecuenciasPago = [] } = useQuery({ queryKey: ["frecuencias_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.FrecuenciaPago.filter({ tenant_id: tenantId }, "nombre") });
 
   const saveMutation = useMutation({
     mutationFn: (d) => editId ? base44.entities.Empleado.update(editId, d) : base44.entities.Empleado.create(d),
