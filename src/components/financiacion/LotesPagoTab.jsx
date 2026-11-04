@@ -6,6 +6,7 @@ import { fmtMonto } from "@/utils/formatDate";
 import { Plus, Pencil, Trash2, X, Check, Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTenant } from "@/lib/TenantContext";
 
 const ESTADOS = {
   pendiente:           { label: "Pendiente",           cls: "bg-slate-100 text-slate-600" },
@@ -21,6 +22,8 @@ const EMPTY = { proveedor_id: "", proveedor_nombre: "", negociacion_nombre: "", 
 export default function LotesPagoTab() {
   const { config: rc } = useRegional();
   const qc = useQueryClient();
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const fmt = n => fmtMonto(n ?? 0, rc);
   const [dialog, setDialog] = useState({ open: false, record: null });
   const [form, setForm] = useState(EMPTY);
@@ -33,8 +36,9 @@ export default function LotesPagoTab() {
   });
 
   const { data: proveedores = [] } = useQuery({
-    queryKey: ["proveedores_financieros"],
-    queryFn: () => base44.entities.ProveedorFinanciero.list(),
+    queryKey: ["proveedores_financieros", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.ProveedorFinanciero.filter({ tenant_id: tenantId }),
   });
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
