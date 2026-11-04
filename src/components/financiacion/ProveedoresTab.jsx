@@ -4,15 +4,19 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ProveedorModal from "./ProveedorModal";
+import { useTenant } from "@/lib/TenantContext";
 
 export default function ProveedoresTab() {
   const qc = useQueryClient();
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const [modal, setModal] = useState({ open: false, proveedor: null });
   const [delId, setDelId] = useState(null);
 
   const { data: proveedores = [] } = useQuery({
-    queryKey: ["proveedores_financieros"],
-    queryFn: () => base44.entities.ProveedorFinanciero.list("-created_date"),
+    queryKey: ["proveedores_financieros", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.ProveedorFinanciero.filter({ tenant_id: tenantId }, "-created_date"),
   });
 
   const handleDelete = async (id) => {
