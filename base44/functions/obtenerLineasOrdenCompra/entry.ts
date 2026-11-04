@@ -84,6 +84,9 @@ Deno.serve(async (req: Request) => {
     // del registro Inventario enlazado a una línea de esta orden.
     const repairProductId = String(body?.reparar_producto_id || "");
     if (repairProductId) {
+      if (!platformAdmin && !ADMIN_ROLES.has(membership?.rol)) {
+        return Response.json({ success: false, error: "Solo un administrador del ámbito puede completar los identificadores faltantes.", code: "SCOPE_REPAIR_ADMIN_REQUIRED" }, { status: 403 });
+      }
       const matchingLines = (lines || []).filter((line: any) => String(line.producto_id) === repairProductId);
       if (matchingLines.length !== 1) {
         return Response.json({ success: false, error: "El producto no está relacionado de forma única con esta orden.", code: "PRODUCT_RELATION_NOT_UNIQUE" }, { status: 409 });
