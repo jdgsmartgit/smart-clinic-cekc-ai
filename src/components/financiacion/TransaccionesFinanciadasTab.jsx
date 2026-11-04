@@ -82,19 +82,34 @@ export default function TransaccionesFinanciadasTab() {
   };
 
   const handleSave = async () => {
+    if (!tenantId) {
+      toast.error("No se pudo validar el tenant activo.");
+      return;
+    }
     setSaving(true);
-    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
-    if (dialog.record?.id) await base44.entities.TransaccionFinanciada.update(dialog.record.id, { ...form, ...scope });
-    else await base44.entities.TransaccionFinanciada.create({ ...form, ...scope });
-    setSaving(false);
-    setDialog({ open: false, record: null });
-    qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
+    try {
+      if (dialog.record?.id) await base44.entities.TransaccionFinanciada.update(dialog.record.id, { ...form, ...scope });
+      else await base44.entities.TransaccionFinanciada.create({ ...form, ...scope });
+      setDialog({ open: false, record: null });
+      qc.invalidateQueries({ queryKey: ["transacciones_financiadas", tenantId] });
+    } catch (error) {
+      toast.error(error?.message || "No fue posible guardar la transacción.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDel = async (id) => {
-    if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
-    await base44.entities.TransaccionFinanciada.delete(id);
-    qc.invalidateQueries({ queryKey: ["transacciones_financiadas"] });
+    if (!tenantId) {
+      toast.error("No se pudo validar el tenant activo.");
+      return;
+    }
+    try {
+      await base44.entities.TransaccionFinanciada.delete(id);
+      qc.invalidateQueries({ queryKey: ["transacciones_financiadas", tenantId] });
+    } catch (error) {
+      toast.error(error?.message || "No fue posible eliminar la transacción.");
+    }
   };
 
   const handleSync = async () => {
