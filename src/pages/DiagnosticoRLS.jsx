@@ -11,6 +11,7 @@ import ResultadoConsulta from "@/components/diagnostico/ResultadoConsulta";
 const TENANT_PROPIETARIO = "6aea4f969003b1cb1a35a758";
 const REFERENCIA_PAGO = "QA Test Tenant Scope";
 const ID_GASTO = "6aea92b2986c8626261126f5";
+const ENTIDADES_P0 = ["Cotizacion", "LineaCotizacion", "LineaOrden", "CierreCaja", "TransaccionInventario", "TransaccionFinanciada", "BalanceDiario", "GastoRecurrente"];
 
 const esDenegacion = (e) => {
   const status = e?.status ?? e?.response?.status ?? null;
@@ -45,6 +46,7 @@ export default function DiagnosticoRLS() {
   const [user, setUser] = useState(null);
   const [userError, setUserError] = useState(null);
   const [idPago, setIdPago] = useState("");
+  const [idsP0, setIdsP0] = useState("");
   const [resultados, setResultados] = useState(null);
   const [ejecutando, setEjecutando] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState(null);
@@ -82,7 +84,16 @@ export default function DiagnosticoRLS() {
           };
       const gastoConsulta = await ejecutarConsulta(() => base44.entities.Gasto.filter({ id: ID_GASTO }, { limit: 5 }));
       const gastoPorId = await ejecutarConsulta(() => base44.entities.Gasto.get(ID_GASTO));
-      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId });
+      let idsReferencia = {};
+      try { idsReferencia = idsP0.trim() ? JSON.parse(idsP0) : {}; } catch { throw new Error("El JSON de IDs P0 no es válido."); }
+      const pruebasP0 = {};
+      for (const entidad of ENTIDADES_P0) {
+        const consulta = await ejecutarConsulta(() => base44.entities[entidad].filter({ tenant_id: TENANT_PROPIETARIO }, { limit: 1 }));
+        const id = idsReferencia[entidad] || (esTenantPropietario && !esAdmin ? consulta.registros[0]?.id : "") || "";
+        const porId = id ? await ejecutarConsulta(() => base44.entities[entidad].get(id)) : { tipo: "NO_EJECUTADA", detalle: "Falta ID de muestra del tenant propietario.", registros: [] };
+        pruebasP0[entidad] = { consulta, porId, id };
+      }
+      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId, pruebasP0 });
     } catch (e) {
       setErrorGeneral(e?.message || "Error inesperado al ejecutar el diagnóstico.");
     } finally {
