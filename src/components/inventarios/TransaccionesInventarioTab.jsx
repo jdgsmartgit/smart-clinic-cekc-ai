@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/lib/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Search, ArrowDownCircle, ArrowUpCircle, ExternalLink } from "lucide-react";
@@ -33,6 +34,8 @@ const TIPO_MOV_COLORS = {
 
 export default function TransaccionesInventarioTab() {
   const { config: regionalConfig } = useRegional();
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const fmt = (n) => n != null && n !== "" ? fmtMonto(Number(n), regionalConfig) : "—";
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("Todos");
@@ -40,8 +43,9 @@ export default function TransaccionesInventarioTab() {
   const [docInsumo, setDocInsumo] = useState(null);
 
   const { data: transacciones = [], isLoading } = useQuery({
-    queryKey: ["transacciones_inventario"],
-    queryFn: () => base44.entities.TransaccionInventario.list("-fecha"),
+    queryKey: ["transacciones_inventario", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.TransaccionInventario.filter({ tenant_id: tenantId }, "-fecha"),
   });
 
   const filtradas = transacciones.filter(t => {
