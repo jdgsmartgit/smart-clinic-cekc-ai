@@ -218,7 +218,9 @@ function BalanceDialog({ open, onClose, record, onSave, loading }) {
 // ── Componente principal ──────────────────────────────────────────────────────
 export default function ReporteBalance() {
   const { config: regionalConfig } = useRegional();
-  const { sedeActual } = useTenant();
+  const { sedeActual, tenant, empresa, scopeData } = useTenant();
+  const tenantId = tenant?.id;
+  const scope = scopeData();
   const { isAdmin, hasPermiso } = usePermisos();
   const queryClient = useQueryClient();
   const fmt = (n) => n !== null && n !== undefined ? fmtMonto(Number(n) || 0, regionalConfig) : "—";
@@ -252,8 +254,9 @@ export default function ReporteBalance() {
 
   // Query BalanceDiario entity
   const { data: balances = [], isLoading } = useQuery({
-    queryKey: ["balance_diario"],
-    queryFn: () => base44.entities.BalanceDiario.list("-fecha", 1000),
+    queryKey: ["balance_diario", tenantId, empresa?.id, sedeActual?.id],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.BalanceDiario.filter({ tenant_id: tenantId }, "-fecha", 1000),
   });
 
   // Filter by sede if applicable
@@ -305,9 +308,10 @@ export default function ReporteBalance() {
   const handleSave = async (form) => {
     setSaving(true);
     if (form.id) {
-      await base44.entities.BalanceDiario.update(form.id, form);
+      await base44.entities.BalanceDiario.update(form.id, { ...form, ...scope });
     } else {
-      await base44.entities.BalanceDiario.create(form);
+      if (!tenantId) throw new Error("No se pudo validar el tenant activo.");
+      await base44.entities.BalanceDiario.create({ ...form, ...scope });
     }
     setSaving(false);
     setDialog({ open: false, record: null });
