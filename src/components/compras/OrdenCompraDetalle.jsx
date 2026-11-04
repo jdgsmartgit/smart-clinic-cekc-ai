@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import NuevoProductoModal from "./NuevoProductoModal";
 import GastoForm from "@/components/gastos/GastoForm";
-import { fmtMonto, fmtFecha } from "@/utils/formatDate";
+import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
 import { useTenant } from "@/lib/TenantContext";
 
