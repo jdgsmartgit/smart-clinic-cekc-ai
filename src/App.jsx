@@ -35,6 +35,7 @@ import Registro from './pages/Registro';
 import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
 import CRM from './pages/CRM';
+import DiagnosticoRLS from './pages/DiagnosticoRLS';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -89,6 +90,7 @@ const AppRoutes = () => (
     <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
     <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
     <Route path="/SuperAdmin" element={<LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper>} />
+    <Route path="/DiagnosticoRLS" element={<LayoutWrapper currentPageName="DiagnosticoRLS"><DiagnosticoRLS /></LayoutWrapper>} />
     <Route path="/" element={<OnboardingGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></OnboardingGuard>} />
     {Object.entries(Pages).map(([path, Page]) => (
       <Route

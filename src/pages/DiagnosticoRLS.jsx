@@ -1,0 +1,173 @@
+import React, { useEffect, useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { Loader2, Play, ShieldCheck } from "lucide-react";
+import InfoSesion from "@/components/diagnostico/InfoSesion";
+import ResultadoConsulta from "@/components/diagnostico/ResultadoConsulta";
+
+const TENANT_PROPIETARIO = "6aea4f969003b1cb1a35a758";
+const REFERENCIA_PAGO = "QA Test Tenant Scope";
+const ID_GASTO = "6aea92b2986c8626261126f5";
+
+const esDenegacion = (e) => {
+  const status = e?.status ?? e?.response?.status ?? null;
+  const mensaje = String(e?.message || "");
+  return status === 403 || /permission|denied|forbidden|not authorized|no autorizado/i.test(mensaje);
+};
+
+const ejecutarConsulta = async (fn) => {
+  try {
+    const data = await fn();
+    const registros = Array.isArray(data) ? data : data?.items || (data ? [data] : []);
+    return {
+      tipo: registros.length ? "ACCESIBLE" : "INACCESIBLE",
+      detalle: registros.length
+        ? `La consulta se ejecutó y devolvió ${registros.length} registro(s).`
+        : "La consulta se ejecutó sin error y devolvió 0 registros.",
+      registros,
+    };
+  } catch (e) {
+    const denegado = esDenegacion(e);
+    return {
+      tipo: denegado ? "INACCESIBLE" : "ERROR",
+      detalle: `${denegado ? "Acceso denegado por RLS" : "Error al consultar"}: ${e?.message || "sin detalle"}`,
+      registros: [],
+    };
+  }
+};
+
+export default function DiagnosticoRLS() {
+  const [user, setUser] = useState(null);
+  const [userError, setUserError] = useState(null);
+  const [idPago, setIdPago] = useState("");
+  const [resultados, setResultados] = useState(null);
+  const [ejecutando, setEjecutando] = useState(false);
+  const [errorGeneral, setErrorGeneral] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setUser(await base44.auth.me());
+      } catch (e) {
+        setUserError(e?.message || "No fue posible leer la sesión autenticada.");
+      }
+    })();
+  }, []);
+
+  const esTenantPropietario = user?.tenant_id === TENANT_PROPIETARIO;
+  const esAdmin = user?.role === "admin";
+
+  const ejecutar = async () => {
+    setEjecutando(true);
+    setErrorGeneral(null);
+    try {
+      const pagoConsulta = await ejecutarConsulta(() =>
+        base44.entities.TransaccionPago.filter({ referencia: REFERENCIA_PAGO }, { limit: 5 })
+      );
+      const idParaBuscar = idPago.trim() || pagoConsulta.registros[0]?.id || "";
+      const pagoPorId = idParaBuscar
+        ? await ejecutarConsulta(() => base44.entities.TransaccionPago.get(idParaBuscar))
+        : {
+            tipo: "NO_EJECUTADA",
+            detalle: "Indica el ID del registro para probar la consulta directa (el usuario propietario lo obtiene de la consulta por referencia).",
+            registros: [],
+          };
+      const gastoConsulta = await ejecutarConsulta(() => base44.entities.Gasto.filter({ id: ID_GASTO }, { limit: 5 }));
+      const gastoPorId = await ejecutarConsulta(() => base44.entities.Gasto.get(ID_GASTO));
+      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId });
+    } catch (e) {
+      setErrorGeneral(e?.message || "Error inesperado al ejecutar el diagnóstico.");
+    } finally {
+      setEjecutando(false);
+    }
+  };
+
+  const veredicto = (consulta, porId) => {
+    if (esAdmin) return { tono: "pendiente", texto: "No concluyente · admin" };
+    const partes = [consulta, porId].filter((r) => r && r.tipo !== "NO_EJECUTADA");
+    if (!partes.length) return { tono: "pendiente", texto: "Sin ejecutar" };
+    if (partes.some((r) => r.tipo === "ERROR")) return { tono: "revisar", texto: "Revisar error" };
+    const accesible = partes.some((r) => r.tipo === "ACCESIBLE");
+    if (esTenantPropietario) {
+      return accesible ? { tono: "ok", texto: "PASS · accesible" } : { tono: "fallo", texto: "FALLO · no accesible" };
+    }
+    return accesible
+      ? { tono: "fallo", texto: "FALLO · visible a otro tenant" }
+      : { tono: "ok", texto: "PASS · bloqueado" };
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-teal-600" />
+          <h1 className="font-semibold text-slate-800">Diagnóstico P0-SEC · Aislamiento multi-Tenant</h1>
+        </div>
+        <p className="mt-1 text-xs text-slate-600">
+          Herramienta interna temporal, exclusivamente de lectura. Consulta el SDK del cliente con la sesión autenticada real
+          del usuario y respeta las políticas RLS. No usa service role, impersonación, funciones privilegiadas ni consultas
+          administrativas, y no modifica datos, usuarios, esquemas ni políticas.
+        </p>
+      </div>
+
+      <InfoSesion user={user} userError={userError} esTenantPropietario={esTenantPropietario} esAdmin={esAdmin} />
+
+      <Card className="border-slate-200">
+        <CardContent className="pt-6 space-y-3">
+          <div>
+            <Label htmlFor="id-pago" className="text-xs">
+              ID del TransaccionPago de referencia (opcional)
+            </Label>
+            <Input
+              id="id-pago"
+              value={idPago}
+              onChange={(e) => setIdPago(e.target.value)}
+              placeholder="Se toma automáticamente si la consulta por referencia devuelve el registro"
+              className="mt-1"
+            />
+          </div>
+          <p className="text-xs text-slate-500">
+            Tenant propietario de la prueba: <span className="font-mono">{TENANT_PROPIETARIO}</span> · Referencia del pago:{" "}
+            <span className="font-mono">{REFERENCIA_PAGO}</span> · Gasto: <span className="font-mono">{ID_GASTO}</span> (DEV-830468).
+            Ejecuta la herramienta dentro del entorno (Test) donde existen esos registros.
+          </p>
+          <Button onClick={ejecutar} disabled={ejecutando || !user} className="w-full sm:w-auto">
+            {ejecutando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Play className="w-4 h-4 mr-2" />}
+            Ejecutar diagnóstico
+          </Button>
+          {errorGeneral && <p className="text-sm text-red-600">{errorGeneral}</p>}
+        </CardContent>
+      </Card>
+
+      {resultados && (
+        <div className="space-y-3">
+          <ResultadoConsulta
+            titulo="TransaccionPago"
+            descripcion={`Referencia: ${REFERENCIA_PAGO}`}
+            veredicto={veredicto(resultados.pagoConsulta, resultados.pagoPorId)}
+            consulta={resultados.pagoConsulta}
+            porId={resultados.pagoPorId}
+          />
+          <ResultadoConsulta
+            titulo="Gasto"
+            descripcion={`ID: ${ID_GASTO} · DEV-830468`}
+            veredicto={veredicto(resultados.gastoConsulta, resultados.gastoPorId)}
+            consulta={resultados.gastoConsulta}
+            porId={resultados.gastoPorId}
+          />
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <p className="font-medium text-slate-700">Cómo leer el resultado</p>
+            <p className="mt-1">
+              1) Ejecuta con el usuario normal del tenant propietario: ambos registros deben salir ACCESIBLE y el veredicto PASS.
+              2) Cierra sesión e inicia con un usuario normal de otro tenant: ambos deben salir INACCESIBLE y PASS.
+              Si los dos pasos son PASS, el aislamiento queda validado; cualquier FALLO indica acceso cruzado.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
