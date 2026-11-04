@@ -14,19 +14,20 @@ const empty = { nombre: "", descripcion: "", color: "#7EB8B6", activa: true };
 export default function CategoriasGastoTab() {
   const qc = useQueryClient();
   const { tenant, empresa, sede } = useTenant();
+  const tenantId = tenant?.id;
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
-  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto"], queryFn: () => base44.entities.CategoriaGasto.list() });
+  const { data: categorias = [] } = useQuery({ queryKey: ["categorias_gasto", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.CategoriaGasto.filter({ tenant_id: tenantId }) });
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
   const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); };
   const openEdit = (c) => { setForm(c); setEditing(c.id); setShowForm(true); };
 
   const saveMutation = useMutation({
-    mutationFn: () => editing ? base44.entities.CategoriaGasto.update(editing, form) : base44.entities.CategoriaGasto.create({ ...form, ...tenantScope }),
+    mutationFn: () => { if (!tenantId) throw new Error("No se pudo validar el tenant activo."); return editing ? base44.entities.CategoriaGasto.update(editing, { ...form, ...tenantScope }) : base44.entities.CategoriaGasto.create({ ...form, ...tenantScope }); },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["categorias_gasto"] }); toast.success("Guardado"); setShowForm(false); },
   });
 
