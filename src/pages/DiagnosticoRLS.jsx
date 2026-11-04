@@ -179,7 +179,16 @@ export default function DiagnosticoRLS() {
             porId={resultados.gastoPorId}
           />
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            <p className="font-medium text-slate-700">Cómo leer el resultado</p>
+            <p className="font-medium text-slate-700">Entidades adicionales P0</p>
+            {ENTIDADES_P0.map((entidad) => {
+              const prueba = resultados.pruebasP0?.[entidad];
+              return <div key={entidad} className="flex flex-wrap justify-between gap-2 border-b border-slate-200 py-1">
+                <span className="font-mono">{entidad}</span>
+                <span>Filtro: {prueba?.consulta?.tipo || "—"} · get ID: {prueba?.porId?.tipo || "—"}</span>
+              </div>;
+            })}
+            {esTenantPropietario && !esAdmin && <pre className="overflow-x-auto rounded bg-white p-2 mt-2">{JSON.stringify(Object.fromEntries(ENTIDADES_P0.filter(e => resultados.pruebasP0?.[e]?.id).map(e => [e, resultados.pruebasP0[e].id])), null, 2)}</pre>}
+            <p className="font-medium text-slate-700 mt-3">Cómo leer el resultado</p>
             <p className="mt-1">
               1) Ejecuta con el usuario normal del tenant propietario: ambos registros deben salir ACCESIBLE y el veredicto PASS.
               2) Cierra sesión e inicia con un usuario normal de otro tenant: ambos deben salir INACCESIBLE y PASS.
