@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 
 const ALL_COLUMNS = [
   { key: "servicio",        label: "Servicio" },
@@ -102,6 +103,8 @@ function ColumnFilterPopover({ colKey, label, values, activeFilters, onFilterCha
 
 export default function ReporteServicios() {
   const { config: regionalConfig } = useRegional();
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const fmt = (n) => n == null ? "—" : fmtMonto(n, regionalConfig);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("paciente");
@@ -132,8 +135,9 @@ export default function ReporteServicios() {
     queryFn: () => base44.entities.Factura.list(),
   });
   const { data: lineas = [], isLoading: loadingL } = useQuery({
-    queryKey: ["lineas_reporte"],
-    queryFn: () => base44.entities.LineaOrden.list(),
+    queryKey: ["lineas_reporte", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.LineaOrden.filter({ tenant_id: tenantId }),
   });
 
   const isLoading = loadingP || loadingPat || loadingC || loadingO || loadingF || loadingL;
