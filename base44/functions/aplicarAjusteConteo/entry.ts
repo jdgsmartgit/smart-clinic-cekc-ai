@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const EDIT_PERMISSIONS = new Set(["inventarios:editar"]);
@@ -102,7 +103,11 @@ Deno.serve(async (req: Request) => {
       if (targetStock < 0) {
         return Response.json({ error: `El ajuste produciría stock negativo para ${inventory.nombre || line.product_nombre}.`, code: "NEGATIVE_STOCK" }, { status: 409 });
       }
-      prepared.push({ line, inventory, diff, currentStock, targetStock });
+      const stockVersion = Number(inventory.stock_version);
+      if (!Number.isInteger(stockVersion) || stockVersion < 0) {
+        return Response.json({ error: "La versión del inventario no está inicializada.", code: "INVALID_STOCK_STATE" }, { status: 409 });
+      }
+      prepared.push({ line, inventory, diff, currentStock, targetStock, stockVersion });
     }
 
     const actor = user.full_name || user.email || "Usuario autenticado";
@@ -140,37 +145,46 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      // Registrar primero la intención trazable. Base44 no garantiza transacción multi-entidad.
-      const transaction = await db.TransaccionInventario.create({
-        fecha: now,
-        tipo_movimiento: "Ajuste de Inventario",
-        tipo: item.diff > 0 ? "Ingreso" : "Salida",
-        documento: count.consecutivo || countId,
-        documento_id: countId,
-        referencia_operacion: operationRef,
-        inventario_id: item.inventory.id,
-        producto_codigo: item.inventory.codigo || item.line.product_codigo || "",
-        producto_nombre: item.inventory.nombre || item.line.product_nombre || "",
-        cantidad: Math.abs(item.diff),
-        nuevo_stock: item.targetStock,
-        precio_unitario: 0,
-        precio_total: 0,
-        creado_por: actor,
-        modificado_por: actor,
-        autorizado_por: actor,
-        fecha_ajuste: now.slice(0, 10),
-        ...scope
+      const movement = await applyInventoryMovement(db, {
+        inventoryId: item.inventory.id,
+        delta: item.diff,
+        operationRef,
+        actor,
+        expectedStockVersion: item.stockVersion,
+        transaction: {
+          fecha: now,
+          tipo_movimiento: "Ajuste de Inventario",
+          documento: count.consecutivo || countId,
+          documento_id: countId,
+          producto_codigo: item.inventory.codigo || item.line.product_codigo || "",
+          producto_nombre: item.inventory.nombre || item.line.product_nombre || "",
+          precio_unitario: 0,
+          precio_total: 0,
+          autorizado_por: actor,
+          fecha_ajuste: now.slice(0, 10),
+          motor_inventario: "IME_V1",
+          ...scope
+        }
       });
 
-      await db.Inventario.update(item.inventory.id, {
-        stock_actual: item.targetStock,
-        modificado_por: actor,
-        fecha_modificacion: now
-      });
+      if (movement.duplicate && movement.transaction?.motor_inventario !== "IME_V1") {
+        const freshInventory = (await db.Inventario.filter({ id: item.inventory.id }, undefined, 1))?.[0];
+        if (Number(freshInventory?.stock_actual) !== Number(movement.transaction?.nuevo_stock)) {
+          return Response.json({
+            error: "Existe un ajuste legado sin saldo verificable o con movimientos posteriores. Requiere conciliación manual.",
+            code: "PARTIAL_ADJUSTMENT_REQUIRES_RECONCILIATION",
+            line_id: item.line.id,
+            operation_ref: operationRef,
+            adjusted,
+            already_applied: alreadyApplied
+          }, { status: 409 });
+        }
+      }
+
       await db.InventoryCountLine.update(item.line.id, {
         adjustment_applied: true,
         apply_adjustment: true,
-        adjustment_doc_id: transaction.id,
+        adjustment_doc_id: movement.transaction?.id,
         ...scope
       });
       adjusted++;
