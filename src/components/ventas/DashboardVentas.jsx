@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { fmtFechaHora, fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 import { BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, Label } from "recharts";
 import { ShoppingBag, FileText, Archive, Users, TrendingUp, Calendar, ChevronDown } from "lucide-react";
 import CalendarioFinanciero from "./CalendarioFinanciero";
@@ -69,6 +70,8 @@ const RADIAN = Math.PI / 180;
 
 export default function DashboardVentas() {
   const { config: regionalConfig } = useRegional();
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const [preset, setPreset] = useState("mes_actual");
   const [desde, setDesde] = useState("");
@@ -86,7 +89,7 @@ export default function DashboardVentas() {
 
   const { data: ordenes = [] } = useQuery({ queryKey: ["ordenes_venta"], queryFn: () => base44.entities.OrdenVenta.list() });
   const { data: facturas = [] } = useQuery({ queryKey: ["facturas_todas"], queryFn: () => base44.entities.Factura.list() });
-  const { data: lineas = [] } = useQuery({ queryKey: ["lineas_orden"], queryFn: () => base44.entities.LineaOrden.list() });
+  const { data: lineas = [] } = useQuery({ queryKey: ["lineas_orden", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.LineaOrden.filter({ tenant_id: tenantId }) });
   const { data: trans = [] } = useQuery({ queryKey: ["transacciones"], queryFn: () => base44.entities.TransaccionPago.list("-created_date") });
   const { data: gastos = [] } = useQuery({ queryKey: ["gastos_todos"], queryFn: () => base44.entities.Gasto.list() });
 
