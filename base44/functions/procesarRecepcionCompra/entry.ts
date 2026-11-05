@@ -100,8 +100,7 @@ Deno.serve(async (req: Request) => {
 
     const prepared = [];
     for (const line of lines || []) {
-      const qty = requested.get(line.id) || 0;
-      if (qty === 0) continue;
+      const requestedQty = requested.get(line.id) || 0;
       const ordered = Number(line.cantidad_pedida) || 0;
       const received = Number(line.cantidad_recibida) || 0;
       const inv = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
@@ -109,19 +108,25 @@ Deno.serve(async (req: Request) => {
       if (inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) {
         return Response.json({ error: `Producto fuera del ámbito de la orden: ${line.producto_nombre}.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 403 });
       }
-      const unitCost = Number(line.costo_unitario);
-      if (!Number.isFinite(unitCost) || unitCost < 0) return Response.json({ error: "Costo unitario inválido." }, { status: 400 });
       const operationRef = `${operationId}:PO:${line.id}:${inv.id}`;
       const priorRows = await db.TransaccionInventario.filter({
         referencia_operacion: operationRef, inventario_id: inv.id
       }, undefined, 2);
       const priorTransaction = (priorRows || [])[0] || null;
-      if (priorTransaction && Number(priorTransaction.cantidad) !== qty) {
+      if (requestedQty === 0 && !priorTransaction) continue;
+      if (priorTransaction && requestedQty > 0 && Number(priorTransaction.cantidad) !== requestedQty) {
         return Response.json({
           error: "El mismo identificador de recepción ya fue utilizado con una cantidad diferente.",
           code: "OPERATION_PAYLOAD_MISMATCH", operacion_id: operationId
         }, { status: 409 });
       }
+      // Si la pantalla se recargó durante una operación pendiente, el kardex
+      // conserva la cantidad aplicada y permite reconciliar aunque el formulario envíe cero.
+      const qty = priorTransaction ? Number(priorTransaction.cantidad) : requestedQty;
+      const unitCost = priorTransaction
+        ? Number(priorTransaction.precio_unitario)
+        : Number(line.costo_unitario);
+      if (!Number.isFinite(unitCost) || unitCost < 0) return Response.json({ error: "Costo unitario inválido." }, { status: 400 });
       const pending = Math.max(0, ordered - received);
       if (!priorTransaction && qty > pending) {
         return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
