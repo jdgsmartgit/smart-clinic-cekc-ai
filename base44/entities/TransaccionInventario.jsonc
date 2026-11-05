@@ -42,6 +42,10 @@
       "type": "string",
       "description": "ID del producto en inventario"
     },
+    "linea_orden_compra_id": {
+      "type": "string",
+      "description": "L\u00ednea de orden de compra que origin\u00f3 la recepci\u00f3n; permite reconciliar cantidades por l\u00ednea"
+    },
     "producto_codigo": {
       "type": "string"
     },
