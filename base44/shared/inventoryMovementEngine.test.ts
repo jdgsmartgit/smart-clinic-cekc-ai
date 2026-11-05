@@ -46,6 +46,23 @@ Deno.test("movement applies stock once and journals", async () => {
   if (inventory.stock_last_operation_status !== "JOURNALED") throw new Error("El kardex no quedó confirmado.");
 });
 
+Deno.test("inventoryPatch updates weighted average cost in the same CAS and only once", async () => {
+  const { db, inventory, transactions } = mockDb(10);
+  inventory.precio_compra = 100;
+  const input = {
+    inventoryId: "sku-1", delta: 5, operationRef: "purchase-receipt-001", actor: "test",
+    transaction: { tipo_movimiento: "Orden de Compra", documento_id: "po-1", precio_unitario: 200 },
+    inventoryPatch: (current: any, stock: number, next: number) => ({
+      precio_compra: Math.round((stock * Number(current.precio_compra || 0) + 5 * 200) / next),
+    }),
+  };
+  await applyInventoryMovement(db, input);
+  await applyInventoryMovement(db, input);
+  if (inventory.stock_actual !== 15 || inventory.precio_compra !== 133 || inventory.stock_version !== 1 || transactions.length !== 1) {
+    throw new Error("El costo promedio ponderado no quedó sincronizado e idempotente con el movimiento.");
+  }
+});
+
 Deno.test("insufficient stock does not mutate inventory", async () => {
   const { db, inventory, transactions } = mockDb(2);
   let code = "";
