@@ -88,6 +88,7 @@ export default function DiagnosticoRLS() {
       const insumosTenant = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ tenant_id: TENANT_PROPIETARIO }, { limit: 100 }));
       const insumoObjetivo = insumosTenant.registros.find((r) => r.orden_insumo === "OINS-00001") || null;
       const insumoConsulta = { ...insumosTenant, registros: insumoObjetivo ? [insumoObjetivo] : [], tipo: insumoObjetivo ? "ACCESIBLE" : insumosTenant.tipo === "ERROR" ? "ERROR" : "INACCESIBLE", detalle: insumoObjetivo ? "Se encontró OINS-00001 dentro de los registros visibles del tenant." : `No se encontró OINS-00001 entre ${insumosTenant.registros.length} registros visibles del tenant.` };
+      const insumosVisibles = insumosTenant.registros.map(({ id, orden_insumo, producto_nombre, fecha }) => ({ id, orden_insumo, producto_nombre, fecha }));
       const idInsumo = idInsumoConsumo.trim() || (esTenantPropietario && !esAdmin ? insumoObjetivo?.id || "" : "");
       const insumoPorId = idInsumo
         ? await ejecutarConsulta(() => base44.entities.InsumoConsumo.get(idInsumo))
@@ -101,7 +102,7 @@ export default function DiagnosticoRLS() {
         const porId = id ? await ejecutarConsulta(() => base44.entities[entidad].get(id)) : { tipo: "NO_EJECUTADA", detalle: "Falta ID de muestra del tenant propietario.", registros: [] };
         pruebasP0[entidad] = { consulta, porId, id };
       }
-      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId, insumoConsulta, insumoPorId, idInsumo, pruebasP0 });
+      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId, insumoConsulta, insumoPorId, idInsumo, insumosVisibles, pruebasP0 });
     } catch (e) {
       setErrorGeneral(e?.message || "Error inesperado al ejecutar el diagnóstico.");
     } finally {
@@ -197,6 +198,13 @@ export default function DiagnosticoRLS() {
             consulta={resultados.insumoConsulta}
             porId={resultados.insumoPorId}
           />
+          <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
+            <p className="font-medium text-slate-700">Insumos visibles para esta sesión ({resultados.insumosVisibles?.length || 0})</p>
+            {(resultados.insumosVisibles || []).map((item) => <div key={item.id} className="grid grid-cols-1 sm:grid-cols-3 gap-1 border-b py-2">
+              <span className="font-mono break-all">{item.id}</span><span>{item.orden_insumo || "Sin orden"} · {item.producto_nombre || "Sin producto"}</span><span>{item.fecha || ""}</span>
+            </div>)}
+            {!resultados.insumosVisibles?.length && <p className="mt-1 text-slate-500">No se encontraron registros visibles con el filtro del tenant.</p>}
+          </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <p className="font-medium text-slate-700">Entidades adicionales P0</p>
             {ENTIDADES_P0.map((entidad) => {
@@ -209,9 +217,7 @@ export default function DiagnosticoRLS() {
             {esTenantPropietario && !esAdmin && <pre className="overflow-x-auto rounded bg-white p-2 mt-2">{JSON.stringify(Object.fromEntries(ENTIDADES_P0.filter(e => resultados.pruebasP0?.[e]?.id).map(e => [e, resultados.pruebasP0[e].id])), null, 2)}</pre>}
             <p className="font-medium text-slate-700 mt-3">Cómo leer el resultado</p>
             <p className="mt-1">
-              1) Ejecuta con el usuario normal del tenant propietario: ambos registros deben salir ACCESIBLE y el veredicto PASS.
-              2) Cierra sesión e inicia con un usuario normal de otro tenant: ambos deben salir INACCESIBLE y PASS.
-              Si los dos pasos son PASS, el aislamiento queda validado; cualquier FALLO indica acceso cruzado.
+              Esta cuenta pertenece al tenant propietario y sirve para comprobar lectura propia. Para validar el bloqueo cruzado se necesita una sesión normal de un tenant diferente; con esta misma cuenta no se puede certificar ese segundo escenario.
             </p>
           </div>
         </div>
