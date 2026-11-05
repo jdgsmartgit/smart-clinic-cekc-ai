@@ -37,10 +37,6 @@ Deno.serve(async (req: Request) => {
 
     const order = (await db.OrdenCompra.filter({ id: ordenId }, undefined, 1))?.[0];
     if (!order) return Response.json({ error: "Orden de compra no encontrada." }, { status: 404 });
-    if (!["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(order.estado)) {
-      return Response.json({ error: "La orden no está habilitada para recepción.", code: "ORDER_NOT_RECEIVABLE" }, { status: 409 });
-    }
-
     const scope = { tenant_id: order.tenant_id || null, empresa_id: order.empresa_id || null, sede_id: order.sede_id || null };
     if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
       return Response.json({ error: "La orden no tiene ámbito completo.", code: "SOURCE_SCOPE_INCOMPLETE" }, { status: 409 });
@@ -58,6 +54,20 @@ Deno.serve(async (req: Request) => {
       if (![...RECEIVE_PERMISSIONS].some(p => permissions.has(p))) {
         return Response.json({ error: "No tienes permiso para recibir órdenes de compra." }, { status: 403 });
       }
+    }
+
+    if (order.operacion_recepcion_id === operationId && !order.operacion_recepcion_pendiente_id) {
+      return Response.json({ success: true, duplicate: true, estado: order.estado, transacciones_creadas: 0, message: "Esta recepción ya fue finalizada." });
+    }
+    if (order.operacion_recepcion_pendiente_id && order.operacion_recepcion_pendiente_id !== operationId) {
+      return Response.json({
+        error: "La orden tiene una recepción pendiente. Reintenta con el mismo identificador de operación; no inicies otra recepción.",
+        code: "RECEIPT_OPERATION_IN_PROGRESS",
+        operacion_id_pendiente: order.operacion_recepcion_pendiente_id
+      }, { status: 409 });
+    }
+    if (!["POR_RECIBIR", "RECIBIDA_PARCIAL"].includes(order.estado)) {
+      return Response.json({ error: "La orden no está habilitada para recepción.", code: "ORDER_NOT_RECEIVABLE" }, { status: 409 });
     }
 
     const lines = await db.LineaOrdenCompra.filter({ orden_compra_id: order.id }, undefined, 500);
@@ -130,6 +140,12 @@ Deno.serve(async (req: Request) => {
 
     const actor = user.full_name || user.email || "Usuario autenticado";
     const now = new Date().toISOString();
+    if (!order.operacion_recepcion_pendiente_id) {
+      await db.OrdenCompra.update(order.id, {
+        operacion_recepcion_pendiente_id: operationId,
+        modificado_por: actor
+      });
+    }
     const updatedLines = new Map();
     let created = 0;
     try {
@@ -199,7 +215,9 @@ Deno.serve(async (req: Request) => {
     const newStatus = allReceived ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
     const today = new Date().toISOString().slice(0, 10);
     await db.OrdenCompra.update(order.id, {
-      estado: newStatus, fecha_recibo: today, modificado_por: actor, recibido_por: actor
+      estado: newStatus, fecha_recibo: today, modificado_por: actor, recibido_por: actor,
+      operacion_recepcion_id: operationId,
+      operacion_recepcion_pendiente_id: null
     });
 
     return Response.json({
