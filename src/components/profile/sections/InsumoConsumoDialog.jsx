@@ -260,76 +260,16 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
       // Generar o reutilizar OINS para esta sesión
       const ordenInsumo = ordenInsumoExistente || await generarOrdenInsumo();
 
-      const creados = [];
-      const lineasTx = [];
-
-      for (const comp of componentesAutoSesion) {
+      const lineas = componentesAutoSesion.map(comp => {
         const inv = inventarioAll.find(i => i.nombre.toLowerCase() === comp.nombre_componente.toLowerCase());
-        const cantSolicitada = comp.cantidad || 1;
-        const stockAntes = inv?.stock_actual || 0;
-        // Cargar con lo disponible (puede ser 0 si no hay stock o no se encontró)
-        const cant = inv ? Math.min(cantSolicitada, stockAntes) : 0;
-        const pendiente = !inv || cant < cantSolicitada;
-        const nuevoStock = Math.max(0, stockAntes - cant);
-
-        // Crear registro aunque sea con cantidad 0 (marcado como pendiente)
-        const nombreProducto = inv?.nombre || comp.nombre_componente;
-        const invId = inv?.id || "";
-
-        await base44.entities.InsumoConsumo.create({
-          orden_insumo: ordenInsumo,
-          inventario_id: invId,
-          producto_nombre: nombreProducto,
-          codigo: inv?.codigo || "",
-          cantidad: cant,
-          unidad: inv?.unidad || "",
-          costo_unitario: inv?.precio_compra || 0,
-          costo_total: cant * (inv?.precio_compra || 0),
-          stock_al_consumo: stockAntes,
-          paciente_id: patient.id,
-          paciente_nombre: `${patient.first_name} ${patient.last_name}`,
-          treatment_plan_id: treatment.id,
-          treatment_nombre: treatment.treatment_name,
-          session_evolution_id: session.id,
-          sesion_numero: session.session_number,
-          colaborador_nombre: profesionalName || "",
-          origen: "Automatico",
-          fecha: hoy,
-          creado_por: usuarioEmail,
-          fecha_creacion: ahora,
-          modificado_por: usuarioEmail,
-          fecha_modificacion: ahora,
-          pendiente_cantidad: pendiente
-        });
-
-        // Solo actualizar inventario si hay algo que descontar
-        if (inv && cant > 0) {
-          await base44.entities.Inventario.update(inv.id, { stock_actual: nuevoStock });
-          lineasTx.push({
-            inventario_id: inv.id,
-            cantidad: cant,
-            precio_unitario: inv.precio_compra || 0,
-            nuevo_stock: nuevoStock
-          });
-        }
-
-        creados.push(nombreProducto);
-      }
-
-      // Registrar transacciones (Salida)
-      if (lineasTx.length > 0) {
-        await base44.functions.invoke("registrarTransaccion", {
-          tipo_movimiento: "Orden Insumo",
-          documento: ordenInsumo,
-          documento_id: session.id,
-          lineas: lineasTx,
-          tipo_forzado: "Salida",
-          usuario: usuarioEmail,
-          fecha_override: ahora
-        });
-      }
-
-      return creados;
+        return { inventario_id: inv?.id || "", producto_nombre: inv?.nombre || comp.nombre_componente, cantidad_solicitada: comp.cantidad || 1, allow_partial: true };
+      });
+      const result = await base44.functions.invoke("gestionarConsumoInsumos", {
+        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+        orden_insumo: ordenInsumo, lineas,
+        record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment.treatment_name, sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Automatico" }
+      });
+      return result?.data?.registros?.map(r => r.producto_nombre) || lineas.map(l => l.producto_nombre);
     },
     onSuccess: (creados) => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
@@ -351,46 +291,11 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
       const ordenInsumo = ordenInsumoExistente || await generarOrdenInsumo();
 
       // Stock actualizado
-      const invArr = await base44.entities.Inventario.filter({ id: data.inventario_id });
-      const inv = invArr[0];
-      const stockAntes = inv?.stock_actual || 0;
-      const nuevoStock = Math.max(0, stockAntes - data.cantidad);
-
-      await base44.entities.InsumoConsumo.create({
-        ...data,
+      await base44.functions.invoke("gestionarConsumoInsumos", {
+        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
         orden_insumo: ordenInsumo,
-        paciente_id: patient.id,
-        paciente_nombre: `${patient.first_name} ${patient.last_name}`,
-        treatment_plan_id: treatment.id,
-        treatment_nombre: treatment.treatment_name,
-        session_evolution_id: session.id,
-        sesion_numero: session.session_number,
-        colaborador_nombre: profesionalName || "",
-        fecha: hoy,
-        creado_por: usuarioEmail,
-        fecha_creacion: ahora,
-        modificado_por: usuarioEmail,
-        fecha_modificacion: ahora
-      });
-
-      if (inv) {
-        await base44.entities.Inventario.update(data.inventario_id, { stock_actual: nuevoStock });
-      }
-
-      // Registrar transacción (Salida)
-      await base44.functions.invoke("registrarTransaccion", {
-        tipo_movimiento: "Orden Insumo",
-        documento: ordenInsumo,
-        documento_id: session.id,
-        lineas: [{
-          inventario_id: data.inventario_id,
-          cantidad: data.cantidad,
-          precio_unitario: data.costo_unitario || 0,
-          nuevo_stock: nuevoStock
-        }],
-        tipo_forzado: "Salida",
-        usuario: usuarioEmail,
-        fecha_override: ahora
+        lineas: [{ inventario_id: data.inventario_id, cantidad_solicitada: data.cantidad, allow_partial: false }],
+        record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment.treatment_name, sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Manual" }
       });
     },
     onSuccess: () => {
@@ -406,36 +311,10 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
   const [deletingId, setDeletingId] = useState(null);
   const deleteMutation = useMutation({
     mutationFn: async (insumo) => {
-      const ahora = new Date().toISOString();
-
-      await base44.entities.InsumoConsumo.delete(insumo.id);
-
-      // Devolver stock
-      const invArr = await base44.entities.Inventario.filter({ id: insumo.inventario_id });
-      const inv = invArr[0];
-      const nuevoStock = (inv?.stock_actual || 0) + insumo.cantidad;
-
-      if (inv) {
-        await base44.entities.Inventario.update(insumo.inventario_id, { stock_actual: nuevoStock });
-      }
-
-      // Registrar transacción de reversa (Ingreso)
-      if (insumo.orden_insumo) {
-        await base44.functions.invoke("registrarTransaccion", {
-          tipo_movimiento: "Orden Insumo",
-          documento: insumo.orden_insumo,
-          documento_id: session.id,
-          lineas: [{
-            inventario_id: insumo.inventario_id,
-            cantidad: insumo.cantidad,
-            precio_unitario: insumo.costo_unitario || 0,
-            nuevo_stock: nuevoStock
-          }],
-          tipo_forzado: "Ingreso",
-          usuario: usuarioEmail,
-          fecha_override: ahora
-        });
-      }
+      await base44.functions.invoke("gestionarConsumoInsumos", {
+        action: "return_one", session_id: session.id, insumo_id: insumo.id,
+        request_id: crypto.randomUUID()
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
