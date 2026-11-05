@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
         if (inv.tenant_id !== tenantId || inv.empresa_id !== companyId || inv.sede_id !== originSede.id) {
           return Response.json({ error: `El producto ${line.producto_nombre} no pertenece a la sede de origen.`, code: "SOURCE_PRODUCT_SCOPE_MISMATCH" }, { status: 403 });
         }
-        prepared.push({ line, inv, qty });
+        prepared.push({ line, inv, qty, destinationInv: null as any });
       }
 
       // Crear o resolver el artículo equivalente en destino antes del envío. Así el stock ordenado se asigna a la sede correcta.
