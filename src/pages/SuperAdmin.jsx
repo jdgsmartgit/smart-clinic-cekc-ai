@@ -355,7 +355,7 @@ export default function SuperAdmin() {
                         <Pencil className="w-3 h-3 text-slate-400" />
                       </button>
                       <button onClick={e => { e.stopPropagation(); if (confirm("¿Desactivar este tenant? Se conservarán sus usuarios, empresas y registros.")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-amber-50 rounded-lg" title="Desactivar tenant">
-                        <Trash2 className="w-3 h-3 text-red-400" />
+                        <ShieldOff className="w-3 h-3 text-amber-600" />
                       </button>
                       <ChevronRight className="w-3 h-3 text-slate-300" />
                     </div>
