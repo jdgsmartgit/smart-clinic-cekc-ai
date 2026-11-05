@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const EDIT_PERMISSIONS = new Set(["inventarios:editar"]);
@@ -24,7 +25,8 @@ Deno.serve(async (req: Request) => {
     const cantidad = Number(body?.cantidad);
     const motivo = String(body?.motivo || "").trim();
     const autorizadoPor = String(body?.autorizado_por || "").trim();
-    if (!productoId || !["entrada", "salida", "ajuste"].includes(tipo) ||
+    const requestId = String(body?.request_id || "").trim();
+    if (!productoId || !requestId || !["entrada", "salida", "ajuste"].includes(tipo) ||
         !Number.isFinite(cantidad) || cantidad <= 0 || !motivo || !autorizadoPor) {
       return Response.json({ error: "Datos de ajuste incompletos o inválidos." }, { status: 400 });
     }
@@ -60,40 +62,49 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const stockActual = Number(inv.stock_actual) || 0;
-    const nuevoStock = tipo === "entrada" ? stockActual + cantidad
-      : tipo === "salida" ? Math.max(0, stockActual - cantidad)
-      : cantidad;
-    const delta = nuevoStock - stockActual;
-    const isPositive = delta >= 0;
-    const consecutivo = `${isPositive ? "AJP" : "AJN"}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const stockActual = Number(inv.stock_actual);
+    const stockVersion = Number(inv.stock_version);
+    if (!Number.isFinite(stockActual) || stockActual < 0 || !Number.isInteger(stockVersion) || stockVersion < 0) {
+      return Response.json({ error: "El stock o la versión del inventario no están inicializados.", code: "INVALID_STOCK_STATE" }, { status: 409 });
+    }
+    const delta = tipo === "entrada" ? cantidad : tipo === "salida" ? -cantidad : cantidad - stockActual;
+    if (delta === 0) return Response.json({ success: true, duplicate: false, no_op: true, stock_anterior: stockActual, nuevo_stock: stockActual });
+    const isPositive = delta > 0;
+    const operationRef = `AJUSTE:${requestId}:${productoId}`;
+    const consecutivo = `${isPositive ? "AJP" : "AJN"}-${requestId.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase()}`;
     const now = new Date().toISOString();
     const actor = user.full_name || user.email || "Usuario autenticado";
+    const unitCost = Number(inv.precio_compra) || 0;
 
-    // Prevalidación completada antes de las escrituras. Base44 no ofrece transacción multi-entidad.
-    await db.Inventario.update(productoId, { stock_actual: nuevoStock, modificado_por: actor, fecha_modificacion: now });
-    const transaction = await db.TransaccionInventario.create({
-      fecha: now,
-      fecha_ajuste: now.slice(0, 10),
-      tipo_movimiento: "Ajuste de Inventario",
-      tipo: delta < 0 ? "Salida" : "Ingreso",
-      documento: consecutivo,
-      documento_id: "",
-      inventario_id: productoId,
-      producto_codigo: inv.codigo || "",
-      producto_nombre: inv.nombre || "",
-      cantidad: Math.abs(delta),
-      nuevo_stock: nuevoStock,
-      precio_unitario: Number(inv.precio_compra) || 0,
-      precio_total: Math.abs(delta) * (Number(inv.precio_compra) || 0),
-      creado_por: actor,
-      autorizado_por: autorizadoPor,
-      motivo,
-      notas: String(body?.notas || "").trim(),
-      ...scope,
+    const movement = await applyInventoryMovement(db, {
+      inventoryId: productoId,
+      delta,
+      operationRef,
+      actor,
+      expectedStockVersion: tipo === "ajuste" ? stockVersion : undefined,
+      transaction: {
+        fecha: now,
+        fecha_ajuste: now.slice(0, 10),
+        tipo_movimiento: "Ajuste de Inventario",
+        documento: consecutivo,
+        documento_id: "",
+        producto_codigo: inv.codigo || "",
+        producto_nombre: inv.nombre || "",
+        precio_unitario: unitCost,
+        precio_total: Math.abs(delta) * unitCost,
+        autorizado_por: autorizadoPor,
+        motivo,
+        notas: String(body?.notas || "").trim(),
+        ...scope,
+      }
     });
 
-    return Response.json({ success: true, consecutivo, stock_anterior: stockActual, nuevo_stock: nuevoStock, transaccion_id: transaction?.id });
+    return Response.json({
+      success: true, duplicate: movement.duplicate === true, consecutivo,
+      stock_anterior: Number(movement.transaction?.nuevo_stock) - delta,
+      nuevo_stock: Number(movement.transaction?.nuevo_stock),
+      transaccion_id: movement.transaction?.id
+    });
   } catch (error) {
     console.error("aplicarAjusteInventario:", error);
     return Response.json({ error: "No fue posible aplicar el ajuste de inventario." }, { status: 500 });
