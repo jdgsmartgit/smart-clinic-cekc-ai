@@ -1,6 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
 import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
-import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const EDIT_PERMISSIONS = new Set(["inventarios:editar"]);
@@ -144,6 +143,18 @@ Deno.serve(async (req: Request) => {
         });
         alreadyApplied++;
         continue;
+      }
+
+      // final_difference se calculó contra system_quantity al iniciar el conteo.
+      // No aplicar una diferencia obsoleta si el stock cambió antes de confirmar.
+      if (item.currentStock !== Number(item.line.system_quantity)) {
+        return Response.json({
+          error: `El stock de ${item.inventory.nombre || item.line.product_nombre} cambió desde el inicio del conteo. Actualiza o reconcilia el conteo antes de aplicar.`,
+          code: "COUNT_STOCK_CHANGED",
+          line_id: item.line.id,
+          stock_inicial_conteo: Number(item.line.system_quantity),
+          stock_actual: item.currentStock
+        }, { status: 409 });
       }
 
       const movement = await applyInventoryMovement(db, {
