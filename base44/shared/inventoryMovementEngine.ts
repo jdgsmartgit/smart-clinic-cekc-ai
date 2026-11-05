@@ -108,6 +108,13 @@ export async function applyInventoryMovement(db: any, input: MovementInput) {
     throw responseError("INVALID_TRANSACTION", "El snapshot de kardex es obligatorio.");
   }
 
+  // The immutable kardex row is the durable idempotency witness, even after later movements supersede the inventory snapshot.
+  const durableExisting = await findTransaction(db, operationRef, inventoryId);
+  if (durableExisting) {
+    const current = (await db.Inventario.filter({ id: inventoryId }, undefined, 1))?.[0];
+    return { success: true, duplicate: true, transaction: durableExisting, stock: Number(current?.stock_actual) };
+  }
+
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     let inventory = (await db.Inventario.filter({ id: inventoryId }, undefined, 1))?.[0];
     if (!inventory) throw responseError("INVENTORY_NOT_FOUND", "Producto de inventario no encontrado.");
