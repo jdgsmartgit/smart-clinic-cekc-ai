@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const RECEIVE_PERMISSIONS = new Set(["compras:editar", "inventarios:editar"]);
@@ -74,18 +75,16 @@ Deno.serve(async (req: Request) => {
       if (!lineMap.has(lineId)) return Response.json({ error: "Una línea no pertenece a esta orden.", code: "LINE_SCOPE_MISMATCH" }, { status: 403 });
     }
 
-    const existingOperation = await db.TransaccionInventario.filter({
+    // Detectar asientos del flujo legado (referencia padre sin granularidad por línea).
+    // No reejecutarlos a través del motor porque el stock pudo haberse aplicado previamente.
+    const legacyOperation = await db.TransaccionInventario.filter({
       documento_id: order.id, tipo_movimiento: "Orden de Compra", referencia_operacion: operationId
     }, undefined, 500);
-    if ((existingOperation || []).length > 0) {
-      const expectedTransactions = receipts.filter((r: any) => Number(r?.cantidad) > 0).length;
-      if (existingOperation.length === expectedTransactions) {
-        return Response.json({ success: true, duplicate: true, transacciones_creadas: existingOperation.length, message: "Esta operación ya fue procesada." });
-      }
+    if ((legacyOperation || []).length > 0) {
       return Response.json({
-        error: "La operación tiene movimientos parciales registrados y requiere conciliación. No cambies el identificador ni generes otra recepción.",
-        code: "PARTIAL_RECEIPT_REQUIRES_REVIEW", operacion_id: operationId,
-        transacciones_registradas: existingOperation.length, transacciones_esperadas: expectedTransactions
+        error: "Se detectó una recepción registrada con el formato anterior. Requiere conciliación antes de continuar.",
+        code: "LEGACY_RECEIPT_REQUIRES_REVIEW", operacion_id: operationId,
+        transacciones_registradas: legacyOperation.length
       }, { status: 409 });
     }
 
@@ -95,8 +94,6 @@ Deno.serve(async (req: Request) => {
       if (qty === 0) continue;
       const ordered = Number(line.cantidad_pedida) || 0;
       const received = Number(line.cantidad_recibida) || 0;
-      const pending = Math.max(0, ordered - received);
-      if (qty > pending) return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
       const inv = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
       if (!inv) return Response.json({ error: `Producto no encontrado: ${line.producto_nombre}.`, code: "INVENTORY_NOT_FOUND" }, { status: 404 });
       if (inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) {
@@ -104,13 +101,22 @@ Deno.serve(async (req: Request) => {
       }
       const unitCost = Number(line.costo_unitario);
       if (!Number.isFinite(unitCost) || unitCost < 0) return Response.json({ error: "Costo unitario inválido." }, { status: 400 });
-      const stock = Number(inv.stock_actual) || 0;
-      const newStock = stock + qty;
-      const averageCost = newStock > 0 ? (stock * (Number(inv.precio_compra) || 0) + qty * unitCost) / newStock : unitCost;
-      prepared.push({
-        line, inv, qty, newStock, averageCost: Math.round(averageCost),
-        newReceived: received + qty, newPending: Math.max(0, ordered - received - qty), unitCost
-      });
+      const operationRef = `${operationId}:PO:${line.id}:${inv.id}`;
+      const priorRows = await db.TransaccionInventario.filter({
+        referencia_operacion: operationRef, inventario_id: inv.id
+      }, undefined, 2);
+      const priorTransaction = (priorRows || [])[0] || null;
+      if (priorTransaction && Number(priorTransaction.cantidad) !== qty) {
+        return Response.json({
+          error: "El mismo identificador de recepción ya fue utilizado con una cantidad diferente.",
+          code: "OPERATION_PAYLOAD_MISMATCH", operacion_id: operationId
+        }, { status: 409 });
+      }
+      const pending = Math.max(0, ordered - received);
+      if (!priorTransaction && qty > pending) {
+        return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
+      }
+      prepared.push({ line, inv, qty, ordered, received, unitCost, operationRef });
     }
     if (prepared.length === 0) return Response.json({ error: "No hay cantidades mayores que cero para recibir." }, { status: 400 });
 
@@ -120,23 +126,48 @@ Deno.serve(async (req: Request) => {
     let created = 0;
     try {
       for (const item of prepared) {
-        await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, precio_compra: item.averageCost, modificado_por: actor });
+        const movement = await applyInventoryMovement(db, {
+          inventoryId: item.inv.id,
+          delta: item.qty,
+          operationRef: item.operationRef,
+          actor,
+          transaction: {
+            fecha: now, tipo_movimiento: "Orden de Compra",
+            documento: order.numero || "", documento_id: order.id,
+            producto_codigo: item.inv.codigo || "",
+            producto_nombre: item.inv.nombre || "",
+            precio_unitario: item.unitCost,
+            precio_total: item.qty * item.unitCost,
+            tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id,
+            linea_orden_compra_id: item.line.id
+          },
+          // Recalcular el costo promedio con el saldo vigente dentro de cada intento CAS.
+          inventoryPatch: (currentInventory: any, currentStock: number, nextStock: number) => {
+            const currentAverage = Number(currentInventory.precio_compra) || 0;
+            const weightedAverage = nextStock > 0
+              ? (currentStock * currentAverage + item.qty * item.unitCost) / nextStock
+              : item.unitCost;
+            return { precio_compra: Math.round(weightedAverage) };
+          }
+        });
+        if (!movement.duplicate) created++;
+
+        // La cantidad recibida se deriva del kardex por línea para que el reintento
+        // no incremente dos veces la línea si el movimiento ya quedó aplicado.
+        const lineTransactions = await db.TransaccionInventario.filter({
+          documento_id: order.id,
+          tipo_movimiento: "Orden de Compra",
+          linea_orden_compra_id: item.line.id
+        }, undefined, 500);
+        const totalReceived = (lineTransactions || []).reduce((sum: number, tx: any) => sum + Number(tx.cantidad || 0), 0);
+        const pending = Math.max(0, item.ordered - totalReceived);
         await db.LineaOrdenCompra.update(item.line.id, {
-          cantidad_recibida: item.newReceived, cantidad_pendiente: item.newPending, modificado_por: actor
+          cantidad_recibida: totalReceived,
+          cantidad_pendiente: pending,
+          modificado_por: actor
         });
-        await db.TransaccionInventario.create({
-          fecha: now, tipo_movimiento: "Orden de Compra", tipo: "Ingreso",
-          documento: order.numero || "", documento_id: order.id,
-          inventario_id: item.inv.id, producto_codigo: item.inv.codigo || "",
-          producto_nombre: item.inv.nombre || "", cantidad: item.qty,
-          nuevo_stock: item.newStock, precio_unitario: item.unitCost,
-          precio_total: item.qty * item.unitCost, creado_por: actor,
-          tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id,
-          referencia_operacion: operationId
-        });
-        created++;
         updatedLines.set(item.line.id, {
-          ...item.line, cantidad_recibida: item.newReceived, cantidad_pendiente: item.newPending
+          ...item.line, cantidad_recibida: totalReceived, cantidad_pendiente: pending
         });
       }
     } catch (writeError) {
