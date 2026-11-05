@@ -5,7 +5,7 @@ const TENANT_ADMIN = new Set(["superadmin", "admin_tenant"]);
 const COMPANY_ADMIN = new Set(["admin_empresa"]);
 const ALL_ADMIN = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 
-function toLocalDate(val, tz) {
+function toLocalDate(val: unknown, tz: string): string {
   if (!val) return "";
   const s = String(val);
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -22,13 +22,13 @@ function getTodayBogota() {
   }).format(new Date());
 }
 
-function getYesterday(dateStr) {
+function getYesterday(dateStr: string): string {
   const d = new Date(dateStr + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 }
 
-function sameScope(record, membership) {
+function sameScope(record: Record<string, any>, membership: Record<string, any>): boolean {
   if (!record?.tenant_id || record.tenant_id !== membership.tenant_id) return false;
   if (TENANT_ADMIN.has(membership.rol)) return true;
   if (!record.empresa_id || record.empresa_id !== membership.empresa_id) return false;
