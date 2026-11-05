@@ -60,6 +60,22 @@ Deno.test("insufficient stock does not mutate inventory", async () => {
   }
 });
 
+Deno.test("absolute adjustments reject a stale stock version", async () => {
+  const { db, inventory, transactions } = mockDb(10);
+  inventory.stock_version = 2;
+  let code = "";
+  try {
+    await applyInventoryMovement(db, {
+      inventoryId: "sku-1", delta: -3, operationRef: "adjust-stale",
+      expectedStockVersion: 1,
+      transaction: { tipo_movimiento: "Ajuste de Inventario" },
+    });
+  } catch (error: any) { code = error.code; }
+  if (code !== "STOCK_CONCURRENCY_CONFLICT" || inventory.stock_actual !== 10 || transactions.length !== 0) {
+    throw new Error("El ajuste absoluto no rechazó una versión obsoleta.");
+  }
+});
+
 Deno.test("a failed journal leaves the SKU fail-closed", async () => {
   const { db, inventory } = mockDb(10);
   db.TransaccionInventario.create = async () => { throw new Error("simulated journal outage"); };
