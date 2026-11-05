@@ -8,7 +8,7 @@ const ALL_ADMIN = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin
 function toLocalDate(val, tz) {
   if (!val) return "";
   const s = String(val);
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const d = new Date(s);
   if (isNaN(d.getTime())) return s.slice(0, 10);
   return new Intl.DateTimeFormat("en-CA", {
@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const fecha = typeof body.fecha === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.fecha)
+    const fecha = typeof body.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.fecha)
       ? body.fecha
       : getTodayBogota();
     const yesterday = getYesterday(fecha);
