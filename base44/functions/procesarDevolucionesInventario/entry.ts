@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const SALE_PERMISSIONS = new Set(["ventas:crear", "ventas:editar", "inventarios:editar"]);
@@ -117,7 +118,8 @@ Deno.serve(async (req: Request) => {
       if (pendingOther) return Response.json({ error: "La orden tiene una devolución anterior parcialmente procesada; requiere conciliación antes de registrar otra.", code: "ORDER_RETURN_PENDING", devolucion_id: pendingOther.id, operacion_id: pendingOther.referencia_operacion || null }, { status: 409 });
       const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
       if (prior?.length) {
-        const tx = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC", referencia_operacion: operationId }, undefined, 500);
+        const txRows = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC" }, undefined, 500);
+        const tx = txRows.filter((row: any) => String(row.referencia_operacion || "").startsWith(`${operationId}:OC:`));
         const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
         const samePayload = prior[0].orden_compra_id === order.id &&
           savedLines.length === requested.length &&
@@ -125,7 +127,8 @@ Deno.serve(async (req: Request) => {
             line.linea_oc_id === String(item?.linea_oc_id || "") &&
             Number(line.cantidad_devuelta) === Number(item?.cantidad)
           ));
-        if (samePayload && tx.length === requested.length) {
+        const expectedMovements = new Set(savedLines.map((line: any) => String(line.linea_oc_id))).size;
+        if (samePayload && tx.length === expectedMovements) {
           await db.Devolucion.update(prior[0].id, { estado: "Confirmada", modificado_por: actor });
           const reconciled = await reconcilePurchaseReturnStatus(db, order, actor);
           return Response.json({ success: true, duplicate: true, devolucion_id: prior[0].id, transacciones_creadas: tx.length, ...reconciled });
@@ -166,7 +169,7 @@ Deno.serve(async (req: Request) => {
         const stock = Number(inv.stock_actual) || 0;
         if (stock < qty) return Response.json({ error: `Stock insuficiente de ${inv.nombre}. Disponible: ${stock}; solicitado: ${qty}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
         const unitCost = Number(line.costo_unitario) || 0;
-        prepared.push({ line, inv, qty, unitCost, newStock: stock - qty, note: String(item?.nota_linea || "") });
+        prepared.push({ line, inv, qty, unitCost, note: String(item?.nota_linea || "") });
       }
       const total = prepared.reduce((sum: number, x: any) => sum + x.qty * x.unitCost, 0);
       const today = new Date().toISOString().slice(0, 10);
@@ -188,22 +191,28 @@ Deno.serve(async (req: Request) => {
       let created = 0;
       try {
         for (const item of prepared) {
-          await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, modificado_por: actor });
+          const movementRef = `${operationId}:OC:${item.line.id}:${item.inv.id}`;
+          const movement = await applyInventoryMovement(db, {
+            inventoryId: item.inv.id,
+            delta: -item.qty,
+            operationRef: movementRef,
+            actor,
+            transaction: {
+              fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OC",
+              documento: header.numero, documento_id: header.id,
+              producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
+              precio_unitario: item.unitCost, precio_total: item.qty * item.unitCost,
+              motor_inventario: "IME_V1",
+              tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+            }
+          });
           await db.LineaDevolucion.create({
             devolucion_id: header.id, linea_oc_id: item.line.id, producto_id: item.inv.id,
             producto_nombre: item.inv.nombre || item.line.producto_nombre, cantidad_devuelta: item.qty,
             costo_unitario: item.unitCost, subtotal: item.qty * item.unitCost, nota_linea: item.note,
             tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
           });
-          await db.TransaccionInventario.create({
-            fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OC", tipo: "Salida",
-            documento: header.numero, documento_id: header.id, referencia_operacion: operationId,
-            inventario_id: item.inv.id, producto_codigo: item.inv.codigo || "",
-            producto_nombre: item.inv.nombre || "", cantidad: item.qty, nuevo_stock: item.newStock,
-            precio_unitario: item.unitCost, precio_total: item.qty * item.unitCost,
-            creado_por: actor, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
-          });
-          created++;
+          if (!movement.duplicate) created++;
         }
       } catch (error) {
         console.error("Devolución de compra parcial:", { returnId: header.id, operationId, created, error });
@@ -431,7 +440,8 @@ Deno.serve(async (req: Request) => {
           await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId });
           return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: 0, no_reingresados: products.length });
         }
-        const existing = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV", referencia_operacion: operationId }, undefined, 500);
+        const existingRows = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV" }, undefined, 500);
+        const existing = existingRows.filter((row: any) => String(row.referencia_operacion || "").startsWith(`${operationId}:OV:`));
         if (existing.length === stockableProducts.length) {
           await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
           return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: existing.length });
@@ -448,23 +458,29 @@ Deno.serve(async (req: Request) => {
           if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: `Producto de devolución fuera del ámbito: ${line.nombre}.`, code: "INVENTORY_SCOPE_MISMATCH" }, { status: 409 });
           const qty = Number(line.cantidad);
           if (!Number.isFinite(qty) || qty <= 0) return Response.json({ error: "Cantidad de recepción inválida." }, { status: 409 });
-          prepared.push({ line, inv, qty, newStock: (Number(inv.stock_actual) || 0) + qty });
+          prepared.push({ line, inv, qty });
         }
         await db.DevolucionVenta.update(dev.id, { operacion_recepcion_pendiente_id: operationId });
         let created = 0;
         try {
           for (const item of prepared) {
-            await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, modificado_por: actor });
-            await db.TransaccionInventario.create({
-              fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OV", tipo: "Ingreso",
-              documento: dev.numero || "", documento_id: dev.id, referencia_operacion: operationId,
-              inventario_id: item.inv.id, producto_codigo: item.inv.codigo || "",
-              producto_nombre: item.inv.nombre || "", cantidad: item.qty, nuevo_stock: item.newStock,
-              precio_unitario: Number(item.line.precio_unitario) || 0,
-              precio_total: Number(item.line.subtotal) || 0, creado_por: actor,
-              tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+            const movementRef = `${operationId}:OV:${item.line.id}:${item.inv.id}`;
+            const movement = await applyInventoryMovement(db, {
+              inventoryId: item.inv.id,
+              delta: item.qty,
+              operationRef: movementRef,
+              actor,
+              transaction: {
+                fecha: new Date().toISOString(), tipo_movimiento: "Devolución de OV",
+                documento: dev.numero || "", documento_id: dev.id,
+                producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
+                precio_unitario: Number(item.line.precio_unitario) || 0,
+                precio_total: Number(item.line.subtotal) || 0,
+                motor_inventario: "IME_V1",
+                tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+              }
             });
-            created++;
+            if (!movement.duplicate) created++;
           }
         } catch (error) {
           console.error("Recepción parcial de devolución de venta:", { returnId: dev.id, operationId, created, error });
