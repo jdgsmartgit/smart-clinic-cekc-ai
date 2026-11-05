@@ -82,12 +82,14 @@ Deno.serve(async (req: Request) => {
       inventario_id: productoId,
       producto_codigo: inv.codigo || "",
       producto_nombre: inv.nombre || "",
-      cantidad: tipo === "ajuste" ? Math.abs(delta) : cantidad,
+      cantidad: Math.abs(delta),
       nuevo_stock: nuevoStock,
       precio_unitario: Number(inv.precio_compra) || 0,
       precio_total: (tipo === "ajuste" ? Math.abs(delta) : cantidad) * (Number(inv.precio_compra) || 0),
       creado_por: actor,
       autorizado_por: autorizadoPor,
+      motivo,
+      notas: String(body?.notas || "").trim(),
       ...scope,
     });
 
