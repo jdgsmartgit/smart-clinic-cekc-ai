@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "npm:@base44/sdk@0.8.23": "0.8.23",
+    "npm:@base44/sdk@0.8.25": "0.8.25",
     "npm:@base44/sdk@0.8.40": "0.8.40",
     "npm:@base44/sdk@~0.8.59": "0.8.59",
     "npm:@base44/vite-plugin@^1.0.52": "1.0.52",
@@ -233,6 +234,14 @@
     },
     "@base44/sdk@0.8.23": {
       "integrity": "sha512-udQwd9VikwsUjstf+Af4dr9rhMww9F8WExccnKihPX0V9Tk3SPvWvnhujMwWdjT8g2vy2j9rP4jIT76Yn+OKcA==",
+      "dependencies": [
+        "axios",
+        "socket.io-client",
+        "uuid"
+      ]
+    },
+    "@base44/sdk@0.8.25": {
+      "integrity": "sha512-HLRF5TEUqjakFEfI/DceHY/jaMx7JFd66AoPuDsmeohnmf94KA2Xh55FEGH/o6KSutvDMucsbeZLkvbLDxiMdQ==",
       "dependencies": [
         "axios",
         "socket.io-client",
