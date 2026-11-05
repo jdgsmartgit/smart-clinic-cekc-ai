@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe, ShieldOff } from "lucide-react";
+import { Plus, Building2, MapPin, Users, ChevronRight, X, Pencil, Trash2, Globe, ShieldOff, ShieldCheck } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 
 const estadoColor = {
@@ -225,6 +225,12 @@ export default function SuperAdmin() {
   const deleteUsuario = useMutation({
     mutationFn: id => invokeStructure({ action: "desactivar_usuario", tenant_id: selectedTenant.id, id }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Acceso del usuario desactivado"); },
+  });
+
+  const activarUsuario = useMutation({
+    mutationFn: id => invokeStructure({ action: "activar_usuario", tenant_id: selectedTenant.id, id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Acceso del usuario activado"); },
+    onError: e => toast.error(e?.message || "No fue posible activar el acceso"),
   });
 
   // --- FIELD CONFIGS ---
@@ -506,10 +512,17 @@ export default function SuperAdmin() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs bg-purple-50 text-purple-600 px-2 py-0.5 rounded-lg">{u.rol}</span>
+                  {u.activo === false && (
+                    <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-lg">Inactivo</span>
+                  )}
                   <button onClick={() => setModal({ type: "usuario", data: u })} className="p-1 hover:bg-slate-100 rounded-lg">
                     <Pencil className="w-3 h-3 text-slate-400" />
                   </button>
-                  {u.activo !== false && (
+                  {u.activo === false ? (
+                    <button onClick={() => { if (confirm("¿Activar el acceso de este usuario?")) activarUsuario.mutate(u.id); }} className="p-1 hover:bg-green-50 rounded-lg" title="Activar acceso">
+                      <ShieldCheck className="w-3 h-3 text-green-600" />
+                    </button>
+                  ) : (
                     <button onClick={() => { if (confirm("¿Desactivar el acceso de este usuario?")) deleteUsuario.mutate(u.id); }} className="p-1 hover:bg-amber-50 rounded-lg" title="Desactivar acceso">
                       <ShieldOff className="w-3 h-3 text-amber-500" />
                     </button>

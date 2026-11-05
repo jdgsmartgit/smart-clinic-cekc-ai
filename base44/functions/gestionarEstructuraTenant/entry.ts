@@ -144,6 +144,19 @@ Deno.serve(async (req: Request) => {
       return Response.json({ ok: true, usuario: updated });
     }
 
+    if (action === "activar_usuario") {
+      if (!id) return Response.json({ error: "Falta el ID de la membresía." }, { status: 400 });
+      const rows = await db.UsuarioTenant.filter({ id, tenant_id: tenantId }, undefined, 1);
+      if (!rows?.[0]) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
+      const otrasActivas = (await db.UsuarioTenant.filter({ email: rows[0].email, activo: true }, undefined, 10))
+        .filter((m: any) => m.id !== id);
+      if (otrasActivas.length > 0) {
+        return Response.json({ error: "El usuario ya tiene otra membresía activa. Desactívala antes de activar esta." }, { status: 409 });
+      }
+      const updated = await db.UsuarioTenant.update(id, { activo: true });
+      return Response.json({ ok: true, usuario: updated });
+    }
+
     return Response.json({ error: "Acción no reconocida." }, { status: 400 });
   } catch (error) {
     console.error("gestionarEstructuraTenant:", error);
