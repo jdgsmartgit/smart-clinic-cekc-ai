@@ -32,7 +32,16 @@ export default function SuperAdminSubscriptions() {
     mutationFn: d => d.id ? base44.entities.Suscripcion.update(d.id, d) : base44.entities.Suscripcion.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_suscripciones"] }); setEditing(null); toast.success("Suscripcion guardada"); }
   });
-  const deleteSub = useMutation({ mutationFn: id => base44.entities.Suscripcion.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_suscripciones"] }); toast.success("Suscripcion eliminada"); } });
+  const cancelSub = useMutation({
+    mutationFn: id => base44.entities.Suscripcion.update(id, {
+      estado: "Cancelada",
+      estado_comercial: "cancelled",
+      estado_acceso: "blocked",
+      cancelled_at: new Date().toISOString(),
+    }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_suscripciones"] }); toast.success("Suscripción cancelada; se conserva el historial"); },
+    onError: e => toast.error(e.message || "No fue posible cancelar la suscripción"),
+  });
 
   const filtered = suscripciones.filter(s => {
     if (!search) return true;
@@ -85,7 +94,9 @@ export default function SuperAdminSubscriptions() {
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
                           <button onClick={() => setEditing({ ...s, tenantId: s.tenant_id })} className="p-1.5 hover:bg-slate-100 rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
-                          <button onClick={() => { if (confirm("Eliminar?")) deleteSub.mutate(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                          {s.estado !== "Cancelada" && s.estado_comercial !== "cancelled" && (
+                            <button onClick={() => { if (confirm("¿Cancelar esta suscripción? El historial se conservará.")) cancelSub.mutate(s.id); }} className="p-1.5 hover:bg-amber-50 rounded-lg" title="Cancelar suscripción"><X className="w-3.5 h-3.5 text-amber-600" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -129,7 +140,13 @@ export default function SuperAdminSubscriptions() {
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={() => setEditing(null)} className="flex-1">Cancelar</Button>
-              <Button onClick={() => { const p = planes.find(pp => pp.id === editing.plan_id); saveSub.mutate({ ...editing, tenant_id: editing.tenantId, plan_nombre: p?.nombre || "", precio_mensual: undefined }); }}
+              <Button onClick={() => {
+                const p = planes.find(pp => pp.id === editing.plan_id);
+                const estadoMap = { Activa: "active", Pendiente: "pending_activation", Suspendida: "past_due", Expirada: "expired", Cancelada: "cancelled" };
+                const accesoMap = { Activa: "active", Pendiente: "restricted", Suspendida: "blocked", Expirada: "blocked", Cancelada: "blocked" };
+                const payload = { ...editing, tenantId: undefined, tenant_id: editing.tenantId, plan_nombre: p?.nombre || "", plan_code: p?.codigo || "", estado_comercial: estadoMap[editing.estado || "Activa"], estado_acceso: accesoMap[editing.estado || "Activa"], origen: editing.origen || "admin_created", ciclo_facturacion: editing.ciclo_facturacion || "mensual" };
+                saveSub.mutate(payload);
+              }}
                 disabled={saveSub.isPending || !editing.tenantId || !editing.plan_id || !editing.fecha_inicio} className="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white">{saveSub.isPending ? "Guardando..." : "Guardar"}</Button>
             </div>
           </div>
