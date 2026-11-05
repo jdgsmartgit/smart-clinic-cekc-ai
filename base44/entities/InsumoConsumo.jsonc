@@ -2,6 +2,10 @@
   "name": "InsumoConsumo",
   "type": "object",
   "properties": {
+    "operacion_id": {
+      "type": "string",
+      "description": "Referencia idempotente de la operaci\u00f3n backend de consumo/devoluci\u00f3n"
+    },
     "orden_insumo": {
       "type": "string",
       "description": "Consecutivo de la Orden de Insumo (OINS-#####). Un documento por sesi\u00f3n."
