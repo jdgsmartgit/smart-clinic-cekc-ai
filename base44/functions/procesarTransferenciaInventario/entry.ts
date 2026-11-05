@@ -178,8 +178,7 @@ Deno.serve(async (req: Request) => {
               producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
               precio_unitario: Number(item.inv.precio_compra) || 0,
               precio_total: item.qty * (Number(item.inv.precio_compra) || 0),
-              tenant_id: tenantId, empresa_id: companyId, sede_id: originSede.id,
-              transferencia_linea_id: item.line.id
+              tenant_id: tenantId, empresa_id: companyId, sede_id: originSede.id
             }
           });
           if (!movement.duplicate) created++;
@@ -289,8 +288,7 @@ Deno.serve(async (req: Request) => {
             producto_codigo: destinationInv.codigo || "", producto_nombre: destinationInv.nombre || "",
             precio_unitario: Number(item.source.precio_compra) || 0,
             precio_total: item.qty * (Number(item.source.precio_compra) || 0),
-            tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSede.id,
-            transferencia_linea_id: item.line.id
+            tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSede.id
           }
         });
         if (!movement.duplicate) created++;
