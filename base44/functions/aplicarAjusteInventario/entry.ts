@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     const motivo = String(body?.motivo || "").trim();
     const autorizadoPor = String(body?.autorizado_por || "").trim();
     const requestId = String(body?.request_id || "").trim();
-    if (!productoId || !requestId || !["entrada", "salida", "ajuste"].includes(tipo) ||
+    if (!productoId || !requestId || !["entrada", "salida", "ajuste", "apertura"].includes(tipo) ||
         !Number.isFinite(cantidad) || cantidad <= 0 || !motivo || !autorizadoPor) {
       return Response.json({ error: "Datos de ajuste incompletos o inválidos." }, { status: 400 });
     }
@@ -67,11 +67,16 @@ Deno.serve(async (req: Request) => {
     if (!Number.isFinite(stockActual) || stockActual < 0 || !Number.isInteger(stockVersion) || stockVersion < 0) {
       return Response.json({ error: "El stock o la versión del inventario no están inicializados.", code: "INVALID_STOCK_STATE" }, { status: 409 });
     }
-    const delta = tipo === "entrada" ? cantidad : tipo === "salida" ? -cantidad : cantidad - stockActual;
+    if (tipo === "apertura" && (stockActual !== 0 || stockVersion !== 0 || inv.stock_last_operation_ref)) {
+      return Response.json({ error: "La apertura inicial solo se permite una vez sobre un producto sin movimientos.", code: "OPENING_STOCK_NOT_ALLOWED" }, { status: 409 });
+    }
+    const delta = tipo === "entrada" || tipo === "apertura" ? cantidad : tipo === "salida" ? -cantidad : cantidad - stockActual;
     if (delta === 0) return Response.json({ success: true, duplicate: false, no_op: true, stock_anterior: stockActual, nuevo_stock: stockActual });
     const isPositive = delta > 0;
-    const operationRef = `AJUSTE:${requestId}:${productoId}`;
-    const consecutivo = `${isPositive ? "AJP" : "AJN"}-${requestId.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase()}`;
+    const operationRef = tipo === "apertura" ? `APERTURA:${requestId}:${productoId}` : `AJUSTE:${requestId}:${productoId}`;
+    const consecutivo = tipo === "apertura"
+      ? `AIN-${requestId.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase()}`
+      : `${isPositive ? "AJP" : "AJN"}-${requestId.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase()}`;
     const now = new Date().toISOString();
     const actor = user.full_name || user.email || "Usuario autenticado";
     const unitCost = Number(inv.precio_compra) || 0;
@@ -81,11 +86,11 @@ Deno.serve(async (req: Request) => {
       delta,
       operationRef,
       actor,
-      expectedStockVersion: tipo === "ajuste" ? stockVersion : undefined,
+      expectedStockVersion: tipo === "ajuste" || tipo === "apertura" ? stockVersion : undefined,
       transaction: {
         fecha: now,
         fecha_ajuste: now.slice(0, 10),
-        tipo_movimiento: "Ajuste de Inventario",
+        tipo_movimiento: tipo === "apertura" ? "Apertura de Inventario" : "Ajuste de Inventario",
         documento: consecutivo,
         documento_id: "",
         producto_codigo: inv.codigo || "",
