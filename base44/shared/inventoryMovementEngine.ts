@@ -11,6 +11,7 @@ type MovementInput = {
   transaction: Record<string, any>;
   actor?: string;
   maxRetries?: number;
+  expectedStockVersion?: number;
 };
 
 const nowIso = () => new Date().toISOString();
@@ -139,6 +140,9 @@ export async function applyInventoryMovement(db: any, input: MovementInput) {
 
     const current = Number(inventory.stock_actual);
     const version = Number(inventory.stock_version);
+    if (input.expectedStockVersion !== undefined && version !== input.expectedStockVersion) {
+      throw responseError("STOCK_CONCURRENCY_CONFLICT", "El stock cambió desde que se preparó el ajuste. Actualiza la información y vuelve a intentarlo.");
+    }
     if (!Number.isFinite(current) || current < 0 || !Number.isInteger(version) || version < 0) {
       throw responseError("INVALID_STOCK_STATE", "El stock o su versión no están inicializados correctamente.");
     }
