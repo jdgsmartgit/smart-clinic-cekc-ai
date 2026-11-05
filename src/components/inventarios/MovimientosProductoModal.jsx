@@ -61,79 +61,81 @@ function InfoRow({ label, value }) {
 
 // Panel de detalle que se carga según el tipo y el id del documento
 function DocumentoDetalle({ movimiento, onClose }) {
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const tipo = movimiento?.tipo;
   const docId = movimiento?.doc_id;
 
   const { data: oc } = useQuery({
-    queryKey: ["doc_oc", docId],
-    queryFn: () => base44.entities.OrdenCompra.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Orden de Compra" && !!docId,
+    queryKey: ["doc_oc", tenantId, docId],
+    queryFn: () => base44.entities.OrdenCompra.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && tipo === "Orden de Compra" && !!docId,
   });
 
   const { data: lineasOC = [] } = useQuery({
-    queryKey: ["doc_oc_lineas", docId],
-    queryFn: () => base44.entities.LineaOrdenCompra.filter({ orden_compra_id: docId }),
-    enabled: tipo === "Orden de Compra" && !!docId,
+    queryKey: ["doc_oc_lineas", tenantId, docId],
+    queryFn: () => base44.entities.LineaOrdenCompra.filter({ orden_compra_id: docId, tenant_id: tenantId }),
+    enabled: !!tenantId && tipo === "Orden de Compra" && !!docId,
   });
 
   const { data: ov } = useQuery({
-    queryKey: ["doc_ov", docId],
-    queryFn: () => base44.entities.OrdenVenta.filter({ id: docId }).then(r => r[0]),
-    enabled: (tipo === "Orden de Venta") && !!docId,
+    queryKey: ["doc_ov", tenantId, docId],
+    queryFn: () => base44.entities.OrdenVenta.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && (tipo === "Orden de Venta") && !!docId,
     staleTime: 30000,
   });
 
   const { data: lineasOV = [] } = useQuery({
-    queryKey: ["doc_ov_lineas", docId],
-    queryFn: () => base44.entities.LineaOrden.filter({ orden_id: docId }),
-    enabled: (tipo === "Orden de Venta") && !!ov?.id,
+    queryKey: ["doc_ov_lineas", tenantId, docId],
+    queryFn: () => base44.entities.LineaOrden.filter({ orden_id: docId, tenant_id: tenantId }),
+    enabled: !!tenantId && (tipo === "Orden de Venta") && !!ov?.id,
     staleTime: 30000,
   });
 
   // Factura: cargada si tipo="Factura" O si tipo="Orden de Venta" y no se encontró OV (datos legacy)
   const { data: facturaDirecta } = useQuery({
-    queryKey: ["doc_factura", docId],
-    queryFn: () => base44.entities.Factura.filter({ id: docId }).then(r => r[0]),
-    enabled: (tipo === "Factura" || tipo === "Orden de Venta") && !!docId,
+    queryKey: ["doc_factura", tenantId, docId],
+    queryFn: () => base44.entities.Factura.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && (tipo === "Factura" || tipo === "Orden de Venta") && !!docId,
     staleTime: 30000,
   });
 
 
 
   const { data: cot } = useQuery({
-    queryKey: ["doc_cot", docId],
-    queryFn: () => base44.entities.Cotizacion.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Cotización" && !!docId,
+    queryKey: ["doc_cot", tenantId, docId],
+    queryFn: () => base44.entities.Cotizacion.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && tipo === "Cotización" && !!docId,
   });
 
   const { data: lineasCot = [] } = useQuery({
-    queryKey: ["doc_cot_lineas", docId],
-    queryFn: () => base44.entities.LineaCotizacion.filter({ cotizacion_id: docId }),
-    enabled: tipo === "Cotización" && !!docId,
+    queryKey: ["doc_cot_lineas", tenantId, docId],
+    queryFn: () => base44.entities.LineaCotizacion.filter({ cotizacion_id: docId, tenant_id: tenantId }),
+    enabled: !!tenantId && tipo === "Cotización" && !!docId,
   });
 
   const { data: devOC } = useQuery({
-    queryKey: ["doc_devoc", docId],
-    queryFn: () => base44.entities.Devolucion.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Devolución de OC" && !!docId,
+    queryKey: ["doc_devoc", tenantId, docId],
+    queryFn: () => base44.entities.Devolucion.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && tipo === "Devolución de OC" && !!docId,
   });
 
   const { data: lineasDevOC = [] } = useQuery({
-    queryKey: ["doc_devoc_lineas", docId],
-    queryFn: () => base44.entities.LineaDevolucion.filter({ devolucion_id: docId }),
-    enabled: tipo === "Devolución de OC" && !!docId,
+    queryKey: ["doc_devoc_lineas", tenantId, docId],
+    queryFn: () => base44.entities.LineaDevolucion.filter({ devolucion_id: docId, tenant_id: tenantId }),
+    enabled: !!tenantId && tipo === "Devolución de OC" && !!docId,
   });
 
   const { data: devOV } = useQuery({
-    queryKey: ["doc_devov", docId],
-    queryFn: () => base44.entities.DevolucionVenta.filter({ id: docId }).then(r => r[0]),
-    enabled: tipo === "Devolución de OV" && !!docId,
+    queryKey: ["doc_devov", tenantId, docId],
+    queryFn: () => base44.entities.DevolucionVenta.filter({ id: docId, tenant_id: tenantId }).then(r => r[0]),
+    enabled: !!tenantId && tipo === "Devolución de OV" && !!docId,
   });
 
   const { data: lineasDevOV = [] } = useQuery({
-    queryKey: ["doc_devov_lineas", docId],
-    queryFn: () => base44.entities.LineaDevolucionVenta.filter({ devolucion_id: docId }),
-    enabled: tipo === "Devolución de OV" && !!docId,
+    queryKey: ["doc_devov_lineas", tenantId, docId],
+    queryFn: () => base44.entities.LineaDevolucionVenta.filter({ devolucion_venta_id: docId, tenant_id: tenantId }),
+    enabled: !!tenantId && tipo === "Devolución de OV" && !!docId,
   });
 
   if (!movimiento) return null;
@@ -391,9 +393,9 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
 
   // Líneas de OC
   const { data: lineasOC = [], isLoading: loadingOC } = useQuery({
-    queryKey: ["lineas_oc_producto", inventarioId],
-    queryFn: () => base44.entities.LineaOrdenCompra.filter({ producto_id: inventarioId }),
-    enabled: !!inventarioId && open,
+    queryKey: ["lineas_oc_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.LineaOrdenCompra.filter({ producto_id: inventarioId, tenant_id: tenantId }),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   // Líneas de Orden de Venta
@@ -405,23 +407,23 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
 
   // Líneas de Cotización
   const { data: lineasCot = [], isLoading: loadingCot } = useQuery({
-    queryKey: ["lineas_cot_producto", inventarioId],
-    queryFn: () => base44.entities.LineaCotizacion.filter({ articulo_id: inventarioId }),
-    enabled: !!inventarioId && open,
+    queryKey: ["lineas_cot_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.LineaCotizacion.filter({ articulo_id: inventarioId, tenant_id: tenantId }),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   // Devoluciones de venta
   const { data: devVenta = [], isLoading: loadingDevV } = useQuery({
-    queryKey: ["dev_venta_producto", inventarioId],
-    queryFn: () => base44.entities.LineaDevolucionVenta.filter({ inventario_id: inventarioId }),
-    enabled: !!inventarioId && open,
+    queryKey: ["dev_venta_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.LineaDevolucionVenta.filter({ inventario_id: inventarioId, tenant_id: tenantId }),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   // Devoluciones de compra
   const { data: devCompra = [], isLoading: loadingDevC } = useQuery({
-    queryKey: ["dev_compra_producto", inventarioId],
-    queryFn: () => base44.entities.LineaDevolucion.filter({ producto_id: inventarioId }),
-    enabled: !!inventarioId && open,
+    queryKey: ["dev_compra_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.LineaDevolucion.filter({ producto_id: inventarioId, tenant_id: tenantId }),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   const isLoading = loadingTx || loadingOC || loadingOV || loadingCot || loadingDevV || loadingDevC;
