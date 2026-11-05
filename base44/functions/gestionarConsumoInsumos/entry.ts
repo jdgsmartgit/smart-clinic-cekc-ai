@@ -63,29 +63,31 @@ Deno.serve(async (req: Request) => {
         const line = lineas[i] || {};
         const invId = String(line.inventario_id || "");
         const requested = Number(line.cantidad_solicitada ?? line.cantidad);
-        if (!invId || !validQty(requested) || seen.has(invId)) return Response.json({ error: "Línea inválida o producto repetido; consolida cantidades por producto.", code: "INVALID_OR_DUPLICATE_LINE" }, { status: 400 });
-        seen.add(invId);
-        const inv = (await db.Inventario.filter({ id: invId }, undefined, 1))?.[0];
-        if (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id) return Response.json({ error: "Producto fuera del ámbito de la sesión.", code: "INVENTORY_SCOPE_MISMATCH" }, { status: 403 });
-        const stock = Number(inv.stock_actual);
-        if (!Number.isFinite(stock) || stock < 0) return Response.json({ error: "Stock actual inválido.", code: "INVALID_STOCK" }, { status: 409 });
+        if (!validQty(requested) || (invId && seen.has(invId))) return Response.json({ error: "Línea inválida o producto repetido; consolida cantidades por producto.", code: "INVALID_OR_DUPLICATE_LINE" }, { status: 400 });
+        if (invId) seen.add(invId);
         const allowPartial = line.allow_partial === true;
+        const inv = invId ? (await db.Inventario.filter({ id: invId }, undefined, 1))?.[0] : null;
+        if (invId && (!inv || inv.tenant_id !== scope.tenant_id || inv.empresa_id !== scope.empresa_id || inv.sede_id !== scope.sede_id)) return Response.json({ error: "Producto fuera del ámbito de la sesión.", code: "INVENTORY_SCOPE_MISMATCH" }, { status: 403 });
+        if (!inv && !allowPartial) return Response.json({ error: "Producto de inventario no encontrado.", code: "INVENTORY_NOT_FOUND" }, { status: 404 });
+        const stock = inv ? Number(inv.stock_actual) : 0;
+        if (!Number.isFinite(stock) || stock < 0) return Response.json({ error: "Stock actual inválido.", code: "INVALID_STOCK" }, { status: 409 });
         if (!allowPartial && requested > stock) return Response.json({ error: `Stock insuficiente para ${inv.nombre}. Disponible: ${stock}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
-        const quantity = allowPartial ? Math.min(requested, stock) : requested;
-        prepared.push({ line, inv, requested, quantity, stock, next: stock - quantity, pending: quantity < requested });
+        const quantity = inv ? (allowPartial ? Math.min(requested, stock) : requested) : 0;
+        prepared.push({ line, inv, requested, quantity, stock, next: stock - quantity, pending: !inv || quantity < requested });
       }
 
       const created = [];
       for (let i = 0; i < prepared.length; i++) {
         const item = prepared[i];
         const opRef = `INSUMO:CONSUME:${requestId}:${i}`;
-        const existingTx = (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0];
+        const existingTx = item.inv ? (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0] : null;
         const existingRecord = (await db.InsumoConsumo.filter({ operacion_id: opRef }, undefined, 2))?.[0];
+        if (existingRecord) { created.push(existingRecord); continue; }
         if (existingTx) {
           const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
           if (Number(fresh?.stock_actual) !== Number(existingTx.nuevo_stock)) return Response.json({ error: "Operación previa parcial o movimiento posterior; requiere conciliación.", code: "RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
           if (existingRecord) { created.push(existingRecord); continue; }
-        } else {
+        } else if (item.inv && item.quantity > 0) {
           const price = Number(item.inv.precio_compra) || 0;
           await db.TransaccionInventario.create({
             fecha: now, tipo_movimiento: "Orden Insumo", tipo: "Salida", documento: order,
@@ -97,11 +99,12 @@ Deno.serve(async (req: Request) => {
           await db.Inventario.update(item.inv.id, { stock_actual: item.next, modificado_por: actor, fecha_modificacion: now });
         }
 
-        const price = Number(item.inv.precio_compra) || 0;
+        const price = item.inv ? (Number(item.inv.precio_compra) || 0) : 0;
         const record = await db.InsumoConsumo.create({
-          ...recordBase, operacion_id: opRef, orden_insumo: order, inventario_id: item.inv.id,
-          producto_nombre: item.inv.nombre || "", codigo: item.inv.codigo || "", cantidad: item.quantity,
-          unidad: item.inv.unidad || "", costo_unitario: price, costo_total: item.quantity * price,
+          ...recordBase, operacion_id: opRef, orden_insumo: order, inventario_id: item.inv?.id || "",
+          producto_nombre: item.inv?.nombre || String(item.line.producto_nombre || "Insumo sin correspondencia"),
+          codigo: item.inv?.codigo || "", cantidad: item.quantity,
+          unidad: item.inv?.unidad || "", costo_unitario: price, costo_total: item.quantity * price,
           stock_al_consumo: item.stock, pendiente_cantidad: item.pending,
           session_evolution_id: session.id, treatment_plan_id: session.treatment_plan_id || recordBase.treatment_plan_id || "",
           paciente_id: session.patient_id || recordBase.paciente_id || "",
@@ -129,8 +132,12 @@ Deno.serve(async (req: Request) => {
     let returned = 0;
     for (let i = 0; i < preparedReturns.length; i++) {
       const item = preparedReturns[i];
-      const opRef = `INSUMO:RETURN:${requestId}:${item.record.id}`;
+      const opRef = `INSUMO:RETURN:${item.record.id}`;
       const existing = (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0];
+      if (existing && item.inv) {
+        const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
+        if (Number(fresh?.stock_actual) !== Number(existing.nuevo_stock)) return Response.json({ error: "Devolución previa parcial o movimiento posterior; requiere conciliación.", code: "RETURN_RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
+      }
       if (!existing && item.inv && item.qty > 0) {
         const current = Number(item.inv.stock_actual) || 0;
         const next = current + item.qty;
