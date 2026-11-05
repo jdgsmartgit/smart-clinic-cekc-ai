@@ -599,24 +599,17 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
     mutationFn: async () => {
       const inventarioAll = await base44.entities.Inventario.list();
       const hoy = formatBogota(new Date(), "yyyy-MM-dd");
-      const creados = [];
-      for (const comp of componentesAutoSesion) {
+      const lineas = componentesAutoSesion.map(comp => {
         const inv = inventarioAll.find(i => i.nombre.toLowerCase() === comp.nombre_componente.toLowerCase());
-        if (!inv) continue;
-        const cant = comp.cantidad || 1;
-        await base44.entities.InsumoConsumo.create({
-          inventario_id: inv.id, producto_nombre: inv.nombre, codigo: inv.codigo || "",
-          cantidad: cant, unidad: inv.unidad || "", costo_unitario: inv.precio_compra || 0,
-          costo_total: cant * (inv.precio_compra || 0), stock_al_consumo: inv.stock_actual || 0,
-          paciente_id: patient.id, paciente_nombre: `${patient.first_name} ${patient.last_name}`,
-          treatment_plan_id: treatment.id, treatment_nombre: treatment.treatment_name,
-          session_evolution_id: session.id, sesion_numero: session.session_number,
-          colaborador_nombre: profesionalName || "", origen: "Automatico", fecha: hoy,
-        });
-        await base44.entities.Inventario.update(inv.id, { stock_actual: Math.max(0, (inv.stock_actual || 0) - cant) });
-        creados.push(inv.nombre);
-      }
-      return creados;
+        return { inventario_id: inv?.id || "", producto_nombre: inv?.nombre || comp.nombre_componente, cantidad_solicitada: comp.cantidad || 1, allow_partial: true };
+      });
+      const order = `OINS-${Date.now()}`;
+      const result = await base44.functions.invoke("gestionarConsumoInsumos", {
+        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+        orden_insumo: order, lineas,
+        record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment?.treatment_name || "", sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Automatico" }
+      });
+      return result?.data?.registros?.map(r => r.producto_nombre) || lineas.map(l => l.producto_nombre);
     },
     onSuccess: (creados) => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
@@ -628,11 +621,9 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
 
   const [deletingId, setDeletingId] = useState(null);
   const deleteMutation = useM({
-    mutationFn: async (insumo) => {
-      await base44.entities.InsumoConsumo.delete(insumo.id);
-      const inv = await base44.entities.Inventario.filter({ id: insumo.inventario_id });
-      if (inv.length) await base44.entities.Inventario.update(insumo.inventario_id, { stock_actual: (inv[0].stock_actual || 0) + insumo.cantidad });
-    },
+    mutationFn: async (insumo) => base44.functions.invoke("gestionarConsumoInsumos", {
+      action: "return_one", session_id: session.id, insumo_id: insumo.id, request_id: crypto.randomUUID()
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
@@ -643,18 +634,12 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
   });
 
   const addMutation = useM({
-    mutationFn: async (data) => {
-      const hoy = formatBogota(new Date(), "yyyy-MM-dd");
-      await base44.entities.InsumoConsumo.create({
-        ...data,
-        paciente_id: patient.id, paciente_nombre: `${patient.first_name} ${patient.last_name}`,
-        treatment_plan_id: treatment?.id || "", treatment_nombre: treatment?.treatment_name || "",
-        session_evolution_id: session.id, sesion_numero: session.session_number,
-        colaborador_nombre: profesionalName || "", fecha: hoy,
-      });
-      const inv = await base44.entities.Inventario.filter({ id: data.inventario_id });
-      if (inv.length) await base44.entities.Inventario.update(data.inventario_id, { stock_actual: Math.max(0, (inv[0].stock_actual || 0) - data.cantidad) });
-    },
+    mutationFn: async (data) => base44.functions.invoke("gestionarConsumoInsumos", {
+      action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+      orden_insumo: `OINS-${Date.now()}`,
+      lineas: [{ inventario_id: data.inventario_id, cantidad_solicitada: data.cantidad, allow_partial: false }],
+      record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment?.treatment_name || "", sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Manual" }
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
