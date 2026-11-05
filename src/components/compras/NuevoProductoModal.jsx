@@ -9,13 +9,16 @@ import { base44 } from "@/api/base44Client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useTenant } from "@/lib/TenantContext";
 
 const CATEGORIAS = ["Insumo", "Producto cosméticos", "Producto venta", "Equipamiento menor", "Otro"];
 
 export default function NuevoProductoModal({ open, onClose, onCreated }) {
   const qc = useQueryClient();
+  const { tenant, empresa, sede } = useTenant();
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false });
+  const initialForm = { nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false };
+  const [form, setForm] = useState(initialForm);
 
   const f = (k) => (v) => setForm(p => ({ ...p, [k]: v }));
 
@@ -24,9 +27,14 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
     setSaving(true);
     const prod = await base44.entities.Inventario.create({
       ...form,
+      tenant_id: tenant?.id || null,
+      empresa_id: empresa?.id || null,
+      sede_id: sede?.id || null,
       precio_compra: Number(form.precio_compra) || 0,
       precio_venta: Number(form.precio_venta) || 0,
-      stock_actual: Number(form.stock_actual) || 0,
+      stock_actual: 0,
+      stock_version: 0,
+      stock_last_operation_status: "JOURNALED",
       stock_minimo: Number(form.stock_minimo) || 0,
       stock_maximo: Number(form.stock_maximo) || 0,
     });
@@ -35,7 +43,7 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
     setSaving(false);
     onCreated?.(prod);
     onClose();
-    setForm({ nombre: "", codigo: "", categoria: "", unidad: "", precio_compra: "", precio_venta: "", stock_actual: "0", stock_minimo: "0", stock_maximo: "0", origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false });
+    setForm(initialForm);
   };
 
   return (
