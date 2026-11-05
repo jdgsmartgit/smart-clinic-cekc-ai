@@ -22,6 +22,10 @@
       "type": "number",
       "default": 0
     },
+    "cantidad_recibida_base_motor": {
+      "type": "number",
+      "description": "Saldo hist\u00f3rico recibido antes de migrar la recepci\u00f3n al Inventory Movement Engine"
+    },
     "cantidad_pendiente": {
       "type": "number",
       "default": 0
