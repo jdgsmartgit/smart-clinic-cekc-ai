@@ -436,43 +436,9 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
 
   const deleteSessionMutation = useMutation({
     mutationFn: async (id) => {
-      // 1. Obtener insumos registrados para esta sesión
-      const insumos = await base44.entities.InsumoConsumo.filter({ session_evolution_id: id });
-
-      // 2. Por cada insumo con cantidad > 0, devolver stock al inventario
-      const lineasTx = [];
-      for (const insumo of insumos) {
-        if (!insumo.inventario_id || !insumo.cantidad || insumo.cantidad <= 0) continue;
-        try {
-          const inv = await base44.entities.Inventario.get(insumo.inventario_id);
-          const nuevoStock = (inv?.stock_actual || 0) + insumo.cantidad;
-          await base44.entities.Inventario.update(insumo.inventario_id, { stock_actual: nuevoStock });
-          lineasTx.push({
-            inventario_id: insumo.inventario_id,
-            cantidad: insumo.cantidad,
-            precio_unitario: insumo.costo_unitario || 0,
-            nuevo_stock: nuevoStock
-          });
-        } catch (_) {}
-        // Eliminar el registro de InsumoConsumo
-        await base44.entities.InsumoConsumo.delete(insumo.id);
-      }
-
-      // 3. Registrar transacciones de ingreso (reversa) si hay líneas
-      if (lineasTx.length > 0) {
-        const ordenInsumo = insumos.find(i => i.orden_insumo)?.orden_insumo || "";
-        await base44.functions.invoke("registrarTransaccion", {
-          tipo_movimiento: "Orden Insumo",
-          documento: ordenInsumo,
-          documento_id: id,
-          lineas: lineasTx,
-          tipo_forzado: "Ingreso",
-          usuario: "",
-          fecha_override: new Date().toISOString()
-        });
-      }
-
-      // 4. Eliminar la sesión y restaurar la cita vinculada
+      await base44.functions.invoke("gestionarConsumoInsumos", {
+        action: "return_session", session_id: id, request_id: crypto.randomUUID()
+      });
       await base44.functions.invoke("sincronizarSesionCita", { action: "eliminarEvolucion", session_id: id });
     },
     onSuccess: () => {
