@@ -75,6 +75,14 @@
       "type": "string",
       "description": "Persona que autoriza el ajuste"
     },
+    "motivo": {
+      "type": "string",
+      "description": "Motivo del ajuste manual de inventario"
+    },
+    "notas": {
+      "type": "string",
+      "description": "Observaciones adicionales del ajuste manual"
+    },
     "fecha_ajuste": {
       "type": "string",
       "description": "Fecha del ajuste de inventario"
