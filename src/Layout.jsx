@@ -60,7 +60,7 @@ export default function Layout({ children, currentPageName }) {
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
   const { hasPermiso, isAdmin } = usePermisos();
-  const { usuarioTenant } = useTenant();
+  const { usuarioTenant, isSuperAdmin } = useTenant();
   const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
 
   useEffect(() => {
@@ -218,6 +218,17 @@ export default function Layout({ children, currentPageName }) {
                 </Link>
               );
             })}
+            {isSuperAdmin && (
+              <Link
+                to="/super-admin/dashboard"
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 rounded-xl transition-all duration-200 group ${collapsed ? "justify-center px-2 py-3" : "px-4 py-3"} text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 mt-3`}
+                title={collapsed ? "Super Admin" : undefined}
+              >
+                <ShieldCheck className="w-5 h-5 shrink-0 text-indigo-600" />
+                {!collapsed && <span className="font-semibold text-sm">Super Admin</span>}
+              </Link>
+            )}
           </nav>
 
           {/* User Section */}
