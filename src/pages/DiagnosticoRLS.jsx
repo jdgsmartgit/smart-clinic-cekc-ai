@@ -46,6 +46,7 @@ export default function DiagnosticoRLS() {
   const [user, setUser] = useState(null);
   const [userError, setUserError] = useState(null);
   const [idPago, setIdPago] = useState("");
+  const [idInsumoConsumo, setIdInsumoConsumo] = useState("");
   const [idsP0, setIdsP0] = useState("");
   const [resultados, setResultados] = useState(null);
   const [ejecutando, setEjecutando] = useState(false);
@@ -84,6 +85,11 @@ export default function DiagnosticoRLS() {
           };
       const gastoConsulta = await ejecutarConsulta(() => base44.entities.Gasto.filter({ id: ID_GASTO }, { limit: 5 }));
       const gastoPorId = await ejecutarConsulta(() => base44.entities.Gasto.get(ID_GASTO));
+      const insumoConsulta = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ orden_insumo: "OINS-00001" }, { limit: 5 }));
+      const idInsumo = idInsumoConsumo.trim() || (esTenantPropietario && !esAdmin ? insumoConsulta.registros[0]?.id : "");
+      const insumoPorId = idInsumo
+        ? await ejecutarConsulta(() => base44.entities.InsumoConsumo.get(idInsumo))
+        : { tipo: "NO_EJECUTADA", detalle: "Ejecuta primero con el usuario propietario para obtener el ID; luego pégalo aquí al probar otro tenant.", registros: [] };
       let idsReferencia = {};
       try { idsReferencia = idsP0.trim() ? JSON.parse(idsP0) : {}; } catch { throw new Error("El JSON de IDs P0 no es válido."); }
       const pruebasP0 = {};
@@ -93,7 +99,7 @@ export default function DiagnosticoRLS() {
         const porId = id ? await ejecutarConsulta(() => base44.entities[entidad].get(id)) : { tipo: "NO_EJECUTADA", detalle: "Falta ID de muestra del tenant propietario.", registros: [] };
         pruebasP0[entidad] = { consulta, porId, id };
       }
-      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId, pruebasP0 });
+      setResultados({ pagoConsulta, pagoPorId, gastoConsulta, gastoPorId, insumoConsulta, insumoPorId, idInsumo, pruebasP0 });
     } catch (e) {
       setErrorGeneral(e?.message || "Error inesperado al ejecutar el diagnóstico.");
     } finally {
@@ -146,6 +152,10 @@ export default function DiagnosticoRLS() {
             />
           </div>
           <div>
+            <Label htmlFor="id-insumo-consumo" className="text-xs">ID de InsumoConsumo (pegar al probar con otro tenant)</Label>
+            <Input id="id-insumo-consumo" value={idInsumoConsumo} onChange={(e) => setIdInsumoConsumo(e.target.value)} placeholder="Se obtiene automáticamente con el usuario propietario" className="mt-1" />
+          </div>
+          <div>
             <Label htmlFor="ids-p0" className="text-xs">IDs de muestra P0 (JSON; pegar desde la sesión propietaria al probar otro tenant)</Label>
             <Input id="ids-p0" value={idsP0} onChange={(e) => setIdsP0(e.target.value)} placeholder='{"Cotizacion":"id", "LineaOrden":"id"}' className="mt-1" />
           </div>
@@ -177,6 +187,13 @@ export default function DiagnosticoRLS() {
             veredicto={veredicto(resultados.gastoConsulta, resultados.gastoPorId)}
             consulta={resultados.gastoConsulta}
             porId={resultados.gastoPorId}
+          />
+          <ResultadoConsulta
+            titulo="InsumoConsumo"
+            descripcion={`Orden: OINS-00001 · ID de muestra: ${resultados.idInsumo || "pendiente"}`}
+            veredicto={veredicto(resultados.insumoConsulta, resultados.insumoPorId)}
+            consulta={resultados.insumoConsulta}
+            porId={resultados.insumoPorId}
           />
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <p className="font-medium text-slate-700">Entidades adicionales P0</p>
