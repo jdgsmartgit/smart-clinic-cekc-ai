@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const PERMISSIONS = new Set(["inventarios:editar", "inventarios:ajuste", "tratamiento:sesion:crear", "tratamiento:sesion:editar", "tratamiento:sesion:eliminar"]);
@@ -80,32 +81,33 @@ Deno.serve(async (req: Request) => {
       for (let i = 0; i < prepared.length; i++) {
         const item = prepared[i];
         const opRef = `INSUMO:CONSUME:${requestId}:${i}`;
-        const existingTx = item.inv ? (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0] : null;
         const existingRecord = (await db.InsumoConsumo.filter({ operacion_id: opRef }, undefined, 2))?.[0];
         if (existingRecord) { created.push(existingRecord); continue; }
-        if (existingTx && item.inv) {
-          const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
-          if (Number(fresh?.stock_actual) !== Number(existingTx.nuevo_stock)) return Response.json({ error: "Operación previa parcial o movimiento posterior; requiere conciliación.", code: "RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
-          if (existingRecord) { created.push(existingRecord); continue; }
-        } else if (item.inv && item.quantity > 0) {
-          const price = Number(item.inv.precio_compra) || 0;
-          await db.TransaccionInventario.create({
-            fecha: now, tipo_movimiento: "Orden Insumo", tipo: "Salida", documento: order,
-            documento_id: session.id, referencia_operacion: opRef, inventario_id: item.inv.id,
-            producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
-            cantidad: item.quantity, nuevo_stock: item.next, precio_unitario: price,
-            precio_total: item.quantity * price, creado_por: actor, modificado_por: actor, ...scope
-          });
-          await db.Inventario.update(item.inv.id, { stock_actual: item.next, modificado_por: actor, fecha_modificacion: now });
-        }
 
         const price = item.inv ? (Number(item.inv.precio_compra) || 0) : 0;
+        let stockAtConsumption = item.stock;
+        if (item.inv && item.quantity > 0) {
+          const movement = await applyInventoryMovement(db, {
+            inventoryId: item.inv.id,
+            delta: -item.quantity,
+            operationRef: opRef,
+            actor,
+            transaction: {
+              fecha: now, tipo_movimiento: "Orden Insumo", documento: order,
+              documento_id: session.id, producto_codigo: item.inv.codigo || "",
+              producto_nombre: item.inv.nombre || "", precio_unitario: price,
+              precio_total: item.quantity * price, modificado_por: actor,
+              motor_inventario: "IME_V1", ...scope
+            }
+          });
+          stockAtConsumption = Number(movement.transaction?.nuevo_stock) + item.quantity;
+        }
         const record = await db.InsumoConsumo.create({
           ...recordBase, operacion_id: opRef, orden_insumo: order, inventario_id: item.inv?.id || "",
           producto_nombre: item.inv?.nombre || String(item.line.producto_nombre || "Insumo sin correspondencia"),
           codigo: item.inv?.codigo || "", cantidad: item.quantity,
           unidad: item.inv?.unidad || "", costo_unitario: price, costo_total: item.quantity * price,
-          stock_al_consumo: item.stock, pendiente_cantidad: item.pending,
+          stock_al_consumo: stockAtConsumption, pendiente_cantidad: item.pending,
           session_evolution_id: session.id, treatment_plan_id: session.treatment_plan_id || recordBase.treatment_plan_id || "",
           paciente_id: session.patient_id || recordBase.paciente_id || "",
           fecha: today, creado_por: actor, fecha_creacion: now, modificado_por: actor, fecha_modificacion: now,
@@ -136,23 +138,21 @@ Deno.serve(async (req: Request) => {
     for (let i = 0; i < preparedReturns.length; i++) {
       const item = preparedReturns[i];
       const opRef = `INSUMO:RETURN:${item.record.id}`;
-      const existing = (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0];
-      if (existing && item.inv) {
-        const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
-        if (Number(fresh?.stock_actual) !== Number(existing.nuevo_stock)) return Response.json({ error: "Devolución previa parcial o movimiento posterior; requiere conciliación.", code: "RETURN_RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
-      }
-      if (!existing && item.inv && item.qty > 0) {
-        const current = Number(item.inv.stock_actual) || 0;
-        const next = current + item.qty;
-        await db.TransaccionInventario.create({
-          fecha: now, tipo_movimiento: "Orden Insumo", tipo: "Ingreso", documento: item.record.orden_insumo || "",
-          documento_id: session.id, referencia_operacion: opRef, inventario_id: item.inv.id,
-          producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
-          cantidad: item.qty, nuevo_stock: next, precio_unitario: Number(item.record.costo_unitario) || 0,
-          precio_total: item.qty * (Number(item.record.costo_unitario) || 0),
-          creado_por: actor, modificado_por: actor, ...scope
+      if (item.inv && item.qty > 0) {
+        await applyInventoryMovement(db, {
+          inventoryId: item.inv.id,
+          delta: item.qty,
+          operationRef: opRef,
+          actor,
+          transaction: {
+            fecha: now, tipo_movimiento: "Orden Insumo",
+            documento: item.record.orden_insumo || "", documento_id: session.id,
+            producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
+            precio_unitario: Number(item.record.costo_unitario) || 0,
+            precio_total: item.qty * (Number(item.record.costo_unitario) || 0),
+            modificado_por: actor, motor_inventario: "IME_V1", ...scope
+          }
         });
-        await db.Inventario.update(item.inv.id, { stock_actual: next, modificado_por: actor, fecha_modificacion: now });
       }
       if (item.record.id) await db.InsumoConsumo.delete(item.record.id);
       returned++;
