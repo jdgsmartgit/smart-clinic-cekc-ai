@@ -12,6 +12,7 @@ type MovementInput = {
   actor?: string;
   maxRetries?: number;
   expectedStockVersion?: number;
+  inventoryPatch?: (inventory: any, currentStock: number, nextStock: number) => Record<string, any>;
 };
 
 const nowIso = () => new Date().toISOString();
@@ -161,10 +162,18 @@ export async function applyInventoryMovement(db: any, input: MovementInput) {
       creado_por: input.actor || input.transaction.creado_por || "Sistema",
     };
 
+    const domainPatch = typeof input.inventoryPatch === "function"
+      ? input.inventoryPatch(inventory, current, next)
+      : {};
+    if (!domainPatch || typeof domainPatch !== "object" || Array.isArray(domainPatch)) {
+      throw responseError("INVALID_INVENTORY_PATCH", "La actualización complementaria del inventario no es válida.");
+    }
+
     const cas = await db.Inventario.updateMany(
       { id: inventoryId, stock_version: version },
       {
         $set: {
+          ...domainPatch,
           stock_actual: next,
           stock_last_operation_ref: operationRef,
           stock_last_operation_status: "PENDING",
