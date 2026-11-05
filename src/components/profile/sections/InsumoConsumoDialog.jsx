@@ -24,19 +24,6 @@ async function generarOrdenInsumo() {
   return `OINS-${String(siguiente).padStart(5, "0")}`;
 }
 
-// ─── Registra transacciones via función backend ───────────────────────────────
-async function registrarTransaccionesInsumos({ documento, documento_id, lineas, tipo, usuario, fecha }) {
-  await base44.functions.invoke("registrarTransaccion", {
-    tipo_movimiento: "Orden Insumo",
-    documento,
-    documento_id,
-    lineas,
-    tipo_forzado: tipo, // Salida o Ingreso
-    usuario,
-    fecha_override: fecha
-  });
-}
-
 // ─── Fila de insumo cargado ───────────────────────────────────────────────────
 function InsumoRow({ insumo, onDelete, deleting }) {
   const pendiente = insumo.cantidad === 0 || insumo.pendiente_cantidad;
