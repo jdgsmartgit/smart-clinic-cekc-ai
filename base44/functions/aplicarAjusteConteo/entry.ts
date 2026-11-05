@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
 import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const EDIT_PERMISSIONS = new Set(["inventarios:editar"]);
