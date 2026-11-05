@@ -223,6 +223,12 @@ function InsumosTabContent({ session, onAbrirGestion, onFinalizar, isNewSession 
 }
 
 function TreatmentDetailView({ treatment, sessions, photos, measurements = [], patientId, patient, professionalName, onBack, onSessionsUpdate, onPhotosUpdate, onTreatmentUpdate }) {
+  const requestIdsRef = React.useRef(new Map());
+  const getRequestId = (key) => {
+    if (!requestIdsRef.current.has(key)) requestIdsRef.current.set(key, crypto.randomUUID());
+    return requestIdsRef.current.get(key);
+  };
+  const clearRequestId = (key) => requestIdsRef.current.delete(key);
   const queryClient = useQueryClient();
   const { scopeData } = useTenant();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
@@ -437,11 +443,12 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   const deleteSessionMutation = useMutation({
     mutationFn: async (id) => {
       await base44.functions.invoke("gestionarConsumoInsumos", {
-        action: "return_session", session_id: id, request_id: crypto.randomUUID()
+        action: "return_session", session_id: id, request_id: getRequestId(`return:session:${id}`)
       });
       await base44.functions.invoke("sincronizarSesionCita", { action: "eliminarEvolucion", session_id: id });
     },
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
+      clearRequestId(`return:session:${id}`);
       queryClient.invalidateQueries({ queryKey: ["sessions", patientId] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
       queryClient.invalidateQueries({ queryKey: ["inventario_insumos"] });
