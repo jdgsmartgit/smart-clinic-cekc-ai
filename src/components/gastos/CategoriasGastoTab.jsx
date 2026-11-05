@@ -32,7 +32,7 @@ export default function CategoriasGastoTab() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.CategoriaGasto.delete(id),
+    mutationFn: async (id) => { if (!tenantId) throw new Error("No se pudo validar el tenant activo."); const rows = await base44.entities.CategoriaGasto.filter({ id, tenant_id: tenantId }); if (!rows?.[0]) throw new Error("Categoría fuera del tenant activo o no encontrada."); return base44.entities.CategoriaGasto.delete(id); },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["categorias_gasto"] }),
   });
 
