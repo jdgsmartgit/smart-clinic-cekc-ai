@@ -116,8 +116,7 @@ export default function ReporteServicios() {
 
   const { data: plans = [], isLoading: loadingP } = useQuery({
     queryKey: ["treatment_plans_reporte"],
-    queryFn: () => base44.entities.TreatmentPlan.list()
-      .then((rows) => (rows || []).filter((t) => !t.is_invasive)),
+    queryFn: () => base44.entities.TreatmentPlan.list(),
   });
   const { data: patients = [], isLoading: loadingPat } = useQuery({
     queryKey: ["patients_reporte"],

@@ -48,8 +48,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
   // Planes de tratamiento del paciente para poder cambiar el tratamiento de la cita
   const { data: planesPaciente = [] } = useQuery({
     queryKey: ["planes_cita_edit", cita?.paciente_id],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: cita.paciente_id })
-      .then((rows) => (rows || []).filter((t) => !t.is_invasive)),
+    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: cita.paciente_id }),
     enabled: !!cita?.paciente_id
   });
 

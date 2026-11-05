@@ -71,8 +71,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   // Treatment plans for selected patient
   const { data: tratamientos = [], isLoading: loadingTrat } = useQuery({
     queryKey: ["tratamientos_paciente", selectedPaciente?.id],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: selectedPaciente.id })
-      .then((rows) => (rows || []).filter((t) => !t.is_invasive)),
+    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: selectedPaciente.id }),
     enabled: !!selectedPaciente
   });
 
