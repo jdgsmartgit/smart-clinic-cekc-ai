@@ -19,6 +19,14 @@
       "type": "string",
       "format": "date"
     },
+    "operacion_recepcion_pendiente_id": {
+      "type": "string",
+      "description": "Identificador persistente de una recepci\u00f3n de compra iniciada y a\u00fan no finalizada"
+    },
+    "operacion_recepcion_id": {
+      "type": "string",
+      "description": "\u00daltimo identificador de recepci\u00f3n de compra finalizada"
+    },
     "creado_por": {
       "type": "string"
     },
