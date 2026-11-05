@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useTenant } from "@/lib/TenantContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
   const [autorizadoPor, setAutorizadoPor] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const requestIdRef = useRef({ key: "", id: "" });
 
   const producto = items.find(i => i.id === productoId);
   const itemsOrdenados = [...items].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }));
@@ -47,6 +48,10 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
       if (!tenant?.id) throw new Error("No se pudo validar el tenant activo.");
       const cant = Number(cantidad);
       if (!cant || cant <= 0) throw new Error("Cantidad inválida");
+      const requestKey = JSON.stringify([productoId, tipo, cant, motivo, notas, autorizadoPor]);
+      if (requestIdRef.current.key !== requestKey || !requestIdRef.current.id) {
+        requestIdRef.current = { key: requestKey, id: crypto.randomUUID() };
+      }
       const response = await base44.functions.invoke("aplicarAjusteInventario", {
         producto_id: productoId,
         tipo,
@@ -54,12 +59,14 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
         motivo,
         notas,
         autorizado_por: autorizadoPor,
+        request_id: requestIdRef.current.id,
       });
       const result = response?.data ?? response;
       if (!result?.success) throw new Error(result?.error || "No fue posible aplicar el ajuste.");
       return result;
     },
     onSuccess: () => {
+      requestIdRef.current = { key: "", id: "" };
       qc.invalidateQueries({ queryKey: ["inventario"] });
       qc.invalidateQueries({ queryKey: ["transacciones_inventario"] });
       toast.success("Ajuste de inventario aplicado");
@@ -70,6 +77,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
 
   const handleClose = () => {
     setProductoId(""); setTipo("entrada"); setCantidad(""); setMotivo(""); setNotas(""); setAutorizadoPor("");
+    requestIdRef.current = { key: "", id: "" };
     onClose();
   };
 
@@ -77,7 +85,7 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
   const cantNum = Number(cantidad) || 0;
   const preview =
     tipo === "entrada" ? stockActual + cantNum
-    : tipo === "salida" ? Math.max(0, stockActual - cantNum)
+    : tipo === "salida" ? stockActual - cantNum
     : cantNum;
 
   return (
