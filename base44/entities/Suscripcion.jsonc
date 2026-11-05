@@ -1,0 +1,252 @@
+{
+  "name": "Suscripcion",
+  "description": "LECTURA DIRECTA SOLO super_admin. Los usuarios de cl\u00ednica obtienen una proyecci\u00f3n m\u00ednima v\u00eda la funci\u00f3n backend obtenerContextoBillingTenant (service role con autorizaci\u00f3n expl\u00edcita por membres\u00eda). INVARIANTE L\u00d3GICA (compensatoria, NO garantizada por Base44; sin UNIQUE f\u00edsico, transacciones, CAS ni locks): m\u00e1ximo UNA suscripci\u00f3n vigente por tenant_id + product_code + ambiente. Estados vigentes: trial, pending_activation, active, past_due (campo estado_comercial). Duplicados deben detectarse y reconciliarse en bloques posteriores. AISLAMIENTO TEST/LIVE: un PlanPrice TEST no puede asociarse a una suscripci\u00f3n LIVE ni viceversa; stripe_account_id debe corresponder al ambiente declarado (modelado solamente; sin validaci\u00f3n contra Stripe en este bloque). Los campos legacy (estado, fecha_*, proxima_renovacion, ultimo_pago_*) se conservan sin reinterpretar durante la migraci\u00f3n.",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant"
+    },
+    "plan_id": {
+      "type": "string",
+      "description": "ID del plan contratado (puede ser 'trial' para pruebas)"
+    },
+    "plan_nombre": {
+      "type": "string"
+    },
+    "plan_code": {
+      "type": "string",
+      "description": "C\u00f3digo can\u00f3nico del plan: trial, basic, professional, enterprise"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "trial_active",
+        "trial_expired",
+        "active",
+        "past_due",
+        "cancelled",
+        "suspended",
+        "Activa",
+        "Suspendida",
+        "Expirada",
+        "Pendiente",
+        "Cancelada"
+      ],
+      "default": "trial_active",
+      "description": "LEGACY. Estado de la suscripci\u00f3n. trial_active / trial_expired son los estados del trial."
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "self_service_signup",
+        "admin_created",
+        "migration"
+      ],
+      "default": "self_service_signup"
+    },
+    "ciclo_facturacion": {
+      "type": "string",
+      "enum": [
+        "mensual",
+        "anual"
+      ],
+      "default": "mensual",
+      "description": "Frecuencia de cobro del plan (legacy)"
+    },
+    "fecha_inicio": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_fin": {
+      "type": "string",
+      "format": "date"
+    },
+    "proxima_renovacion": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha estimada de la pr\u00f3xima renovaci\u00f3n/cobro (legacy)"
+    },
+    "renovacion_automatica": {
+      "type": "boolean",
+      "default": false
+    },
+    "metodo_pago": {
+      "type": "string"
+    },
+    "ultimo_pago_fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "ultimo_pago_monto": {
+      "type": "number"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "estado_comercial": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "pending_activation",
+        "active",
+        "past_due",
+        "cancelled",
+        "expired"
+      ],
+      "description": "Estado comercial can\u00f3nico. Vigentes: trial, pending_activation, active, past_due."
+    },
+    "estado_financiero": {
+      "type": "string",
+      "enum": [
+        "not_applicable",
+        "pending",
+        "paid",
+        "past_due",
+        "uncollectible"
+      ]
+    },
+    "estado_acceso": {
+      "type": "string",
+      "enum": [
+        "active",
+        "grace_period",
+        "restricted",
+        "blocked"
+      ]
+    },
+    "product_code": {
+      "type": "string",
+      "description": "C\u00f3digo del producto SaaS. Parte de la invariante l\u00f3gica tenant_id + product_code + ambiente."
+    },
+    "plan_price_id": {
+      "type": "string",
+      "description": "ID de PlanPrice contratado. Debe coincidir en ambiente con esta suscripci\u00f3n."
+    },
+    "contract_snapshot": {
+      "type": "object",
+      "description": "Snapshot contractual (plan, precio, l\u00edmites, m\u00f3dulos) al momento de contratar."
+    },
+    "ambiente": {
+      "type": "string",
+      "enum": [
+        "TEST",
+        "LIVE"
+      ]
+    },
+    "stripe_account_id": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217 en min\u00fasculas (ej: usd)"
+    },
+    "billing_interval": {
+      "type": "string",
+      "enum": [
+        "month",
+        "year"
+      ]
+    },
+    "unit_amount_minor": {
+      "type": "number",
+      "description": "Importe en unidad menor de la moneda"
+    },
+    "stripe_customer_id": {
+      "type": "string"
+    },
+    "stripe_subscription_id": {
+      "type": "string"
+    },
+    "last_stripe_event_id": {
+      "type": "string"
+    },
+    "last_stripe_event_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trial_claim_id": {
+      "type": "string"
+    },
+    "trial_started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trial_ends_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "current_period_start_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "current_period_end_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_at_period_end": {
+      "type": "boolean"
+    },
+    "cancel_requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancelled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "past_due_since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "access_restricted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "access_blocked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+    },
+    "actualizado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "plan_id",
+    "fecha_inicio"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

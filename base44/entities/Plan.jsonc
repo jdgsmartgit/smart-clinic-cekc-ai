@@ -1,0 +1,137 @@
+{
+  "name": "Plan",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del plan"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "precio_mensual": {
+      "type": "number",
+      "description": "DEPRECATED (legacy). Ya no es autoridad de cobro; el precio cobrable vive en PlanPrice. Se conserva temporalmente por compatibilidad."
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Activo",
+        "Inactivo"
+      ],
+      "default": "Activo",
+      "description": "DEPRECATED (legacy). El estado can\u00f3nico es estado_catalogo."
+    },
+    "limites": {
+      "type": "object",
+      "properties": {
+        "max_usuarios": {
+          "type": "number",
+          "default": 5
+        },
+        "max_sedes": {
+          "type": "number",
+          "default": 1
+        },
+        "max_pacientes": {
+          "type": "number",
+          "default": 500
+        },
+        "max_citas_mes": {
+          "type": "number",
+          "default": 200
+        },
+        "max_empleados": {
+          "type": "number",
+          "default": 10
+        },
+        "max_empresas": {
+          "type": "number",
+          "default": 1
+        }
+      }
+    },
+    "modulos": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "dashboard:ver",
+          "ventas:ver",
+          "agenda:ver",
+          "paciente:ver",
+          "servicios:ver",
+          "inventarios:ver",
+          "compras:ver",
+          "gastos:ver",
+          "reportes:ver",
+          "configuracion:ver",
+          "personal:ver",
+          "activos:ver",
+          "portal_paciente:ver",
+          "formularios:ver",
+          "financiacion:ver",
+          "crm:ver"
+        ]
+      },
+      "description": "Modulos habilitados para este plan"
+    },
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo can\u00f3nico estable del plan (ej: basic, professional). Clave l\u00f3gica compensatoria: codigo + version_catalogo; Base44 no impone UNIQUE."
+    },
+    "version_catalogo": {
+      "type": "number",
+      "description": "Versi\u00f3n del cat\u00e1logo del plan."
+    },
+    "estado_catalogo": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "retired"
+      ],
+      "description": "Estado can\u00f3nico del plan en el cat\u00e1logo. Los planes se retiran (retired), no se borran."
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM, zona regional)"
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM, zona regional)"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "actualizado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre",
+    "precio_mensual"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
