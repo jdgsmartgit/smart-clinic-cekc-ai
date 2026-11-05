@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const TRANSFER_PERMISSION = "compras:transferencias";
@@ -27,7 +28,7 @@ async function resolveDestinationInventory(db: any, source: any, tenantId: strin
     descripcion: source.descripcion || "", marca: source.marca || "",
     categoria: source.categoria || "", foto_url: source.foto_url || "",
     fotos: Array.isArray(source.fotos) ? source.fotos : [],
-    stock_actual: 0, stock_minimo: source.stock_minimo || 0,
+    stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED", stock_minimo: source.stock_minimo || 0,
     stock_maximo: source.stock_maximo || 0, precio_compra: source.precio_compra || 0,
     precio_venta: source.precio_venta || 0, unidad: source.unidad || "",
     paquete: source.paquete || "", inventariable: source.inventariable !== false,
@@ -130,13 +131,11 @@ Deno.serve(async (req: Request) => {
       if (transfer.operacion_envio_pendiente_id && transfer.operacion_envio_pendiente_id !== operationId) {
         return Response.json({ error: "Existe un envío anterior pendiente de conciliación. Reintenta con el identificador de esa operación.", code: "PENDING_SEND_OPERATION", operacion_id: transfer.operacion_envio_pendiente_id }, { status: 409 });
       }
-      const existing = await db.TransaccionInventario.filter({
+      const legacyExisting = await db.TransaccionInventario.filter({
         documento_id: transfer.id, tipo_movimiento: "Transferencia Envío", referencia_operacion: operationId
       }, undefined, 500);
-      if ((existing || []).length > 0) {
-        if (existing.length !== lines.length) return Response.json({ error: "Envío parcialmente registrado; requiere conciliación. Conserva el mismo identificador de operación.", code: "PARTIAL_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
-        await db.Transferencia.update(transfer.id, { estado: "POR_RECIBIR", operacion_envio_id: operationId, operacion_envio_pendiente_id: null, modificado_por: actor });
-        return Response.json({ success: true, duplicate: true, estado: "POR_RECIBIR", transacciones_creadas: existing.length });
+      if ((legacyExisting || []).length > 0) {
+        return Response.json({ error: "Se detectó un envío legado con referencia anterior. Requiere conciliación antes de continuar.", code: "LEGACY_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
       }
 
       const prepared = [];
@@ -151,9 +150,7 @@ Deno.serve(async (req: Request) => {
         if (inv.tenant_id !== tenantId || inv.empresa_id !== companyId || inv.sede_id !== originSede.id) {
           return Response.json({ error: `El producto ${line.producto_nombre} no pertenece a la sede de origen.`, code: "SOURCE_PRODUCT_SCOPE_MISMATCH" }, { status: 403 });
         }
-        const stock = Number(inv.stock_actual) || 0;
-        if (stock < qty) return Response.json({ error: `Stock insuficiente de ${inv.nombre}. Disponible: ${stock}; solicitado: ${qty}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
-        prepared.push({ line, inv, qty, newStock: stock - qty });
+        prepared.push({ line, inv, qty });
       }
 
       // Crear o resolver el artículo equivalente en destino antes del envío. Así el stock ordenado se asigna a la sede correcta.
@@ -172,18 +169,20 @@ Deno.serve(async (req: Request) => {
       let created = 0;
       try {
         for (const item of prepared) {
-          await db.Inventario.update(item.inv.id, { stock_actual: item.newStock, modificado_por: actor });
-          await db.TransaccionInventario.create({
-            fecha: now, tipo_movimiento: "Transferencia Envío", tipo: "Salida",
-            documento: transfer.numero || "", documento_id: transfer.id,
-            referencia_operacion: operationId, inventario_id: item.inv.id,
-            producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
-            cantidad: item.qty, nuevo_stock: item.newStock,
-            precio_unitario: Number(item.inv.precio_compra) || 0,
-            precio_total: item.qty * (Number(item.inv.precio_compra) || 0),
-            creado_por: actor, tenant_id: tenantId, empresa_id: companyId, sede_id: originSede.id
+          const operationRef = `${operationId}:SEND:${item.line.id}:${item.inv.id}`;
+          const movement = await applyInventoryMovement(db, {
+            inventoryId: item.inv.id, delta: -item.qty, operationRef, actor,
+            transaction: {
+              fecha: now, tipo_movimiento: "Transferencia Envío",
+              documento: transfer.numero || "", documento_id: transfer.id,
+              producto_codigo: item.inv.codigo || "", producto_nombre: item.inv.nombre || "",
+              precio_unitario: Number(item.inv.precio_compra) || 0,
+              precio_total: item.qty * (Number(item.inv.precio_compra) || 0),
+              tenant_id: tenantId, empresa_id: companyId, sede_id: originSede.id,
+              transferencia_linea_id: item.line.id
+            }
           });
-          created++;
+          if (!movement.duplicate) created++;
         }
       } catch (error) {
         console.error("Envío parcial de transferencia:", { transferId, operationId, created, error });
@@ -217,18 +216,11 @@ Deno.serve(async (req: Request) => {
     if (transfer.operacion_recibo_pendiente_id && transfer.operacion_recibo_pendiente_id !== operationId) {
       return Response.json({ error: "Existe una recepción anterior pendiente de conciliación. Debes reintentar con el identificador de esa operación.", code: "PENDING_RECEIPT_OPERATION", operacion_id: transfer.operacion_recibo_pendiente_id }, { status: 409 });
     }
-    const existing = await db.TransaccionInventario.filter({
+    const legacyReceiptRows = await db.TransaccionInventario.filter({
       documento_id: transfer.id, tipo_movimiento: "Transferencia Recibo", referencia_operacion: operationId
     }, undefined, 500);
-    const expected = [...requested.values()].filter(q => q > 0).length;
-    if ((existing || []).length > 0) {
-      if (existing.length !== expected) return Response.json({ error: "Recepción parcialmente registrada; requiere conciliación. Conserva el mismo identificador.", code: "PARTIAL_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
-      const alreadyUpdatedLines = await db.LineaTransferencia.filter({ transferencia_id: transfer.id }, undefined, 500);
-      const done = alreadyUpdatedLines.every((line: any) => Number(line.cantidad_recibida || 0) >= Number(line.cantidad_enviada || 0));
-      const recoveredStatus = done ? "RECIBIDA_TOTAL" : "RECIBIDA_PARCIAL";
-      const recoveredDate = new Date().toISOString().slice(0, 10);
-      await db.Transferencia.update(transfer.id, { estado: recoveredStatus, fecha_recibo: recoveredDate, operacion_recibo_id: operationId, operacion_recibo_pendiente_id: null, modificado_por: actor, recibido_por: actor });
-      return Response.json({ success: true, duplicate: true, estado: recoveredStatus, transacciones_creadas: existing.length });
+    if ((legacyReceiptRows || []).length > 0) {
+      return Response.json({ error: "Se detectó una recepción legada con referencia anterior. Requiere conciliación antes de continuar.", code: "LEGACY_TRANSFER_REQUIRES_REVIEW" }, { status: 409 });
     }
 
     const prepared = [];
@@ -271,7 +263,7 @@ Deno.serve(async (req: Request) => {
             descripcion: item.source.descripcion || "", marca: item.source.marca || "",
             categoria: item.source.categoria || "", foto_url: item.source.foto_url || "",
             fotos: Array.isArray(item.source.fotos) ? item.source.fotos : [],
-            stock_actual: 0, stock_minimo: item.source.stock_minimo || 0,
+            stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED", stock_minimo: item.source.stock_minimo || 0,
             stock_maximo: item.source.stock_maximo || 0, precio_compra: item.source.precio_compra || 0,
             precio_venta: item.source.precio_venta || 0, unidad: item.source.unidad || "",
             paquete: item.source.paquete || "", inventariable: item.source.inventariable !== false,
@@ -283,24 +275,32 @@ Deno.serve(async (req: Request) => {
             creado_por: actor, modificado_por: actor
           });
         }
-        const newStock = (Number(destinationInv.stock_actual) || 0) + item.qty;
-        await db.Inventario.update(destinationInv.id, { stock_actual: newStock, modificado_por: actor });
+        const operationRef = `${operationId}:RECEIVE:${item.line.id}:${destinationInv.id}`;
+        const movement = await applyInventoryMovement(db, {
+          inventoryId: destinationInv.id, delta: item.qty, operationRef, actor,
+          transaction: {
+            fecha: now, tipo_movimiento: "Transferencia Recibo",
+            documento: transfer.numero || "", documento_id: transfer.id,
+            producto_codigo: destinationInv.codigo || "", producto_nombre: destinationInv.nombre || "",
+            precio_unitario: Number(item.source.precio_compra) || 0,
+            precio_total: item.qty * (Number(item.source.precio_compra) || 0),
+            tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSede.id,
+            transferencia_linea_id: item.line.id
+          }
+        });
+        if (!movement.duplicate) created++;
+
+        const lineTransactions = await db.TransaccionInventario.filter({
+          documento_id: transfer.id, tipo_movimiento: "Transferencia Recibo",
+          inventario_id: destinationInv.id
+        }, undefined, 500);
+        const totalReceived = (lineTransactions || []).reduce((sum: number, tx: any) => sum + Number(tx.cantidad || 0), 0);
+        const sentQty = Number(item.line.cantidad_enviada) || 0;
         await db.LineaTransferencia.update(item.line.id, {
           producto_destino_id: destinationInv.id,
-          cantidad_recibida: (Number(item.line.cantidad_recibida) || 0) + item.qty,
-          cantidad_pendiente: Math.max(0, (Number(item.line.cantidad_enviada) || 0) - (Number(item.line.cantidad_recibida) || 0) - item.qty)
+          cantidad_recibida: totalReceived,
+          cantidad_pendiente: Math.max(0, sentQty - totalReceived)
         });
-        await db.TransaccionInventario.create({
-          fecha: now, tipo_movimiento: "Transferencia Recibo", tipo: "Ingreso",
-          documento: transfer.numero || "", documento_id: transfer.id,
-          referencia_operacion: operationId, inventario_id: destinationInv.id,
-          producto_codigo: destinationInv.codigo || "", producto_nombre: destinationInv.nombre || "",
-          cantidad: item.qty, nuevo_stock: newStock,
-          precio_unitario: Number(item.source.precio_compra) || 0,
-          precio_total: item.qty * (Number(item.source.precio_compra) || 0),
-          creado_por: actor, tenant_id: tenantId, empresa_id: companyId, sede_id: destinationSede.id
-        });
-        created++;
         updatedLines.push(item.line.id);
       }
     } catch (error) {
