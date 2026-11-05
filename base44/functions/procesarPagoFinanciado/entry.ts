@@ -180,13 +180,13 @@ Deno.serve(async (req) => {
     return Response.json({ success: true, ...resultado, proveedor: proveedor.nombre, negociacion: negociacion.nombre, valor_bruto: valorBruto, comision, valor_neto: valorNeto });
 
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 });
 
 // ---- Helpers (inlineados, no se pueden importar) ----
 
-function calcularFechaCorte(fechaFactura, proveedor) {
+function calcularFechaCorte(fechaFactura: string, proveedor: Record<string, any>): string {
   const { frecuencia_corte, dias_corte } = proveedor;
   if (!frecuencia_corte || frecuencia_corte === 'diaria') return fechaFactura;
 
@@ -197,13 +197,13 @@ function calcularFechaCorte(fechaFactura, proveedor) {
 
   const diasArr = (dias_corte || '30')
     .split(',')
-    .map(d => parseInt(d.trim()))
-    .filter(d => !isNaN(d) && d > 0)
-    .sort((a, b) => a - b);
+    .map((d: string) => parseInt(d.trim()))
+    .filter((d: number) => !isNaN(d) && d > 0)
+    .sort((a: number, b: number) => a - b);
 
   if (diasArr.length === 0) diasArr.push(30);
 
-  let targetDia = diasArr.find(d => d >= dia);
+  let targetDia = diasArr.find((d: number) => d >= dia);
   let targetMes = mes;
   let targetAnio = anio;
 
@@ -219,7 +219,7 @@ function calcularFechaCorte(fechaFactura, proveedor) {
   return `${targetAnio}-${String(targetMes + 1).padStart(2, '0')}-${String(targetDia).padStart(2, '0')}`;
 }
 
-function addDias(dateStr, dias) {
+function addDias(dateStr: string, dias: number): string {
   const d = new Date(dateStr + 'T12:00:00');
   d.setDate(d.getDate() + dias);
   return d.toISOString().slice(0, 10);
