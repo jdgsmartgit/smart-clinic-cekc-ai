@@ -116,7 +116,15 @@ Deno.serve(async (req: Request) => {
       if (!priorTransaction && qty > pending) {
         return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
       }
-      prepared.push({ line, inv, qty, ordered, received, unitCost, operationRef });
+      const priorLineRows = await db.TransaccionInventario.filter({
+        documento_id: order.id, tipo_movimiento: "Orden de Compra",
+        linea_orden_compra_id: line.id
+      }, undefined, 500);
+      const priorMotorQty = (priorLineRows || []).reduce((sum: number, tx: any) => sum + Number(tx.cantidad || 0), 0);
+      const legacyReceivedBase = line.cantidad_recibida_base_motor !== undefined && line.cantidad_recibida_base_motor !== null
+        ? Number(line.cantidad_recibida_base_motor)
+        : Math.max(0, received - priorMotorQty);
+      prepared.push({ line, inv, qty, ordered, received, unitCost, operationRef, legacyReceivedBase });
     }
     if (prepared.length === 0) return Response.json({ error: "No hay cantidades mayores que cero para recibir." }, { status: 400 });
 
@@ -126,6 +134,13 @@ Deno.serve(async (req: Request) => {
     let created = 0;
     try {
       for (const item of prepared) {
+        // Congelar el saldo recibido previo a la migración para conservar histórico legado.
+        if (item.line.cantidad_recibida_base_motor === undefined || item.line.cantidad_recibida_base_motor === null) {
+          await db.LineaOrdenCompra.update(item.line.id, {
+            cantidad_recibida_base_motor: item.legacyReceivedBase,
+            modificado_por: actor
+          });
+        }
         const movement = await applyInventoryMovement(db, {
           inventoryId: item.inv.id,
           delta: item.qty,
@@ -159,7 +174,8 @@ Deno.serve(async (req: Request) => {
           tipo_movimiento: "Orden de Compra",
           linea_orden_compra_id: item.line.id
         }, undefined, 500);
-        const totalReceived = (lineTransactions || []).reduce((sum: number, tx: any) => sum + Number(tx.cantidad || 0), 0);
+        const motorReceived = (lineTransactions || []).reduce((sum: number, tx: any) => sum + Number(tx.cantidad || 0), 0);
+        const totalReceived = item.legacyReceivedBase + motorReceived;
         const pending = Math.max(0, item.ordered - totalReceived);
         await db.LineaOrdenCompra.update(item.line.id, {
           cantidad_recibida: totalReceived,
