@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
       if (existing) {
         // Reintento seguro: no repetir el delta. Solo completar la marca si stock y transacción coinciden.
         const freshInventory = (await db.Inventario.filter({ id: item.inventory.id }, undefined, 1))?.[0];
-        if (Number(freshInventory?.stock_actual) !== Number(existing.nuevo_stock)) {
+        if (existing.motor_inventario !== "IME_V1" && Number(freshInventory?.stock_actual) !== Number(existing.nuevo_stock)) {
           return Response.json({
             error: "Se detectó una operación previa incompleta o un movimiento posterior. Requiere conciliación manual antes de continuar.",
             code: "PARTIAL_ADJUSTMENT_REQUIRES_RECONCILIATION",
@@ -192,8 +192,12 @@ Deno.serve(async (req: Request) => {
     }
 
     return Response.json({ success: true, ajustados: adjusted, recuperados: alreadyApplied });
-  } catch (error) {
+  } catch (error: any) {
     console.error("aplicarAjusteConteo:", error);
-    return Response.json({ error: "No fue posible completar los ajustes. Revisa el estado del conteo antes de reintentar." }, { status: 500 });
+    const code = String(error?.code || "");
+    if (["INSUFFICIENT_STOCK", "STOCK_CONCURRENCY_CONFLICT", "STOCK_BUSY", "STOCK_RECONCILIATION_REQUIRED", "INVALID_STOCK_STATE"].includes(code)) {
+      return Response.json({ error: error.message || "No fue posible completar los ajustes.", code }, { status: 409 });
+    }
+    return Response.json({ error: "No fue posible completar los ajustes. Revisa el estado del conteo antes de reintentar.", code: code || "COUNT_ADJUSTMENT_FAILED" }, { status: 500 });
   }
 });
