@@ -199,7 +199,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
 
     setSaving(true);
     try {
-      const operationId = receiptOperationId || crypto.randomUUID();
+      const operationId = receiptOperationId || oc?.operacion_recepcion_pendiente_id || crypto.randomUUID();
       setReceiptOperationId(operationId);
       const result = await b44.functions.invoke("procesarRecepcionCompra", {
         orden_compra_id: oc.id,
