@@ -149,7 +149,7 @@ Deno.serve(async (req: Request) => {
       const item = preparedReturns[i];
       const opRef = `INSUMO:RETURN:${item.record.id}`;
       if (item.inv && item.qty > 0) {
-        await applyInventoryMovement(db, {
+        const movement = await applyInventoryMovement(db, {
           inventoryId: item.inv.id,
           delta: item.qty,
           operationRef: opRef,
@@ -163,6 +163,12 @@ Deno.serve(async (req: Request) => {
             modificado_por: actor, motor_inventario: "IME_V1", ...scope
           }
         });
+        if (movement.duplicate && movement.transaction?.motor_inventario !== "IME_V1") {
+          const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
+          if (Number(fresh?.stock_actual) !== Number(movement.transaction?.nuevo_stock)) {
+            return Response.json({ error: "Devolución legada sin saldo verificable; requiere conciliación manual.", code: "RETURN_RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
+          }
+        }
       }
       if (item.record.id) await db.InsumoConsumo.delete(item.record.id);
       returned++;
