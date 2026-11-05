@@ -80,6 +80,12 @@ function MeasureInput({ label, field, measures, onChange }) {
 }
 
 export default function SessionsSection({ patientId, sessions = [], treatments = [], onUpdate, onTreatmentsUpdate, professionalName, patient }) {
+  const requestIdsRef = React.useRef(new Map());
+  const getRequestId = (key) => {
+    if (!requestIdsRef.current.has(key)) requestIdsRef.current.set(key, crypto.randomUUID());
+    return requestIdsRef.current.get(key);
+  };
+  const clearRequestId = (key) => requestIdsRef.current.delete(key);
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
@@ -605,13 +611,14 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
       });
       const order = `OINS-${Date.now()}`;
       const result = await base44.functions.invoke("gestionarConsumoInsumos", {
-        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+        action: "consume", session_id: session.id, request_id: getRequestId(`consume:auto:${session.id}`),
         orden_insumo: order, lineas,
         record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment?.treatment_name || "", sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Automatico" }
       });
       return result?.data?.registros?.map(r => r.producto_nombre) || lineas.map(l => l.producto_nombre);
     },
     onSuccess: (creados) => {
+      clearRequestId(`consume:auto:${session.id}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
       toast.success(`${creados.length} insumo(s) cargados automáticamente`);
@@ -622,9 +629,10 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
   const [deletingId, setDeletingId] = useState(null);
   const deleteMutation = useM({
     mutationFn: async (insumo) => base44.functions.invoke("gestionarConsumoInsumos", {
-      action: "return_one", session_id: session.id, insumo_id: insumo.id, request_id: crypto.randomUUID()
+      action: "return_one", session_id: session.id, insumo_id: insumo.id, request_id: getRequestId(`return:one:${session.id}:${insumo.id}`)
     }),
-    onSuccess: () => {
+    onSuccess: (_result, insumo) => {
+      clearRequestId(`return:one:${session.id}:${insumo.id}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
       toast.success("Insumo eliminado y stock restaurado");
@@ -635,12 +643,13 @@ function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
 
   const addMutation = useM({
     mutationFn: async (data) => base44.functions.invoke("gestionarConsumoInsumos", {
-      action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+      action: "consume", session_id: session.id, request_id: getRequestId(`consume:manual:${session.id}:${data.inventario_id}:${data.cantidad}`),
       orden_insumo: `OINS-${Date.now()}`,
       lineas: [{ inventario_id: data.inventario_id, cantidad_solicitada: data.cantidad, allow_partial: false }],
       record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment?.treatment_name || "", sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Manual" }
     }),
-    onSuccess: () => {
+    onSuccess: (_result, data) => {
+      clearRequestId(`consume:manual:${session.id}:${data.inventario_id}:${data.cantidad}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
       toast.success("Insumo agregado");
