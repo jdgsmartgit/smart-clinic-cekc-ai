@@ -85,8 +85,10 @@ export default function DiagnosticoRLS() {
           };
       const gastoConsulta = await ejecutarConsulta(() => base44.entities.Gasto.filter({ id: ID_GASTO }, { limit: 5 }));
       const gastoPorId = await ejecutarConsulta(() => base44.entities.Gasto.get(ID_GASTO));
-      const insumoConsulta = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ tenant_id: TENANT_PROPIETARIO, orden_insumo: "OINS-00001" }, { limit: 5 }));
-      const idInsumo = idInsumoConsumo.trim() || (esTenantPropietario && !esAdmin ? insumoConsulta.registros[0]?.id : "");
+      const insumosTenant = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ tenant_id: TENANT_PROPIETARIO }, { limit: 100 }));
+      const insumoObjetivo = insumosTenant.registros.find((r) => r.orden_insumo === "OINS-00001") || null;
+      const insumoConsulta = { ...insumosTenant, registros: insumoObjetivo ? [insumoObjetivo] : [], tipo: insumoObjetivo ? "ACCESIBLE" : insumosTenant.tipo === "ERROR" ? "ERROR" : "INACCESIBLE", detalle: insumoObjetivo ? "Se encontró OINS-00001 dentro de los registros visibles del tenant." : `No se encontró OINS-00001 entre ${insumosTenant.registros.length} registros visibles del tenant.` };
+      const idInsumo = idInsumoConsumo.trim() || (esTenantPropietario && !esAdmin ? insumoObjetivo?.id || "" : "");
       const insumoPorId = idInsumo
         ? await ejecutarConsulta(() => base44.entities.InsumoConsumo.get(idInsumo))
         : { tipo: "NO_EJECUTADA", detalle: "Ejecuta primero con el usuario propietario para obtener el ID; luego pégalo aquí al probar otro tenant.", registros: [] };
