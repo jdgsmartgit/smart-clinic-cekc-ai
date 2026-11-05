@@ -14,17 +14,12 @@ import {
   Heart,
   Calendar,
   Package,
-  UserCog,
   BarChart2,
-  FileText,
   Settings,
   Receipt,
   ShoppingBag,
   MessageCircle,
-  Smartphone,
-  ShieldCheck,
-  Landmark,
-  Globe
+  ShieldCheck
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
 import { usePermisos } from "@/lib/PermisosContext";

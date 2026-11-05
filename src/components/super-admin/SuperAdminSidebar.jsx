@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import {
   LayoutDashboard, Building2, CreditCard, Layers, Users,
   DollarSign, BarChart3, Activity, Settings, LogOut,
-  ChevronRight, Menu, X, Shield, ArrowLeft, ClipboardCheck
+  ChevronRight, Menu, Shield, ArrowLeft, ClipboardCheck
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 

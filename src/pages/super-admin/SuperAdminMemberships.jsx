@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Users, Search, Plus, Pencil, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { Search, Plus, Pencil, ShieldCheck, ShieldOff, X } from "lucide-react";
 
 const ROLES = ["admin_tenant", "admin_empresa", "admin_sede", "operador"];
 

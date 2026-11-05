@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
-import { CreditCard, Search, Pencil, Trash2, Plus, X } from "lucide-react";
+import { Search, Pencil, Plus, X } from "lucide-react";
 import Pagination from "@/components/super-admin/Pagination";
 
 const suscEstadoColor = {

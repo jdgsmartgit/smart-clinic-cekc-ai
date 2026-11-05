@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Building2, CreditCard, DollarSign, Users, TrendingUp, Activity } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import RevenueChart from "@/components/super-admin/RevenueChart";
 import SubscriptionChart from "@/components/super-admin/SubscriptionChart";
