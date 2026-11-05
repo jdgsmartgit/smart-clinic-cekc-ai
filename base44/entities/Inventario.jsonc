@@ -32,6 +32,28 @@
       "type": "number",
       "default": 0
     },
+    "stock_version": {
+      "type": "number",
+      "default": 0,
+      "description": "Versi\u00f3n monot\u00f3nica para compare-and-swap de existencias"
+    },
+    "stock_last_operation_ref": {
+      "type": "string",
+      "description": "Referencia de la \u00faltima operaci\u00f3n de stock en proceso o aplicada"
+    },
+    "stock_last_operation_status": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "JOURNALING",
+        "JOURNALED"
+      ],
+      "description": "Estado de consistencia entre existencias y kardex"
+    },
+    "stock_last_operation_payload": {
+      "type": "object",
+      "description": "Snapshot para recuperar el registro de kardex de la \u00faltima operaci\u00f3n"
+    },
     "stock_ordenado": {
       "type": "number",
       "default": 0
