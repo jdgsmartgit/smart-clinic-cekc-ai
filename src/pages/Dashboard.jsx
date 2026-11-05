@@ -19,7 +19,9 @@ export default function Dashboard() {
 
   const { data: treatments = [], isLoading: loadingTreatments } = useQuery({
     queryKey: ["treatments"],
+    // Los tratamientos invasivos se ocultan de todas las vistas de la aplicación.
     queryFn: () => base44.entities.TreatmentPlan.filter({ status: "Activo" }, "-created_date", 50)
+      .then((rows) => (rows || []).filter((t) => !t.is_invasive))
   });
 
   const { data: sessions = [] } = useQuery({

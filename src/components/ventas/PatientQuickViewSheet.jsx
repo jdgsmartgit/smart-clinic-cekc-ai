@@ -88,7 +88,8 @@ export default function PatientQuickViewSheet({ open, onOpenChange, patientId, p
   });
   const { data: treatments = [] } = useQuery({
     queryKey: ["patient_quick_view_treatments", patientId],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: patientId }, "-created_date"),
+    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: patientId }, "-created_date")
+      .then((rows) => (rows || []).filter((t) => !t.is_invasive)),
     enabled: open && !!patientId && activeTab === "treatments",
     staleTime: 30_000,
   });

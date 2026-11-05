@@ -79,7 +79,9 @@ export default function PatientProfile() {
 
   const { data: treatments = [], refetch: refetchTreatments } = useQuery({
     queryKey: ["treatments", patientId],
-    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: patientId }, "-created_date"),
+    // Los tratamientos invasivos no se muestran en el perfil del paciente.
+    queryFn: () => base44.entities.TreatmentPlan.filter({ patient_id: patientId }, "-created_date")
+      .then((rows) => (rows || []).filter((t) => !t.is_invasive)),
     enabled: !!patientId,
   });
 
