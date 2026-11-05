@@ -85,6 +85,8 @@ Deno.serve(async (req: Request) => {
         if (existingRecord) { created.push(existingRecord); continue; }
 
         const price = item.inv ? (Number(item.inv.precio_compra) || 0) : 0;
+        let appliedQuantity = item.quantity;
+        let appliedPrice = price;
         let stockAtConsumption = item.stock;
         if (item.inv && item.quantity > 0) {
           const movement = await applyInventoryMovement(db, {
@@ -100,14 +102,22 @@ Deno.serve(async (req: Request) => {
               motor_inventario: "IME_V1", ...scope
             }
           });
-          stockAtConsumption = Number(movement.transaction?.nuevo_stock) + item.quantity;
+          appliedQuantity = Number(movement.transaction?.cantidad ?? item.quantity);
+          appliedPrice = Number(movement.transaction?.precio_unitario ?? price);
+          stockAtConsumption = Number(movement.transaction?.nuevo_stock) + appliedQuantity;
+          if (movement.duplicate && movement.transaction?.motor_inventario !== "IME_V1") {
+            const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
+            if (Number(fresh?.stock_actual) !== Number(movement.transaction?.nuevo_stock)) {
+              return Response.json({ error: "Movimiento legado sin registro de consumo y con saldo posterior diferente; requiere conciliación manual.", code: "RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
+            }
+          }
         }
         const record = await db.InsumoConsumo.create({
           ...recordBase, operacion_id: opRef, orden_insumo: order, inventario_id: item.inv?.id || "",
           producto_nombre: item.inv?.nombre || String(item.line.producto_nombre || "Insumo sin correspondencia"),
-          codigo: item.inv?.codigo || "", cantidad: item.quantity,
-          unidad: item.inv?.unidad || "", costo_unitario: price, costo_total: item.quantity * price,
-          stock_al_consumo: stockAtConsumption, pendiente_cantidad: item.pending,
+          codigo: item.inv?.codigo || "", cantidad: appliedQuantity,
+          unidad: item.inv?.unidad || "", costo_unitario: appliedPrice, costo_total: appliedQuantity * appliedPrice,
+          stock_al_consumo: stockAtConsumption, pendiente_cantidad: item.requested > appliedQuantity,
           session_evolution_id: session.id, treatment_plan_id: session.treatment_plan_id || recordBase.treatment_plan_id || "",
           paciente_id: session.patient_id || recordBase.paciente_id || "",
           fecha: today, creado_por: actor, fecha_creacion: now, modificado_por: actor, fecha_modificacion: now,
