@@ -451,8 +451,8 @@ Deno.serve(async (req: Request) => {
         if (existing.length > 0 && existing.some((row: any) => !String(row.referencia_operacion || "").startsWith(`${operationId}:OV:`))) {
           return Response.json({ error: "Hay movimientos legados parciales que requieren conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
         }
-        if (dev.operacion_recepcion_pendiente_id) {
-          return Response.json({ error: "Existe una recepción iniciada que no puede reejecutarse automáticamente; requiere conciliación del stock y del kardex.", code: "PENDING_RETURN_RECEIPT", operacion_id: dev.operacion_recepcion_pendiente_id }, { status: 409 });
+        if (dev.operacion_recepcion_pendiente_id && dev.operacion_recepcion_pendiente_id !== operationId) {
+          return Response.json({ error: "Existe otra recepción iniciada que requiere conciliación del stock y del kardex.", code: "PENDING_RETURN_RECEIPT", operacion_id: dev.operacion_recepcion_pendiente_id }, { status: 409 });
         }
         const factura = (await db.Factura.filter({ id: dev.factura_id }, undefined, 1))?.[0];
         if (!factura || factura.tenant_id !== scope.tenant_id || factura.empresa_id !== scope.empresa_id || factura.sede_id !== scope.sede_id) return Response.json({ error: "Factura de origen fuera del ámbito." }, { status: 409 });
