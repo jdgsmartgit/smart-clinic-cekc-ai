@@ -135,14 +135,15 @@ export default function ConteoFisicoTab() {
 
   // --- Queries ---
   const { data: counts = [], isLoading } = useQuery({
-    queryKey: ["inventory_counts"],
-    queryFn: () => base44.entities.InventoryCount.list("-created_date"),
+    queryKey: ["inventory_counts", tenant?.id],
+    queryFn: () => base44.entities.InventoryCount.filter({ tenant_id: tenant.id }, "-created_date"),
+    enabled: !!tenant?.id,
   });
 
   const { data: lines = [], refetch: refetchLines } = useQuery({
-    queryKey: ["inventory_count_lines", selectedCount?.id],
-    queryFn: () => base44.entities.InventoryCountLine.filter({ count_id: selectedCount?.id }),
-    enabled: !!selectedCount?.id,
+    queryKey: ["inventory_count_lines", tenant?.id, selectedCount?.id],
+    queryFn: () => base44.entities.InventoryCountLine.filter({ count_id: selectedCount.id, tenant_id: tenant.id }),
+    enabled: !!tenant?.id && !!selectedCount?.id,
   });
 
   const { data: inventario = [] } = useQuery({
@@ -156,9 +157,9 @@ export default function ConteoFisicoTab() {
   });
 
   const { data: txHistorial = [], isLoading: loadingTx } = useQuery({
-    queryKey: ["tx_historial_conteo", historialProduct?.product_id],
-    queryFn: () => base44.entities.TransaccionInventario.filter({ inventario_id: historialProduct?.product_id }, "-fecha"),
-    enabled: !!historialProduct?.product_id,
+    queryKey: ["tx_historial_conteo", tenant?.id, historialProduct?.product_id],
+    queryFn: () => base44.entities.TransaccionInventario.filter({ inventario_id: historialProduct.product_id, tenant_id: tenant.id }, "-fecha"),
+    enabled: !!tenant?.id && !!historialProduct?.product_id,
   });
 
   const currentCount = counts.find(c => c.id === selectedCount?.id) || selectedCount;
@@ -166,7 +167,8 @@ export default function ConteoFisicoTab() {
   // --- Mutations ---
   const createCount = useMutation({
     mutationFn: async (d) => {
-      const allCounts = await base44.entities.InventoryCount.list();
+      if (!tenant?.id) throw new Error("No se pudo validar el tenant activo.");
+      const allCounts = await base44.entities.InventoryCount.filter({ tenant_id: tenant.id });
       const num = String(allCounts.length + 1).padStart(4, "0");
       return base44.entities.InventoryCount.create({ ...d, consecutivo: `INVF-${num}`, status: "borrador", start_date: new Date().toISOString().split("T")[0], ...tenantScope });
     },
@@ -181,12 +183,12 @@ export default function ConteoFisicoTab() {
   });
 
   const updateCount = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.InventoryCount.update(id, data),
+    mutationFn: ({ id, data }) => { if (!tenant?.id) throw new Error("No se pudo validar el tenant activo."); return base44.entities.InventoryCount.update(id, { ...data, ...tenantScope }); },
     onSuccess: () => { qc.invalidateQueries(["inventory_counts"]); refetchLines(); },
   });
 
   const updateLine = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.InventoryCountLine.update(id, data),
+    mutationFn: ({ id, data }) => { if (!tenant?.id) throw new Error("No se pudo validar el tenant activo."); return base44.entities.InventoryCountLine.update(id, { ...data, ...tenantScope }); },
     onSuccess: () => refetchLines(),
   });
 
@@ -245,6 +247,7 @@ export default function ConteoFisicoTab() {
   const handlePhysicalChange = async (line, value) => {
     const pq = value === "" ? null : Number(value);
     const diff = pq !== null ? pq - line.system_quantity : 0;
+    if (!tenant?.id || line.tenant_id !== tenant.id) throw new Error("La línea no pertenece al tenant activo.");
     await base44.entities.InventoryCountLine.update(line.id, {
       physical_quantity: pq,
       difference_quantity: diff,
@@ -260,6 +263,7 @@ export default function ConteoFisicoTab() {
     const rq = value === "" ? null : Number(value);
     const fq = rq !== null ? rq : line.physical_quantity;
     const fd = fq !== null ? fq - line.system_quantity : 0;
+    if (!tenant?.id || line.tenant_id !== tenant.id) throw new Error("La línea no pertenece al tenant activo.");
     await base44.entities.InventoryCountLine.update(line.id, {
       recount_quantity: rq,
       final_quantity: fq,
