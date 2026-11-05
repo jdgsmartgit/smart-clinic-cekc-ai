@@ -203,7 +203,7 @@ Deno.serve(async (req: Request) => {
         });
       }
     } catch (writeError) {
-      console.error("Recepción parcial en OrdenCompra:", { orderId, operationId, created, error: writeError });
+      console.error("Recepción parcial en OrdenCompra:", { ordenId, operationId, created, error: writeError });
       return Response.json({
         error: "La recepción quedó parcialmente procesada. No reintentes con una operación nueva; requiere conciliación del inventario.",
         code: "PARTIAL_RECEIPT_REQUIRES_REVIEW", operacion_id: operationId, transacciones_creadas: created
