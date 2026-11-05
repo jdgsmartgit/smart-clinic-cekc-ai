@@ -23,8 +23,7 @@ const MOTIVOS = [
 
 export default function AjusteInventarioModal({ open, onClose, items }) {
   const qc = useQueryClient();
-  const { tenant, empresa, sede } = useTenant();
-  const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
+  const { tenant } = useTenant();
   const [productoId, setProductoId] = useState("");
   const [tipo, setTipo] = useState("entrada"); // entrada | salida | ajuste
   const [cantidad, setCantidad] = useState("");
@@ -45,46 +44,20 @@ export default function AjusteInventarioModal({ open, onClose, items }) {
 
   const mutation = useMutation({
     mutationFn: async () => {
+      if (!tenant?.id) throw new Error("No se pudo validar el tenant activo.");
       const cant = Number(cantidad);
       if (!cant || cant <= 0) throw new Error("Cantidad inválida");
-      const freshList = await base44.entities.Inventario.filter({ id: productoId });
-      const prodFresh = freshList[0] || producto;
-      let nuevoStock;
-      if (tipo === "entrada") nuevoStock = (prodFresh.stock_actual || 0) + cant;
-      else if (tipo === "salida") nuevoStock = Math.max(0, (prodFresh.stock_actual || 0) - cant);
-      else nuevoStock = cant;
-
-      // Generate consecutive: AJP for positive/entry, AJN for negative/exit
-      const isPositive = tipo === "entrada" || (tipo === "ajuste" && nuevoStock >= (prodFresh.stock_actual || 0));
-      const prefix = isPositive ? "AJP" : "AJN";
-      const timestamp = Date.now().toString().slice(-6);
-      const consecutivo = `${prefix}-${timestamp}`;
-
-      // Get current user
-      let creadoPor = "";
-      try { const me = await base44.auth.me(); creadoPor = me?.email || me?.full_name || ""; } catch {}
-
-      const fechaAjuste = new Date().toISOString();
-
-      await base44.entities.Inventario.update(productoId, { stock_actual: nuevoStock });
-      await base44.entities.TransaccionInventario.create({
-        fecha: fechaAjuste,
-        fecha_ajuste: fechaAjuste,
-        tipo_movimiento: "Ajuste de Inventario",
-        tipo: tipo === "salida" ? "Salida" : "Ingreso",
-        documento: consecutivo,
-        documento_id: "",
-        inventario_id: productoId,
-        producto_codigo: prodFresh.codigo || "",
-        producto_nombre: prodFresh.nombre || "",
+      const response = await base44.functions.invoke("aplicarAjusteInventario", {
+        producto_id: productoId,
+        tipo,
         cantidad: cant,
-        nuevo_stock: nuevoStock,
-        precio_unitario: prodFresh.precio_compra || 0,
-        precio_total: cant * (prodFresh.precio_compra || 0),
-        creado_por: creadoPor,
+        motivo,
+        notas,
         autorizado_por: autorizadoPor,
-        ...tenantScope,
       });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible aplicar el ajuste.");
+      return result;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inventario"] });
