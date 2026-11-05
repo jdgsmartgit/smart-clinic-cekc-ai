@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
         if (!inv && !allowPartial) return Response.json({ error: "Producto de inventario no encontrado.", code: "INVENTORY_NOT_FOUND" }, { status: 404 });
         const stock = inv ? Number(inv.stock_actual) : 0;
         if (!Number.isFinite(stock) || stock < 0) return Response.json({ error: "Stock actual inválido.", code: "INVALID_STOCK" }, { status: 409 });
-        if (!allowPartial && requested > stock) return Response.json({ error: `Stock insuficiente para ${inv.nombre}. Disponible: ${stock}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
+        if (!allowPartial && requested > stock) return Response.json({ error: `Stock insuficiente para ${inv?.nombre || "el producto"}. Disponible: ${stock}.`, code: "INSUFFICIENT_STOCK" }, { status: 409 });
         const quantity = inv ? (allowPartial ? Math.min(requested, stock) : requested) : 0;
         prepared.push({ line, inv, requested, quantity, stock, next: stock - quantity, pending: !inv || quantity < requested });
       }
@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
         const existingTx = item.inv ? (await db.TransaccionInventario.filter({ referencia_operacion: opRef }, undefined, 2))?.[0] : null;
         const existingRecord = (await db.InsumoConsumo.filter({ operacion_id: opRef }, undefined, 2))?.[0];
         if (existingRecord) { created.push(existingRecord); continue; }
-        if (existingTx) {
+        if (existingTx && item.inv) {
           const fresh = (await db.Inventario.filter({ id: item.inv.id }, undefined, 1))?.[0];
           if (Number(fresh?.stock_actual) !== Number(existingTx.nuevo_stock)) return Response.json({ error: "Operación previa parcial o movimiento posterior; requiere conciliación.", code: "RECONCILIATION_REQUIRED", operation_ref: opRef }, { status: 409 });
           if (existingRecord) { created.push(existingRecord); continue; }
