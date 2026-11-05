@@ -19,7 +19,11 @@ export default function SuperAdminPlans() {
     mutationFn: d => d.id ? base44.entities.Plan.update(d.id, d) : base44.entities.Plan.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_planes"] }); setEditing(null); toast.success("Plan guardado"); }
   });
-  const deletePlan = useMutation({ mutationFn: id => base44.entities.Plan.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_planes"] }); toast.success("Plan eliminado"); } });
+  const retirePlan = useMutation({
+    mutationFn: id => base44.entities.Plan.update(id, { estado: "Inactivo", estado_catalogo: "retired" }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_planes"] }); toast.success("Plan retirado; se conserva para el historial"); },
+    onError: e => toast.error(e.message || "No fue posible retirar el plan"),
+  });
 
   const getClinicCount = (planId) => suscripciones.filter(s => s.plan_id === planId).length;
 
@@ -62,7 +66,7 @@ export default function SuperAdminPlans() {
                 <span className="text-xs text-slate-400">{getClinicCount(p.id)} clinicas</span>
                 <div className="flex gap-1">
                   <button onClick={() => setEditing(p)} className="p-1.5 hover:bg-slate-50 rounded-lg"><Pencil className="w-3.5 h-3.5 text-slate-400" /></button>
-                  <button onClick={() => { if (confirm("Eliminar plan?")) deletePlan.mutate(p.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                  {p.estado !== "Inactivo" && p.estado_catalogo !== "retired" && <button onClick={() => { if (confirm("¿Retirar este plan? Las suscripciones históricas se conservarán.")) retirePlan.mutate(p.id); }} className="p-1.5 hover:bg-amber-50 rounded-lg" title="Retirar plan"><X className="w-3.5 h-3.5 text-amber-600" /></button>}
                 </div>
               </div>
             </CardContent>
@@ -106,7 +110,7 @@ export default function SuperAdminPlans() {
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={() => setEditing(null)} className="flex-1">Cancelar</Button>
-              <Button onClick={() => savePlan.mutate({ ...editing, precio_mensual: Number(editing.precio_mensual) || 0 })}
+              <Button onClick={() => savePlan.mutate({ ...editing, precio_mensual: Number(editing.precio_mensual) || 0, estado_catalogo: editing.estado === "Activo" ? "active" : "retired", version_catalogo: editing.version_catalogo || 1 })}
                 disabled={savePlan.isPending || !editing.nombre} className="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white">{savePlan.isPending ? "Guardando..." : "Guardar"}</Button>
             </div>
           </div>
