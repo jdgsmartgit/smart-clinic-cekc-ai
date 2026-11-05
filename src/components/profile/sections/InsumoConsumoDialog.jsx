@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -184,6 +184,12 @@ function AgregarInsumoForm({ onAdd, isPending }) {
 
 // ─── Dialog principal ─────────────────────────────────────────────────────────
 export default function InsumoConsumoDialog({ open, onClose, session, treatment, patient, profesionalName }) {
+  const requestIdsRef = useRef(new Map());
+  const getRequestId = (key) => {
+    if (!requestIdsRef.current.has(key)) requestIdsRef.current.set(key, crypto.randomUUID());
+    return requestIdsRef.current.get(key);
+  };
+  const clearRequestId = (key) => requestIdsRef.current.delete(key);
   const queryClient = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -252,13 +258,14 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
         return { inventario_id: inv?.id || "", producto_nombre: inv?.nombre || comp.nombre_componente, cantidad_solicitada: comp.cantidad || 1, allow_partial: true };
       });
       const result = await base44.functions.invoke("gestionarConsumoInsumos", {
-        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+        action: "consume", session_id: session.id, request_id: getRequestId(`consume:auto:${session.id}`),
         orden_insumo: ordenInsumo, lineas,
         record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment.treatment_name, sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Automatico" }
       });
       return result?.data?.registros?.map(r => r.producto_nombre) || lineas.map(l => l.producto_nombre);
     },
     onSuccess: (creados) => {
+      clearRequestId(`consume:auto:${session.id}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario_insumos"] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
@@ -279,13 +286,14 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
 
       // Stock actualizado
       await base44.functions.invoke("gestionarConsumoInsumos", {
-        action: "consume", session_id: session.id, request_id: crypto.randomUUID(),
+        action: "consume", session_id: session.id, request_id: getRequestId(`consume:manual:${session.id}:${data.inventario_id}:${data.cantidad}`),
         orden_insumo: ordenInsumo,
         lineas: [{ inventario_id: data.inventario_id, cantidad_solicitada: data.cantidad, allow_partial: false }],
         record: { paciente_nombre: `${patient.first_name} ${patient.last_name}`, treatment_nombre: treatment.treatment_name, sesion_numero: session.session_number, colaborador_nombre: profesionalName || "", origen: "Manual" }
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, data) => {
+      clearRequestId(`consume:manual:${session.id}:${data.inventario_id}:${data.cantidad}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario_insumos"] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
@@ -300,10 +308,11 @@ export default function InsumoConsumoDialog({ open, onClose, session, treatment,
     mutationFn: async (insumo) => {
       await base44.functions.invoke("gestionarConsumoInsumos", {
         action: "return_one", session_id: session.id, insumo_id: insumo.id,
-        request_id: crypto.randomUUID()
+        request_id: getRequestId(`return:one:${session.id}:${insumo.id}`)
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, insumo) => {
+      clearRequestId(`return:one:${session.id}:${insumo.id}`);
       queryClient.invalidateQueries({ queryKey: ["insumos_sesion", session?.id] });
       queryClient.invalidateQueries({ queryKey: ["inventario_insumos"] });
       queryClient.invalidateQueries({ queryKey: ["inventario"] });
