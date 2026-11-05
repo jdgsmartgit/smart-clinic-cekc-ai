@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
       const prior = await db.Devolucion.filter({ referencia_operacion: operationId }, undefined, 1);
       if (prior?.length) {
         const txRows = await db.TransaccionInventario.filter({ documento_id: prior[0].id, tipo_movimiento: "Devolución de OC" }, undefined, 500);
-        const tx = txRows.filter((row: any) => String(row.referencia_operacion || "").startsWith(`${operationId}:OC:`));
+        const tx = txRows.filter((row: any) => row.referencia_operacion === operationId || String(row.referencia_operacion || "").startsWith(`${operationId}:OC:`));
         const savedLines = await db.LineaDevolucion.filter({ devolucion_id: prior[0].id }, undefined, 500);
         const samePayload = prior[0].orden_compra_id === order.id &&
           savedLines.length === requested.length &&
@@ -441,12 +441,16 @@ Deno.serve(async (req: Request) => {
           return Response.json({ success: true, estado: "Devuelto", transacciones_creadas: 0, no_reingresados: products.length });
         }
         const existingRows = await db.TransaccionInventario.filter({ documento_id: dev.id, tipo_movimiento: "Devolución de OV" }, undefined, 500);
-        const existing = existingRows.filter((row: any) => String(row.referencia_operacion || "").startsWith(`${operationId}:OV:`));
+        const existing = existingRows.filter((row: any) => row.referencia_operacion === operationId || String(row.referencia_operacion || "").startsWith(`${operationId}:OV:`));
         if (existing.length === stockableProducts.length) {
           await db.DevolucionVenta.update(dev.id, { estado: "Devuelto", operacion_recepcion_id: operationId, operacion_recepcion_pendiente_id: null });
           return Response.json({ success: true, duplicate: true, estado: "Devuelto", transacciones_creadas: existing.length });
         }
-        if (existing.length > 0) return Response.json({ error: "La recepción quedó parcial y requiere conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
+        // Las líneas ya registradas por IME son idempotentes; permitir reintentar
+        // el mismo operationId para completar las líneas que aún no tienen movimiento.
+        if (existing.length > 0 && existing.some((row: any) => !String(row.referencia_operacion || "").startsWith(`${operationId}:OV:`))) {
+          return Response.json({ error: "Hay movimientos legados parciales que requieren conciliación.", code: "PARTIAL_RETURN_RECEIPT" }, { status: 409 });
+        }
         if (dev.operacion_recepcion_pendiente_id) {
           return Response.json({ error: "Existe una recepción iniciada que no puede reejecutarse automáticamente; requiere conciliación del stock y del kardex.", code: "PENDING_RETURN_RECEIPT", operacion_id: dev.operacion_recepcion_pendiente_id }, { status: 409 });
         }
