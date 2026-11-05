@@ -122,7 +122,10 @@ Deno.serve(async (req: Request) => {
     if (action === "return_one" && !body?.insumo_id) return Response.json({ error: "Registro de consumo requerido." }, { status: 400 });
     const preparedReturns = [];
     for (const record of records) {
-      if (record.session_evolution_id !== session.id || record.tenant_id !== scope.tenant_id || record.empresa_id !== scope.empresa_id || record.sede_id !== scope.sede_id) return Response.json({ error: "Registro de consumo fuera del ámbito de la sesión.", code: "CONSUMPTION_SCOPE_MISMATCH" }, { status: 403 });
+      if (record.session_evolution_id !== session.id ||
+          (record.tenant_id && record.tenant_id !== scope.tenant_id) ||
+          (record.empresa_id && record.empresa_id !== scope.empresa_id) ||
+          (record.sede_id && record.sede_id !== scope.sede_id)) return Response.json({ error: "Registro de consumo fuera del ámbito de la sesión.", code: "CONSUMPTION_SCOPE_MISMATCH" }, { status: 403 });
       const qty = Number(record.cantidad) || 0;
       if (qty <= 0 || !record.inventario_id) { preparedReturns.push({ record, inv: null, qty: 0 }); continue; }
       const inv = (await db.Inventario.filter({ id: record.inventario_id }, undefined, 1))?.[0];
