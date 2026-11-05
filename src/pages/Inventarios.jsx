@@ -28,7 +28,7 @@ const ORIGENES = ["Compra", "Transferencia", "Gasto", "Otro"]; // kept for compa
 const empty = {
   nombre: "", codigo: "", descripcion: "", marca: "", categoria: "",
   foto_url: "", fotos: [],
-  stock_actual: "", stock_ordenado: "", stock_minimo: "", stock_maximo: "",
+  stock_actual: 0, stock_ordenado: "", stock_minimo: "", stock_maximo: "",
   precio_compra: "", precio_venta: "", unidad: "", paquete: "", leadtime: "",
   origen: "Compra", inventariable: true, venta_publica: false, comision_venta: false,
   peso_neto: "", largo: "", ancho: "", alto: "", proveedor: ""
@@ -60,23 +60,22 @@ function exportCSV(items) {
   const a = document.createElement("a"); a.href = url; a.download = "inventario.csv"; a.click();
 }
 
-function importCSV(text, items, createFn) {
-  const lines = text.trim().split("\n");
-  const [header, ...rows] = lines;
-  let count = 0;
-  for (const row of rows) {
+function parseImportCSV(text) {
+  const lines = String(text || "").trim().split("\n");
+  const [, ...rows] = lines;
+  return rows.map((row) => {
     const cols = row.split(",");
-    if (!cols[0]) continue;
-    createFn({
-      nombre: cols[0], codigo: cols[1] || "", stock_actual: Number(cols[2]) || 0,
+    if (!cols[0]?.trim()) return null;
+    const openingStock = Number(cols[2]) || 0;
+    if (!Number.isFinite(openingStock) || openingStock < 0) throw new Error(`Stock inicial inválido para ${cols[0]}`);
+    return {
+      nombre: cols[0].trim(), codigo: cols[1] || "", openingStock,
       stock_ordenado: Number(cols[3]) || 0, stock_minimo: Number(cols[4]) || 0,
       stock_maximo: Number(cols[5]) || 0, precio_compra: Number(cols[6]) || 0,
       precio_venta: Number(cols[7]) || 0, categoria: cols[8] || "", unidad: cols[9] || "",
       origen: cols[10] || "Compra", inventariable: cols[11] !== "No"
-    });
-    count++;
-  }
-  return count;
+    };
+  }).filter(Boolean);
 }
 
 export default function Inventarios() {
@@ -118,7 +117,9 @@ export default function Inventarios() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (d) => editId ? base44.entities.Inventario.update(editId, d) : base44.entities.Inventario.create({ ...d, ...tenantScope }),
+    mutationFn: (d) => editId
+      ? base44.entities.Inventario.update(editId, (({ stock_actual, stock_version, stock_last_operation_ref, stock_last_operation_status, stock_last_operation_payload, ...safe }) => safe)(d))
+      : base44.entities.Inventario.create({ ...d, stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED", ...tenantScope }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["inventario"] }); setShowForm(false); setEditId(null); setForm(empty); toast.success(editId ? "Actualizado" : "Producto agregado"); }
   });
 
@@ -187,7 +188,7 @@ export default function Inventarios() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const numFields = ["stock_actual", "stock_ordenado", "stock_minimo", "stock_maximo", "precio_compra", "precio_venta", "peso_neto", "largo", "ancho", "alto", "leadtime"];
+    const numFields = ["stock_ordenado", "stock_minimo", "stock_maximo", "precio_compra", "precio_venta", "peso_neto", "largo", "ancho", "alto", "leadtime"];
     const data = { ...form };
     numFields.forEach(f => { data[f] = data[f] !== "" ? Number(data[f]) : undefined; });
     saveMutation.mutate(data);
@@ -197,9 +198,34 @@ export default function Inventarios() {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      const count = importCSV(ev.target.result, items, (d) => base44.entities.Inventario.create({ ...d, ...tenantScope }).then(() => queryClient.invalidateQueries({ queryKey: ["inventario"] })));
-      toast.success(`${count} productos importados`);
+    reader.onload = async (ev) => {
+      try {
+        const rows = parseImportCSV(ev.target.result);
+        let created = 0;
+        let openings = 0;
+        for (const row of rows) {
+          const { openingStock, ...productData } = row;
+          const product = await base44.entities.Inventario.create({
+            ...productData, ...tenantScope,
+            stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED"
+          });
+          created++;
+          if (openingStock > 0) {
+            const result = await base44.functions.invoke("aplicarAjusteInventario", {
+              producto_id: product.id, tipo: "apertura", cantidad: openingStock,
+              motivo: "Apertura inicial por importación CSV", autorizado_por: "Importación de inventario",
+              request_id: crypto.randomUUID()
+            });
+            if (result?.success !== true) throw new Error(result?.error || `No se pudo registrar la apertura de ${product.nombre}`);
+            openings++;
+          }
+        }
+        await queryClient.invalidateQueries({ queryKey: ["inventario"] });
+        toast.success(`${created} productos importados; ${openings} aperturas registradas en kardex.`);
+      } catch (error) {
+        await queryClient.invalidateQueries({ queryKey: ["inventario"] });
+        toast.error(error?.message || "La importación se interrumpió. Revisa los productos y aperturas ya procesados antes de reintentar.");
+      }
     };
     reader.readAsText(file);
     e.target.value = "";
