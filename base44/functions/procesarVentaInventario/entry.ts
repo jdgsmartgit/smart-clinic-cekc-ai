@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.23";
+import { applyInventoryMovement } from "../../shared/inventoryMovementEngine.ts";
 
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
 const SALE_PERMISSIONS = new Set(["ventas:crear", "inventarios:editar"]);
@@ -104,32 +105,35 @@ Deno.serve(async (req: Request) => {
       prepared.push({ inv, cantidad: item.cantidad, precio: item.precio, nuevoStock: current - item.cantidad });
     }
 
-    // Prevalidar todo antes de comenzar las escrituras. No hay transacción SQL multi-entidad en Base44.
+    // Cada SKU se descuenta mediante CAS y kardex idempotente en el motor central.
+    let movementsApplied = 0;
     for (const item of prepared) {
-      await db.Inventario.update(item.inv.id, { stock_actual: item.nuevoStock });
-      await db.TransaccionInventario.create({
-        fecha: new Date().toISOString(),
-        tipo_movimiento: "Orden de Venta",
-        tipo: "Salida",
-        documento: factura.numero || orden.numero || "",
-        documento_id: factura.id,
-        inventario_id: item.inv.id,
-        producto_codigo: item.inv.codigo || "",
-        producto_nombre: item.inv.nombre || "",
-        cantidad: item.cantidad,
-        nuevo_stock: item.nuevoStock,
-        precio_unitario: item.precio || item.inv.precio_venta || 0,
-        precio_total: item.cantidad * (item.precio || item.inv.precio_venta || 0),
-        creado_por: actor,
-        tenant_id: scope.tenant_id,
-        empresa_id: scope.empresa_id,
-        sede_id: scope.sede_id,
+      const price = item.precio || item.inv.precio_venta || 0;
+      const movement = await applyInventoryMovement(db, {
+        inventoryId: item.inv.id,
+        delta: -item.cantidad,
+        operationRef: `VENTA:${factura.id}:${item.inv.id}`,
+        actor,
+        transaction: {
+          fecha: new Date().toISOString(),
+          tipo_movimiento: "Orden de Venta",
+          documento: factura.numero || orden.numero || "",
+          documento_id: factura.id,
+          producto_codigo: item.inv.codigo || "",
+          producto_nombre: item.inv.nombre || "",
+          precio_unitario: price,
+          precio_total: item.cantidad * price,
+          tenant_id: scope.tenant_id,
+          empresa_id: scope.empresa_id,
+          sede_id: scope.sede_id,
+        },
       });
+      if (!movement.duplicate) movementsApplied++;
     }
 
     return Response.json({
       success: true,
-      transacciones_creadas: prepared.length,
+      transacciones_creadas: movementsApplied,
       omitidas_por_idempotencia: alreadyProcessed.size,
       factura_id: factura.id,
       orden_id: orden.id,
