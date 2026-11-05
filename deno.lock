@@ -1,9 +1,10 @@
 {
   "version": "5",
   "specifiers": {
+    "npm:@base44/sdk@0.8.23": "0.8.23",
     "npm:@base44/sdk@0.8.40": "0.8.40",
-    "npm:@base44/sdk@~0.8.57": "0.8.57",
-    "npm:@base44/vite-plugin@^1.0.50": "1.0.50",
+    "npm:@base44/sdk@~0.8.59": "0.8.59",
+    "npm:@base44/vite-plugin@^1.0.52": "1.0.52",
     "npm:@eslint/js@^9.19.0": "9.39.5",
     "npm:@hello-pangea/dnd@17": "17.0.0_react@18.3.1_react-dom@18.3.1_@types+react@18.3.31",
     "npm:@hookform/resolvers@^4.1.2": "4.1.3_react-hook-form@7.91.0_@types+react@18.3.31_react@18.3.1",
@@ -230,6 +231,14 @@
         "@babel/helper-validator-identifier"
       ]
     },
+    "@base44/sdk@0.8.23": {
+      "integrity": "sha512-udQwd9VikwsUjstf+Af4dr9rhMww9F8WExccnKihPX0V9Tk3SPvWvnhujMwWdjT8g2vy2j9rP4jIT76Yn+OKcA==",
+      "dependencies": [
+        "axios",
+        "socket.io-client",
+        "uuid"
+      ]
+    },
     "@base44/sdk@0.8.40": {
       "integrity": "sha512-eU9M5yo3EEbvbLqZrLo70I1RWC+TkV+zQ9KGXuyXF4pQX2rLiB5IVL5LwUZMnOwiMjr2kga+9UEMc5Kv+6vSzQ==",
       "dependencies": [
@@ -238,8 +247,8 @@
         "uuid"
       ]
     },
-    "@base44/sdk@0.8.57": {
-      "integrity": "sha512-/uBkC/zQa3C7nNWRyPUPT5Gxh4gE0nV3NjWMP2GMJjivY2Jm4sh3GA7cST3rMVRlsWxLyQhzAfEN3eWw8XqYKg==",
+    "@base44/sdk@0.8.59": {
+      "integrity": "sha512-saVs+Dx/YxxGH7PhqL3+SYAOp9ikmkK9t402vjskCT0bCvmQYLgCqDYoS6Lq3PaNXxLeL0yANUFMvim+6IONyA==",
       "dependencies": [
         "axios",
         "partysocket",
@@ -247,8 +256,8 @@
         "uuid"
       ]
     },
-    "@base44/vite-plugin@1.0.50": {
-      "integrity": "sha512-UFITG6AE94dqvAh7om9GRpOPi+UrVKwrMQ96sLG4+tAFrelVfbLA7PgQR3hVpkbrTRGduPWtaOkjruYMk9Xbew==",
+    "@base44/vite-plugin@1.0.52": {
+      "integrity": "sha512-DeCWJpkC7ppeN2FjpXcQq91Fyx7M+AT9dPqA9ocjKlTShIaY49cbhfYoQHMNmAwAmhyvXVZDRQFR5MNxTgzXhQ==",
       "dependencies": [
         "@babel/generator",
         "@babel/parser",
@@ -4926,8 +4935,8 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@base44/sdk@~0.8.57",
-        "npm:@base44/vite-plugin@^1.0.50",
+        "npm:@base44/sdk@~0.8.59",
+        "npm:@base44/vite-plugin@^1.0.52",
         "npm:@eslint/js@^9.19.0",
         "npm:@hello-pangea/dnd@17",
         "npm:@hookform/resolvers@^4.1.2",
