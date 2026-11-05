@@ -211,8 +211,9 @@ export default function SuperAdmin() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_usuarios"] }); qc.invalidateQueries({ queryKey: ["sa_all_usuarios"] }); toast.success("Usuario guardado"); setModal(null); },
   });
   const deleteTenant = useMutation({
-    mutationFn: id => base44.entities.Tenant.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant eliminado"); },
+    // Los tenants se desactivan, no se eliminan físicamente: conservamos relaciones e historial.
+    mutationFn: id => base44.entities.Tenant.update(id, withAudit({ estado: "Inactivo" }, true)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); setSelectedTenant(null); toast.success("Tenant desactivado; se conservan sus datos"); },
   });
   const deleteEmpresa = useMutation({
     mutationFn: id => base44.entities.Empresa.delete(id),
@@ -353,7 +354,7 @@ export default function SuperAdmin() {
                       <button onClick={e => { e.stopPropagation(); setModal({ type: "tenant", data: t }); }} className="p-1 hover:bg-white rounded-lg">
                         <Pencil className="w-3 h-3 text-slate-400" />
                       </button>
-                      <button onClick={e => { e.stopPropagation(); if (confirm("¿Eliminar tenant?")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-red-50 rounded-lg">
+                      <button onClick={e => { e.stopPropagation(); if (confirm("¿Desactivar este tenant? Se conservarán sus usuarios, empresas y registros.")) deleteTenant.mutate(t.id); }} className="p-1 hover:bg-amber-50 rounded-lg" title="Desactivar tenant">
                         <Trash2 className="w-3 h-3 text-red-400" />
                       </button>
                       <ChevronRight className="w-3 h-3 text-slate-300" />
