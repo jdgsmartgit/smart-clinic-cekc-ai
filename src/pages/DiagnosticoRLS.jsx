@@ -85,7 +85,7 @@ export default function DiagnosticoRLS() {
           };
       const gastoConsulta = await ejecutarConsulta(() => base44.entities.Gasto.filter({ id: ID_GASTO }, { limit: 5 }));
       const gastoPorId = await ejecutarConsulta(() => base44.entities.Gasto.get(ID_GASTO));
-      const insumoConsulta = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ orden_insumo: "OINS-00001" }, { limit: 5 }));
+      const insumoConsulta = await ejecutarConsulta(() => base44.entities.InsumoConsumo.filter({ tenant_id: TENANT_PROPIETARIO, orden_insumo: "OINS-00001" }, { limit: 5 }));
       const idInsumo = idInsumoConsumo.trim() || (esTenantPropietario && !esAdmin ? insumoConsulta.registros[0]?.id : "");
       const insumoPorId = idInsumo
         ? await ejecutarConsulta(() => base44.entities.InsumoConsumo.get(idInsumo))
