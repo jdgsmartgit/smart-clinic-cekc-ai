@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -376,14 +377,16 @@ function DocumentoDetalle({ movimiento, onClose }) {
 }
 
 export default function MovimientosProductoModal({ open, onOpenChange, inventarioId, nombreProducto }) {
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
   const [tab, setTab] = useState("todos");
   const [selectedMov, setSelectedMov] = useState(null);
 
   // TransaccionInventario
   const { data: txInv = [], isLoading: loadingTx } = useQuery({
-    queryKey: ["tx_inv_producto", inventarioId],
-    queryFn: () => base44.entities.TransaccionInventario.filter({ inventario_id: inventarioId }, "-fecha"),
-    enabled: !!inventarioId && open,
+    queryKey: ["tx_inv_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.TransaccionInventario.filter({ inventario_id: inventarioId, tenant_id: tenantId }, "-fecha"),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   // Líneas de OC
@@ -395,9 +398,9 @@ export default function MovimientosProductoModal({ open, onOpenChange, inventari
 
   // Líneas de Orden de Venta
   const { data: lineasOV = [], isLoading: loadingOV } = useQuery({
-    queryKey: ["lineas_ov_producto", inventarioId],
-    queryFn: () => base44.entities.LineaOrden.filter({ inventario_id: inventarioId }),
-    enabled: !!inventarioId && open,
+    queryKey: ["lineas_ov_producto", tenantId, inventarioId],
+    queryFn: () => base44.entities.LineaOrden.filter({ inventario_id: inventarioId, tenant_id: tenantId }),
+    enabled: !!tenantId && !!inventarioId && open,
   });
 
   // Líneas de Cotización
