@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       cantidad: Math.abs(delta),
       nuevo_stock: nuevoStock,
       precio_unitario: Number(inv.precio_compra) || 0,
-      precio_total: (tipo === "ajuste" ? Math.abs(delta) : cantidad) * (Number(inv.precio_compra) || 0),
+      precio_total: Math.abs(delta) * (Number(inv.precio_compra) || 0),
       creado_por: actor,
       autorizado_por: autorizadoPor,
       motivo,
