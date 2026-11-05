@@ -198,6 +198,9 @@ Deno.serve(async (req: Request) => {
       }
       return Response.json({ error: "La transferencia no está habilitada para recepción.", code: "TRANSFER_NOT_RECEIVABLE" }, { status: 409 });
     }
+    if (transfer.operacion_recibo_id === operationId && !transfer.operacion_recibo_pendiente_id) {
+      return Response.json({ success: true, duplicate: true, estado: transfer.estado, transacciones_creadas: 0 });
+    }
     if (!Array.isArray(receipts) || receipts.length === 0) return Response.json({ error: "Debes enviar cantidades a recibir." }, { status: 400 });
     const requested = new Map<string, number>();
     for (const receipt of receipts) {
@@ -230,7 +233,9 @@ Deno.serve(async (req: Request) => {
       const sent = Number(line.cantidad_enviada) || 0;
       const received = Number(line.cantidad_recibida) || 0;
       const pending = Math.max(0, sent - received);
-      if (qty > pending) return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
+      if (qty > pending && transfer.operacion_recibo_pendiente_id !== operationId) {
+        return Response.json({ error: `${line.producto_nombre}: excede las ${pending} unidades pendientes.`, code: "RECEIPT_EXCEEDS_PENDING" }, { status: 409 });
+      }
       const source = (await db.Inventario.filter({ id: line.producto_id }, undefined, 1))?.[0];
       if (!source || source.tenant_id !== tenantId || source.empresa_id !== companyId || source.sede_id !== originSede.id) {
         return Response.json({ error: `No se puede validar el producto origen ${line.producto_nombre}.`, code: "SOURCE_PRODUCT_SCOPE_MISMATCH" }, { status: 409 });
