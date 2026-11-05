@@ -21,12 +21,17 @@ Deno.serve(async (req: Request) => {
       memberships = await db.UsuarioTenant.filter({ email: user.email }, undefined, 100);
     }
     const active = (memberships || []).filter((m: any) => m.activo !== false);
-    if (active.length > 1) {
+    // Mantiene el mismo criterio de plataforma que resolverContextoTenant:
+    // un usuario nativo admin sin membresías, o con una membresía superadmin activa,
+    // conserva administración global y no queda limitado al tenant de esa membresía.
+    const platformAdmin = user.role === "admin" && (
+      !memberships || memberships.length === 0 || active.some((m: any) => m.rol === "superadmin")
+    );
+    if (active.length > 1 && !platformAdmin) {
       return Response.json({ error: "El usuario tiene varias membresías activas. Acceso bloqueado." }, { status: 409 });
     }
 
     const membership = active[0] || null;
-    const platformAdmin = !membership && (!memberships || memberships.length === 0) && user.role === "admin";
     const tenantAdmin = membership?.rol === "admin_tenant" || membership?.rol === "superadmin";
 
     if (!platformAdmin && !tenantAdmin) {
