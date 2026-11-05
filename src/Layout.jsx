@@ -22,6 +22,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
+import ContextoClinica from "@/components/layout/ContextoClinica";
 import { usePermisos } from "@/lib/PermisosContext";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
@@ -145,9 +146,9 @@ export default function Layout({ children, currentPageName }) {
                 <Heart className="w-5 h-5 text-white" />
               </div>
               {!collapsed && (
-                <div>
+                <div className="min-w-0">
                   <h1 className="font-bold text-slate-800 leading-tight">Smart Clinik</h1>
-                  <p className="text-xs text-slate-500">ERP</p>
+                  <ContextoClinica />
                 </div>
               )}
             </div>
