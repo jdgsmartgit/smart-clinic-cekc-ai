@@ -66,7 +66,8 @@ function parseImportCSV(text) {
   return rows.map((row) => {
     const cols = row.split(",");
     if (!cols[0]?.trim()) return null;
-    const openingStock = Number(cols[2]) || 0;
+    const rawOpeningStock = String(cols[2] ?? "").trim();
+    const openingStock = rawOpeningStock === "" ? 0 : Number(rawOpeningStock);
     if (!Number.isFinite(openingStock) || openingStock < 0) throw new Error(`Stock inicial inválido para ${cols[0]}`);
     return {
       nombre: cols[0].trim(), codigo: cols[1] || "", openingStock,
