@@ -36,6 +36,18 @@ import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
 import CRM from './pages/CRM';
 import DiagnosticoRLS from './pages/DiagnosticoRLS';
+import SuperAdminLayout from "@/components/super-admin/SuperAdminLayout";
+import SuperAdminGuard from "@/components/super-admin/SuperAdminGuard";
+import SuperAdminDashboard from "./pages/super-admin/SuperAdminDashboard";
+import SuperAdminClinicsCEKC from "./pages/super-admin/SuperAdminClinicsCEKC";
+import SuperAdminSubscriptions from "./pages/super-admin/SuperAdminSubscriptions";
+import SuperAdminPlans from "./pages/super-admin/SuperAdminPlans";
+import SuperAdminMemberships from "./pages/super-admin/SuperAdminMemberships";
+import SuperAdminRevenue from "./pages/super-admin/SuperAdminRevenue";
+import SuperAdminReports from "./pages/super-admin/SuperAdminReports";
+import SuperAdminActivity from "./pages/super-admin/SuperAdminActivity";
+import SuperAdminSettings from "./pages/super-admin/SuperAdminSettings";
+import SuperAdminPccPlaceholder from "./pages/super-admin/SuperAdminPccPlaceholder";
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -89,6 +101,17 @@ const AppRoutes = () => (
     <Route path="/FinanciacionExterna" element={<LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper>} />
     <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
     <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
+    <Route path="/super-admin/dashboard" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminDashboard /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/clinics" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminClinicsCEKC /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/subscriptions" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminSubscriptions /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/plans" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminPlans /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/users" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminMemberships /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/revenue" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminRevenue /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/reports" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminReports /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/activity" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminActivity /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/settings" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminSettings /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin/pcc" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminPccPlaceholder /></SuperAdminLayout></SuperAdminGuard>} />
+    <Route path="/super-admin" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminDashboard /></SuperAdminLayout></SuperAdminGuard>} />
     <Route path="/SuperAdmin" element={<LayoutWrapper currentPageName="SuperAdmin"><SuperAdmin /></LayoutWrapper>} />
     <Route path="/DiagnosticoRLS" element={<LayoutWrapper currentPageName="DiagnosticoRLS"><DiagnosticoRLS /></LayoutWrapper>} />
     <Route path="/" element={<OnboardingGuard><LayoutWrapper currentPageName="Dashboard"><Pages.Dashboard /></LayoutWrapper></OnboardingGuard>} />
