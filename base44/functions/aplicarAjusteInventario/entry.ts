@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
     if (!Number.isFinite(stockActual) || stockActual < 0 || !Number.isInteger(stockVersion) || stockVersion < 0) {
       return Response.json({ error: "El stock o la versión del inventario no están inicializados.", code: "INVALID_STOCK_STATE" }, { status: 409 });
     }
-    if (tipo === "apertura" && (stockActual !== 0 || stockVersion !== 0 || inv.stock_last_operation_ref)) {
+    if (tipo === "apertura" && (stockActual !== 0 || stockVersion !== 0 || inv.stock_last_operation_ref || inv.stock_last_operation_status !== "JOURNALED")) {
       return Response.json({ error: "La apertura inicial solo se permite una vez sobre un producto sin movimientos.", code: "OPENING_STOCK_NOT_ALLOWED" }, { status: 409 });
     }
     const delta = tipo === "entrada" || tipo === "apertura" ? cantidad : tipo === "salida" ? -cantidad : cantidad - stockActual;
