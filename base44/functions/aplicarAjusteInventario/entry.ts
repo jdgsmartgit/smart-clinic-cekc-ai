@@ -105,8 +105,12 @@ Deno.serve(async (req: Request) => {
       nuevo_stock: Number(movement.transaction?.nuevo_stock),
       transaccion_id: movement.transaction?.id
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("aplicarAjusteInventario:", error);
-    return Response.json({ error: "No fue posible aplicar el ajuste de inventario." }, { status: 500 });
+    const code = String(error?.code || "");
+    if (["INSUFFICIENT_STOCK", "STOCK_CONCURRENCY_CONFLICT", "STOCK_BUSY", "STOCK_RECONCILIATION_REQUIRED", "INVALID_STOCK_STATE"].includes(code)) {
+      return Response.json({ error: error.message || "No fue posible aplicar el ajuste.", code }, { status: 409 });
+    }
+    return Response.json({ error: "No fue posible aplicar el ajuste de inventario.", code: code || "ADJUSTMENT_FAILED" }, { status: 500 });
   }
 });
