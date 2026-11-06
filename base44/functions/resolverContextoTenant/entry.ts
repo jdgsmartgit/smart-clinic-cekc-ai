@@ -21,10 +21,15 @@ Deno.serve(async (req: Request) => {
       await db.User.update(user.id, claims);
     };
 
-    let memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
-    if ((!memberships || memberships.length === 0) && user.email) {
-      memberships = await db.UsuarioTenant.filter({ email: user.email }, undefined, 100);
-    }
+    const [membershipsByUser, membershipsByEmail] = await Promise.all([
+      db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100),
+      user.email
+        ? db.UsuarioTenant.filter({ email: String(user.email).trim().toLowerCase() }, undefined, 100)
+        : Promise.resolve([])
+    ]);
+    const membershipMap = new Map<string, any>();
+    for (const item of [...(membershipsByUser || []), ...(membershipsByEmail || [])]) membershipMap.set(item.id, item);
+    const memberships = Array.from(membershipMap.values());
 
     // Administrador global designado: rol nativo admin + membresía activa con rol superadmin.
     // Conserva sus privilegios globales sin quedar limitado al tenant de su membresía ni
