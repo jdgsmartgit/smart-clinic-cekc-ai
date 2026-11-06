@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
         email,
         tenant_id: invitation.tenant_id,
         empresa_id: invitation.empresa_id,
-        sede_id: invitation.sede_id || null,
+        ...(invitation.sede_id ? { sede_id: invitation.sede_id } : {}),
         rol: invitation.rol,
         activo: true
       };
@@ -162,7 +162,7 @@ Deno.serve(async (req: Request) => {
         nombre: nombre || email.split("@")[0],
         tenant_id: membership.tenant_id,
         empresa_id: empresaId,
-        sede_id: sedeId,
+        ...(sedeId ? { sede_id: sedeId } : {}),
         rol,
         estado: "PENDIENTE",
         invitado_por_user_id: user.id,
