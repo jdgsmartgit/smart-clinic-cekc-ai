@@ -25,22 +25,29 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
   const handleSave = async () => {
     if (!form.nombre) return toast.error("Nombre requerido");
     setSaving(true);
-    const prod = await base44.entities.Inventario.create({
-      ...form,
-      tenant_id: tenant?.id || null,
-      empresa_id: empresa?.id || null,
-      sede_id: sede?.id || null,
-      precio_compra: Number(form.precio_compra) || 0,
-      precio_venta: Number(form.precio_venta) || 0,
-      stock_minimo: Number(form.stock_minimo) || 0,
-      stock_maximo: Number(form.stock_maximo) || 0,
-    });
-    qc.invalidateQueries({ queryKey: ["inventario"] });
-    toast.success("Producto creado");
-    setSaving(false);
-    onCreated?.(prod);
-    onClose();
-    setForm(initialForm);
+    try {
+      const response = await base44.functions.invoke("crearProductoInventario", {
+        producto: {
+          ...form,
+          precio_compra: Number(form.precio_compra) || 0,
+          precio_venta: Number(form.precio_venta) || 0,
+          stock_minimo: Number(form.stock_minimo) || 0,
+          stock_maximo: Number(form.stock_maximo) || 0,
+        },
+        scope: { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id }
+      });
+      const result = response?.data ?? response;
+      if (!result?.success || !result?.producto) throw new Error(result?.error || "No fue posible crear el producto.");
+      qc.invalidateQueries({ queryKey: ["inventario"] });
+      toast.success("Producto creado");
+      onCreated?.(result.producto);
+      onClose();
+      setForm(initialForm);
+    } catch (error) {
+      toast.error(error?.message || "No fue posible crear el producto.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
