@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
 
       if (!userAlreadyInApp) {
         try {
-          await base44.users.inviteUser(email, "user");
+          await (base44 as any).users.inviteUser(email, "user");
           const updated = await db.InvitacionTenant.update(created.id, {
             estado: "ENVIADA",
             notificacion_enviada: true,
@@ -224,7 +224,7 @@ Deno.serve(async (req: Request) => {
         version: Number(invitation.version || 1) + 1
       });
       try {
-        await base44.users.inviteUser(invitation.email, "user");
+        await (base44 as any).users.inviteUser(invitation.email, "user");
         const updated = await db.InvitacionTenant.update(invitation.id, { estado: "ENVIADA", notificacion_enviada: true });
         return json({ ok: true, invitation: updated, notification_sent: true });
       } catch (error) {
