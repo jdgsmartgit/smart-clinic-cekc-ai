@@ -16,7 +16,7 @@ function getScopeDenialCode(membership: any, scope: any) {
 
 async function hasPermission(db: any, user: any, membership: any, scope: any) {
   if (ADMIN_ROLES.has(membership?.rol)) return true;
-  const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles : [])].filter(Boolean);
+  const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles : [])].filter((id: unknown): id is string => typeof id === "string" && Boolean(id));
   const rows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
   const roles = rows.flat().filter((r: any) => r?.activo !== false &&
     (!r.tenant_id || r.tenant_id === scope.tenant_id) &&
