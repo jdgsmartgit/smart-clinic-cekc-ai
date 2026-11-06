@@ -81,8 +81,9 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
 
   useEffect(() => {
     if (rol === "admin_empresa") setSedeId(ALL_SITES);
-    if (rol === "admin_sede" && inviterRole === "admin_tenant" && !sedeId) setSedeId(ALL_SITES);
-  }, [rol, inviterRole]);
+    if (rol === "admin_sede" && inviterRole !== "admin_sede") setSedeId("");
+    if (inviterRole === "admin_sede") setSedeId(usuarioTenant?.sede_id || "");
+  }, [rol, inviterRole, usuarioTenant?.sede_id]);
 
   const resetForm = () => {
     setEmail("");
