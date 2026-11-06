@@ -30,16 +30,28 @@
     },
     "stock_actual": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "create": false,
+        "update": false
+      }
     },
     "stock_version": {
       "type": "number",
       "default": 0,
-      "description": "Versi\u00f3n monot\u00f3nica para compare-and-swap de existencias"
+      "description": "Versi\u00f3n monot\u00f3nica para compare-and-swap de existencias",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     },
     "stock_last_operation_ref": {
       "type": "string",
-      "description": "Referencia de la \u00faltima operaci\u00f3n de stock en proceso o aplicada"
+      "description": "Referencia de la \u00faltima operaci\u00f3n de stock en proceso o aplicada",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     },
     "stock_last_operation_status": {
       "type": "string",
@@ -48,11 +60,20 @@
         "JOURNALING",
         "JOURNALED"
       ],
-      "description": "Estado de consistencia entre existencias y kardex"
+      "description": "Estado de consistencia entre existencias y kardex",
+      "rls": {
+        "create": false,
+        "update": false
+      },
+      "default": "JOURNALED"
     },
     "stock_last_operation_payload": {
       "type": "object",
-      "description": "Snapshot para recuperar el registro de kardex de la \u00faltima operaci\u00f3n"
+      "description": "Snapshot para recuperar el registro de kardex de la \u00faltima operaci\u00f3n",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     },
     "stock_ordenado": {
       "type": "number",
@@ -139,15 +160,24 @@
     },
     "sede_id": {
       "type": "string",
-      "description": "ID de la sede"
+      "description": "ID de la sede",
+      "rls": {
+        "update": false
+      }
     },
     "empresa_id": {
       "type": "string",
-      "description": "ID de la empresa"
+      "description": "ID de la empresa",
+      "rls": {
+        "update": false
+      }
     },
     "tenant_id": {
       "type": "string",
-      "description": "ID del tenant"
+      "description": "ID del tenant",
+      "rls": {
+        "update": false
+      }
     }
   },
   "required": [
