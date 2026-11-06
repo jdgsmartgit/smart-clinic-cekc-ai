@@ -3,7 +3,7 @@ import FinanciacionExterna from "../pages/FinanciacionExterna";
 import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
 import SuperAdmin from "../pages/SuperAdmin";
-import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, MapPinned } from "lucide-react";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, MapPinned, Building2, BriefcaseBusiness, Wallet, HeartHandshake, ShieldCheck } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
