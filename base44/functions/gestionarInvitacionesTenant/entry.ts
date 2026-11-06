@@ -30,9 +30,14 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "");
     const db = base44.asServiceRole.entities;
 
-    let memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
-    if (!memberships?.length) memberships = await db.UsuarioTenant.filter({ email: normalizeEmail(user.email) }, undefined, 100);
-    const activeMemberships = (memberships || []).filter((item: any) => item.activo !== false);
+    const [membershipsByUser, membershipsByEmail] = await Promise.all([
+      db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100),
+      db.UsuarioTenant.filter({ email: normalizeEmail(user.email) }, undefined, 100)
+    ]);
+    const membershipMap = new Map<string, any>();
+    for (const item of [...(membershipsByUser || []), ...(membershipsByEmail || [])]) membershipMap.set(item.id, item);
+    const memberships = Array.from(membershipMap.values());
+    const activeMemberships = memberships.filter((item: any) => item.activo !== false);
     const membership = activeMemberships.length === 1 ? activeMemberships[0] : null;
 
     if (action === "aceptar_pendiente") {
