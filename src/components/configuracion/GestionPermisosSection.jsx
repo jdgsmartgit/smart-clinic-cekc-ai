@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Check, Send, RotateCw, XCircle } from "lucide-react";
+import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Check, RotateCw, XCircle } from "lucide-react";
 
 // Catálogo de permisos disponibles agrupados por módulo
 const PERMISOS_DISPONIBLES = {
