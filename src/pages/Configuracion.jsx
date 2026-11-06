@@ -21,74 +21,74 @@ import { useTenant } from "@/lib/TenantContext";
 
 const CATEGORIES = [
   {
-    id: "sistema",
-    label: "Sistema",
-    icon: Settings,
+    id: "organizacion",
+    label: "Organización",
+    icon: Building2,
     items: [
-      { id: "integraciones", label: "Integraciones", icon: Plug },
-      { id: "notificaciones", label: "Notificaciones", icon: Bell },
-      { id: "regional", label: "Regional", icon: Globe },
+      { id: "datos_clinica", label: "Datos de clínica", icon: MapPinned },
+      { id: "regional", label: "Configuración regional", icon: Globe },
+    ]
+  },
+  {
+    id: "usuarios",
+    label: "Usuarios y seguridad",
+    icon: Users,
+    items: [
+      { id: "colaboradores", label: "Colaboradores", icon: Users },
+      { id: "config_colaborador", label: "Configuración de colaboradores", icon: UserCog },
+      { id: "permisos", label: "Roles y permisos", icon: Lock },
       { id: "seguridad", label: "Seguridad", icon: Shield },
     ]
   },
   {
-    id: "comercial",
-    label: "Comercial y Facturación",
-    icon: CreditCard,
+    id: "operacion_clinica",
+    label: "Operación clínica",
+    icon: BriefcaseBusiness,
     items: [
-      { id: "acciones_devolucion", label: "Acciones Devolución", icon: Undo2 },
-      { id: "financiacion_ext", label: "Financiación Externa", icon: Landmark },
-      { id: "impuestos", label: "Impuestos", icon: Percent },
-      { id: "metodos_pago", label: "Métodos de Pago", icon: CreditCard },
+      { id: "formularios_link", label: "Formularios", icon: FileText },
+      { id: "tipos_formulario", label: "Tipos de formulario", icon: Tag },
+      { id: "categorias_componente", label: "Categorías de componentes", icon: Layers },
+      { id: "tipos_servicio", label: "Tipos de servicio", icon: Tag },
+      { id: "unidades_medida", label: "Unidades de medida", icon: Package },
     ]
   },
   {
-    id: "fidelizacion",
-    label: "Fidelización",
-    icon: Star,
+    id: "comercial_financiera",
+    label: "Comercial y financiera",
+    icon: Wallet,
     items: [
+      { id: "metodos_pago", label: "Métodos de pago", icon: CreditCard },
+      { id: "impuestos", label: "Impuestos", icon: Percent },
+      { id: "financiacion_ext", label: "Financiación externa", icon: Landmark },
+      { id: "acciones_devolucion", label: "Acciones de devolución", icon: Undo2 },
+      { id: "categorias_gasto", label: "Categorías de gasto", icon: Tag },
+      { id: "categorias_producto", label: "Categorías de productos", icon: Package },
+    ]
+  },
+  {
+    id: "clientes_fidelizacion",
+    label: "Clientes y fidelización",
+    icon: HeartHandshake,
+    items: [
+      { id: "fidelizacion", label: "Programas de fidelización", icon: Star },
       { id: "bonos", label: "Bonos / Gift Card", icon: Heart, isPlaceholder: true },
       { id: "cuponeras", label: "Cuponeras", icon: Bookmark, isPlaceholder: true },
-      { id: "fidelizacion", label: "Programas", icon: Star },
     ]
   },
   {
-    id: "equipo",
-    label: "Equipo",
-    icon: Users,
+    id: "integraciones_comunicaciones",
+    label: "Integraciones y comunicaciones",
+    icon: Plug,
     items: [
-      { id: "colaboradores", label: "Colaboradores", icon: Users },
-      { id: "config_colaborador", label: "Configuración", icon: UserCog },
+      { id: "integraciones", label: "Integraciones", icon: Plug },
+      { id: "notificaciones", label: "Notificaciones", icon: Bell },
     ]
   },
   {
-    id: "clinica",
-    label: "Clínica",
-    icon: FileText,
+    id: "administracion",
+    label: "Administración de plataforma",
+    icon: ShieldCheck,
     items: [
-      { id: "datos_clinica", label: "Datos de clínica", icon: MapPinned },
-      { id: "formularios_link", label: "Formularios", icon: FileText },
-      { id: "tipos_formulario", label: "Tipos de Formulario", icon: Tag },
-    ]
-  },
-  {
-    id: "catalogos",
-    label: "Catálogos",
-    icon: Layers,
-    items: [
-      { id: "categorias_componente", label: "Categorías Componentes", icon: Layers },
-      { id: "tipos_servicio", label: "Tipos de Servicio", icon: Tag },
-      { id: "categorias_gasto", label: "Categorías de Gasto", icon: Tag },
-      { id: "categorias_producto", label: "Categoría de Productos", icon: Package },
-      { id: "unidades_medida", label: "Unidades de Medida", icon: Package },
-    ]
-  },
-  {
-    id: "admin",
-    label: "Admin",
-    icon: Lock,
-    items: [
-      { id: "permisos", label: "Permisos y Roles", icon: Lock },
       { id: "super_admin", label: "Super Admin", icon: Settings },
     ]
   },
@@ -96,20 +96,19 @@ const CATEGORIES = [
 
 
 export default function Configuracion() {
-  const savedCat = localStorage.getItem("cfg_open_cat") || "sistema";
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("cfg_active_tab") || localStorage.getItem("cfg_active_tab") || "notificaciones";
-    if (!CATEGORIES.flatMap((cat) => cat.items).some((item) => item.id === requestedTab)) {
-      localStorage.setItem("cfg_active_tab", "notificaciones");
-      return "notificaciones";
-    }
-    if (requestedTab === "horarios") {
-      localStorage.setItem("cfg_active_tab", "notificaciones");
-      return "notificaciones";
-    }
-    return requestedTab;
+    const validTab = CATEGORIES.flatMap((cat) => cat.items).some((item) => item.id === requestedTab);
+    const resolvedTab = requestedTab === "horarios" ? "datos_clinica" : validTab ? requestedTab : "notificaciones";
+    localStorage.setItem("cfg_active_tab", resolvedTab);
+    return resolvedTab;
   });
-  const [openCat, setOpenCat] = useState(savedCat);
+  const [openCat, setOpenCat] = useState(() => {
+    const activeCategory = CATEGORIES.find((cat) => cat.items.some((item) => item.id === activeTab));
+    const resolvedCategory = activeCategory?.id || "integraciones_comunicaciones";
+    localStorage.setItem("cfg_open_cat", resolvedCategory);
+    return resolvedCategory;
+  });
   const [saving, setSaving] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileView, setMobileView] = useState("list"); // 'list' | 'content'
@@ -118,7 +117,12 @@ export default function Configuracion() {
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
 
   const selectTab = (id) => {
+    const category = CATEGORIES.find((cat) => cat.items.some((item) => item.id === id));
     setActiveTab(id);
+    if (category) {
+      setOpenCat(category.id);
+      localStorage.setItem("cfg_open_cat", category.id);
+    }
     localStorage.setItem("cfg_active_tab", id);
     setMobileView("content");
   };
@@ -300,7 +304,7 @@ export default function Configuracion() {
                 {CATEGORIES.map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => { toggleCat(cat.id); setMobileSheetOpen(false); }}
+                    onClick={() => { setOpenCat(cat.id); localStorage.setItem("cfg_open_cat", cat.id); setMobileSheetOpen(false); }}
                     className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl text-left transition-all ${
                       openCat === cat.id ? "bg-teal-50 border border-teal-200" : "hover:bg-slate-50"
                     }`}
