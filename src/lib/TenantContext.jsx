@@ -22,19 +22,25 @@ export function TenantProvider({ children, authenticatedUser }) {
           return;
         }
 
-        // Si el usuario fue invitado a un Tenant, completa la vinculación únicamente
-        // después de autenticarse con el mismo correo al que se envió la invitación.
-        // La función valida expiración, estado, ámbito y unicidad en backend.
-        const acceptanceResponse = await base44.functions.invoke("gestionarInvitacionesTenant", {
-          action: "aceptar_pendiente",
-        });
-        const acceptance = acceptanceResponse?.data ?? acceptanceResponse;
-        if (acceptance?.ok === false) {
-          throw new Error(acceptance.error || "No fue posible aceptar la invitación.");
-        }
+        // Primero se intenta resolver la membresía existente. El Invitation Engine
+        // solo se invoca cuando el backend confirma que el usuario aún no pertenece a un Tenant.
+        let response;
+        try {
+          response = await base44.functions.invoke("resolverContextoTenant", {});
+        } catch (resolverError) {
+          const resolverData = resolverError?.response?.data;
+          if (resolverData?.code !== "MEMBERSHIP_NOT_FOUND") throw resolverError;
 
-        // La resolución y sincronización de claims se ejecutan en backend con validación de identidad.
-        const response = await base44.functions.invoke("resolverContextoTenant", {});
+          // La autenticación con el correo invitado permite completar la vinculación.
+          // El backend valida expiración, estado, ámbito y unicidad antes de crear UsuarioTenant.
+          const acceptanceResponse = await base44.functions.invoke("gestionarInvitacionesTenant", {
+            action: "aceptar_pendiente",
+          });
+          const acceptance = acceptanceResponse?.data ?? acceptanceResponse;
+          if (!acceptance?.ok || !acceptance.accepted) throw resolverError;
+
+          response = await base44.functions.invoke("resolverContextoTenant", {});
+        }
         const result = response?.data ?? response;
 
         if (!result?.ok) {
