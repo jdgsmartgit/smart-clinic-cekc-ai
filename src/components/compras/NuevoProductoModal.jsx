@@ -32,9 +32,6 @@ export default function NuevoProductoModal({ open, onClose, onCreated }) {
       sede_id: sede?.id || null,
       precio_compra: Number(form.precio_compra) || 0,
       precio_venta: Number(form.precio_venta) || 0,
-      stock_actual: 0,
-      stock_version: 0,
-      stock_last_operation_status: "JOURNALED",
       stock_minimo: Number(form.stock_minimo) || 0,
       stock_maximo: Number(form.stock_maximo) || 0,
     });
