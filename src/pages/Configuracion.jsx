@@ -3,7 +3,7 @@ import FinanciacionExterna from "../pages/FinanciacionExterna";
 import Personal from "../pages/Personal";
 import Formularios from "../pages/Formularios";
 import SuperAdmin from "../pages/SuperAdmin";
-import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, MapPinned, Building2, BriefcaseBusiness, Wallet, HeartHandshake, ShieldCheck } from "lucide-react";
+import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, MapPinned, Building2, BriefcaseBusiness, Wallet, HeartHandshake, ShieldCheck, ArrowLeft, ChevronRight, Home } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
@@ -110,8 +110,7 @@ export default function Configuracion() {
     return resolvedCategory;
   });
   const [saving, setSaving] = useState(false);
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [mobileView, setMobileView] = useState("list"); // 'list' | 'content'
+  const [mobileView, setMobileView] = useState("categories"); // categories | suboptions | content
 
   const [notif, setNotif] = useState({ recordatorio_24h: true, recordatorio_1h: true, confirmacion_cita: true, email_paciente: true, whatsapp_paciente: false });
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
@@ -127,11 +126,13 @@ export default function Configuracion() {
     setMobileView("content");
   };
 
-  const toggleCat = (id) => {
-    const next = openCat === id ? "" : id;
-    setOpenCat(next);
-    localStorage.setItem("cfg_open_cat", next);
+  const openCategory = (id) => {
+    setOpenCat(id);
+    localStorage.setItem("cfg_open_cat", id);
+    setMobileView("suboptions");
   };
+
+  const goBack = () => setMobileView((view) => view === "content" ? "suboptions" : "categories");
 
   const handleSave = async () => {
     setSaving(true);
@@ -140,198 +141,83 @@ export default function Configuracion() {
     toast.success("Configuración guardada correctamente");
   };
 
+  const currentCategory = CATEGORIES.find((cat) => cat.id === openCat);
+  const currentItem = currentCategory?.items.find((item) => item.id === activeTab);
+
   return (
-    <div className="flex flex-col lg:flex-row h-full min-h-screen">
-      {/* Accordion Sidebar */}
-      <aside className="w-72 shrink-0 bg-white border-r border-slate-100 overflow-y-auto hidden lg:flex flex-col pt-6 pb-10">
-        <div className="px-5 mb-6">
-          <h1 className="text-lg font-bold text-slate-800">Configuración</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Personaliza tu plataforma</p>
-        </div>
-        <nav className="flex-1 space-y-0.5 px-3">
-          {CATEGORIES.map((cat) => {
-            const isOpen = openCat === cat.id;
-            return (
-              <div key={cat.id}>
-                <button
-                  onClick={() => toggleCat(cat.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                    isOpen ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <cat.icon className={`w-4 h-4 shrink-0 ${isOpen ? "text-teal-600" : "text-slate-400"}`} />
-                  <span className="flex-1 text-left">{cat.label}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isOpen ? "rotate-180 text-teal-500" : "text-slate-300"}`} />
-                </button>
-                {isOpen && (
-                  <div className="ml-3 mt-0.5 mb-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
-                    {cat.items.map((item) => {
-                      if (item.isPlaceholder) {
-                        return (
-                          <div key={item.id} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-300 cursor-not-allowed">
-                            <item.icon className="w-3.5 h-3.5" />
-                            <span>{item.label}</span>
-                            <span className="ml-auto text-xs bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Pronto</span>
-                          </div>
-                        );
-                      }
-                      const isActive = activeTab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => selectTab(item.id)}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
-                            isActive
-                              ? "bg-teal-600 text-white shadow-sm"
-                              : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
-                          }`}
-                        >
-                          <item.icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-      </aside>
-
-      {/* Mobile Navigation */}
-      <div className="lg:hidden flex flex-col bg-white">
-        {/* Mobile sticky header */}
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between shadow-sm">
-          {mobileView === "content" ? (
-            <button
-              onClick={() => setMobileView("list")}
-              className="flex items-center gap-2 text-teal-600 font-semibold text-sm"
-            >
-              <ChevronDown className="w-4 h-4 rotate-90" />
-              Volver
+    <div className="min-h-screen w-full bg-slate-50">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-col justify-center gap-2 px-4 py-3 sm:px-6">
+          <nav aria-label="Ruta de navegación" className="flex flex-wrap items-center gap-1.5 text-sm">
+            {mobileView !== "categories" && (
+              <button onClick={() => setMobileView("categories")} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-teal-700">
+                <Home className="h-4 w-4" /> Configuración
+              </button>
+            )}
+            {mobileView === "categories" && <span className="px-2 py-1 font-semibold text-slate-800">Configuración</span>}
+            {mobileView !== "categories" && <ChevronRight className="h-4 w-4 text-slate-300" />}
+            {mobileView !== "categories" && (
+              mobileView === "suboptions" ? <span className="px-2 py-1 font-semibold text-slate-800">{currentCategory?.label}</span> :
+              <button onClick={() => setMobileView("suboptions")} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{currentCategory?.label}</button>
+            )}
+            {mobileView === "content" && <ChevronRight className="h-4 w-4 text-slate-300" />}
+            {mobileView === "content" && <span className="px-2 py-1 font-semibold text-slate-800">{currentItem?.label}</span>}
+          </nav>
+          {mobileView !== "categories" && (
+            <button onClick={goBack} className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-teal-700 hover:bg-teal-50">
+              <ArrowLeft className="h-4 w-4" /> {mobileView === "content" ? "Volver a " + (currentCategory?.label || "opciones") : "Volver a categorías"}
             </button>
-          ) : (
-            <h1 className="text-lg font-bold text-slate-800">Configuración</h1>
-          )}
-          {mobileView === "content" && (
-            <span className="text-sm font-semibold text-slate-700">
-              {CATEGORIES.flatMap((c) => c.items).find((i) => i.id === activeTab)?.label || ""}
-            </span>
           )}
         </div>
+      </header>
 
-        {/* Category selector + items list (list view only) */}
-        {mobileView === "list" && (
-          <div className="px-4 pt-4 pb-8">
-            {/* Category selector button */}
-            <button
-              onClick={() => setMobileSheetOpen(true)}
-              className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 bg-white shadow-sm mb-4"
-            >
-              <div className="flex items-center gap-3">
-                {(() => {
-                  const cat = CATEGORIES.find((c) => c.id === openCat);
-                  return cat ? (
-                    <div className="w-8 h-8 rounded-xl bg-teal-50 flex items-center justify-center">
-                      <cat.icon className="w-4 h-4 text-teal-600" />
-                    </div>
-                  ) : null;
-                })()}
-                <span className="font-semibold text-slate-800 text-[15px]">
-                  {CATEGORIES.find((c) => c.id === openCat)?.label || "Seleccionar categoría"}
-                </span>
-              </div>
-              <ChevronDown className="w-4 h-4 text-slate-400" />
-            </button>
-
-            {/* Vertical items list */}
-            <div className="space-y-2">
-              {CATEGORIES.find((c) => c.id === openCat)?.items.map((item) => {
-                if (item.isPlaceholder) {
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-4 px-4 py-4 rounded-2xl border border-slate-100 bg-slate-50 opacity-60"
-                    >
-                      <item.icon className="w-5 h-5 text-slate-300 shrink-0" />
-                      <span className="flex-1 text-[15px] font-medium text-slate-400">{item.label}</span>
-                      <span className="text-xs bg-slate-200 text-slate-400 px-2.5 py-1 rounded-full">Pronto</span>
-                    </div>
-                  );
-                }
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => selectTab(item.id)}
-                    className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl border transition-all text-left ${
-                      isActive
-                        ? "border-teal-200 bg-teal-50 border-l-[3px] border-l-teal-500"
-                        : "border-slate-100 bg-white"
-                    }`}
-                  >
-                    <item.icon className={`w-5 h-5 shrink-0 ${isActive ? "text-teal-600" : "text-slate-400"}`} />
-                    <span className={`flex-1 text-[15px] font-medium ${isActive ? "text-teal-700" : "text-slate-700"}`}>
-                      {item.label}
-                    </span>
-                    <ChevronDown className={`w-4 h-4 -rotate-90 ${isActive ? "text-teal-400" : "text-slate-300"}`} />
-                  </button>
-                );
-              })}
-            </div>
+      {mobileView === "categories" && (
+        <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Configuración</h1>
+            <p className="mt-1 text-sm text-slate-500">Selecciona una categoría para consultar sus opciones.</p>
           </div>
-        )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {CATEGORIES.map((cat) => (
+              <button key={cat.id} onClick={() => openCategory(cat.id)} className="group flex min-h-24 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><cat.icon className="h-6 w-6" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-slate-800">{cat.label}</span>
+                  <span className="mt-1 block text-xs text-slate-500">{cat.items.length} {cat.items.length === 1 ? "opción" : "opciones"}</span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-600" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
-        {/* Bottom Sheet — Category picker */}
-        {mobileSheetOpen && (
-          <>
-            <div
-              className="fixed inset-0 bg-black/40 z-40"
-              onClick={() => setMobileSheetOpen(false)}
-            />
-            <div className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-h-[80vh] overflow-y-auto">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-                <h2 className="text-base font-bold text-slate-800">Configuración</h2>
-                <button
-                  onClick={() => setMobileSheetOpen(false)}
-                  className="p-2 rounded-full hover:bg-slate-100"
-                >
-                  <X className="w-5 h-5 text-slate-500" />
-                </button>
+      {mobileView === "suboptions" && currentCategory && (
+        <section className="mx-auto min-h-[calc(100vh-110px)] w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
+          <div className="mb-6 flex items-center gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><currentCategory.icon className="h-6 w-6" /></span>
+            <div><h1 className="text-2xl font-bold tracking-tight text-slate-900">{currentCategory.label}</h1><p className="mt-1 text-sm text-slate-500">Selecciona una opción para continuar.</p></div>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
+            {currentCategory.items.map((item) => item.isPlaceholder ? (
+              <div key={item.id} className="flex items-center gap-4 px-4 py-4 opacity-60 sm:px-5">
+                <item.icon className="h-5 w-5 shrink-0 text-slate-400" />
+                <span className="min-w-0 flex-1 text-sm font-medium text-slate-500">{item.label}</span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">Próximamente</span>
               </div>
-              <div className="px-4 py-3 space-y-1 pb-10">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => { setOpenCat(cat.id); localStorage.setItem("cfg_open_cat", cat.id); setMobileSheetOpen(false); }}
-                    className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl text-left transition-all ${
-                      openCat === cat.id ? "bg-teal-50 border border-teal-200" : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        openCat === cat.id ? "bg-teal-100" : "bg-slate-100"
-                      }`}
-                    >
-                      <cat.icon className={`w-5 h-5 ${openCat === cat.id ? "text-teal-600" : "text-slate-500"}`} />
-                    </div>
-                    <span className={`flex-1 text-[15px] font-semibold ${openCat === cat.id ? "text-teal-700" : "text-slate-700"}`}>
-                      {cat.label}
-                    </span>
-                    {openCat === cat.id && (
-                      <div className="w-2.5 h-2.5 rounded-full bg-teal-500" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+            ) : (
+              <button key={item.id} onClick={() => selectTab(item.id)} className="group flex w-full items-center gap-4 px-4 py-4 text-left transition hover:bg-teal-50/60 focus:outline-none focus:bg-teal-50 sm:px-5">
+                <item.icon className="h-5 w-5 shrink-0 text-slate-500 group-hover:text-teal-700" />
+                <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">{item.label}</span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 group-hover:translate-x-0.5 group-hover:text-teal-700" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Content area */}
-      <main className={`flex-1 overflow-y-auto ${mobileView === "list" ? "hidden lg:block" : ""}`}>
+      <main className={`min-h-[calc(100vh-110px)] w-full overflow-y-auto ${mobileView !== "content" ? "hidden" : ""}`}>
         {/* Full-page tabs render without padding wrapper */}
         {activeTab === "financiacion_ext" && <FinanciacionExterna />}
         {activeTab === "colaboradores" && <Personal />}
