@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Check } from "lucide-react";
+import { Plus, X, Pencil, Trash2, Shield, Users, ChevronDown, ChevronRight, Check, Send, RotateCw, XCircle } from "lucide-react";
 
 // Catálogo de permisos disponibles agrupados por módulo
 const PERMISOS_DISPONIBLES = {
@@ -356,6 +356,28 @@ export default function GestionPermisosSection() {
   const roles = gestion.roles;
   const usuarios = gestion.usuarios;
 
+  const { data: invitaciones = [], isLoading: loadingInvitaciones } = useQuery({
+    queryKey: ["invitaciones_tenant", tenant?.id, empresa?.id, sede?.id],
+    queryFn: async () => {
+      const response = await base44.functions.invoke("gestionarInvitacionesTenant", { action: "listar" });
+      const data = response?.data ?? response;
+      if (!data?.ok) throw new Error(data?.error || "No fue posible cargar las invitaciones.");
+      return data.invitations || [];
+    },
+    enabled: Boolean(tenant?.id) && activeView === "usuarios",
+  });
+
+  const gestionarInvitacion = useMutation({
+    mutationFn: ({ action, invitation_id }) => base44.functions.invoke("gestionarInvitacionesTenant", { action, invitation_id }),
+    onSuccess: (response, variables) => {
+      const data = response?.data ?? response;
+      if (data?.ok === false) throw new Error(data.error || "No fue posible actualizar la invitación.");
+      qc.invalidateQueries({ queryKey: ["invitaciones_tenant"] });
+      toast.success(variables.action === "cancelar" ? "Invitación cancelada" : "Invitación reenviada");
+    },
+    onError: (error) => toast.error(error?.message || "No fue posible gestionar la invitación."),
+  });
+
   const deleteRol = useMutation({
     mutationFn: (id) => base44.functions.invoke("gestionarRolesTenant", { action: "eliminar_rol", id }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["gestion_roles_tenant"] }); toast.success("Rol desactivado"); },
@@ -460,6 +482,66 @@ export default function GestionPermisosSection() {
             </Button>
           </div>
 
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-800">Invitaciones</h3>
+                <p className="text-xs text-slate-500">Seguimiento de invitaciones enviadas y pendientes de vinculación.</p>
+              </div>
+              <span className="text-xs text-slate-500">{invitaciones.length} registro(s)</span>
+            </div>
+            {loadingInvitaciones ? (
+              <p className="text-xs text-slate-400 py-2">Cargando invitaciones...</p>
+            ) : invitaciones.length === 0 ? (
+              <p className="text-xs text-slate-400 py-2">No hay invitaciones registradas.</p>
+            ) : (
+              <div className="space-y-2">
+                {invitaciones.map((invitation) => (
+                  <div key={invitation.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-800 truncate">{invitation.nombre || invitation.email}</p>
+                      <p className="text-xs text-slate-500 truncate">{invitation.email}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {invitation.rol?.replaceAll("_", " ")} · Vence: {invitation.fecha_expiracion ? new Date(invitation.fecha_expiracion).toLocaleDateString("es-CO") : "Sin fecha"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[10px] font-semibold px-2 py-1 rounded-full ${
+                        invitation.estado === "ACEPTADA" ? "bg-emerald-100 text-emerald-700" :
+                        invitation.estado === "ENVIADA" ? "bg-sky-100 text-sky-700" :
+                        invitation.estado === "ERROR_ENVIO" ? "bg-red-100 text-red-700" :
+                        invitation.estado === "CANCELADA" || invitation.estado === "EXPIRADA" ? "bg-slate-200 text-slate-600" :
+                        "bg-amber-100 text-amber-700"
+                      }`}>{invitation.estado}</span>
+                      {["PENDIENTE", "ERROR_ENVIO", "EXPIRADA"].includes(invitation.estado) && (
+                        <button
+                          type="button"
+                          onClick={() => gestionarInvitacion.mutate({ action: "reenviar", invitation_id: invitation.id })}
+                          disabled={gestionarInvitacion.isPending}
+                          className="p-1.5 rounded-lg hover:bg-white disabled:opacity-50"
+                          title="Reenviar invitación"
+                        >
+                          <RotateCw className="w-3.5 h-3.5 text-teal-600" />
+                        </button>
+                      )}
+                      {["PENDIENTE", "ENVIADA", "ERROR_ENVIO"].includes(invitation.estado) && (
+                        <button
+                          type="button"
+                          onClick={() => gestionarInvitacion.mutate({ action: "cancelar", invitation_id: invitation.id })}
+                          disabled={gestionarInvitacion.isPending}
+                          className="p-1.5 rounded-lg hover:bg-white disabled:opacity-50"
+                          title="Cancelar invitación"
+                        >
+                          <XCircle className="w-3.5 h-3.5 text-red-500" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2">
             {usuarios.map((usuario) => {
               const rolesUsuario = getRolesUsuario(usuario);
@@ -504,7 +586,14 @@ export default function GestionPermisosSection() {
         </div>
       )}
 
-      <InvitarUsuarioDialog open={showInvitar} onClose={() => setShowInvitar(false)} />
+      <InvitarUsuarioDialog
+        open={showInvitar}
+        onClose={() => setShowInvitar(false)}
+        onInvited={() => {
+          qc.invalidateQueries({ queryKey: ["invitaciones_tenant"] });
+          qc.invalidateQueries({ queryKey: ["gestion_roles_tenant"] });
+        }}
+      />
     </div>
   );
 }
