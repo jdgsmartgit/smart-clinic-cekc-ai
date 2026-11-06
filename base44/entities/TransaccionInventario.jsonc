@@ -102,6 +102,52 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "scope_reconciliation_status": {
+      "type": "string",
+      "enum": [
+        "RECONCILED"
+      ],
+      "description": "Estado de conciliaci\u00f3n del \u00e1mbito organizacional hist\u00f3rico",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "scope_reconciled_at": {
+      "type": "string",
+      "description": "Fecha ISO de la conciliaci\u00f3n hist\u00f3rica del \u00e1mbito",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "scope_reconciliation_method": {
+      "type": "string",
+      "description": "M\u00e9todo de reconstrucci\u00f3n del \u00e1mbito hist\u00f3rico",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "scope_reconciliation_sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Fuentes de evidencia usadas para reconstruir el \u00e1mbito",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "scope_reconciliation_note": {
+      "type": "string",
+      "description": "Observaci\u00f3n de auditor\u00eda de la conciliaci\u00f3n",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     }
   },
   "required": [
@@ -115,7 +161,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
