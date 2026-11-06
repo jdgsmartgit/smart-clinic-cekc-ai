@@ -10,6 +10,26 @@ const json = (body: unknown, status = 200) =>
 const normalizeEmail = (value: unknown) => String(value || "").trim().toLowerCase();
 const nowIso = () => new Date().toISOString();
 
+async function auditEvent(db: any, actor: any, event: string, invitation: any, result = "OK", details = "") {
+  try {
+    await db.EventoAuditoriaTenant.create({
+      evento: event,
+      actor_user_id: actor?.id || "",
+      actor_email: normalizeEmail(actor?.email),
+      target_email: invitation?.email || "",
+      tenant_id: invitation?.tenant_id || "",
+      empresa_id: invitation?.empresa_id || "",
+      sede_id: invitation?.sede_id || "",
+      invitacion_id: invitation?.id || "",
+      resultado: result,
+      detalles: details,
+      fecha_evento: nowIso()
+    });
+  } catch (error) {
+    console.error("No fue posible registrar el evento de auditoría de invitaciones:", error);
+  }
+}
+
 function canAccessInvitation(invitation: any, membership: any) {
   if (invitation.tenant_id !== membership.tenant_id) return false;
   if (membership.rol === "admin_empresa" && invitation.empresa_id !== membership.empresa_id) return false;
@@ -53,7 +73,8 @@ Deno.serve(async (req: Request) => {
         if (!["PENDIENTE", "ENVIADA"].includes(invitation.estado)) continue;
         const expiry = invitation.fecha_expiracion ? new Date(invitation.fecha_expiracion).getTime() : 0;
         if (!expiry || expiry <= now) {
-          await db.InvitacionTenant.update(invitation.id, { estado: "EXPIRADA", motivo_estado: "La invitación superó su fecha de expiración." });
+          const expired = await db.InvitacionTenant.update(invitation.id, { estado: "EXPIRADA", motivo_estado: "La invitación superó su fecha de expiración." });
+          await auditEvent(db, user, "INVITACION_EXPIRADA", expired, "OK", "Vencimiento detectado durante la aceptación.");
           continue;
         }
         valid.push(invitation);
@@ -113,12 +134,13 @@ Deno.serve(async (req: Request) => {
       const createdMembership = previousMembership
         ? await db.UsuarioTenant.update(previousMembership.id, membershipData)
         : await db.UsuarioTenant.create(membershipData);
-      await db.InvitacionTenant.update(invitation.id, {
+      const acceptedInvitation = await db.InvitacionTenant.update(invitation.id, {
         estado: "ACEPTADA",
         user_id: user.id,
         fecha_aceptacion: nowIso(),
         motivo_estado: "Membresía creada al autenticar el usuario invitado."
       });
+      await auditEvent(db, user, "INVITACION_ACEPTADA", acceptedInvitation, "OK", "Membresía UsuarioTenant creada o reactivada.");
       return json({ ok: true, accepted: true, membership: createdMembership });
     }
 
@@ -192,6 +214,7 @@ Deno.serve(async (req: Request) => {
         motivo_estado: userAlreadyInApp ? "El usuario ya existe en la aplicación; la vinculación se resolverá al iniciar sesión." : "",
         version: 1
       });
+      await auditEvent(db, user, "INVITACION_CREADA", created, "OK", userAlreadyInApp ? "El correo ya corresponde a un usuario registrado en la aplicación." : "Registro de invitación creado.");
 
       if (!userAlreadyInApp) {
         try {
@@ -201,12 +224,14 @@ Deno.serve(async (req: Request) => {
             notificacion_enviada: true,
             motivo_estado: ""
           });
+          await auditEvent(db, user, "INVITACION_ENVIADA", updated, "OK", "Correo enviado mediante la invitación nativa de Base44.");
           return json({ ok: true, invitation: updated, notification_sent: true });
         } catch (error) {
-          await db.InvitacionTenant.update(created.id, {
+          const failedInvitation = await db.InvitacionTenant.update(created.id, {
             estado: "ERROR_ENVIO",
             motivo_estado: String((error as Error)?.message || "No fue posible enviar la invitación nativa.")
           });
+          await auditEvent(db, user, "INVITACION_ERROR_ENVIO", failedInvitation, "ERROR", failedInvitation.motivo_estado || "Error de envío.");
           return json({ ok: false, error: "La invitación quedó registrada, pero Base44 no pudo enviar el correo. Puedes reintentar el envío.", invitation_id: created.id, code: "INVITE_EMAIL_FAILED" }, 502);
         }
       }
@@ -228,6 +253,7 @@ Deno.serve(async (req: Request) => {
       if (!invitation || !canAccessInvitation(invitation, membership)) return json({ ok: false, error: "Invitación no encontrada dentro de tu ámbito." }, 404);
       if (!["PENDIENTE", "ENVIADA", "ERROR_ENVIO"].includes(invitation.estado)) return json({ ok: false, error: "Esta invitación ya no se puede cancelar." }, 409);
       const updated = await db.InvitacionTenant.update(invitation.id, { estado: "CANCELADA", motivo_estado: "Cancelada por el administrador.", version: Number(invitation.version || 1) + 1 });
+      await auditEvent(db, user, "INVITACION_CANCELADA", updated, "OK", "Cancelada por el administrador.");
       return json({ ok: true, invitation: updated });
     }
 
@@ -250,9 +276,11 @@ Deno.serve(async (req: Request) => {
       try {
         await (base44 as any).users.inviteUser(invitation.email, "user");
         const updated = await db.InvitacionTenant.update(invitation.id, { estado: "ENVIADA", notificacion_enviada: true });
+        await auditEvent(db, user, "INVITACION_REENVIADA", updated, "OK", "Correo reenviado mediante Base44.");
         return json({ ok: true, invitation: updated, notification_sent: true });
       } catch (error) {
-        await db.InvitacionTenant.update(invitation.id, { estado: "ERROR_ENVIO", motivo_estado: String((error as Error)?.message || "Error al reenviar.") });
+        const failedInvitation = await db.InvitacionTenant.update(invitation.id, { estado: "ERROR_ENVIO", motivo_estado: String((error as Error)?.message || "Error al reenviar.") });
+        await auditEvent(db, user, "INVITACION_ERROR_ENVIO", failedInvitation, "ERROR", failedInvitation.motivo_estado || "Error al reenviar.");
         return json({ ok: false, error: "No fue posible reenviar el correo de invitación." }, 502);
       }
     }

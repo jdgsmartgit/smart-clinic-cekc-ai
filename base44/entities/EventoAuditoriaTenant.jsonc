@@ -1,0 +1,79 @@
+{
+  "name": "EventoAuditoriaTenant",
+  "type": "object",
+  "properties": {
+    "evento": {
+      "type": "string",
+      "enum": [
+        "INVITACION_CREADA",
+        "INVITACION_ENVIADA",
+        "INVITACION_ERROR_ENVIO",
+        "INVITACION_ACEPTADA",
+        "INVITACION_CANCELADA",
+        "INVITACION_REENVIADA",
+        "INVITACION_EXPIRADA"
+      ]
+    },
+    "actor_user_id": {
+      "type": "string"
+    },
+    "actor_email": {
+      "type": "string"
+    },
+    "target_email": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "invitacion_id": {
+      "type": "string"
+    },
+    "resultado": {
+      "type": "string",
+      "enum": [
+        "OK",
+        "ERROR",
+        "BLOQUEADO"
+      ]
+    },
+    "detalles": {
+      "type": "string"
+    },
+    "fecha_evento": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "evento",
+    "tenant_id",
+    "resultado",
+    "fecha_evento"
+  ],
+  "rls": {
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
