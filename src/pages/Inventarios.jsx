@@ -120,7 +120,7 @@ export default function Inventarios() {
   const saveMutation = useMutation({
     mutationFn: (d) => editId
       ? base44.entities.Inventario.update(editId, (({ stock_actual, stock_version, stock_last_operation_ref, stock_last_operation_status, stock_last_operation_payload, ...safe }) => safe)(d))
-      : base44.entities.Inventario.create({ ...d, stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED", ...tenantScope }),
+      : base44.entities.Inventario.create({ ...d, ...tenantScope }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["inventario"] }); setShowForm(false); setEditId(null); setForm(empty); toast.success(editId ? "Actualizado" : "Producto agregado"); }
   });
 
@@ -207,8 +207,7 @@ export default function Inventarios() {
         for (const row of rows) {
           const { openingStock, ...productData } = row;
           const product = await base44.entities.Inventario.create({
-            ...productData, ...tenantScope,
-            stock_actual: 0, stock_version: 0, stock_last_operation_status: "JOURNALED"
+            ...productData, ...tenantScope
           });
           created++;
           if (openingStock > 0) {
