@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: "El usuario ya pertenece a otro Tenant. No se permite activar una segunda membresía." }, 409);
       }
 
-      const createdMembership = await db.UsuarioTenant.create({
+      const membershipData = {
         user_id: user.id,
         nombre: invitation.nombre || user.full_name || user.email,
         email,
@@ -87,7 +87,11 @@ Deno.serve(async (req: Request) => {
         sede_id: invitation.sede_id || null,
         rol: invitation.rol,
         activo: true
-      });
+      };
+      const previousMembership = (duplicate || []).find((item: any) => item.activo === false);
+      const createdMembership = previousMembership
+        ? await db.UsuarioTenant.update(previousMembership.id, membershipData)
+        : await db.UsuarioTenant.create(membershipData);
       await db.InvitacionTenant.update(invitation.id, {
         estado: "ACEPTADA",
         user_id: user.id,
