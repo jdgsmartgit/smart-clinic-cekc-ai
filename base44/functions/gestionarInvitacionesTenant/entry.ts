@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
         email,
         tenant_id: invitation.tenant_id,
         empresa_id: invitation.empresa_id,
-        ...(invitation.sede_id ? { sede_id: invitation.sede_id } : {}),
+        sede_id: invitation.sede_id || "",
         rol: invitation.rol,
         activo: true
       };
