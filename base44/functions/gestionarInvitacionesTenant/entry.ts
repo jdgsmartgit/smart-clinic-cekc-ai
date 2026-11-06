@@ -62,6 +62,20 @@ Deno.serve(async (req: Request) => {
       if (valid.length > 1) return json({ ok: false, error: "Hay varias invitaciones pendientes para este correo. Solicita al administrador que deje activa una sola." }, 409);
 
       const invitation = valid[0];
+      const priorAcceptedMemberships = await db.UsuarioTenant.filter({ invitacion_id: invitation.id }, undefined, 1);
+      if (priorAcceptedMemberships?.[0]) {
+        const priorMembership = priorAcceptedMemberships[0];
+        if (priorMembership.user_id !== user.id || normalizeEmail(priorMembership.email) !== email) {
+          return json({ ok: false, error: "La invitación ya fue vinculada a otra identidad. Se bloqueó la aceptación." }, 409);
+        }
+        await db.InvitacionTenant.update(invitation.id, {
+          estado: "ACEPTADA",
+          user_id: user.id,
+          fecha_aceptacion: invitation.fecha_aceptacion || nowIso()
+        });
+        return json({ ok: true, accepted: true, membership: priorMembership, idempotent: true });
+      }
+
       const [tenantRows, companyRows, siteRows] = await Promise.all([
         db.Tenant.filter({ id: invitation.tenant_id }, undefined, 1),
         db.Empresa.filter({ id: invitation.empresa_id, tenant_id: invitation.tenant_id }, undefined, 1),
@@ -92,7 +106,8 @@ Deno.serve(async (req: Request) => {
         empresa_id: invitation.empresa_id,
         sede_id: invitation.sede_id || "",
         rol: invitation.rol,
-        activo: true
+        activo: true,
+        invitacion_id: invitation.id
       };
       const previousMembership = (duplicate || []).find((item: any) => item.activo === false);
       const createdMembership = previousMembership
@@ -126,7 +141,10 @@ Deno.serve(async (req: Request) => {
       if (email === normalizeEmail(user.email)) return json({ ok: false, error: "No puedes invitar tu propio correo." }, 400);
 
       const byRequest = await db.InvitacionTenant.filter({ request_id: requestId }, undefined, 1);
-      if (byRequest?.[0]) return json({ ok: true, invitation: byRequest[0], idempotent: true });
+      if (byRequest?.[0]) {
+        if (!canAccessInvitation(byRequest[0], membership)) return json({ ok: false, error: "Solicitud no encontrada dentro de tu ámbito." }, 404);
+        return json({ ok: true, invitation: byRequest[0], idempotent: true });
+      }
 
       if (membership.rol === "admin_sede" && (rol !== "operador" || empresaId !== membership.empresa_id || sedeId !== membership.sede_id)) {
         return json({ ok: false, error: "Un administrador de sede solo puede invitar operadores a su propia sede." }, 403);
