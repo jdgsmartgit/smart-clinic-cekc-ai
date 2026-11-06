@@ -1,0 +1,102 @@
+{
+  "name": "InvitacionTenant",
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "description": "Clave idempotente generada por el cliente para cada solicitud l\u00f3gica."
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "rol": {
+      "type": "string",
+      "enum": [
+        "admin_empresa",
+        "admin_sede",
+        "operador"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "ENVIADA",
+        "ACEPTADA",
+        "EXPIRADA",
+        "CANCELADA",
+        "ERROR_ENVIO"
+      ],
+      "default": "PENDIENTE"
+    },
+    "invitado_por_user_id": {
+      "type": "string"
+    },
+    "invitado_por_email": {
+      "type": "string"
+    },
+    "fecha_invitacion": {
+      "type": "string"
+    },
+    "fecha_expiracion": {
+      "type": "string"
+    },
+    "fecha_aceptacion": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "notificacion_enviada": {
+      "type": "boolean",
+      "default": false
+    },
+    "motivo_estado": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "default": 1
+    }
+  },
+  "required": [
+    "email",
+    "tenant_id",
+    "empresa_id",
+    "rol",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
