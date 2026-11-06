@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     // (user_id se actualiza luego en el primer login vía TenantContext)
     await base44.asServiceRole.entities.UsuarioTenant.create({
       email,
-      nombre_completo,
+      nombre: nombre_completo,
       whatsapp: whatsapp || "",
       tenant_id: tenant.id,
       empresa_id: empresa.id,
