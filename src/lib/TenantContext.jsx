@@ -22,6 +22,17 @@ export function TenantProvider({ children, authenticatedUser }) {
           return;
         }
 
+        // Si el usuario fue invitado a un Tenant, completa la vinculación únicamente
+        // después de autenticarse con el mismo correo al que se envió la invitación.
+        // La función valida expiración, estado, ámbito y unicidad en backend.
+        const acceptanceResponse = await base44.functions.invoke("gestionarInvitacionesTenant", {
+          action: "aceptar_pendiente",
+        });
+        const acceptance = acceptanceResponse?.data ?? acceptanceResponse;
+        if (acceptance?.ok === false) {
+          throw new Error(acceptance.error || "No fue posible aceptar la invitación.");
+        }
+
         // La resolución y sincronización de claims se ejecutan en backend con validación de identidad.
         const response = await base44.functions.invoke("resolverContextoTenant", {});
         const result = response?.data ?? response;
