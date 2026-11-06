@@ -41,6 +41,7 @@ Deno.serve(async (req: Request) => {
     const membership = activeMemberships.length === 1 ? activeMemberships[0] : null;
 
     if (action === "aceptar_pendiente") {
+      if (user.role === "admin") return json({ ok: true, accepted: false, reason: "PLATFORM_ADMIN" });
       if (activeMemberships.length > 1) return json({ ok: false, error: "El usuario tiene varias membresías activas; aceptación bloqueada." }, 409);
       if (membership) return json({ ok: true, accepted: false, reason: "EXISTING_MEMBERSHIP" });
 
