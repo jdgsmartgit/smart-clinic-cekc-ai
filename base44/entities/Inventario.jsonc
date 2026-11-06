@@ -162,21 +162,24 @@
       "type": "string",
       "description": "ID de la sede",
       "rls": {
-        "update": false
+        "update": false,
+        "create": false
       }
     },
     "empresa_id": {
       "type": "string",
       "description": "ID de la empresa",
       "rls": {
-        "update": false
+        "update": false,
+        "create": false
       }
     },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant",
       "rls": {
-        "update": false
+        "update": false,
+        "create": false
       }
     }
   },
