@@ -110,7 +110,7 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
       toast.error("Selecciona la empresa a la que pertenecerá el usuario.");
       return;
     }
-    if (rol === "admin_sede" && sedeId === ALL_SITES) {
+    if (rol === "admin_sede" && (!sedeId || sedeId === ALL_SITES)) {
       toast.error("Selecciona la sede para el administrador de sede.");
       return;
     }
@@ -201,7 +201,7 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
 
           <div>
             <Label className="text-xs text-slate-600">Rol dentro del Tenant *</Label>
-            <Select value={rol} onValueChange={(value) => { setRol(value); setRequestId(crypto.randomUUID()); }}> 
+            <Select value={rol} onValueChange={(value) => { setRol(value); setRequestId(crypto.randomUUID()); }}>
               <SelectTrigger className="mt-1 rounded-xl">
                 <SelectValue placeholder="Seleccionar rol" />
               </SelectTrigger>
