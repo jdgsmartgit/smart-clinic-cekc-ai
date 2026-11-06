@@ -186,7 +186,7 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
 
           <div>
             <Label className="text-xs text-slate-600">Empresa *</Label>
-            <Select value={empresaId} onValueChange={(value) => { setEmpresaId(value); setSedeId(ALL_SITES); }}>
+            <Select value={empresaId} onValueChange={(value) => { setEmpresaId(value); setSedeId(ALL_SITES); setRequestId(crypto.randomUUID()); }}>
               <SelectTrigger className="mt-1 rounded-xl">
                 <SelectValue placeholder={loadingOptions ? "Cargando empresas..." : "Seleccionar empresa"} />
               </SelectTrigger>
@@ -200,7 +200,7 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
 
           <div>
             <Label className="text-xs text-slate-600">Rol dentro del Tenant *</Label>
-            <Select value={rol} onValueChange={setRol}>
+            <Select value={rol} onValueChange={(value) => { setRol(value); setRequestId(crypto.randomUUID()); }}> 
               <SelectTrigger className="mt-1 rounded-xl">
                 <SelectValue placeholder="Seleccionar rol" />
               </SelectTrigger>
@@ -215,7 +215,7 @@ export default function InvitarUsuarioDialog({ open, onClose, onInvited }) {
           {rol !== "admin_empresa" && (
             <div>
               <Label className="text-xs text-slate-600">Sede {rol === "admin_sede" ? "*" : "(opcional)"}</Label>
-              <Select value={sedeId} onValueChange={setSedeId} disabled={loadingOptions || !empresaId || inviterRole === "admin_sede"}>
+              <Select value={sedeId} onValueChange={(value) => { setSedeId(value); setRequestId(crypto.randomUUID()); }} disabled={loadingOptions || !empresaId || inviterRole === "admin_sede"}>
                 <SelectTrigger className="mt-1 rounded-xl">
                   <SelectValue placeholder="Seleccionar sede" />
                 </SelectTrigger>
