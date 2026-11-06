@@ -118,9 +118,15 @@ export default function Inventarios() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (d) => editId
-      ? base44.entities.Inventario.update(editId, (({ stock_actual, stock_version, stock_last_operation_ref, stock_last_operation_status, stock_last_operation_payload, ...safe }) => safe)(d))
-      : base44.entities.Inventario.create({ ...d, ...tenantScope }),
+    mutationFn: async (d) => {
+      if (editId) {
+        return base44.entities.Inventario.update(editId, (({ stock_actual, stock_version, stock_last_operation_ref, stock_last_operation_status, stock_last_operation_payload, tenant_id, empresa_id, sede_id, ...safe }) => safe)(d));
+      }
+      const response = await base44.functions.invoke("crearProductoInventario", { producto: d, scope: tenantScope });
+      const result = response?.data ?? response;
+      if (!result?.success || !result?.producto) throw new Error(result?.error || "No fue posible crear el producto.");
+      return result.producto;
+    },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["inventario"] }); setShowForm(false); setEditId(null); setForm(empty); toast.success(editId ? "Actualizado" : "Producto agregado"); }
   });
 
@@ -206,9 +212,10 @@ export default function Inventarios() {
         let openings = 0;
         for (const row of rows) {
           const { openingStock, ...productData } = row;
-          const product = await base44.entities.Inventario.create({
-            ...productData, ...tenantScope
-          });
+          const response = await base44.functions.invoke("crearProductoInventario", { producto: productData, scope: tenantScope });
+          const result = response?.data ?? response;
+          if (!result?.success || !result?.producto) throw new Error(result?.error || `No fue posible crear ${productData.nombre}`);
+          const product = result.producto;
           created++;
           if (openingStock > 0) {
             const result = await base44.functions.invoke("aplicarAjusteInventario", {
