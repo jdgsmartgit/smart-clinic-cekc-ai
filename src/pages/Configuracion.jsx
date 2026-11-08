@@ -89,22 +89,30 @@ const CATEGORIES = [
     label: "Administración de plataforma",
     icon: ShieldCheck,
     items: [
-      { id: "super_admin", label: "Super Admin", icon: Settings },
+      { id: "super_admin", label: "Administración del Tenant", icon: Settings },
     ]
   },
 ];
 
 
 export default function Configuracion() {
+  const { isSuperAdmin, usuarioTenant } = useTenant();
+  const canManageTenantAdministration = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
+  const categories = CATEGORIES
+    .map(category => category.id === "administracion"
+      ? { ...category, items: category.items.filter(item => item.id !== "super_admin" || canManageTenantAdministration) }
+      : category)
+    .filter(category => category.items.length > 0);
+
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("cfg_active_tab") || localStorage.getItem("cfg_active_tab") || "notificaciones";
-    const validTab = CATEGORIES.flatMap((cat) => cat.items).some((item) => item.id === requestedTab);
+    const validTab = categories.flatMap((cat) => cat.items).some((item) => item.id === requestedTab);
     const resolvedTab = requestedTab === "horarios" ? "datos_clinica" : validTab ? requestedTab : "notificaciones";
     localStorage.setItem("cfg_active_tab", resolvedTab);
     return resolvedTab;
   });
   const [openCat, setOpenCat] = useState(() => {
-    const activeCategory = CATEGORIES.find((cat) => cat.items.some((item) => item.id === activeTab));
+    const activeCategory = categories.find((cat) => cat.items.some((item) => item.id === activeTab));
     const resolvedCategory = activeCategory?.id || "integraciones_comunicaciones";
     localStorage.setItem("cfg_open_cat", resolvedCategory);
     return resolvedCategory;
@@ -116,7 +124,7 @@ export default function Configuracion() {
   const [seguridad, setSeguridad] = useState({ sesion_timeout: "60", backup_auto: true, requiere_firma: true });
 
   const selectTab = (id) => {
-    const category = CATEGORIES.find((cat) => cat.items.some((item) => item.id === id));
+    const category = categories.find((cat) => cat.items.some((item) => item.id === id));
     setActiveTab(id);
     if (category) {
       setOpenCat(category.id);
@@ -141,7 +149,7 @@ export default function Configuracion() {
     toast.success("Configuración guardada correctamente");
   };
 
-  const currentCategory = CATEGORIES.find((cat) => cat.id === openCat);
+  const currentCategory = categories.find((cat) => cat.id === openCat);
   const currentItem = currentCategory?.items.find((item) => item.id === activeTab);
 
   return (
@@ -178,7 +186,7 @@ export default function Configuracion() {
             <p className="mt-1 text-sm text-slate-500">Selecciona una categoría para consultar sus opciones.</p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button key={cat.id} onClick={() => openCategory(cat.id)} className="group flex min-h-24 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><cat.icon className="h-6 w-6" /></span>
                 <span className="min-w-0 flex-1">
