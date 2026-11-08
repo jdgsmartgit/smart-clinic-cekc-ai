@@ -13,7 +13,7 @@ export default function ContextoClinica() {
   if (isSuperAdmin) {
     return (
       <p className="text-[11px] font-medium leading-tight text-indigo-600">
-        Super Admin · Plataforma
+        Super Admin Global · Plataforma
       </p>
     );
   }
