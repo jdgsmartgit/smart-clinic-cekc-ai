@@ -73,6 +73,7 @@ export default function SuperAdmin() {
   const [authLoading, setAuthLoading] = useState(true);
 
   const [selectedTenant, setSelectedTenant] = useState(null);
+  const [tenantProfileOverride, setTenantProfileOverride] = useState(null);
   const [selectedEmpresa, setSelectedEmpresa] = useState(null);
   const [modal, setModal] = useState(null);
 
@@ -94,7 +95,7 @@ export default function SuperAdmin() {
   const scopedTenantId = usuarioTenant?.tenant_id || null;
 
   // Para admin_tenant: usar el tenant que ya cargó el TenantContext directamente
-  const ownTenant = contextTenant || null;
+  const ownTenant = tenantProfileOverride || contextTenant || null;
 
   // Auto-seleccionar el propio tenant cuando cargue (para admin_tenant)
   useEffect(() => {
@@ -180,8 +181,20 @@ export default function SuperAdmin() {
 
   // --- MUTATIONS ---
   const saveTenant = useMutation({
-    mutationFn: d => d.id ? base44.entities.Tenant.update(d.id, withAudit(d, true)) : base44.entities.Tenant.create(withAudit(d)),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["sa_tenants"] }); toast.success("Tenant guardado"); setModal(null); },
+    mutationFn: d => {
+      if (!isSuperAdmin && d.id) {
+        const { id, ...profile } = d;
+        return invokeStructure({ action: "actualizar_tenant", tenant_id: id, data: profile });
+      }
+      return d.id ? base44.entities.Tenant.update(d.id, withAudit(d, true)) : base44.entities.Tenant.create(withAudit(d));
+    },
+    onSuccess: result => {
+      qc.invalidateQueries({ queryKey: ["sa_tenants"] });
+      if (!isSuperAdmin && result?.tenant) setTenantProfileOverride(result.tenant);
+      toast.success("Tenant guardado");
+      setModal(null);
+    },
+    onError: error => toast.error(error?.message || "No fue posible actualizar el Tenant"),
   });
   const saveEmpresa = useMutation({
     mutationFn: d => invokeStructure({
@@ -243,6 +256,15 @@ export default function SuperAdmin() {
     { key: "email_contacto", label: "Email contacto" },
     { key: "plan", label: "Plan", options: ["Básico", "Profesional", "Empresarial"], default: "Básico" },
     { key: "estado", label: "Estado", options: ["Activo", "Inactivo", "Suspendido"], default: "Activo" },
+  ];
+  const tenantAdminFields = [
+    { key: "nombre_clinica", label: "Nombre del Tenant", required: true },
+    { key: "nit", label: "NIT" },
+    { key: "ciudad", label: "Ciudad" },
+    { key: "telefono", label: "Teléfono" },
+    { key: "whatsapp", label: "WhatsApp" },
+    { key: "email_contacto", label: "Email de contacto" },
+    { key: "logo_url", label: "URL del logo" },
   ];
   const empresaFields = [
     { key: "nombre", label: "Nombre empresa", required: true },
@@ -373,10 +395,11 @@ export default function SuperAdmin() {
         ) : (
           /* Card de info del propio tenant para admin_tenant */
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-            <div className="flex items-center px-4 py-3 border-b border-slate-100 bg-slate-50">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
               <span className="font-semibold text-sm text-slate-700 flex items-center gap-2">
                 <Globe className="w-4 h-4 text-purple-500" /> Mi Tenant
               </span>
+              {ownTenant && <button onClick={() => setModal({ type: "tenant_profile", data: ownTenant })} className="p-1 hover:bg-white rounded-lg" title="Editar datos del Tenant"><Pencil className="w-3 h-3 text-slate-400" /></button>}
             </div>
             <div className="p-4">
               {ownTenant ? (
@@ -544,6 +567,9 @@ export default function SuperAdmin() {
       {/* Modals */}
       {modal?.type === "tenant" && isSuperAdmin && (
         <FormModal title={modal.data ? "Editar Tenant" : "Nuevo Tenant"} fields={tenantFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveTenant.mutate} saving={saveTenant.isPending} />
+      )}
+      {modal?.type === "tenant_profile" && !isSuperAdmin && (
+        <FormModal title="Editar datos del Tenant" fields={tenantAdminFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveTenant.mutate} saving={saveTenant.isPending} />
       )}
       {modal?.type === "empresa" && (
         <FormModal title={modal.data ? "Editar Empresa" : "Nueva Empresa"} fields={empresaFields} initial={modal.data} onClose={() => setModal(null)} onSave={saveEmpresa.mutate} saving={saveEmpresa.isPending} />
