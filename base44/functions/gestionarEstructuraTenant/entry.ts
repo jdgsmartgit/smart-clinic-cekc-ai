@@ -148,6 +148,10 @@ Deno.serve(async (req: Request) => {
       }
       const duplicate = await db.UsuarioTenant.filter({ tenant_id: tenantId, email }, undefined, 1);
       if (duplicate?.length) return Response.json({ error: "Ya existe una membresía con ese email en este tenant." }, { status: 409 });
+      const membershipsForEmail = await db.UsuarioTenant.filter({ email }, undefined, 100);
+      if ((membershipsForEmail || []).some((m: any) => m.activo !== false)) {
+        return Response.json({ error: "Este usuario ya tiene otra membresía activa. No se permite asignar un segundo Tenant." }, { status: 409 });
+      }
       const existingUsers = await db.User.filter({ email }, undefined, 1);
       const created = await db.UsuarioTenant.create({
         nombre,
@@ -241,8 +245,25 @@ Deno.serve(async (req: Request) => {
     if (action === "activar_usuario") {
       if (!id) return Response.json({ error: "Falta el ID de la membresía." }, { status: 400 });
       const rows = await db.UsuarioTenant.filter({ id, tenant_id: tenantId }, undefined, 1);
-      if (!rows?.[0]) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
-      const otrasActivas = (await db.UsuarioTenant.filter({ email: rows[0].email, activo: true }, undefined, 10))
+      const target = rows?.[0];
+      if (!target) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
+      if (target.user_id === user.id || String(target.email || "").toLowerCase() === String(user.email || "").toLowerCase()) {
+        return Response.json({ error: "No puedes reactivar tu propia membresía desde esta operación." }, { status: 403 });
+      }
+      const empresas = await db.Empresa.filter({ id: target.empresa_id, tenant_id: tenantId }, undefined, 1);
+      if (!empresas?.[0] || empresas[0].estado !== "Activa") {
+        return Response.json({ error: "No se puede activar una membresía sin una empresa activa válida." }, { status: 409 });
+      }
+      if (["admin_sede", "operador"].includes(String(target.rol))) {
+        const sedes = await db.Sede.filter({ id: target.sede_id, tenant_id: tenantId, empresa_id: target.empresa_id }, undefined, 1);
+        if (!sedes?.[0] || sedes[0].estado !== "Activa") {
+          return Response.json({ error: "No se puede activar una membresía sin una sede activa válida." }, { status: 409 });
+        }
+      }
+      if (target.rol === "admin_empresa" && target.sede_id) {
+        return Response.json({ error: "La membresía admin_empresa tiene una sede específica inconsistente." }, { status: 409 });
+      }
+      const otrasActivas = (await db.UsuarioTenant.filter({ email: target.email, activo: true }, undefined, 100))
         .filter((m: any) => m.id !== id);
       if (otrasActivas.length > 0) {
         return Response.json({ error: "El usuario ya tiene otra membresía activa. Desactívala antes de activar esta." }, { status: 409 });
