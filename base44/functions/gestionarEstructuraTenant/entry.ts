@@ -52,6 +52,26 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "El tenant no existe o no está activo." }, { status: 404 });
     }
 
+    if (action === "actualizar_tenant") {
+      if (!platformAdmin && membership?.rol !== "admin_tenant") {
+        return Response.json({ error: "Solo el administrador del Tenant puede actualizar sus datos generales." }, { status: 403 });
+      }
+      const allowedFields = ["nombre_clinica", "nit", "ciudad", "telefono", "whatsapp", "email_contacto", "logo_url"];
+      const changes: Record<string, unknown> = {};
+      for (const field of allowedFields) {
+        if (Object.prototype.hasOwnProperty.call(data, field)) changes[field] = data[field];
+      }
+      if (typeof changes.nombre_clinica === "string") changes.nombre_clinica = changes.nombre_clinica.trim();
+      if (Object.prototype.hasOwnProperty.call(changes, "nombre_clinica") && !changes.nombre_clinica) {
+        return Response.json({ error: "El nombre del Tenant es obligatorio." }, { status: 400 });
+      }
+      if (Object.keys(changes).length === 0) {
+        return Response.json({ error: "No hay campos permitidos para actualizar." }, { status: 400 });
+      }
+      const updated = await db.Tenant.update(tenantId, changes);
+      return Response.json({ ok: true, tenant: updated });
+    }
+
     if (action === "listar_usuarios") {
       const usuarios = await db.UsuarioTenant.filter({ tenant_id: tenantId }, "-created_date", 5000);
       return Response.json({ ok: true, usuarios: usuarios || [] });
