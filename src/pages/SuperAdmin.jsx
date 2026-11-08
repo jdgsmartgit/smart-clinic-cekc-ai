@@ -275,7 +275,7 @@ export default function SuperAdmin() {
     </div>
   );
 
-  // Solo pueden entrar: superadmin puro (role=admin sin tenant) o admin con rol superadmin/admin_tenant en UsuarioTenant
+  // Solo pueden entrar el Super Admin Global o el Admin Tenant de una membresía activa.
   const rolPermitido = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
   if (!currentUser || !rolPermitido) return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center p-8">
@@ -283,7 +283,7 @@ export default function SuperAdmin() {
         <ShieldOff className="w-8 h-8 text-red-400" />
       </div>
       <h2 className="text-xl font-bold text-slate-800">Acceso Restringido</h2>
-      <p className="text-sm text-slate-500 max-w-sm">Este módulo es exclusivo para administradores de la plataforma.</p>
+      <p className="text-sm text-slate-500 max-w-sm">Este módulo está disponible únicamente para el Super Admin Global y el Admin Tenant autorizado.</p>
     </div>
   );
 
@@ -295,10 +295,10 @@ export default function SuperAdmin() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">
-            {isSuperAdmin ? "Administración Multi-Tenant" : `Mi Tenant — ${ownTenant?.nombre_clinica || "Cargando..."}`}
+            {isSuperAdmin ? "Administración Global de Tenants" : `Administración del Tenant — ${ownTenant?.nombre_clinica || "Cargando..."}`}
           </h1>
           <p className="text-sm text-slate-500">
-            {isSuperAdmin ? "Gestión global de clientes, empresas y sedes" : "Gestión de empresas, sedes y usuarios de tu tenant"}
+            {isSuperAdmin ? "Administración global de la plataforma Smart Clinik" : "Gestiona exclusivamente las empresas, sedes y usuarios de tu Tenant"}
           </p>
         </div>
       </div>
