@@ -219,10 +219,10 @@ export default function Layout({ children, currentPageName }) {
                 to="/super-admin/dashboard"
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 rounded-xl transition-all duration-200 group ${collapsed ? "justify-center px-2 py-3" : "px-4 py-3"} text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 mt-3`}
-                title={collapsed ? "Super Admin" : undefined}
+                title={collapsed ? "Super Admin Global" : undefined}
               >
                 <ShieldCheck className="w-5 h-5 shrink-0 text-indigo-600" />
-                {!collapsed && <span className="font-semibold text-sm">Super Admin</span>}
+                {!collapsed && <span className="font-semibold text-sm">Super Admin Global</span>}
               </Link>
             )}
           </nav>
