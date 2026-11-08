@@ -230,7 +230,9 @@ Deno.serve(async (req: Request) => {
       if (!id) return Response.json({ error: "Falta el ID de la membresía." }, { status: 400 });
       const rows = await db.UsuarioTenant.filter({ id, tenant_id: tenantId }, undefined, 1);
       if (!rows?.[0]) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
-      if (rows[0].user_id === user.id) return Response.json({ error: "No puedes desactivar tu propia membresía." }, { status: 409 });
+      if (rows[0].user_id === user.id || String(rows[0].email || "").toLowerCase() === String(user.email || "").toLowerCase()) {
+        return Response.json({ error: "No puedes desactivar tu propia membresía." }, { status: 409 });
+      }
       if (["admin_tenant", "superadmin"].includes(rows[0].rol)) {
         const activeAdmins = (await db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100))
           .filter((m: any) => ["admin_tenant", "superadmin"].includes(m.rol));
