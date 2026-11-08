@@ -46,7 +46,14 @@ export default function SuperAdminMemberships() {
       action: form.id ? "actualizar_usuario" : "crear_usuario",
       tenant_id: form.tenant_id,
       id: form.id,
-      data: { nombre: form.nombre, email: form.email, telefono: form.telefono || "", rol: form.rol || "operador" },
+      data: {
+        nombre: form.nombre,
+        email: form.email,
+        telefono: form.telefono || "",
+        rol: form.rol || "operador",
+        empresa_id: form.empresa_id || "",
+        sede_id: form.sede_id || "",
+      },
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sa_all_memberships"] });
@@ -158,6 +165,8 @@ export default function SuperAdminMemberships() {
               <div><label className="text-xs text-slate-500">Nombre *</label><Input value={editing.nombre || ""} onChange={e => setEditing(p => ({ ...p, nombre: e.target.value }))} /></div>
               <div><label className="text-xs text-slate-500">Correo *</label><Input type="email" value={editing.email || ""} onChange={e => setEditing(p => ({ ...p, email: e.target.value }))} /></div>
               <div><label className="text-xs text-slate-500">Teléfono</label><Input value={editing.telefono || ""} onChange={e => setEditing(p => ({ ...p, telefono: e.target.value }))} /></div>
+              <div><label className="text-xs text-slate-500">ID Empresa *</label><Input value={editing.empresa_id || ""} onChange={e => setEditing(p => ({ ...p, empresa_id: e.target.value }))} placeholder="ID de una empresa del Tenant seleccionado" /></div>
+              <div><label className="text-xs text-slate-500">ID Sede *</label><Input value={editing.sede_id || ""} onChange={e => setEditing(p => ({ ...p, sede_id: e.target.value }))} placeholder="ID de una sede de esa empresa" /></div>
               <div><label className="text-xs text-slate-500">Rol *</label>
                 <select value={editing.rol || "operador"} onChange={e => setEditing(p => ({ ...p, rol: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
                   {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
@@ -166,7 +175,7 @@ export default function SuperAdminMemberships() {
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={() => setEditing(null)} className="flex-1">Cancelar</Button>
-              <Button onClick={() => saveMembership.mutate(editing)} disabled={saveMembership.isPending || !editing.tenant_id || !editing.nombre?.trim() || !editing.email?.trim()} className="flex-1 bg-indigo-500 text-white hover:bg-indigo-600">
+              <Button onClick={() => saveMembership.mutate(editing)} disabled={saveMembership.isPending || !editing.tenant_id || !editing.nombre?.trim() || !editing.email?.trim() || !editing.empresa_id?.trim() || (["admin_sede", "operador"].includes(editing.rol || "operador") && !editing.sede_id?.trim())} className="flex-1 bg-indigo-500 text-white hover:bg-indigo-600">
                 {saveMembership.isPending ? "Guardando..." : "Guardar"}
               </Button>
             </div>
