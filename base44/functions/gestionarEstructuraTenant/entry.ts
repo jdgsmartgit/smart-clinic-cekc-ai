@@ -120,13 +120,46 @@ Deno.serve(async (req: Request) => {
       const email = String(data.email || "").trim().toLowerCase();
       const nombre = String(data.nombre || "").trim();
       const rol = String(data.rol || "operador");
-      if (!email || !nombre) return Response.json({ error: "Nombre y email son obligatorios." }, { status: 400 });
+      const empresaId = String(data.empresa_id || "");
+      const sedeId = String(data.sede_id || "");
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !nombre) {
+        return Response.json({ error: "Nombre y un email válido son obligatorios." }, { status: 400 });
+      }
       if (!ROLES_TENANT.includes(rol)) return Response.json({ error: "Rol no permitido." }, { status: 400 });
+      if (rol === "admin_tenant" && !platformAdmin) {
+        return Response.json({ error: "Solo el Super Admin Global puede asignar el rol admin_tenant." }, { status: 403 });
+      }
+      if (!empresaId) return Response.json({ error: "Selecciona una empresa válida para la membresía." }, { status: 400 });
+      const empresas = await db.Empresa.filter({ id: empresaId, tenant_id: tenantId }, undefined, 1);
+      if (!empresas?.[0] || empresas[0].estado !== "Activa") {
+        return Response.json({ error: "La empresa no existe, no pertenece al Tenant o está inactiva." }, { status: 403 });
+      }
+      if (rol === "admin_empresa" && sedeId) {
+        return Response.json({ error: "Un administrador de empresa no debe tener una sede específica." }, { status: 400 });
+      }
+      if (["admin_sede", "operador"].includes(rol) && !sedeId) {
+        return Response.json({ error: "Selecciona la sede para esta membresía." }, { status: 400 });
+      }
+      if (sedeId) {
+        const sedes = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaId }, undefined, 1);
+        if (!sedes?.[0] || sedes[0].estado !== "Activa") {
+          return Response.json({ error: "La sede no existe, no pertenece a la empresa o está inactiva." }, { status: 403 });
+        }
+      }
       const duplicate = await db.UsuarioTenant.filter({ tenant_id: tenantId, email }, undefined, 1);
       if (duplicate?.length) return Response.json({ error: "Ya existe una membresía con ese email en este tenant." }, { status: 409 });
+      const existingUsers = await db.User.filter({ email }, undefined, 1);
       const created = await db.UsuarioTenant.create({
-        ...data, email, nombre, rol, tenant_id: tenantId,
-        activo: data.activo !== false
+        nombre,
+        email,
+        telefono: String(data.telefono || ""),
+        ciudad: String(data.ciudad || ""),
+        tenant_id: tenantId,
+        empresa_id: empresaId,
+        ...(sedeId ? { sede_id: sedeId } : {}),
+        ...(existingUsers?.[0] ? { user_id: existingUsers[0].id } : {}),
+        rol,
+        activo: true
       });
       return Response.json({ ok: true, usuario: created });
     }
@@ -134,21 +167,57 @@ Deno.serve(async (req: Request) => {
     if (action === "actualizar_usuario") {
       if (!id) return Response.json({ error: "Falta el ID de la membresía." }, { status: 400 });
       const rows = await db.UsuarioTenant.filter({ id, tenant_id: tenantId }, undefined, 1);
-      if (!rows?.[0]) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
-      const changes = { ...data };
-      delete changes.id; delete changes.tenant_id; delete changes.user_id;
+      const target = rows?.[0];
+      if (!target) return Response.json({ error: "Membresía no encontrada en el tenant autorizado." }, { status: 404 });
+      if (target.user_id === user.id || String(target.email || "").toLowerCase() === String(user.email || "").toLowerCase()) {
+        return Response.json({ error: "No puedes modificar tu propia membresía ni elevar tus propios privilegios." }, { status: 403 });
+      }
+      const allowedFields = ["nombre", "telefono", "ciudad", "empresa_id", "sede_id", "rol", "activo"];
+      const changes: Record<string, unknown> = {};
+      for (const field of allowedFields) {
+        if (Object.prototype.hasOwnProperty.call(data, field)) changes[field] = data[field];
+      }
+      if (Object.keys(changes).length === 0) {
+        return Response.json({ error: "No hay campos editables permitidos." }, { status: 400 });
+      }
       if (changes.rol && !ROLES_TENANT.includes(String(changes.rol))) {
         return Response.json({ error: "Rol no permitido." }, { status: 400 });
       }
-      const targetIsAdmin = ["admin_tenant", "superadmin"].includes(rows[0].rol);
-      const removesAdmin = changes.rol && !["admin_tenant", "superadmin"].includes(String(changes.rol));
-      if (targetIsAdmin && removesAdmin) {
+      if (changes.rol === "admin_tenant" && !platformAdmin) {
+        return Response.json({ error: "Solo el Super Admin Global puede asignar el rol admin_tenant." }, { status: 403 });
+      }
+      const empresaId = String(changes.empresa_id ?? target.empresa_id ?? "");
+      const sedeId = String(changes.sede_id ?? target.sede_id ?? "");
+      const effectiveRole = String(changes.rol ?? target.rol);
+      if (!empresaId) return Response.json({ error: "La membresía debe tener una empresa asignada." }, { status: 400 });
+      const empresas = await db.Empresa.filter({ id: empresaId, tenant_id: tenantId }, undefined, 1);
+      if (!empresas?.[0] || empresas[0].estado !== "Activa") {
+        return Response.json({ error: "La empresa no existe, no pertenece al Tenant o está inactiva." }, { status: 403 });
+      }
+      if (effectiveRole === "admin_empresa" && sedeId) {
+        return Response.json({ error: "Un administrador de empresa no debe tener una sede específica." }, { status: 400 });
+      }
+      if (["admin_sede", "operador"].includes(effectiveRole) && !sedeId) {
+        return Response.json({ error: "Esta membresía requiere una sede asignada." }, { status: 400 });
+      }
+      if (sedeId) {
+        const sedes = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaId }, undefined, 1);
+        if (!sedes?.[0] || sedes[0].estado !== "Activa") {
+          return Response.json({ error: "La sede no existe, no pertenece a la empresa o está inactiva." }, { status: 403 });
+        }
+      }
+      const targetIsAdmin = ["admin_tenant", "superadmin"].includes(target.rol);
+      const nextRole = String(changes.rol ?? target.rol);
+      const removesAdmin = targetIsAdmin && !["admin_tenant", "superadmin"].includes(nextRole);
+      if (removesAdmin) {
         const activeAdmins = (await db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100))
           .filter((m: any) => ["admin_tenant", "superadmin"].includes(m.rol));
         if (activeAdmins.length <= 1) {
           return Response.json({ error: "No puedes retirar el último administrador activo del tenant." }, { status: 409 });
         }
       }
+      if (Object.prototype.hasOwnProperty.call(changes, "empresa_id")) changes.empresa_id = empresaId;
+      if (Object.prototype.hasOwnProperty.call(changes, "sede_id")) changes.sede_id = sedeId || "";
       const updated = await db.UsuarioTenant.update(id, changes);
       return Response.json({ ok: true, usuario: updated });
     }
