@@ -35,13 +35,18 @@ function FormModal({ title, fields, initial, onSave, onClose, saving }) {
           {fields.map(f => (
             <div key={f.key}>
               <Label className="text-xs">{f.label}{f.required && " *"}</Label>
-              {f.options ? (
+              {(f.options || f.getOptions) ? (
                 <select
                   className="mt-1 w-full border border-input rounded-md px-3 py-2 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-ring"
                   value={form[f.key] || f.default || ""}
                   onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
                 >
-                  {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+                  <option value="">Seleccionar...</option>
+                  {(f.getOptions ? f.getOptions(form) : f.options).map(o => {
+                    const value = typeof o === "string" ? o : o.value;
+                    const label = typeof o === "string" ? o : o.label;
+                    return <option key={value} value={value}>{label}</option>;
+                  })}
                 </select>
               ) : (
                 <Input
@@ -288,6 +293,21 @@ export default function SuperAdmin() {
     { key: "email", label: "Email", required: true },
     { key: "telefono", label: "Teléfono" },
     { key: "rol", label: "Rol", options: ["admin_tenant", "admin_empresa", "admin_sede", "operador"], default: "operador" },
+    {
+      key: "empresa_id",
+      label: "Empresa",
+      required: true,
+      getOptions: () => allEmpresas
+        .filter(e => e.tenant_id === selectedTenant?.id && e.estado === "Activa")
+        .map(e => ({ value: e.id, label: e.nombre }))
+    },
+    {
+      key: "sede_id",
+      label: "Sede (requerida para Admin Sede y Operador)",
+      getOptions: form => allSedes
+        .filter(s => s.tenant_id === selectedTenant?.id && s.empresa_id === form.empresa_id && s.estado === "Activa")
+        .map(s => ({ value: s.id, label: s.nombre }))
+    },
   ];
 
   // --- GUARDS ---
