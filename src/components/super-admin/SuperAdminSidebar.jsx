@@ -61,7 +61,7 @@ export default function SuperAdminSidebar() {
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-slate-800 text-sm leading-tight">Super Admin</h1>
+              <h1 className="font-bold text-slate-800 text-sm leading-tight">Super Admin Global</h1>
               <p className="text-[10px] text-slate-400 font-medium tracking-wide">PLATAFORMA SaaS</p>
             </div>
           </div>
@@ -109,7 +109,7 @@ export default function SuperAdminSidebar() {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-800 truncate">{user?.full_name || "Super Admin"}</p>
+              <p className="text-sm font-medium text-slate-800 truncate">{user?.full_name || "Super Admin Global"}</p>
               <p className="text-[10px] text-slate-400 truncate">{user?.email}</p>
             </div>
             <button onClick={handleLogout} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 transition-colors shrink-0">
