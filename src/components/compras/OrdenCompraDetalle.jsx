@@ -129,7 +129,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
         await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
         lineasCreadas += 1;
       }
-      await b44.functions.invoke("recalcularOrdenado", {});
+      await b44.functions.invoke("recalcularOrdenado", scopeData());
       await qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
       toast.success("OC creada");
       onBack();
@@ -161,7 +161,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
         await base44.entities.LineaOrdenCompra.create({ orden_compra_id: nuevaOC.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_pedida: l.cantidad_pedida, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_pedida, costo_unitario: l.costo_unitario, subtotal: l.subtotal, creado_por, ...scopeData() });
         lineasCreadas += 1;
       }
-      await b44.functions.invoke("recalcularOrdenado", {});
+      await b44.functions.invoke("recalcularOrdenado", scopeData());
       await qc.invalidateQueries({ queryKey: ["ordenes_compra", "oc_count", "inventario"] });
       toast.success("OC confirmada");
       onBack();
@@ -180,7 +180,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
   const handleConfirmar = async () => {
     const mod = user?.full_name || user?.email || "";
     await base44.entities.OrdenCompra.update(oc.id, { estado: "POR_RECIBIR", subtotal, modificado_por: mod });
-    await b44.functions.invoke("recalcularOrdenado", {});
+    await b44.functions.invoke("recalcularOrdenado", scopeData());
     qc.invalidateQueries({ queryKey: ["ordenes_compra", "inventario"] });
     toast.success("OC confirmada");
     setOc(p => ({ ...p, estado: "POR_RECIBIR", modificado_por: mod }));
@@ -208,7 +208,7 @@ export default function OrdenCompraDetalle({ ocId, isNew, userRole, proveedores,
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible confirmar la recepción.");
 
-      await b44.functions.invoke("recalcularOrdenado", {});
+      await b44.functions.invoke("recalcularOrdenado", scopeData());
       await qc.invalidateQueries({ queryKey: ["ordenes_compra"] });
       await qc.invalidateQueries({ queryKey: ["inventario"] });
 
