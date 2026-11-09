@@ -72,6 +72,18 @@
     },
     "sede_id": {
       "type": "string"
+    },
+    "transaccion_pago_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs de TransaccionPago ya agregadas a esta financiaci\u00f3n; control de idempotencia backend.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
     }
   },
   "required": [
