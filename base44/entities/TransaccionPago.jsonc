@@ -48,6 +48,68 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "financiacion_estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "PROCESANDO",
+        "PROCESADO",
+        "NO_APLICA",
+        "ERROR"
+      ],
+      "default": "PENDIENTE",
+      "description": "Estado interno del procesamiento de financiaci\u00f3n. Gestionado exclusivamente por backend.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
+    },
+    "financiacion_procesando_en": {
+      "type": "string",
+      "description": "Marca temporal del bloqueo de procesamiento de financiaci\u00f3n.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
+    },
+    "financiacion_lock_id": {
+      "type": "string",
+      "description": "Token interno de exclusi\u00f3n mutua para procesar una transacci\u00f3n de pago.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
+    },
+    "financiacion_procesada_en": {
+      "type": "string",
+      "description": "Fecha de finalizaci\u00f3n del procesamiento de financiaci\u00f3n.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
+    },
+    "financiacion_transaccion_id": {
+      "type": "string",
+      "description": "ID de TransaccionFinanciada asociada al pago procesado.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
+    },
+    "financiacion_error": {
+      "type": "string",
+      "description": "C\u00f3digo t\u00e9cnico de error del procesamiento de financiaci\u00f3n, sin datos sensibles.",
+      "rls": {
+        "read": false,
+        "create": false,
+        "update": false
+      }
     }
   },
   "required": [
