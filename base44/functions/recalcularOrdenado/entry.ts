@@ -23,7 +23,7 @@ async function resolveScope(db: any, user: any, body: any) {
 
   let scope: any;
   if (globalTenantAdmin) {
-    const tenantId = String(body?.tenant_id || "");
+    const tenantId = String(body?.tenant_id || (membership?.rol === "superadmin" ? membership.tenant_id : "") || "");
     const empresaId = String(body?.empresa_id || "");
     const sedeId = String(body?.sede_id || "");
     if (!tenantId || (sedeId && !empresaId)) {
