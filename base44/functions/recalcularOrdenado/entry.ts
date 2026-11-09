@@ -56,7 +56,7 @@ async function resolveScope(db: any, user: any, body: any) {
   }
 
   if (!globalTenantAdmin && !ADMIN_ROLES.has(String(membership?.rol || ""))) {
-    const roleIds: string[] = [...new Set((Array.isArray(user.assigned_roles) ? user.assigned_roles : []).filter((value: unknown): value is string => typeof value === "string" && value.length > 0))];
+    const roleIds: string[] = Array.isArray(user.assigned_roles) ? user.assigned_roles.map((value: unknown) => String(value || "")).filter((value: string) => value.length > 0) : [];
     const roleRows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
     const roles = roleRows.flat().filter((role: any) =>
       role?.activo !== false &&
