@@ -89,7 +89,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
     const scope = scopeData();
     const nueva = await base44.entities.Transferencia.create({ ...form, sede_origen: origin.nombre, sede_destino: destination.nombre, numero: nextNumero, estado: "BORRADOR", creado_por, ...scope });
     for (const l of lineas) await base44.entities.LineaTransferencia.create({ transferencia_id: nueva.id, producto_id: l.producto_id, producto_nombre: l.producto_nombre, producto_codigo: l.producto_codigo, cantidad_enviada: l.cantidad_enviada, cantidad_recibida: 0, cantidad_pendiente: l.cantidad_enviada, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: origin.id });
-    await b44.functions.invoke("recalcularOrdenado", {});
+    await b44.functions.invoke("recalcularOrdenado", scopeData());
     qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
     toast.success("Transferencia creada");
     setSaving(false);
@@ -105,7 +105,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
         transferencia_id: trf.id, accion: "enviar", operacion_id: operationId
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible enviar la transferencia.");
-      await b44.functions.invoke("recalcularOrdenado", {});
+      await b44.functions.invoke("recalcularOrdenado", scopeData());
       await qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
       const refreshed = (await base44.entities.Transferencia.filter({ id: trf.id }))[0];
       if (refreshed) setTrf(refreshed);
@@ -133,7 +133,7 @@ function TransferenciaDetalle({ trfId, isNew, userRole, inventario: inventarioPr
         transferencia_id: trf.id, accion: "recibir", operacion_id: operationId, recepciones
       });
       if (!result?.success) throw new Error(result?.error || "No fue posible recibir la transferencia.");
-      await b44.functions.invoke("recalcularOrdenado", {});
+      await b44.functions.invoke("recalcularOrdenado", scopeData());
       await qc.invalidateQueries({ queryKey: ["transferencias", "inventario"] });
       const [refreshed, refreshedLines] = await Promise.all([
         base44.entities.Transferencia.filter({ id: trf.id }),
