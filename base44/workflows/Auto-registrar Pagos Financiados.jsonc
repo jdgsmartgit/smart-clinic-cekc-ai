@@ -1,6 +1,4 @@
 {
-  "name": "Auto-registrar Pagos Financiados",
-  "description": "Al crear una TransaccionPago, detecta si el m\u00e9todo de pago es Financiaci\u00f3n Externa y auto-registra en TransaccionFinanciada con c\u00e1lculos autom\u00e1ticos. La invocaci\u00f3n interna se autentica mediante secreto del workflow.",
   "trigger": {
     "condition": null,
     "config": {
@@ -11,6 +9,8 @@
       "entity_name": "TransaccionPago"
     }
   },
+  "description": "Al crear una TransaccionPago, detecta si el m\u00e9todo de pago es Financiaci\u00f3n Externa y auto-registra en TransaccionFinanciada con c\u00e1lculos autom\u00e1ticos. La invocaci\u00f3n interna se autentica mediante secreto del workflow.",
+  "name": "Auto-registrar Pagos Financiados",
   "definition": {
     "document": {
       "dsl": "1.0.0",
@@ -35,5 +35,8 @@
         }
       }
     ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "procesarPagoFinanciado"
   }
 }
