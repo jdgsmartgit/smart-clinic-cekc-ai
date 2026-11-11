@@ -14,7 +14,10 @@ export default function Reportes() {
   const [seccion, setSeccion] = useState("general");
   const { data: pacientes = [], isLoading: loadingP } = useQuery({ queryKey: ["pacientes"], queryFn: () => base44.entities.Patient.list() });
   const { data: citas = [], isLoading: loadingC } = useQuery({ queryKey: ["citas"], queryFn: () => base44.entities.Cita?.list() ?? [] });
-  const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: servicios = [] } = useQuery({
+    queryKey: ["servicios"],
+    queryFn: async () => (await base44.entities.Servicio.list()).filter(s => s.is_invasive !== true)
+  });
   const { data: inventario = [] } = useQuery({ queryKey: ["inventario"], queryFn: () => base44.entities.Inventario.list() });
 
   const isLoading = loadingP || loadingC;

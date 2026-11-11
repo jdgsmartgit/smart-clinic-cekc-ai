@@ -1366,7 +1366,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                       {servicioDropOpen && (
                         <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
                           {servicios
-                            .filter(s => s.nombre.toLowerCase().includes(servicioSearch.toLowerCase()))
+                            .filter(s => s.is_invasive !== true && s.nombre.toLowerCase().includes(servicioSearch.toLowerCase()))
                             .map(s => (
                               <button
                                 key={s.id}
@@ -1383,7 +1383,7 @@ export default function TreatmentsSection({ patientId, patient, measurements = [
                                 {s.is_invasive && <span className="text-xs text-orange-500">⚡ Invasivo</span>}
                               </button>
                             ))}
-                          {servicios.filter(s => s.nombre.toLowerCase().includes(servicioSearch.toLowerCase())).length === 0 && (
+                          {servicios.filter(s => s.is_invasive !== true && s.nombre.toLowerCase().includes(servicioSearch.toLowerCase())).length === 0 && (
                             <p className="px-3 py-2 text-sm text-slate-400">Sin resultados</p>
                           )}
                         </div>

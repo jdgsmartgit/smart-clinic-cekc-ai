@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient, useMutation as useM } from "@tanstack/react-query";
 import { formatBogota } from "../../../utils/timezone";
 import { base44 } from "@/api/base44Client";
@@ -563,6 +563,12 @@ const fmt = (n) =>
 
 function InsumoConsumoInline({ session, treatment, patient, profesionalName }) {
   const queryClient = useQueryClient();
+  const requestIdsRef = React.useRef(new Map());
+  const getRequestId = (key) => {
+    if (!requestIdsRef.current.has(key)) requestIdsRef.current.set(key, crypto.randomUUID());
+    return requestIdsRef.current.get(key);
+  };
+  const clearRequestId = (key) => requestIdsRef.current.delete(key);
 
   const { data: insumos = [], isLoading } = useQuery({
     queryKey: ["insumos_sesion", session?.id],
