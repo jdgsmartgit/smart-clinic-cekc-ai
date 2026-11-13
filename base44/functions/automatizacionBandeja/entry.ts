@@ -523,8 +523,7 @@ async function contextoClinica(base44, config, regional) {
   ]);
 
   const empresas = resultadoEmpresas.items;
-  // Los servicios invasivos no se ofrecen ni se cotizan en la atención automatizada.
-  const servicios = (resultadoServicios.items || []).filter((servicio: any) => servicio?.is_invasive !== true);
+  const servicios = resultadoServicios.items;
   const lineas = [];
   const sedesActivas = resultadoSedes.items || [];
   const horariosPorSede = new Map((resultadoHorariosSedes.items || []).map((item) => [texto(item.sede_id), item]));

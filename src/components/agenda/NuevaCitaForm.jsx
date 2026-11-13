@@ -362,10 +362,10 @@ export default function NuevaCitaForm({ open, onClose }) {
                       }
                     </>
                   )}
-                  {verTodos && serviciosCatalogo.filter(s => s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO").length > 0 && (
+                  {verTodos && serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO").length > 0 && (
                     <>
                       <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
-                      {[...serviciosCatalogo.filter(s => s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO")]
+                      {[...serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO")]
                         .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
                         .map(s => (
                           <SelectItem key={s.id} value={s.id}>

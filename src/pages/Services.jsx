@@ -11,9 +11,9 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
   Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal
 } from "lucide-react";
@@ -26,6 +26,9 @@ import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
@@ -1273,6 +1276,7 @@ export default function Services() {
               <tr className="border-b border-slate-100 bg-slate-50 text-xs text-slate-500 uppercase">
                 <th className="text-left py-3 px-4">Nombre</th>
                 <th className="text-left py-3 px-4">Tipo</th>
+                <th className="text-center py-3 px-4">Invasivo</th>
                 <th className="text-center py-3 px-4">Estado comercial</th>
                 <th className="text-right py-3 px-4">Precio</th>
                 <th className="text-right py-3 px-4">Sesiones</th>
@@ -1284,6 +1288,7 @@ export default function Services() {
                 <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{nombreTipoServicio(s.tipo_servicio)}</Badge></td>
+                  <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
                     <Select value={s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
                       <SelectTrigger className="h-8 w-40 mx-auto text-xs"><SelectValue /></SelectTrigger>

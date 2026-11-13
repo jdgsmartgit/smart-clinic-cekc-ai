@@ -19,12 +19,10 @@ export default function ArticulosGrid({ onAdd, onBack }) {
   const { data: productos = [] } = useQuery({ queryKey: ["productos"], queryFn: () => base44.entities.Producto.list() });
   const { data: membresias = [] } = useQuery({ queryKey: ["membresias"], queryFn: () => base44.entities.Membresia.list() });
 
-  const serviciosVisibles = servicios.filter(s => s.is_invasive !== true);
-
   const getItems = () => {
     let all = [];
-    if (tab === "Servicios") all = serviciosVisibles.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
-    else if (tab === "Sesiones") all = serviciosVisibles.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
+    if (tab === "Servicios") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
+    else if (tab === "Sesiones") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
     else if (tab === "Productos") {
       const fromProductos = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
       const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto", stock: p.stock_actual ?? null }));
