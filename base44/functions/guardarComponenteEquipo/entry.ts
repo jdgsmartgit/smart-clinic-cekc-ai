@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { fechaHoraRegional } from '../../shared/costoMinutoActivo.ts';
 import { esActivoElegibleSesion } from '../../shared/categoriasEquipo.ts';
+import { resolverAcceso, puedeAcceder } from '../../shared/tenantScope.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -12,9 +13,15 @@ export default async function(req: Request): Promise<Response> {
     const activos = await base44.asServiceRole.entities.ActivoFijo.filter({ id: activoFijoId, estado: 'Operativo' }, { limit: 1 });
     const activo = activos.items?.[0];
     if (!activo || !esActivoElegibleSesion(activo)) return Response.json({ error: 'Seleccione un equipo elegible o una camilla operativa' }, { status: 422 });
-    const usuarios = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, { limit: 1 });
-    const usuarioTenant = usuarios.items?.[0] || null;
-    if (usuarioTenant && (activo.tenant_id !== usuarioTenant.tenant_id || activo.empresa_id !== usuarioTenant.empresa_id || activo.sede_id !== usuarioTenant.sede_id)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
+    // Fail-closed: se exige membresía activa (o admin de plataforma) y que el activo esté en su ámbito.
+    const acceso = await resolverAcceso(base44.asServiceRole.entities, user);
+    if (acceso.error) return Response.json(acceso.error.body, { status: acceso.error.status });
+    if (!puedeAcceder(acceso, activo)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
+    if (componenteId) {
+      const previos = await base44.asServiceRole.entities.ComponenteSesion.filter({ id: componenteId }, { limit: 1 });
+      const previo = (previos.items ?? previos)?.[0];
+      if (!previo || !puedeAcceder(acceso, previo)) return Response.json({ error: 'El componente no pertenece al ámbito autorizado' }, { status: 403 });
+    }
     if (typeof activo.costo_minuto !== 'number') return Response.json({ error: 'El activo no tiene costo por minuto calculado' }, { status: 422 });
     if (!(Number(tiempoMinutos) > 0)) return Response.json({ error: 'Ingrese un tiempo de uso mayor a cero' }, { status: 422 });
     const ahora = fechaHoraRegional(configuracionRegional);
@@ -23,5 +30,5 @@ export default async function(req: Request): Promise<Response> {
     const payload = { sesion_id: sesionId, tipo_componente: esCamilla ? 'Recurso' : 'Equipo', tipo_costo_directo: esCamilla ? 'RECURSO_CABINA' : 'EQUIPO', nombre_componente: activo.nombre, activo_fijo_id: activo.id, activo_fijo_nombre_snapshot: activo.nombre, activo_fijo_codigo_snapshot: activo.codigo_interno || null, costo_minuto_snapshot: activo.costo_minuto, cantidad: unidades, tiempo_minutos: Number(tiempoMinutos), valor_unitario: activo.costo_minuto, costo_total: unidades * Number(tiempoMinutos) * activo.costo_minuto, tenant_id: activo.tenant_id, empresa_id: activo.empresa_id, sede_id: activo.sede_id, modificado_por: user.full_name || user.email || 'Sistema', fecha_modificacion: ahora };
     const componente = componenteId ? await base44.asServiceRole.entities.ComponenteSesion.update(componenteId, payload) : await base44.asServiceRole.entities.ComponenteSesion.create({ ...payload, creado_por: user.full_name || user.email || 'Sistema', fecha_creacion: ahora });
     return Response.json({ componente });
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { console.error('guardarComponenteEquipo:', error); return Response.json({ error: 'No fue posible guardar el componente.' }, { status: 500 }); }
 }
