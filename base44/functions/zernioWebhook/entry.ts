@@ -99,7 +99,8 @@ Deno.serve(async (req: Request) => {
 
     // El cuerpo solo se considera confiable tras validar HMAC. La ruta del tenant
     // se resuelve exclusivamente por profileId firmado; no se acepta tenant_id del payload.
-    if (platform !== "instagram") {
+    const supportedPlatforms = new Set(["instagram", "whatsapp"]);
+    if (!supportedPlatforms.has(platform)) {
       return json({ success: true, accepted: true, ignored: true, reason: platform ? "PLATFORM_OUT_OF_SCOPE" : "PLATFORM_MISSING" });
     }
 
