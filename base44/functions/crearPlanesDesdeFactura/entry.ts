@@ -63,6 +63,15 @@ Deno.serve(async (req) => {
             continue;
           }
         }
+        if (!servicio && linea.tipo === 'Servicio') {
+          faltantes.push({
+            lineaId: linea.id,
+            nombre: linea.nombre,
+            error: 'No se creó el plan: la línea no tiene servicio_id y no existe una coincidencia exacta y única en el catálogo del tenant.'
+          });
+          continue;
+        }
+
         await db.TreatmentPlan.create({
           patient_id: factura.cliente_id,
           treatment_name: linea.nombre,
