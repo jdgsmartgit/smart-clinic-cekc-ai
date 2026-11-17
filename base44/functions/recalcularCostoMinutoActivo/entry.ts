@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { calcularCostoMinutoActivo, fechaHoraRegional, VERSION_CALCULO_COSTO_MINUTO } from '../../shared/costoMinutoActivo.ts';
+import { resolverAcceso, puedeAcceder } from '../../shared/tenantScope.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -9,10 +10,11 @@ export default async function(req: Request): Promise<Response> {
     const { activoId, datos, configuracionRegional, dryRun } = await req.json();
     const activos = activoId ? await base44.asServiceRole.entities.ActivoFijo.filter({ id: activoId }, { limit: 1 }) : { items: [] };
     const existente = activos.items?.[0] || null;
-    const usuarios = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, { limit: 1 });
-    const usuarioTenant = usuarios.items?.[0] || null;
-    const scope = existente ? { tenant_id: existente.tenant_id, empresa_id: existente.empresa_id, sede_id: existente.sede_id } : { tenant_id: datos.tenant_id, empresa_id: datos.empresa_id, sede_id: datos.sede_id };
-    if (usuarioTenant && (scope.tenant_id !== usuarioTenant.tenant_id || scope.empresa_id !== usuarioTenant.empresa_id || scope.sede_id !== usuarioTenant.sede_id)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
+    const acceso = await resolverAcceso(base44.asServiceRole.entities, user);
+    if (acceso.error) return Response.json(acceso.error.body, { status: acceso.error.status });
+    const scope = existente ? { tenant_id: existente.tenant_id, empresa_id: existente.empresa_id, sede_id: existente.sede_id } : { tenant_id: datos?.tenant_id, empresa_id: datos?.empresa_id, sede_id: datos?.sede_id };
+    // Fail-closed: exige membresía activa (o admin de plataforma) y ámbito válido, también al crear.
+    if (!puedeAcceder(acceso, scope)) return Response.json({ error: 'El activo no pertenece a la sede actual' }, { status: 403 });
     const mantenimiento = activoId ? await base44.asServiceRole.entities.MantenimientoActivo.aggregate({ query: { activo_id: activoId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id, costo: { $exists: true } }, sum: ['costo'] }) : { rows: [] };
     const mantenimientoAcumulado = mantenimiento.rows?.[0]?.sum_costo ?? 0;
     // Conserva el valor residual económico ya persistido en el activo; si no existe, se usa 0.
@@ -25,5 +27,5 @@ export default async function(req: Request): Promise<Response> {
     if (existente) activo = await base44.asServiceRole.entities.ActivoFijo.update(activoId, payload);
     else activo = await base44.asServiceRole.entities.ActivoFijo.create({ ...payload, creado_por: user.full_name || user.email || 'Sistema', fecha_creacion: ahora });
     return Response.json({ activo, calculo, mantenimiento_acumulado: mantenimientoAcumulado });
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { console.error('recalcularCostoMinutoActivo:', error); return Response.json({ error: 'No fue posible recalcular el costo por minuto.' }, { status: 500 }); }
 }
