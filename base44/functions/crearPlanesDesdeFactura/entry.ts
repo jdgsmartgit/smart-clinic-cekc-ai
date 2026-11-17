@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { resolverAcceso, puedeAcceder } from '../../shared/tenantScope.ts';
 
 // Crea un TreatmentPlan por cada línea de Servicio de la orden facturada.
 // Reejecutable: no duplica si ya existe un plan con la misma factura_id + linea_orden_id.
@@ -14,6 +15,11 @@ Deno.serve(async (req) => {
     const db = base44.asServiceRole.entities;
     const factura = (await db.Factura.filter({ id: facturaId }))?.[0];
     if (!factura) return Response.json({ error: 'Factura no encontrada' }, { status: 404 });
+
+    // asServiceRole ignora el RLS: se valida explícitamente que la factura pertenezca al ámbito del usuario.
+    const acceso = await resolverAcceso(db, user);
+    if (acceso.error) return Response.json(acceso.error.body, { status: acceso.error.status });
+    if (!puedeAcceder(acceso, factura)) return Response.json({ error: 'Factura fuera del ámbito autorizado.' }, { status: 403 });
     if (!factura.cliente_id) return Response.json({ success: true, creados: 0, motivo: 'Factura sin paciente' });
 
     const tz = zonaHoraria || 'America/Bogota';
@@ -23,7 +29,7 @@ Deno.serve(async (req) => {
 
     const lineas = await db.LineaOrden.filter({ orden_id: factura.orden_id }, '-created_date', 500);
     // El POS trata Servicio y Sesión Individual como servicios vendibles.
-    const servicios = lineas.filter((l) => ['Servicio', 'Sesión Individual'].includes(l.tipo));
+    const servicios = lineas.filter((l) => ['Servicio', 'Sesión Individual'].includes(l.tipo) && (!l.tenant_id || l.tenant_id === factura.tenant_id));
     if (servicios.length === 0) {
       return Response.json({ success: true, creados: 0, existentes: 0, totalServicios: 0, faltantes: [], motivo: 'sin_servicios' });
     }
@@ -76,6 +82,7 @@ Deno.serve(async (req) => {
       faltantes,
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.error('crearPlanesDesdeFactura:', error);
+    return Response.json({ error: 'No fue posible crear los planes de tratamiento.' }, { status: 500 });
   }
 });
