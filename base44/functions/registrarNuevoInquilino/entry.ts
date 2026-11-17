@@ -1,30 +1,74 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+// Función pública de autoregistro. Usa asServiceRole porque no hay usuario autenticado,
+// por lo que debe defenderse sola: valida entradas, limita la tasa de registros, nunca crea
+// una segunda membresía para un correo existente y no expone detalles internos.
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LIMITES = { nombre_completo: 120, email: 254, whatsapp: 30, nombre_negocio: 120 };
+const VENTANA_MS = 10 * 60 * 1000;
+const MAX_REGISTROS_VENTANA = 20;
+const MENSAJE_OK = "Si los datos son válidos, recibirás un correo para activar tu cuenta.";
+
+const filas = (r: any): any[] => (Array.isArray(r) ? r : (r?.items ?? []));
+
 // Genera un slug URL-friendly a partir de un texto
-function generarSlug(texto) {
-  return texto
+function generarSlug(texto: string) {
+  const slug = texto
     .toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quitar tildes
     .replace(/[^a-z0-9\s-]/g, "")
     .trim()
     .replace(/\s+/g, "-");
+  return slug || "clinica";
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
+  const creados: Array<[string, string]> = [];
+  let db: any = null;
   try {
-    // Función pública de registro: se usa asServiceRole para crear entidades sin usuario autenticado
     const base44 = createClientFromRequest(req);
 
     if (req.method !== "POST") {
       return Response.json({ error: "Método no permitido" }, { status: 405 });
     }
 
-    const body = await req.json();
-    const { nombre_completo, email, whatsapp, nombre_negocio } = body;
+    const body = await req.json().catch(() => ({}));
+    const nombre_completo = String(body?.nombre_completo ?? "").trim();
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    const whatsapp = String(body?.whatsapp ?? "").trim();
+    const nombre_negocio = String(body?.nombre_negocio ?? "").trim();
 
-    // Validación mínima
+    // Validación de entradas
     if (!nombre_completo || !email || !nombre_negocio) {
       return Response.json({ error: "Campos requeridos: nombre_completo, email, nombre_negocio" }, { status: 400 });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return Response.json({ error: "Ingresa un correo electrónico válido." }, { status: 400 });
+    }
+    if (
+      nombre_completo.length > LIMITES.nombre_completo || email.length > LIMITES.email ||
+      whatsapp.length > LIMITES.whatsapp || nombre_negocio.length > LIMITES.nombre_negocio
+    ) {
+      return Response.json({ error: "Alguno de los campos supera la longitud permitida." }, { status: 400 });
+    }
+
+    db = base44.asServiceRole.entities;
+
+    // Límite global de tasa: frena el registro masivo automatizado.
+    const recientes = filas(await db.Tenant.list("-created_date", MAX_REGISTROS_VENTANA + 1));
+    const desde = Date.now() - VENTANA_MS;
+    const enVentana = recientes.filter((t: any) => new Date(t.created_date).getTime() >= desde).length;
+    if (enVentana >= MAX_REGISTROS_VENTANA) {
+      return Response.json({ error: "Hay demasiados registros en este momento. Intenta de nuevo en unos minutos." }, { status: 429 });
+    }
+
+    // Un correo con membresía existente (activa o no) nunca recibe un segundo tenant:
+    // evitaría bloquear a un usuario real (acceso bloqueado con varias membresías activas)
+    // y se responde igual que un registro exitoso para no revelar qué correos existen.
+    const existentes = filas(await db.UsuarioTenant.filter({ email }, undefined, 1));
+    if (existentes.length > 0) {
+      return Response.json({ success: true, message: MENSAJE_OK });
     }
 
     // Zona horaria Colombia — formato ISO yyyy-MM-dd HH:mm
@@ -32,7 +76,7 @@ Deno.serve(async (req) => {
     const bogotaOffset = -5 * 60; // UTC-5
     const localMs = now.getTime() + bogotaOffset * 60 * 1000;
     const localDate = new Date(localMs);
-    const pad = (n) => String(n).padStart(2, "0");
+    const pad = (n: number) => String(n).padStart(2, "0");
     const ahora = `${localDate.getUTCFullYear()}-${pad(localDate.getUTCMonth() + 1)}-${pad(localDate.getUTCDate())} ${pad(localDate.getUTCHours())}:${pad(localDate.getUTCMinutes())}`;
 
     // Calcular fechas del trial (30 días) en formato ISO date
@@ -46,8 +90,8 @@ Deno.serve(async (req) => {
     let slug = slugBase;
     let intentos = 0;
     while (intentos < 20) {
-      const existing = await base44.asServiceRole.entities.Tenant.filter({ slug });
-      if (!existing || existing.length === 0) break;
+      const existing = filas(await db.Tenant.filter({ slug }));
+      if (existing.length === 0) break;
       intentos++;
       slug = `${slugBase}-${intentos}`;
     }
@@ -60,12 +104,12 @@ Deno.serve(async (req) => {
     };
 
     // --- 1. Crear Tenant ---
-    const tenant = await base44.asServiceRole.entities.Tenant.create({
+    const tenant = await db.Tenant.create({
       nombre_clinica: nombre_negocio,
       slug,
       email_contacto: email,
-      telefono: whatsapp || "",
-      whatsapp: whatsapp || "",
+      telefono: whatsapp,
+      whatsapp,
       plan: "Trial",
       estado: "Activo",
       trial_inicio: trialInicio,
@@ -74,19 +118,21 @@ Deno.serve(async (req) => {
       fecha_creacion: ahora,
       ...auditoria,
     });
+    creados.push(["Tenant", tenant.id]);
 
     // --- 2. Crear Empresa ---
-    const empresa = await base44.asServiceRole.entities.Empresa.create({
+    const empresa = await db.Empresa.create({
       tenant_id: tenant.id,
       nombre: nombre_negocio,
       email,
-      telefono: whatsapp || "",
+      telefono: whatsapp,
       estado: "Activa",
       ...auditoria,
     });
+    creados.push(["Empresa", empresa.id]);
 
     // --- 3. Crear Sede Principal ---
-    const sede = await base44.asServiceRole.entities.Sede.create({
+    const sede = await db.Sede.create({
       tenant_id: tenant.id,
       empresa_id: empresa.id,
       nombre: "Sede Principal",
@@ -94,17 +140,14 @@ Deno.serve(async (req) => {
       es_principal: true,
       ...auditoria,
     });
+    creados.push(["Sede", sede.id]);
 
-    // --- 4. Invitar usuario y crear UsuarioTenant ---
-    // Invitar al usuario en la plataforma Base44
-    await base44.users.inviteUser(email, "user");
-
-    // Crear el registro UsuarioTenant con rol tenant_admin
-    // (user_id se actualiza luego en el primer login vía TenantContext)
-    await base44.asServiceRole.entities.UsuarioTenant.create({
+    // --- 4. Crear UsuarioTenant (admin_tenant) ---
+    // (user_id se actualiza luego en el primer login vía resolverContextoTenant)
+    const membresia = await db.UsuarioTenant.create({
       email,
       nombre: nombre_completo,
-      whatsapp: whatsapp || "",
+      telefono: whatsapp,
       tenant_id: tenant.id,
       empresa_id: empresa.id,
       sede_id: sede.id,
@@ -112,18 +155,41 @@ Deno.serve(async (req) => {
       activo: true,
       ...auditoria,
     });
+    creados.push(["UsuarioTenant", membresia.id]);
 
-    return Response.json({
-      success: true,
-      message: "Tenant creado exitosamente. Revisa tu correo para activar tu cuenta.",
-      tenant_id: tenant.id,
-      empresa_id: empresa.id,
-      sede_id: sede.id,
-      slug,
-      trial_fin: trialFin,
-    });
+    // Carrera entre solicitudes simultáneas con el mismo correo: si apareció otra membresía,
+    // se revierte esta para no dejar al usuario con dos membresías activas.
+    const mismas = filas(await db.UsuarioTenant.filter({ email }, undefined, 5));
+    if (mismas.length > 1) {
+      await revertir(db, creados);
+      return Response.json({ success: true, message: MENSAJE_OK });
+    }
+
+    // --- 5. Invitar al usuario en la plataforma Base44 ---
+    // Si el usuario ya tiene cuenta, la invitación puede fallar; la membresía ya resuelve su acceso por email.
+    try {
+      await base44.users.inviteUser(email, "user");
+    } catch (inviteError) {
+      console.warn("registrarNuevoInquilino: invitación no enviada:", (inviteError as Error)?.message);
+    }
+
+    return Response.json({ success: true, message: MENSAJE_OK, trial_fin: trialFin });
 
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.error("registrarNuevoInquilino:", error);
+    if (db && creados.length) await revertir(db, creados);
+    return Response.json({ error: "No fue posible completar el registro. Intenta de nuevo." }, { status: 500 });
   }
 });
+
+// Limpieza de mejor esfuerzo, en orden inverso de creación.
+async function revertir(db: any, creados: Array<[string, string]>) {
+  for (const [entidad, id] of [...creados].reverse()) {
+    try {
+      await db[entidad].delete(id);
+    } catch (e) {
+      console.warn(`registrarNuevoInquilino: no se pudo revertir ${entidad} ${id}:`, (e as Error)?.message);
+    }
+  }
+  creados.length = 0;
+}
