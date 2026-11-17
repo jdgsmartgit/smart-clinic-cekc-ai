@@ -161,7 +161,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {

@@ -13,14 +13,14 @@
       "type": "string",
       "enum": [
         "Factura",
-        "Garant\u00eda",
-        "Manual t\u00e9cnico",
+        "Garantía",
+        "Manual técnico",
         "Manual usuario",
         "Registro INVIMA",
-        "Certificado calibraci\u00f3n",
+        "Certificado calibración",
         "Protocolo",
         "Mantenimiento",
-        "Fotograf\u00eda",
+        "Fotografía",
         "Otro"
       ],
       "default": "Otro"
@@ -49,7 +49,7 @@
     "fecha_documento": {
       "type": "string",
       "format": "date",
-      "description": "Fecha del documento (expedici\u00f3n)"
+      "description": "Fecha del documento (expedición)"
     },
     "fecha_vencimiento": {
       "type": "string",
@@ -85,5 +85,55 @@
     "activo_id",
     "nombre",
     "url"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

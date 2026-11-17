@@ -14,11 +14,11 @@
         "Regular",
         "Deficiente"
       ],
-      "description": "Calidad de alimentaci\u00f3n"
+      "description": "Calidad de alimentación"
     },
     "diet_notes": {
       "type": "string",
-      "description": "Notas sobre alimentaci\u00f3n"
+      "description": "Notas sobre alimentación"
     },
     "daily_water_intake": {
       "type": "string",
@@ -26,23 +26,23 @@
         "Menos de 1L",
         "1-2L",
         "2-3L",
-        "M\u00e1s de 3L"
+        "Más de 3L"
       ],
-      "description": "Hidrataci\u00f3n diaria"
+      "description": "Hidratación diaria"
     },
     "physical_activity": {
       "type": "string",
       "enum": [
         "Sedentario",
-        "Leve (1-2 d\u00edas/semana)",
-        "Moderado (3-4 d\u00edas/semana)",
-        "Intenso (5+ d\u00edas/semana)"
+        "Leve (1-2 días/semana)",
+        "Moderado (3-4 días/semana)",
+        "Intenso (5+ días/semana)"
       ],
-      "description": "Actividad f\u00edsica"
+      "description": "Actividad física"
     },
     "activity_type": {
       "type": "string",
-      "description": "Tipo de actividad f\u00edsica"
+      "description": "Tipo de actividad física"
     },
     "sleep_quality": {
       "type": "string",
@@ -52,7 +52,7 @@
         "Regular",
         "Deficiente"
       ],
-      "description": "Calidad del sue\u00f1o"
+      "description": "Calidad del sueño"
     },
     "sleep_hours": {
       "type": "string",
@@ -61,9 +61,9 @@
         "5-6h",
         "6-7h",
         "7-8h",
-        "M\u00e1s de 8h"
+        "Más de 8h"
       ],
-      "description": "Horas de sue\u00f1o"
+      "description": "Horas de sueño"
     },
     "stress_level": {
       "type": "string",
@@ -73,7 +73,7 @@
         "Alto",
         "Muy alto"
       ],
-      "description": "Nivel de estr\u00e9s"
+      "description": "Nivel de estrés"
     },
     "smoking": {
       "type": "boolean",
@@ -97,7 +97,7 @@
     "last_updated": {
       "type": "string",
       "format": "date",
-      "description": "\u00daltima actualizaci\u00f3n"
+      "description": "Última actualización"
     },
     "tenant_id": {
       "type": "string",
@@ -114,5 +114,55 @@
   },
   "required": [
     "patient_id"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

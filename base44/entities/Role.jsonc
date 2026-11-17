@@ -44,12 +44,12 @@
         {
           "$and": [
             {
-              "data.tenant_id": "{{user.tenant_id}}"
+              "data.tenant_id": "{{user.data.tenant_id}}"
             },
             {
               "$or": [
                 {
-                  "data.empresa_id": "{{user.empresa_id}}"
+                  "data.empresa_id": "{{user.data.empresa_id}}"
                 },
                 {
                   "data.empresa_id": null
@@ -59,7 +59,7 @@
             {
               "$or": [
                 {
-                  "data.sede_id": "{{user.sede_id}}"
+                  "data.sede_id": "{{user.data.sede_id}}"
                 },
                 {
                   "data.sede_id": null

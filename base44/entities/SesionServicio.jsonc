@@ -8,31 +8,31 @@
     },
     "numero_sesion": {
       "type": "number",
-      "description": "N\u00famero de sesi\u00f3n"
+      "description": "Número de sesión"
     },
     "nombre_sesion": {
       "type": "string",
-      "description": "Nombre de la sesi\u00f3n"
+      "description": "Nombre de la sesión"
     },
     "duracion_minutos": {
       "type": "number",
-      "description": "Duraci\u00f3n en minutos"
+      "description": "Duración en minutos"
     },
     "creado_por": {
       "type": "string",
-      "description": "Usuario que cre\u00f3 la sesi\u00f3n"
+      "description": "Usuario que creó la sesión"
     },
     "fecha_creacion": {
       "type": "string",
-      "description": "Fecha y hora de creaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora de creación (YYYY-MM-DD HH:MM)"
     },
     "modificado_por": {
       "type": "string",
-      "description": "Usuario que modific\u00f3 la sesi\u00f3n por \u00faltima vez"
+      "description": "Usuario que modificó la sesión por última vez"
     },
     "fecha_modificacion": {
       "type": "string",
-      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora de la última modificación (YYYY-MM-DD HH:MM)"
     },
     "tenant_id": {
       "type": "string",
@@ -50,5 +50,55 @@
   "required": [
     "servicio_id",
     "numero_sesion"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

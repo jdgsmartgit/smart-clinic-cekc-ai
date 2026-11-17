@@ -17,7 +17,59 @@
         "type": "string"
       },
       "description": "IDs de roles personalizados asignados al usuario",
-      "default": []
+      "default": [],
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Claim de tenant gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Claim de empresa gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Claim de sede gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "usuario_tenant_id": {
+      "type": "string",
+      "description": "ID de membresía gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "usuario_tenant_rol": {
+      "type": "string",
+      "description": "Rol de membresía gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "tenant_access_active": {
+      "type": "boolean",
+      "description": "Acceso de tenant activo, gestionado solo por el backend",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     }
   },
   "required": []

@@ -95,7 +95,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -107,7 +107,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -119,7 +119,7 @@
     "update": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -133,7 +133,7 @@
         {
           "$and": [
             {
-              "data.tenant_id": "{{user.data.tenant_id}"
+              "data.tenant_id": "{{user.data.tenant_id}}"
             },
             {
               "user_condition": {

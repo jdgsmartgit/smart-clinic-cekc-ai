@@ -8,20 +8,20 @@
     },
     "descripcion": {
       "type": "string",
-      "description": "Descripci\u00f3n del formulario"
+      "description": "Descripción del formulario"
     },
     "tipo_formulario": {
       "type": "string",
       "enum": [
         "Consentimiento informado",
-        "Encuesta de satisfacci\u00f3n",
-        "Formulario cl\u00ednico",
-        "Prueba cut\u00e1nea",
+        "Encuesta de satisfacción",
+        "Formulario clínico",
+        "Prueba cutánea",
         "Prueba de alergias",
-        "Evaluaci\u00f3n t\u00e9cnica",
-        "Examen te\u00f3rico",
-        "Evaluaci\u00f3n pr\u00e1ctica",
-        "Checklist cl\u00ednico",
+        "Evaluación técnica",
+        "Examen teórico",
+        "Evaluación práctica",
+        "Checklist clínico",
         "Formulario administrativo",
         "Formulario personalizado"
       ],
@@ -38,12 +38,12 @@
           "Otro"
         ]
       },
-      "description": "A qui\u00e9n aplica el formulario"
+      "description": "A quién aplica el formulario"
     },
     "version": {
       "type": "string",
       "default": "1.0",
-      "description": "Versi\u00f3n del formulario"
+      "description": "Versión del formulario"
     },
     "estado": {
       "type": "string",
@@ -121,26 +121,26 @@
     "requiere_firma": {
       "type": "boolean",
       "default": false,
-      "description": "\u00bfRequiere firma del paciente?"
+      "description": "¿Requiere firma del paciente?"
     },
     "requiere_firma_profesional": {
       "type": "boolean",
       "default": false,
-      "description": "\u00bfRequiere firma del profesional?"
+      "description": "¿Requiere firma del profesional?"
     },
     "requiere_firma_testigo": {
       "type": "boolean",
       "default": false,
-      "description": "\u00bfRequiere firma de testigo/proveedor?"
+      "description": "¿Requiere firma de testigo/proveedor?"
     },
     "meta_aprobacion": {
       "type": "number",
-      "description": "Porcentaje m\u00ednimo para aprobar (evaluaciones)"
+      "description": "Porcentaje mínimo para aprobar (evaluaciones)"
     },
     "es_evaluacion": {
       "type": "boolean",
       "default": false,
-      "description": "\u00bfEs formulario de evaluaci\u00f3n con puntaje?"
+      "description": "¿Es formulario de evaluación con puntaje?"
     },
     "created_by_name": {
       "type": "string"
@@ -164,5 +164,58 @@
   "required": [
     "nombre_formulario",
     "tipo_formulario"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "data.tenant_id": null
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

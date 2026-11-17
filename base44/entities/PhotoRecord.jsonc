@@ -19,7 +19,7 @@
       "enum": [
         "Antes",
         "Durante",
-        "Despu\u00e9s"
+        "Después"
       ],
       "description": "Tipo de foto"
     },
@@ -30,7 +30,7 @@
     },
     "body_area": {
       "type": "string",
-      "description": "\u00c1rea del cuerpo"
+      "description": "Área del cuerpo"
     },
     "notes": {
       "type": "string",
@@ -39,7 +39,7 @@
     "image_consent": {
       "type": "boolean",
       "default": false,
-      "description": "Autorizaci\u00f3n de uso de imagen"
+      "description": "Autorización de uso de imagen"
     },
     "tenant_id": {
       "type": "string",
@@ -59,5 +59,55 @@
     "photo_url",
     "photo_type",
     "photo_date"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }
