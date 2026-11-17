@@ -159,8 +159,11 @@ Deno.serve(async (req: Request) => {
 
     // Carrera entre solicitudes simultáneas con el mismo correo: si apareció otra membresía,
     // se revierte esta para no dejar al usuario con dos membresías activas.
+    // Se conserva la membresía más antigua (desempate por id) para que una de las solicitudes sí quede registrada.
     const mismas = filas(await db.UsuarioTenant.filter({ email }, undefined, 5));
-    if (mismas.length > 1) {
+    const clave = (m: any) => `${new Date(m.created_date).getTime() || 0}:${m.id}`;
+    const soyLaPrimera = mismas.every((m: any) => m.id === membresia.id || clave(m) > clave(membresia));
+    if (mismas.length > 1 && !soyLaPrimera) {
       await revertir(db, creados);
       return Response.json({ success: true, message: MENSAJE_OK });
     }
