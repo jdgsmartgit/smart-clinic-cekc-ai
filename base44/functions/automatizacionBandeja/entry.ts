@@ -913,8 +913,9 @@ async function procesarTenant(base44, config, contexto) {
   if (!workspace?.profile_id || workspace.estado !== "activo") {
     return { ...resumen, detalle: "Workspace Zernio ausente o no activo." };
   }
-  if (!(workspace.plataformas_conectadas || []).includes("instagram")) {
-    return { ...resumen, detalle: "No hay una cuenta Instagram conectada al workspace." };
+  const plataformasOperativas = (workspace.plataformas_conectadas || []).map((p) => String(p).toLowerCase());
+  if (!plataformasOperativas.some((p) => ["instagram", "whatsapp"].includes(p))) {
+    return { ...resumen, detalle: "No hay cuentas de Instagram o WhatsApp conectadas al workspace." };
   }
 
   const [reglas, conocimiento, loteInbox] = await Promise.all([
