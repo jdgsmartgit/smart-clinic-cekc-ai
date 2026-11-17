@@ -42,7 +42,27 @@ Deno.serve(async (req) => {
         const previos = await db.TreatmentPlan.filter({ factura_id: factura.id, linea_orden_id: linea.id }, '-created_date', 1);
         if (previos.length > 0) { existentes++; continue; }
 
-        const servicio = linea.servicio_id ? (await db.Servicio.filter({ id: linea.servicio_id }))?.[0] : null;
+        // Resuelve el servicio por ID. Si la línea histórica no guardó servicio_id,
+        // permite únicamente una coincidencia exacta y única por nombre + tenant.
+        let servicio = linea.servicio_id
+          ? (await db.Servicio.filter({ id: linea.servicio_id, tenant_id: factura.tenant_id }))?.[0]
+          : null;
+        if (!servicio && !linea.servicio_id) {
+          const coincidencias = await db.Servicio.filter(
+            { nombre: linea.nombre, tenant_id: factura.tenant_id },
+            '-created_date',
+            5
+          );
+          if (coincidencias.length === 1) servicio = coincidencias[0];
+          else if (coincidencias.length > 1) {
+            faltantes.push({
+              lineaId: linea.id,
+              nombre: linea.nombre,
+              error: 'No se creó el plan: hay varias coincidencias exactas de servicio en el tenant.'
+            });
+            continue;
+          }
+        }
         await db.TreatmentPlan.create({
           patient_id: factura.cliente_id,
           treatment_name: linea.nombre,
