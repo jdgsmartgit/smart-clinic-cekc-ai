@@ -45,10 +45,10 @@ Deno.serve(async (req: Request) => {
     if (event.next_attempt_at && new Date(event.next_attempt_at).getTime() > Date.now()) {
       return Response.json({ success: false, status: event.processing_status, reason: "RETRY_NOT_DUE" }, { status: 202 });
     }
-    if (event.canal !== "instagram") {
+    if (!["instagram", "whatsapp"].includes(String(event.canal || "").toLowerCase())) {
       await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
         processing_status: "IGNORED",
-        processing_note: "Ignored: channel is outside Instagram-only scope.",
+        processing_note: "Ignored: channel is outside the supported Instagram/WhatsApp scope.",
         processed_at: new Date().toISOString(),
         next_attempt_at: "",
         processor_token: "",
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       await base44.asServiceRole.entities.ZernioWebhookEvent.update(event.id, {
         processing_status: "PROCESSED",
         processing_note: event.referral_ad_id
-          ? "Explicit ad attribution applied to the matching Instagram conversation."
+          ? `Explicit ad attribution applied to the matching ${event.canal} conversation.`
           : "Referral reference retained as unidentified; organic origin was not inferred.",
         processed_at: new Date().toISOString(),
         next_attempt_at: "",
