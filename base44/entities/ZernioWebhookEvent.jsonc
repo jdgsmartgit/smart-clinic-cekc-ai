@@ -99,7 +99,7 @@
     },
     "processor_token": {
       "type": "string",
-      "description": "Token aleatorio de un solo uso para autorizar el procesamiento interno del evento; no exponer en UI ni respuestas."
+      "description": "DEPRECADO: ya no se genera ni se valida. Se conserva solo por compatibilidad con registros hist\u00f3ricos."
     },
     "next_attempt_at": {
       "type": "string",
