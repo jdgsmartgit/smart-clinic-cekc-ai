@@ -1,6 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { tokenMatches, regionalNow } from "../../shared/zernioEventProcessor.ts";
+import { extractConversationIdentity } from "../../shared/zernioIdentity.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const HANDLED_EVENTS = new Set(["message.received", "referral.received", "conversation.started"]);
@@ -130,12 +131,9 @@ export default async function (req: Request): Promise<Response> {
       return json({ success: true, accepted: true, ignored: true, reason: "OUTBOUND_MESSAGE" });
     }
 
-    const conversationId = str(
-      conversation?.platformConversationId || conversation?.platform_conversation_id ||
-      message?.conversation?.platformConversationId || conversation?.conversationId ||
-      message?.conversationId || message?.conversation_id || payload?.conversationId,
-      200,
-    );
+    // Contrato de identidad: el id interno de Zernio identifica la conversación del CRM;
+    // el id de plataforma (teléfono en WhatsApp) solo se conserva para trazabilidad.
+    const identity = extractConversationIdentity(payload);
     const messageId = str(message?.platformMessageId || message?.messageId || message?.id || payload?.messageId, 200);
 
     // Zernio envía la referencia directamente en referral.received y bajo
@@ -171,7 +169,9 @@ export default async function (req: Request): Promise<Response> {
       event_id: eventId,
       dedupe_key: dedupeKey,
       event_type: eventType,
-      conversation_id: conversationId,
+      conversation_id: identity.internalId,
+      platform_conversation_id: identity.platformConversationId,
+      conversation_id_source: identity.source,
       message_id: messageId,
       referral_ad_id: adId,
       referral_ref: ref,

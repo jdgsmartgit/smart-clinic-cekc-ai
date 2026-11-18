@@ -5,6 +5,8 @@
  * en el receptor y persistido con un token de un solo uso).
  */
 
+import { resolveEventConversation } from "./zernioIdentity.ts";
+
 export const MAX_ATTEMPTS = 5;
 export const STALE_PROCESSING_MS = 10 * 60_000;
 export const SUPPORTED_CHANNELS = ["instagram", "whatsapp"];
@@ -71,6 +73,43 @@ async function retryOrFail(db, event, attempt, code, note) {
     next_attempt_at: retryAt(attempt),
   });
   return { success: false, status: "PENDING", reason: code, retry_at: retryAt(attempt), httpStatus: 202 };
+}
+
+/**
+ * Fallo determinístico de identidad: no se aplica atribución y no se reintenta,
+ * porque reintentar no puede cambiar el resultado.
+ */
+async function terminalIdentityFailure(db, event, code, note) {
+  await finalize(db, event.id, {
+    processing_status: "FAILED",
+    last_error_code: code,
+    processing_note: `${note} No se aplicó atribución y no se reintentará.`,
+    next_attempt_at: "",
+    processor_token: "",
+    processed_at: nowIso(),
+  });
+  return { success: false, status: "FAILED", reason: code, httpStatus: 202 };
+}
+
+/** La conversación debe pertenecer a la misma cuenta y canal del evento. */
+function conversationScopeMismatch(current, event) {
+  const cuenta = String(current?.cuenta_id || "").trim();
+  const cuentaEvento = String(event?.account_id || "").trim();
+  if (cuenta && cuentaEvento && cuenta !== cuentaEvento) {
+    return {
+      code: "CONVERSATION_ACCOUNT_MISMATCH",
+      note: "La conversación pertenece a otra cuenta de la misma clínica.",
+    };
+  }
+  const canal = String(current?.canal || "").trim().toLowerCase();
+  const canalEvento = String(event?.canal || "").trim().toLowerCase();
+  if (canal && canalEvento && canal !== canalEvento) {
+    return {
+      code: "CONVERSATION_CHANNEL_MISMATCH",
+      note: "La conversación pertenece a otro canal.",
+    };
+  }
+  return null;
 }
 
 /**
@@ -158,21 +197,39 @@ export async function processZernioEvent(db, event) {
       return { success: true, status: "PROCESSED", attribution: "NONE" };
     }
 
-    if (!event.conversation_id) {
-      return await retryOrFail(
-        db, event, attempt,
+    // La búsqueda usa exclusivamente el id interno de Zernio: un id de plataforma
+    // (teléfono del contacto en WhatsApp) nunca identifica una conversación del CRM.
+    const identity = resolveEventConversation(event);
+
+    if (identity.strategy === "MISSING") {
+      return await terminalIdentityFailure(
+        db, event,
         "MISSING_CONVERSATION_ID",
-        "El evento trae referencia publicitaria pero no identificador de conversación.",
+        "El evento trae referencia publicitaria pero ningún identificador de conversación.",
+      );
+    }
+    if (identity.strategy === "PLATFORM_ONLY") {
+      return await terminalIdentityFailure(
+        db, event,
+        "CONVERSATION_IDENTITY_UNRESOLVED",
+        "El evento solo trae el identificador de plataforma y no permite resolver la conversación del CRM.",
       );
     }
 
     const matches = await db.ZernioConversacion.filter({
       tenant_id: event.tenant_id,
       profile_id: event.profile_id,
-      conversacion_id: event.conversation_id,
+      conversacion_id: identity.internalId,
     }, null, 2);
 
     if (!matches?.length) {
+      if (identity.strategy === "LEGACY_UNVERIFIED") {
+        return await terminalIdentityFailure(
+          db, event,
+          "CONVERSATION_IDENTITY_UNRESOLVED",
+          "El evento previo al contrato de identidad no puede mapearse a una conversación del CRM.",
+        );
+      }
       return await retryOrFail(
         db, event, attempt,
         "CONVERSATION_NOT_FOUND",
@@ -192,6 +249,11 @@ export async function processZernioEvent(db, event) {
     }
 
     const current = matches[0];
+    const scope = conversationScopeMismatch(current, event);
+    if (scope) {
+      return await terminalIdentityFailure(db, event, scope.code, scope.note);
+    }
+
     const updates = {
       modificado_por: "zernio_webhook",
       fecha_modificacion: regionalNow(),

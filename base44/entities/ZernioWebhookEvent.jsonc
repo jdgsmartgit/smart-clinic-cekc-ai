@@ -1,4 +1,5 @@
 {
+  "name": "ZernioWebhookEvent",
   "type": "object",
   "properties": {
     "tenant_id": {
@@ -30,7 +31,21 @@
       "description": "Clave de deduplicaci\u00f3n tenant_id + event_id; Base44 no ofrece \u00edndice \u00fanico, se usa para resolver la entrega ganadora."
     },
     "conversation_id": {
-      "type": "string"
+      "type": "string",
+      "description": "Id INTERNO de la conversaci\u00f3n en Zernio (conversation.id / message.conversationId). Es la clave con la que el CRM guarda ZernioConversacion.conversacion_id. Nunca contiene el id de plataforma ni el tel\u00e9fono del contacto."
+    },
+    "platform_conversation_id": {
+      "type": "string",
+      "description": "Id de conversaci\u00f3n de la plataforma (WhatsApp/Instagram). En WhatsApp coincide con el participantId. Solo trazabilidad: no se usa para buscar en el CRM."
+    },
+    "conversation_id_source": {
+      "type": "string",
+      "enum": [
+        "INTERNAL",
+        "PLATFORM_ONLY",
+        "MISSING"
+      ],
+      "description": "Naturaleza del identificador recibido: INTERNAL (id interno de Zernio disponible), PLATFORM_ONLY (solo lleg\u00f3 el id de plataforma, la conversaci\u00f3n no es resoluble) o MISSING (el evento no trae identificador de conversaci\u00f3n)."
     },
     "message_id": {
       "type": "string"
@@ -119,6 +134,5 @@
     "create": false,
     "update": false,
     "delete": false
-  },
-  "name": "ZernioWebhookEvent"
+  }
 }
