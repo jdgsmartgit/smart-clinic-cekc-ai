@@ -155,8 +155,6 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const now = nowIsoLocal();
-    const tokenBytes = new Uint8Array(32);
-    crypto.getRandomValues(tokenBytes);
 
     // Solo se persiste enrutamiento y atribución. No se guarda texto ni payload completo.
     const created = await db.ZernioWebhookEvent.create({
@@ -184,7 +182,6 @@ export default async function (req: Request): Promise<Response> {
         ? "Evento recibido con metadatos de referencia; la atribución está pendiente."
         : "Evento recibido sin metadatos de referencia.",
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
-      processor_token: hex(tokenBytes),
       creado_por: "zernio_webhook",
       fecha_creacion: regionalNow(),
     });
@@ -198,7 +195,6 @@ export default async function (req: Request): Promise<Response> {
         processing_status: "IGNORED",
         processing_note: "Duplicado descartado: el mismo event_id ya fue registrado por otra entrega.",
         last_error_code: "DUPLICATE_EVENT",
-        processor_token: "",
         next_attempt_at: "",
         modificado_por: "zernio_webhook",
         fecha_modificacion: regionalNow(),
