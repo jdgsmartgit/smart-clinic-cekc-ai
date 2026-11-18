@@ -1,29 +1,29 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
+import { tokenMatches, regionalNow } from "../../shared/zernioEventProcessor.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const HANDLED_EVENTS = new Set(["webhook.test", "message.received", "referral.received", "conversation.started"]);
+const HANDLED_EVENTS = new Set(["message.received", "referral.received", "conversation.started"]);
+const SUPPORTED_CHANNELS = new Set(["instagram", "whatsapp"]);
 
 function json(data: Record<string, unknown>, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
+
 function str(value: unknown, max = 500): string {
   return String(value ?? "").trim().slice(0, max);
 }
-function equalConstantTime(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
+
 function hex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
 async function verifySignature(body: Uint8Array, secret: string, signature: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, body));
-  return equalConstantTime(hex(digest), signature.trim().toLowerCase());
+  return tokenMatches(hex(digest), signature.trim().toLowerCase());
 }
+
 async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Array | null> {
   if (!req.body) return null;
   const reader = req.body.getReader();
@@ -48,18 +48,26 @@ async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Arr
   return body;
 }
 
-Deno.serve(async (req: Request) => {
+/**
+ * Receptor de webhooks de Zernio.
+ * Responsabilidad única: autenticar, validar, deduplicar y persistir el evento.
+ * Nunca ejecuta IA, envíos ni lógica de negocio; eso ocurre en procesarZernioWebhookEvent.
+ */
+export default async function (req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
   const webhookSecret = secrets.get("ZERNIO_WEBHOOK_SECRET");
   if (!webhookSecret) return json({ error: "Webhook signing secret is not configured." }, 503);
 
-  const signature = req.headers.get("X-Zernio-Signature") || req.headers.get("X-Late-Signature") || "";
+  const signature = str(req.headers.get("X-Zernio-Signature") || req.headers.get("X-Late-Signature"), 200);
   if (!signature) return json({ error: "Missing webhook signature." }, 401);
 
   try {
     const rawBody = await readBoundedBody(req, MAX_BODY_BYTES);
     if (!rawBody || !rawBody.length) return json({ error: "Invalid webhook body size." }, 413);
-    if (!await verifySignature(rawBody, webhookSecret, signature)) return json({ error: "Invalid webhook signature." }, 401);
+    if (!await verifySignature(rawBody, webhookSecret, signature)) {
+      return json({ error: "Invalid webhook signature." }, 401);
+    }
 
     let payload: any;
     try {
@@ -68,14 +76,16 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Invalid JSON payload." }, 400);
     }
 
-    const eventType = str(payload?.event || req.headers.get("X-Zernio-Event"), 120);
-    const eventId = str(payload?.id || req.headers.get("X-Zernio-Event-Id") || req.headers.get("X-Late-Event-Id"), 160);
-    const headerEventId = str(req.headers.get("X-Zernio-Event-Id") || req.headers.get("X-Late-Event-Id"), 160);
     const headerEvent = str(req.headers.get("X-Zernio-Event"), 120);
+    const headerEventId = str(req.headers.get("X-Zernio-Event-Id") || req.headers.get("X-Late-Event-Id"), 160);
+    const eventType = str(payload?.event || headerEvent, 120);
+    const eventId = str(payload?.id || headerEventId, 160);
+
     if (!eventType || !eventId) return json({ error: "Missing event type or event ID." }, 400);
     if (headerEvent && headerEvent !== eventType) return json({ error: "Event header mismatch." }, 400);
     if (headerEventId && headerEventId !== eventId) return json({ error: "Event ID header mismatch." }, 400);
 
+    // Evento de prueba oficial de Zernio: se acepta sin persistir nada.
     if (eventType === "webhook.test") {
       return json({ success: true, accepted: true, event: eventType, persisted: false });
     }
@@ -83,79 +93,83 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, accepted: true, ignored: true, event: eventType });
     }
 
-    const account = payload?.account || payload?.message?.account || {};
+    const account = payload?.account || {};
     const message = payload?.message || {};
     const conversation = payload?.conversation || message?.conversation || {};
-    const messageMetadata = message?.metadata || payload?.metadata || {};
+
     const accountId = str(account?.accountId || account?.id || payload?.accountId, 200);
-    const profileId = str(account?.profileId || account?.profile_id || payload?.profileId, 200);
+    const profileFromPayload = str(
+      account?.profileId || payload?.profileId ||
+      (Array.isArray(payload?.profiles) ? payload.profiles[0]?.id : ""),
+      200,
+    );
     const platform = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
-    if (!accountId || !profileId) return json({ error: "Webhook event is missing account/profile context." }, 422);
 
-    const base44 = createClientFromRequest(req);
-    const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ profile_id: profileId, estado: "activo" }, null, 2);
-    const workspace = workspaces?.[0];
-    if (!workspace || workspaces.length !== 1) return json({ error: "No unique active tenant workspace matches this profile." }, 403);
+    if (!accountId) return json({ error: "Webhook event is missing account context." }, 422);
 
-    // El cuerpo solo se considera confiable tras validar HMAC. La ruta del tenant
-    // se resuelve exclusivamente por profileId firmado; no se acepta tenant_id del payload.
-    const supportedPlatforms = new Set(["instagram", "whatsapp"]);
-    if (!supportedPlatforms.has(platform)) {
-      return json({ success: true, accepted: true, ignored: true, reason: platform ? "PLATFORM_OUT_OF_SCOPE" : "PLATFORM_MISSING" });
+    const db = createClientFromRequest(req).asServiceRole.entities;
+
+    let workspace: any = null;
+    if (profileFromPayload) {
+      const rows = await db.ZernioWorkspace.filter({ profile_id: profileFromPayload, estado: "activo" }, null, 2);
+      workspace = rows?.length === 1 ? rows[0] : null;
+    } else {
+      // Algunos eventos de WhatsApp omiten account.profileId. Solo se resuelve por
+      // perfil único activo, nunca por cuenta de otro negocio.
+      const rows = await db.ZernioWorkspace.filter({ estado: "activo" }, null, 2);
+      workspace = rows?.length === 1 ? rows[0] : null;
+    }
+    if (!workspace) {
+      return json({ success: true, accepted: true, ignored: true, reason: "PROFILE_NOT_MAPPED" });
     }
 
-    const eventEntity = base44.asServiceRole.entities.ZernioWebhookEvent;
-    // Base44 no ofrece una restricción UNIQUE transaccional para esta clave.
-    // Esta consulta reduce duplicados secuenciales, pero no evita carreras simultáneas.
-    const duplicates = await eventEntity.filter({ tenant_id: workspace.tenant_id, event_id: eventId }, null, 1);
-    if (duplicates?.length) return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
+    if (!SUPPORTED_CHANNELS.has(platform)) {
+      return json({ success: true, accepted: true, ignored: true, reason: platform ? "PLATFORM_OUT_OF_SCOPE" : "PLATFORM_MISSING" });
+    }
+    if (eventType === "message.received" && str(message?.direction, 20) === "outgoing") {
+      return json({ success: true, accepted: true, ignored: true, reason: "OUTBOUND_MESSAGE" });
+    }
 
-    // Zernio sends referral directly on referral.received and under
-    // message.metadata.referral for the first inbound message after an ad click.
-    const referral = payload?.referral || messageMetadata?.referral || message?.referral || {};
-    const adAttribution = messageMetadata?.ad || payload?.adAttribution || conversation?.adAttribution || {};
-    // Join using the platform conversation ID; conversation.id may be Zernio's
-    // internal ID and is not necessarily the ID stored by Smart Clinik.
     const conversationId = str(
       conversation?.platformConversationId || conversation?.platform_conversation_id ||
       message?.conversation?.platformConversationId || conversation?.conversationId ||
-      message?.conversationId || message?.conversation_id || payload?.conversationId ||
-      conversation?.id, 200
+      message?.conversationId || message?.conversation_id || payload?.conversationId,
+      200,
     );
     const messageId = str(message?.platformMessageId || message?.messageId || message?.id || payload?.messageId, 200);
+
+    // Zernio envía la referencia directamente en referral.received y bajo
+    // metadata.referral en el primer mensaje entrante tras un clic en anuncio.
+    const referral = payload?.referral || message?.metadata?.referral || message?.referral || {};
+    const adAttribution = message?.metadata?.ad || payload?.adAttribution || conversation?.adAttribution || {};
     const adId = str(
       referral?.ad_id || referral?.ads_context_data?.ad_id ||
-      adAttribution?.adId || adAttribution?.id || messageMetadata?.meta_ad_id, 200
+      adAttribution?.adId || adAttribution?.id || message?.metadata?.meta_ad_id, 200,
     );
-    const ref = str(referral?.ref || messageMetadata?.meta_ad_ref, 1000);
-    const source = str(referral?.source || messageMetadata?.meta_ad_source, 120);
-    const referralType = str(referral?.type || messageMetadata?.meta_ad_type, 120);
-    const adTitle = str(
-      referral?.ads_context_data?.ad_title || referral?.ads_context_data?.adtitle ||
-      adAttribution?.name || messageMetadata?.meta_ad_title, 500
-    );
-    const adPostId = str(
-      referral?.ads_context_data?.post_id || referral?.ads_context_data?.postid ||
-      adAttribution?.platformPostId || messageMetadata?.meta_ad_post_id, 200
-    );
-    const now = new Date().toISOString();
-    const resolvedPlatform = platform;
+    const ref = str(referral?.ref || message?.metadata?.meta_ad_ref, 1000);
+    const source = str(referral?.source || message?.metadata?.meta_ad_source, 120);
+    const referralType = str(referral?.type || message?.metadata?.meta_ad_type, 120);
 
-    // Token aleatorio de alta entropía: el workflow lo transporta desde el trigger
-    // hasta el procesador. Nunca se devuelve a Zernio ni se escribe en logs.
-    const processorTokenBytes = new Uint8Array(32);
-    crypto.getRandomValues(processorTokenBytes);
-    const processorToken = hex(processorTokenBytes);
+    const dedupeKey = `${workspace.tenant_id}:${eventId}`;
+    const existing = await db.ZernioWebhookEvent.filter({ dedupe_key: dedupeKey }, null, 2);
+    if (existing?.length) {
+      return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
+    }
 
-    // Persist only event routing/attribution metadata. Message text and raw payload are not stored.
-    await eventEntity.create({
+    const now = nowIsoLocal();
+    const tokenBytes = new Uint8Array(32);
+    crypto.getRandomValues(tokenBytes);
+
+    // Solo se persiste enrutamiento y atribución. No se guarda texto ni payload completo.
+    const created = await db.ZernioWebhookEvent.create({
       tenant_id: workspace.tenant_id,
       empresa_id: workspace.empresa_id || "",
       sede_id: workspace.sede_id || "",
-      profile_id: profileId,
+      profile_id: workspace.profile_id,
       account_id: accountId,
-      canal: resolvedPlatform,
+      canal: platform,
       event_id: eventId,
+      dedupe_key: dedupeKey,
       event_type: eventType,
       conversation_id: conversationId,
       message_id: messageId,
@@ -167,19 +181,38 @@ Deno.serve(async (req: Request) => {
       received_at: now,
       processing_status: "RECEIVED",
       processing_note: adId || ref
-        ? "Referral metadata captured; conversation matching is pending."
-        : "Event received; no referral metadata in payload.",
+        ? "Evento recibido con metadatos de referencia; la atribución está pendiente."
+        : "Evento recibido sin metadatos de referencia.",
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
-      processor_token: processorToken,
+      processor_token: hex(tokenBytes),
+      creado_por: "zernio_webhook",
+      fecha_creacion: regionalNow(),
     });
 
-    // Receiver responsibility ends after durable persistence. The entity-create
-    // workflow processes attribution asynchronously; no CRM mutation here.
-
+    // Base44 no ofrece índice único: la entrega ganadora es la más antigua para la
+    // misma clave. Las entregas simultáneas perdedoras se marcan como duplicadas.
+    const sameKey = await db.ZernioWebhookEvent.filter({ dedupe_key: dedupeKey }, "-created_date", 5);
+    const earliest = Array.isArray(sameKey) && sameKey.length ? sameKey[sameKey.length - 1] : null;
+    if (earliest && earliest.id !== created.id) {
+      await db.ZernioWebhookEvent.update(created.id, {
+        processing_status: "IGNORED",
+        processing_note: "Duplicado descartado: el mismo event_id ya fue registrado por otra entrega.",
+        last_error_code: "DUPLICATE_EVENT",
+        processor_token: "",
+        next_attempt_at: "",
+        modificado_por: "zernio_webhook",
+        fecha_modificacion: regionalNow(),
+      });
+      return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
+    }
 
     return json({ success: true, accepted: true, event_id: eventId, persisted: true });
   } catch (error) {
     console.error("zernioWebhook receiver error:", error?.message || error);
     return json({ error: "Webhook processing failed." }, 500);
   }
-});
+}
+
+function nowIsoLocal() {
+  return new Date().toISOString();
+}

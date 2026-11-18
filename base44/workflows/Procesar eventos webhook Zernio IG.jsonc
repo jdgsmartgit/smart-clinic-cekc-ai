@@ -1,8 +1,8 @@
 {
   "name": "Procesar eventos webhook Zernio IG",
-  "description": "Procesa de forma as\u00edncrona eventos Instagram firmados y persistidos en ZernioWebhookEvent.",
+  "description": "Procesa de forma as\u00edncrona los eventos de Instagram y WhatsApp firmados y persistidos en ZernioWebhookEvent.",
   "trigger": {
-    "condition": null,
+    "condition": "${ .trigger.data.processing_status == \"RECEIVED\" }",
     "config": {
       "trigger_type": "entity",
       "events": [
@@ -15,7 +15,7 @@
     "document": {
       "dsl": "1.0.0",
       "name": "procesar_zernio_webhook_ig",
-      "version": "1.0",
+      "version": "1.1",
       "namespace": "base44"
     },
     "do": [
@@ -29,7 +29,11 @@
               "processorToken": "${ .trigger.data.processor_token }"
             }
           },
-          "then": "end"
+          "then": "end",
+          "x-base44": {
+            "title": "Procesar evento persistido",
+            "description": "Aplica atribuci\u00f3n de conversaci\u00f3n sin enviar mensajes"
+          }
         }
       }
     ]

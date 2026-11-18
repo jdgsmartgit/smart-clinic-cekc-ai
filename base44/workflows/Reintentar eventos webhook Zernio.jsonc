@@ -1,0 +1,44 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "reintentar_eventos_webhook_zernio",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "recuperar_eventos": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "recuperarEventosZernioWebhook"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Recuperar eventos pendientes",
+            "description": "Reintentos controlados, m\u00e1ximo 5 intentos por evento"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Cada 5 minutos reprocesa eventos webhook de Zernio pendientes o con reintento vencido y recupera estados estancados.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Bogota",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Reintentar eventos webhook Zernio"
+}

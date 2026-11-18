@@ -25,6 +25,10 @@
     "event_type": {
       "type": "string"
     },
+    "dedupe_key": {
+      "type": "string",
+      "description": "Clave de deduplicaci\u00f3n tenant_id + event_id; Base44 no ofrece \u00edndice \u00fanico, se usa para resolver la entrega ganadora."
+    },
     "conversation_id": {
       "type": "string"
     },
@@ -63,12 +67,14 @@
       "type": "string",
       "enum": [
         "RECEIVED",
+        "PENDING",
         "PROCESSING",
         "PROCESSED",
-        "IGNORED",
-        "ERROR"
+        "FAILED",
+        "IGNORED"
       ],
-      "default": "RECEIVED"
+      "default": "RECEIVED",
+      "description": "RECEIVED: persistido por el receptor. PENDING: error recuperable con reintento programado. PROCESSING: reclamado por un procesador. PROCESSED: atribuci\u00f3n aplicada o no requerida. FAILED: requiere revisi\u00f3n manual. IGNORED: fuera de alcance o duplicado."
     },
     "processing_note": {
       "type": "string"
@@ -87,6 +93,18 @@
     "last_error_code": {
       "type": "string",
       "description": "C\u00f3digo t\u00e9cnico controlado del \u00faltimo error de procesamiento."
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
     }
   },
   "required": [
