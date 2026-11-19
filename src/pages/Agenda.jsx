@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff, PanelRightOpen, PanelRightClose } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -200,7 +200,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
         })}
         {HOURS_WEEK.map((h) =>
         <>
-            <div key={`h${h}`} className="text-right pr-1 py-2 text-[11px] text-slate-400 border-b border-slate-50">
+            <div key={`h${h}`} className="text-right pr-1 py-1 text-[11px] text-slate-400 border-b border-slate-50">
               {h}:00
             </div>
             {week.map((d, di) => {
@@ -209,7 +209,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
             const slotCitas = citas.filter((c) => c.fecha === ds && c.hora?.startsWith(String(h).padStart(2, "0")));
             return (
               <DropCell key={`${h}-${di}`} dateStr={ds} hora={horaStr} onDrop={onDrop} disabled={excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO")}
-              className={`p-1 border-b border-r border-slate-50 min-h-[38px] space-y-0.5 ${excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO") ? "bg-rose-50/70 cursor-not-allowed" : excepciones.some((e) => e.fecha === ds) ? "bg-amber-50/40" : ""}`}>
+              className={`p-1 border-b border-r border-slate-50 min-h-[32px] space-y-0.5 ${excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO") ? "bg-rose-50/70 cursor-not-allowed" : excepciones.some((e) => e.fecha === ds) ? "bg-amber-50/40" : ""}`}>
                   {slotCitas.map((c) => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
                 </DropCell>);
 
@@ -616,6 +616,7 @@ export default function Agenda() {
   const [filtroProfesional, setFiltroProfesional] = useState("todos");
   const [profSeleccionadas, setProfSeleccionadas] = useState(null);
   const [showProfPicker, setShowProfPicker] = useState(false);
+  const [showTodayPanel, setShowTodayPanel] = useState(true);
 
   const { data: citas = [] } = useQuery({
     queryKey: ["citas", JSON.stringify(filtro)],
@@ -735,14 +736,15 @@ export default function Agenda() {
   const todayCitas = citas.filter((c) => c.fecha === toDateStr(new Date()));
 
   return (
-    <div className="flex flex-col gap-5 px-0 pt-0 pb-24 lg:p-8 w-full lg:max-w-7xl lg:mx-auto">
+    <div className="flex flex-col gap-3 px-0 pt-0 pb-24 lg:px-4 lg:pt-1 lg:pb-2 w-full lg:max-w-none lg:mx-auto">
       {/* Header */}
       <div className="hidden lg:flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
       </div>
 
-      {/* Calendar Panel */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      {/* Calendar + panel lateral de citas de hoy */}
+      <div className="flex flex-row items-stretch gap-2 lg:h-[calc(100dvh-76px)] lg:min-h-0">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex-1 min-w-0 flex flex-col">
         {/* Toolbar */}
         <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
           <div className="flex flex-nowrap items-center gap-1 sm:gap-3 px-2 sm:px-5 py-2 sm:py-3">
@@ -812,7 +814,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className={view === "dia" ? "lg:overflow-hidden" : "overflow-x-auto overflow-y-auto lg:overflow-hidden"} style={{ maxHeight: "calc(100dvh - 190px)", height: "calc(100dvh - 190px)" }}>
+        <div className={`flex-1 min-h-0 ${view === "dia" ? "lg:overflow-hidden" : "overflow-x-auto overflow-y-auto lg:overflow-hidden"}`}>
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
           {view === "dia" &&
@@ -830,26 +832,27 @@ export default function Agenda() {
         </div>
       </div>
 
-      {/* Citas de hoy */}
-      {todayCitas.length > 0 &&
-      <div className="hidden lg:block bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
-          <h3 className="font-semibold text-slate-800 mb-3">Citas de Hoy</h3>
-          <div className="space-y-2">
-            {todayCitas.sort((a, b) => (a.hora || "").localeCompare(b.hora || "")).map((c) =>
-          <div key={c.id} onClick={() => setEditCita(c)} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 cursor-pointer hover:bg-teal-50 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-teal-100 flex items-center justify-center"><User className="w-4 h-4 text-teal-600" /></div>
-                  <div>
-                    <p className="font-medium text-slate-800 text-sm">{c.paciente_nombre}</p>
-                    <p className="text-xs text-slate-500">{c.servicio}{c.numero_sesion ? ` · Sesión #${c.numero_sesion}` : ""} · {c.hora} · {c.duracion} min{c.profesional ? ` · ${c.profesional}` : ""}</p>
-                  </div>
-                </div>
-                <Badge className={`text-xs ${STATUS_COLORS[c.estado]}`}>{c.estado}</Badge>
-              </div>
-          )}
-          </div>
+      <aside className={`hidden lg:flex shrink-0 flex-col bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden transition-[width] duration-200 ${showTodayPanel ? "w-[340px]" : "w-11"}`}>
+        <div className="flex items-center justify-between gap-2 p-2 border-b border-slate-100 min-h-12">
+          {showTodayPanel && <h3 className="font-semibold text-slate-800 text-sm whitespace-nowrap">Citas de hoy <span className="text-slate-400 font-normal">({todayCitas.length})</span></h3>}
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 ml-auto" onClick={() => setShowTodayPanel(v => !v)} title={showTodayPanel ? "Contraer citas de hoy" : "Expandir citas de hoy"} aria-label={showTodayPanel ? "Contraer citas de hoy" : "Expandir citas de hoy"}>
+            {showTodayPanel ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+          </Button>
         </div>
-      }
+        {showTodayPanel && <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
+          {todayCitas.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay citas para hoy</p>}
+          {[...todayCitas].sort((a, b) => (a.hora || "").localeCompare(b.hora || "")).map(c =>
+            <div key={c.id} onClick={() => setEditCita(c)} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 cursor-pointer hover:bg-teal-50 transition-colors">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-teal-100 flex items-center justify-center shrink-0"><User className="w-4 h-4 text-teal-600" /></div>
+                <div className="min-w-0"><p className="font-medium text-slate-800 text-xs truncate">{c.paciente_nombre}</p><p className="text-[10px] text-slate-500 truncate">{c.servicio}{c.numero_sesion ? ` · Sesión #${c.numero_sesion}` : ""} · {c.hora} · {c.duracion} min{c.profesional ? ` · ${c.profesional}` : ""}</p></div>
+              </div>
+              <Badge className={`text-[10px] shrink-0 ${STATUS_COLORS[c.estado] || ""}`}>{c.estado}</Badge>
+            </div>
+          )}
+        </div>}
+      </aside>
+      </div>
 
       {/* Menu inferior · solo movil y tablet */}
       <div
