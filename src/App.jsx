@@ -66,6 +66,7 @@ const OnboardingGuard = ({ children }) => {
 
 const TenantMembershipGuard = ({ children }) => {
   const { membershipError, loading } = useTenant();
+  const { logout } = useAuth();
   if (loading) return null;
   if (membershipError) {
     return (
@@ -73,6 +74,13 @@ const TenantMembershipGuard = ({ children }) => {
         <div className="max-w-lg rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
           <h1 className="text-lg font-semibold text-slate-800">Acceso bloqueado</h1>
           <p className="mt-2 text-sm text-slate-600">{membershipError}</p>
+          <button
+            type="button"
+            onClick={() => logout(true)}
+            className="mt-5 w-full rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-700"
+          >
+            Cerrar sesión y cambiar de cuenta
+          </button>
         </div>
       </div>
     );
