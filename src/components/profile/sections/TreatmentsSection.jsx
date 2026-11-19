@@ -460,7 +460,19 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
   });
 
   const photoMutation = useMutation({
-    mutationFn: (data) => base44.entities.PhotoRecord.create({ ...data, patient_id: patientId, treatment_plan_id: treatment.id }),
+    mutationFn: async (data) => {
+      if (!patientId || !treatment?.id) throw new Error("No se identificó el paciente o el tratamiento.");
+      const scope = scopeData();
+      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
+        throw new Error("No se pudo resolver el ámbito de tenant, empresa y sede. No se guardó la fotografía.");
+      }
+      return base44.entities.PhotoRecord.create({
+        ...data,
+        patient_id: patientId,
+        treatment_plan_id: treatment.id,
+        ...scope,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
       toast.success("Foto guardada");
@@ -468,7 +480,10 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
       resetPhotoForm();
       onPhotosUpdate?.();
     },
-    onError: () => toast.error("Error al guardar")
+    onError: (error) => {
+      console.error("[PhotoRecord] Error al crear fotografía del tratamiento:", error);
+      toast.error(error?.message || error?.response?.data?.message || error?.response?.data?.error || "No se pudo guardar la fotografía.");
+    }
   });
 
   const updatePhotoMutation = useMutation({
@@ -858,7 +873,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
               </DialogTrigger>
               <DialogContent className="max-w-lg">
                 <DialogHeader><DialogTitle>Agregar Fotografía</DialogTitle></DialogHeader>
-                <form onSubmit={(e) => {e.preventDefault();if (!photoForm.photo_url || !photoForm.photo_type) {toast.error("Sube una foto y selecciona el tipo");return;}photoMutation.mutate(photoForm);}} className="space-y-4 mt-4">
+                <form onSubmit={(e) => {e.preventDefault();if (uploading || photoMutation.isPending) return;if (!photoForm.photo_url || !photoForm.photo_type) {toast.error("Sube una foto y selecciona el tipo");return;}photoMutation.mutate(photoForm);}} className="space-y-4 mt-4">
                   <div>
                     <Label>Imagen</Label>
                     <div className="mt-2">
@@ -917,7 +932,7 @@ function TreatmentDetailView({ treatment, sessions, photos, measurements = [], p
                   </div>
                   <div className="flex justify-end gap-3">
                     <Button type="button" variant="outline" onClick={() => handlePhotoDialogChange(false)} className="rounded-xl">Cancelar</Button>
-                    <Button type="submit" disabled={photoMutation.isPending || !photoForm.photo_url} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                    <Button type="submit" disabled={uploading || photoMutation.isPending || !photoForm.photo_url || !photoForm.photo_type} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                       {photoMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                       Guardar
                     </Button>
