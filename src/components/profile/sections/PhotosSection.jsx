@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { motion } from "framer-motion";
 import { Camera, Save, Loader2, Plus, X, Upload, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ const photoTypeColors = {
 
 export default function PhotosSection({ patientId, photos = [], treatments = [], onUpdate }) {
   const queryClient = useQueryClient();
+  const { scopeData } = useTenant();
   const [isOpen, setIsOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -50,7 +52,19 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => base44.entities.PhotoRecord.create({ ...data, patient_id: patientId }),
+    mutationFn: async (data) => {
+      if (!patientId) throw new Error("No se identificó el paciente.");
+      const scope = scopeData();
+      if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
+        throw new Error("No se pudo resolver el ámbito de tenant, empresa y sede. No se guardó la fotografía.");
+      }
+      return base44.entities.PhotoRecord.create({
+        ...data,
+        patient_id: patientId,
+        ...scope,
+        treatment_plan_id: data.treatment_plan_id || undefined,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos", patientId] });
       toast.success("Foto guardada");
@@ -58,7 +72,10 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
       resetForm();
       onUpdate?.();
     },
-    onError: () => toast.error("Error al guardar")
+    onError: (error) => {
+      console.error("[PhotoRecord] Error al crear fotografía:", error);
+      toast.error(error?.message || error?.response?.data?.message || error?.response?.data?.error || "No se pudo guardar la fotografía.");
+    }
   });
 
   const resetForm = () => {
@@ -80,12 +97,15 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
 
     setUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const uploadResult = await base44.integrations.Core.UploadFile({ file });
+      const file_url = uploadResult?.file_url;
+      if (!file_url || typeof file_url !== "string") throw new Error("La carga no devolvió una URL válida.");
       setFormData(prev => ({ ...prev, photo_url: file_url }));
       setPreviewUrl(file_url);
       toast.success("Imagen subida");
     } catch (error) {
-      toast.error("Error al subir la imagen");
+      console.error("[PhotoRecord] Error al subir imagen:", error);
+      toast.error(error?.message || "No se pudo subir la imagen.");
     } finally {
       setUploading(false);
     }
@@ -93,6 +113,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (uploading || saveMutation.isPending) return;
     if (!formData.photo_url || !formData.photo_type) {
       toast.error("Sube una foto y selecciona el tipo");
       return;
@@ -257,7 +278,7 @@ export default function PhotosSection({ patientId, photos = [], treatments = [],
                   <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="rounded-xl">
                     Cancelar
                   </Button>
-                  <Button type="submit" disabled={saveMutation.isPending || !formData.photo_url} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  <Button type="submit" disabled={uploading || saveMutation.isPending || !formData.photo_url || !formData.photo_type} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                     Guardar
                   </Button>
