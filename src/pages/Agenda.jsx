@@ -12,6 +12,7 @@ import NuevaCitaForm from "../components/agenda/NuevaCitaForm";
 import EditCitaForm from "../components/agenda/EditCitaForm";
 import BloqueosDisponibilidad from "../components/agenda/BloqueosDisponibilidad";
 
+// Semana calendario: domingo es siempre el primer día (0 = domingo en JavaScript).
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 // ── Selector de fecha compacto ────────────────────────────────────────────
@@ -140,11 +141,11 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = []
   const dates = getMonthDates(base);
   const today = toDateStr(new Date());
   return (
-    <div>
-      <div className="grid grid-cols-7 border-b border-slate-100 sticky top-0 z-10 bg-white">
+    <div className="h-full flex flex-col">
+      <div className="grid grid-cols-7 shrink-0 border-b border-slate-100 sticky top-0 z-10 bg-white">
         {DAYS.map((d) => <div key={d} className="text-center py-2 text-xs font-semibold text-slate-500">{d}</div>)}
       </div>
-      <div className="grid grid-cols-7">
+      <div className="grid grid-cols-7 flex-1 min-h-0" style={{ gridTemplateRows: `repeat(${dates.length / 7}, minmax(0, 1fr))` }}> 
         {dates.map(({ date, outside }, i) => {
           const ds = toDateStr(date);
           const dayCitas = citas.filter((c) => c.fecha === ds);
@@ -154,7 +155,7 @@ function VistaMes({ base, citas, onEdit, onDrop, excepciones = [], bloqueos = []
           const cerrado = excepcion?.tipo === "CERRADO";
           return (
             <DropCell key={i} dateStr={ds} hora={null} onDrop={onDrop} disabled={cerrado}
-            className={`min-h-[90px] p-1 border-r border-b border-slate-50 ${outside ? "bg-slate-50/50" : ""} ${isToday ? "bg-teal-50/40" : ""} ${cerrado ? "bg-rose-50/80 cursor-not-allowed" : excepcion ? "bg-amber-50/60" : ""}`}>
+            className={`min-h-0 overflow-hidden p-1 border-r border-b border-slate-50 ${outside ? "bg-slate-50/50" : ""} ${isToday ? "bg-teal-50/40" : ""} ${cerrado ? "bg-rose-50/80 cursor-not-allowed" : excepcion ? "bg-amber-50/60" : ""}`}>
               <div className={`text-xs font-bold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-teal-500 text-white" : outside ? "text-slate-300" : "text-slate-600"}`}>
                 {date.getDate()}
               </div>
@@ -208,7 +209,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
             const slotCitas = citas.filter((c) => c.fecha === ds && c.hora?.startsWith(String(h).padStart(2, "0")));
             return (
               <DropCell key={`${h}-${di}`} dateStr={ds} hora={horaStr} onDrop={onDrop} disabled={excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO")}
-              className={`p-1 border-b border-r border-slate-50 min-h-[48px] space-y-0.5 ${excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO") ? "bg-rose-50/70 cursor-not-allowed" : excepciones.some((e) => e.fecha === ds) ? "bg-amber-50/40" : ""}`}>
+              className={`p-1 border-b border-r border-slate-50 min-h-[38px] space-y-0.5 ${excepciones.some((e) => e.fecha === ds && e.tipo === "CERRADO") ? "bg-rose-50/70 cursor-not-allowed" : excepciones.some((e) => e.fecha === ds) ? "bg-amber-50/40" : ""}`}>
                   {slotCitas.map((c) => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
                 </DropCell>);
 
@@ -233,7 +234,7 @@ const PROF_COLORS = [
 
 
 // ── Constantes del grid de tiempo (vista día) ────────────────────────────
-const HOUR_PX = 64; // px por hora
+const HOUR_PX = 36; // escala compacta para mostrar la jornada completa en escritorio
 const DAY_START = 7; // primera hora (7am)
 const DAY_END = 21; // última hora exclusive (9pm)
 const TOTAL_HOURS = DAY_END - DAY_START;
@@ -532,7 +533,7 @@ function VistaDia({ base, citas, bloqueos = [], onEdit, onSaveCita, profesionale
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {excepcion && <div className={`mx-3 mt-3 rounded-lg border px-4 py-3 text-sm ${excepcion.tipo === "CERRADO" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}><strong>{excepcion.tipo === "CERRADO" ? "AGENDA BLOQUEADA · SEDE CERRADA" : `HORARIO ESPECIAL · ${excepcion.apertura || ""}–${excepcion.cierre || ""}`}</strong>{excepcion.motivo ? ` · ${excepcion.motivo}` : ""}</div>}
-      <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: "calc(100vh - 240px)" }}>
+      <div className="overflow-x-auto overflow-y-auto lg:overflow-y-hidden" style={{ maxHeight: "calc(100dvh - 190px)" }}> 
         <div style={{ minWidth: 40 + columnas.length * 180 }}>
 
           {/* Header profesionales */}
@@ -811,7 +812,7 @@ export default function Agenda() {
         </div>
 
         {/* Calendar View */}
-        <div className={view === "dia" ? "" : "overflow-auto max-h-[780px]"}>
+        <div className={view === "dia" ? "lg:overflow-hidden" : "overflow-x-auto overflow-y-auto lg:overflow-hidden"} style={{ maxHeight: "calc(100dvh - 190px)", height: "calc(100dvh - 190px)" }}>
           {view === "mes" && <VistaMes base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
           {view === "semana" && <VistaSemana base={currentDate} citas={citasFiltradas} onEdit={setEditCita} onDrop={handleDrop} excepciones={excepcionesAgenda} bloqueos={bloqueosAgenda} />}
           {view === "dia" &&
@@ -831,7 +832,7 @@ export default function Agenda() {
 
       {/* Citas de hoy */}
       {todayCitas.length > 0 &&
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+      <div className="hidden lg:block bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
           <h3 className="font-semibold text-slate-800 mb-3">Citas de Hoy</h3>
           <div className="space-y-2">
             {todayCitas.sort((a, b) => (a.hora || "").localeCompare(b.hora || "")).map((c) =>
