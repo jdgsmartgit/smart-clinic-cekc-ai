@@ -180,7 +180,7 @@ function VistaSemana({ base, citas, onEdit, onDrop, excepciones = [], bloqueos =
   const week = getWeekDates(base);
   const today = toDateStr(new Date());
   return (
-    <div className="overflow-x-auto">
+    <div className="h-full overflow-x-auto lg:overflow-y-auto">
       <div className="grid min-w-[700px]" style={{ gridTemplateColumns: "40px repeat(7, minmax(0, 1fr))" }}>
         <div className="border-b border-slate-100 sticky top-0 z-10 bg-white" />
         {week.map((d, i) => {
