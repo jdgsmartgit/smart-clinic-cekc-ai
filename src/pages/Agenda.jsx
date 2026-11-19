@@ -738,14 +738,6 @@ export default function Agenda() {
       {/* Header */}
       <div className="hidden lg:flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-slate-800 hidden">Agenda</h1><p className="text-slate-500 text-sm mt-1 hidden">Gestión de citas y horarios</p></div>
-        <div className="hidden lg:flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-9 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
-            <CalendarOff className="w-4 h-4" />
-          </Button>
-          <Button size="icon" onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl h-9 w-9" title="Nueva cita (Alt+N)" aria-label="Nueva cita">
-            <Plus className="w-4 h-4" />
-          </Button>
-        </div>
       </div>
 
       {/* Calendar Panel */}
@@ -769,7 +761,7 @@ export default function Agenda() {
               )}
             </div>
 
-            <div className="hidden lg:block">
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
               {view !== "dia" ?
               <Select value={filtroProfesional} onValueChange={setFiltroProfesional}>
                   <SelectTrigger className="w-9 h-8 rounded-xl border-slate-200 px-2" aria-label="Filtrar por profesional" title="Filtrar por profesional">
@@ -808,6 +800,12 @@ export default function Agenda() {
                 }
                 </div>
               }
+              <Button variant="outline" size="icon" onClick={() => setShowBloqueos(true)} className="rounded-xl h-8 w-9" title="Bloqueos de disponibilidad" aria-label="Bloqueos de disponibilidad">
+                <CalendarOff className="w-4 h-4" />
+              </Button>
+              <Button size="icon" onClick={() => setShowNueva(true)} className="bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl h-8 w-9" title="Nueva cita (Alt+N)" aria-label="Nueva cita">
+                <Plus className="w-4 h-4" />
+              </Button>
             </div>
           </div>
         </div>
