@@ -744,7 +744,7 @@ export default function Agenda() {
 
       {/* Calendar + panel lateral de citas de hoy */}
       <div className="flex flex-row items-stretch gap-2 lg:h-[calc(100dvh-76px)] lg:min-h-0">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex-1 min-w-0 flex flex-col">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex-1 min-w-0 flex flex-col h-[calc(100dvh-190px)] lg:h-full">
         {/* Toolbar */}
         <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
           <div className="flex flex-nowrap items-center gap-1 sm:gap-3 px-2 sm:px-5 py-2 sm:py-3">
