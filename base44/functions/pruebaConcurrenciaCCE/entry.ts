@@ -275,7 +275,7 @@ async function testLedger(
   const finalizeCount = new Map<string, number>();
   const outcomes: Record<string, number> = {};
   const bump = (k: string) => { outcomes[k] = (outcomes[k] || 0) + 1; };
-  let fencedOut = 0, ambiguous = 0;
+  let fencedOut = 0, ambiguous = 0, grantedThenLost = 0;
 
   const rows: any[] = await Promise.all(
     Array.from({ length: p.messages }, (_, i) =>
@@ -294,7 +294,7 @@ async function testLedger(
     }
     if (updated(r) !== 1) return null;
     const cur = (await db.filter({ id: row.id }, undefined, 1))?.[0];
-    if (cur?.owner !== owner) return null;
+    if (cur?.owner !== owner) { grantedThenLost++; return null; }
     return { token: Number(cur.fencing_token) };
   };
 
@@ -370,8 +370,9 @@ async function testLedger(
     rows_finalized_more_than_once: multiFinalize,
     rows_finalized_with_stale_token: staleFinalize,
     rows_sent_without_delivery: sentWithoutDelivery,
+    claims_granted_then_lost: grantedThenLost,
     ambiguous_errors: ambiguous,
-    verdict: bad ? "FAIL" : ambiguous ? "INCONCLUSIVE" : "PASS",
+    verdict: bad ? "FAIL" : (ambiguous || grantedThenLost) ? "INCONCLUSIVE" : "PASS",
     nota: "Proveedor simulado: valida el protocolo claim/lease/fencing/conciliación sobre la base de datos de Base44, no el comportamiento real de Zernio.",
   };
 }
