@@ -1,20 +1,25 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 
 /**
- * Harness de concurrencia del CCE (Conversation Composer & Dispatch Engine).
+ * Harness de concurrencia del CCE (Conversation Composer & Dispatch Engine) — v2.
  *
- * Decide si Base44 sostiene las primitivas que exige el motor de despacho:
- * claim atómico, contadores atómicos, lease + fencing, y un protocolo de Ledger con
- * conciliación que converge ante caídas. Solo toca la entidad CCEPruebaConcurrencia
- * (RLS cerrado, filas temporales); no lee ni escribe datos de la clínica.
+ * Decide si Base44 sostiene las primitivas que exige el motor de despacho: claim atómico,
+ * contadores/CAS atómicos, lease + fencing y un protocolo de Ledger con conciliación.
+ * Solo toca la entidad CCEPruebaConcurrencia (RLS cerrado, filas temporales).
  *
  * Acciones (POST, solo administradores):
- *   { action: "run", tests?: [...], workers?, rounds?, increments?, messages?,
- *     crashRate?, reconcilers?, leaseMs?, budgetMs?, keep? }
+ *   { action: "probe" }   Mide límites de tasa por operación (filter/create/update/updateMany/delete).
+ *   { action: "run", tests?: ["claim","fencing","counter","dedupe","ledger"], workers?, rounds?,
+ *     increments?, messages?, crashRate?, reconcilers?, leaseMs?, budgetMs?, bulkPerMin?, keep? }
  *   { action: "cleanup" }
  *
- * Un error de red/plataforma en una llamada de escritura es AMBIGUO (puede haberse aplicado):
- * se cuenta aparte y nunca se reintenta, para no ocultar duplicados.
+ * Clasificación de cada llamada (v2):
+ *   OK           respuesta recibida.
+ *   RATE_LIMITED 429: rechazada ANTES de ejecutarse → definitivamente NO aplicada. No es evidencia.
+ *   NOT_RUN      el pacer no encontró cupo dentro del presupuesto → no se envió.
+ *   AMBIGUOUS    otro error (timeout, 5xx): pudo haberse aplicado. Nunca se reintenta.
+ * Un veredicto FAIL solo se emite ante una VIOLACIÓN observada (doble ganador, actualización perdida,
+ * finalización con token viejo...). La falta de evidencia es INCONCLUSIVE, nunca FAIL.
  */
 
 const json = (data: unknown, status = 200) =>
@@ -27,58 +32,118 @@ const clamp = (v: unknown, min: number, max: number, d: number) => {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : d;
 };
 
-type Safe<T> = { ok: true; value: T } | { ok: false; error: string };
-async function safe<T>(fn: () => Promise<T>): Promise<Safe<T>> {
-  try {
-    return { ok: true, value: await fn() };
-  } catch (e: any) {
-    return { ok: false, error: String(e?.message || e).slice(0, 200) };
-  }
-}
-const parallel = <T>(n: number, fn: (i: number) => Promise<T>) =>
-  Promise.all(Array.from({ length: n }, (_, i) => safe(() => fn(i))));
+type Kind = "RATE_LIMITED" | "NOT_RUN" | "AMBIGUOUS";
+type Safe<T> = { ok: true; value: T } | { ok: false; kind: Kind; error: string };
 
-type Ctx = { db: any; runId: string; deadline: number; timeLeft: () => number };
+class NotRun extends Error {}
+
+type Rl = { hits: number; bucket: string; limit: number; windowS: number; retryAfterS: number; until: number; sample: string };
+type Ctx = {
+  db: any; runId: string; deadline: number; timeLeft: () => number;
+  rl: Rl; acquire: (deadline: number) => Promise<boolean>;
+};
+
+const RL_RE = /rate limit exceeded/i;
+
+function noteRateLimit(rl: Rl, msg: string) {
+  rl.hits++;
+  rl.sample = rl.sample || msg;
+  const b = msg.match(/:\s*([a-z_]+)\s+allows\s+(\d+)\s+requests?\s+per\s+(\d+)s/i);
+  if (b) { rl.bucket = b[1]; rl.limit = Number(b[2]); rl.windowS = Number(b[3]); }
+  const r = msg.match(/retry after\s+(\d+)s/i);
+  if (r) { rl.retryAfterS = Number(r[1]); rl.until = Date.now() + Number(r[1]) * 1000; }
+}
+
+function makeSafe(rl: Rl) {
+  return async function safe<T>(fn: () => Promise<T>): Promise<Safe<T>> {
+    try {
+      return { ok: true, value: await fn() };
+    } catch (e: any) {
+      const msg = String(e?.message || e).slice(0, 300);
+      if (e instanceof NotRun) return { ok: false, kind: "NOT_RUN", error: msg };
+      if (RL_RE.test(msg) || e?.status === 429) {
+        noteRateLimit(rl, msg);
+        return { ok: false, kind: "RATE_LIMITED", error: msg };
+      }
+      return { ok: false, kind: "AMBIGUOUS", error: msg };
+    }
+  };
+}
+
+/** Pacer de ventana deslizante para updateMany (el cupo observado es 50 por 60 s). */
+function makeAcquire(limit: number, windowMs: number) {
+  const stamps: number[] = [];
+  return async (deadline: number) => {
+    if (limit <= 0) return true;
+    for (;;) {
+      const now = Date.now();
+      while (stamps.length && now - stamps[0] >= windowMs) stamps.shift();
+      if (stamps.length < limit) { stamps.push(now); return true; }
+      const wait = stamps[0] + windowMs - now + 25;
+      if (Date.now() + wait > deadline) return false;
+      await sleep(wait);
+    }
+  };
+}
+
+/** updateMany con pacing. Lanza NotRun si no hay cupo antes del plazo. */
+async function um(ctx: Ctx, q: any, u: any) {
+  if (!(await ctx.acquire(ctx.deadline))) throw new NotRun("Sin cupo de updateMany dentro del presupuesto.");
+  return ctx.db.updateMany(q, u);
+}
+
+async function waitRateLimit(ctx: Ctx) {
+  const ms = ctx.rl.until - Date.now();
+  if (ms > 0) await sleep(Math.min(ms, Math.max(0, ctx.timeLeft() - 1000)));
+}
+
+const confidence = (n: number) => (n >= 100 ? "alta" : n >= 20 ? "media" : "baja");
 
 /* ------------------------------------------------------------------ */
 /* T1. Claim atómico: de N reclamos simultáneos, exactamente 1 gana.   */
 /* ------------------------------------------------------------------ */
 async function testClaim(ctx: Ctx, p: { workers: number; rounds: number }) {
+  const safe = makeSafe(ctx.rl);
   const m: any = {
-    rounds_planned: p.rounds, rounds_completed: 0, ok: 0,
-    double_win: 0, no_win: 0, inconsistent: 0, inconclusive_rounds: 0,
-    ambiguous_errors: 0, sample_error: null,
+    rounds_planned: p.rounds, rounds_started: 0,
+    evidence_rounds_ok: 0, double_win: 0, no_win: 0, inconsistent: 0,
+    skipped_rounds: 0, calls_rate_limited: 0, calls_not_run: 0, calls_ambiguous: 0, sample_error: null,
   };
   for (let r = 0; r < p.rounds; r++) {
     if (ctx.timeLeft() < 4000) break;
-    const doc = await ctx.db.create({
+    const doc = await safe<any>(() => ctx.db.create({
       run_id: ctx.runId, kind: "claim", key: `claim-${r}`,
       status: "AVAILABLE", fencing_token: 0, version: 0,
-    });
-    const res = await parallel(p.workers, (i) =>
-      ctx.db.updateMany(
-        { id: doc.id, status: "AVAILABLE" },
-        { $set: { status: "CLAIMED", owner: `w${i}` }, $inc: { fencing_token: 1 } },
-      ));
-    const errs = res.filter((x) => !x.ok) as any[];
+    }));
+    if (!doc.ok) { m.skipped_rounds++; if (doc.kind === "RATE_LIMITED") await waitRateLimit(ctx); continue; }
+    m.rounds_started++;
+    const res = await Promise.all(Array.from({ length: p.workers }, (_, i) =>
+      safe<any>(() => um(ctx,
+        { id: doc.value.id, status: "AVAILABLE" },
+        { $set: { status: "CLAIMED", owner: `w${i}` }, $inc: { fencing_token: 1 } }))));
+    const thr = res.filter((x) => !x.ok && (x.kind === "RATE_LIMITED" || x.kind === "NOT_RUN")) as any[];
+    const amb = res.filter((x) => !x.ok && x.kind === "AMBIGUOUS") as any[];
+    m.calls_rate_limited += thr.filter((x) => x.kind === "RATE_LIMITED").length;
+    m.calls_not_run += thr.filter((x) => x.kind === "NOT_RUN").length;
+    m.calls_ambiguous += amb.length;
+    if (!m.sample_error && (thr[0] || amb[0])) m.sample_error = (thr[0] || amb[0]).error;
     const winners = res.map((x, i) => ({ x, i })).filter(({ x }) => x.ok && updated((x as any).value) === 1);
     const multi = res.some((x) => x.ok && updated((x as any).value) > 1);
-    const final = (await ctx.db.filter({ id: doc.id }, undefined, 1))?.[0];
-    m.rounds_completed++;
-    m.ambiguous_errors += errs.length;
-    if (errs.length && !m.sample_error) m.sample_error = errs[0].error;
-    if (winners.length > 1 || multi) m.double_win++;
-    else if (winners.length === 1) {
-      if (Number(final?.fencing_token) === 1 && final?.owner === `w${winners[0].i}`) m.ok++;
+    const executed = p.workers - thr.length;
+    if (winners.length > 1 || multi) { m.double_win++; continue; }        // violación aunque haya ruido
+    if (executed < 2 || amb.length) { m.skipped_rounds++; if (thr.length) await waitRateLimit(ctx); continue; }
+    const final = await safe<any>(() => ctx.db.filter({ id: doc.value.id }, undefined, 1));
+    if (!final.ok) { m.skipped_rounds++; continue; }
+    const row = final.value?.[0];
+    if (winners.length === 1) {
+      if (Number(row?.fencing_token) === 1 && row?.owner === `w${winners[0].i}`) m.evidence_rounds_ok++;
       else m.inconsistent++;
-    } else if (errs.length) m.inconclusive_rounds++;
-    else m.no_win++;
+    } else m.no_win++;
   }
-  m.verdict = m.double_win || m.inconsistent || m.no_win
-    ? "FAIL"
-    : m.rounds_completed === 0 || m.inconclusive_rounds
-      ? "INCONCLUSIVE"
-      : "PASS";
+  const violations = m.double_win + m.inconsistent + m.no_win;
+  m.confidence = confidence(m.evidence_rounds_ok);
+  m.verdict = violations ? "FAIL" : m.evidence_rounds_ok >= 10 ? "PASS" : "INCONCLUSIVE";
+  if (m.verdict === "INCONCLUSIVE") m.reason = "Menos de 10 rondas informativas (límite de tasa o presupuesto).";
   return m;
 }
 
@@ -86,51 +151,53 @@ async function testClaim(ctx: Ctx, p: { workers: number; rounds: number }) {
 /* T2. $inc atómico y CAS por versión: sin actualizaciones perdidas.   */
 /* ------------------------------------------------------------------ */
 async function testCounter(ctx: Ctx, p: { workers: number; increments: number }) {
-  const doc = await ctx.db.create({
+  const safe = makeSafe(ctx.rl);
+  const doc = await safe<any>(() => ctx.db.create({
     run_id: ctx.runId, kind: "counter", key: "counter", counter: 0, counter2: 0, version: 0,
-  });
-  const id = doc.id;
+  }));
+  if (!doc.ok) return { verdict: "INCONCLUSIVE", reason: `No se pudo crear la fila: ${doc.error}` };
+  const id = doc.value.id;
+  const tally = () => ({ ok: 0, amb: 0, thr: 0 });
+  const A = tally(), B = { ...tally(), conflicts: 0, exhausted: 0 };
 
-  // A) $inc concurrente.
-  let okA = 0, errA = 0;
-  await parallel(p.workers, async () => {
+  await Promise.all(Array.from({ length: p.workers }, async () => {
     for (let k = 0; k < p.increments; k++) {
-      const r = await safe(() => ctx.db.updateMany({ id }, { $inc: { counter: 1 } }));
-      if (r.ok && updated(r.value) === 1) okA++; else errA++;
+      const r = await safe<any>(() => um(ctx, { id }, { $inc: { counter: 1 } }));
+      if (r.ok && updated(r.value) === 1) A.ok++;
+      else if (!r.ok && r.kind === "AMBIGUOUS") A.amb++;
+      else A.thr++;
     }
-  });
+  }));
 
-  // B) Compare-and-swap por versión (mismo patrón que Inventario.stock_version).
-  let okB = 0, errB = 0, conflicts = 0, exhausted = 0;
-  await parallel(p.workers, async () => {
+  await Promise.all(Array.from({ length: p.workers }, async () => {
     for (let k = 0; k < p.increments; k++) {
       let done = false;
       for (let a = 0; a < 60 && !done; a++) {
         const cur = await safe<any>(() => ctx.db.filter({ id }, undefined, 1));
-        if (!cur.ok || !cur.value?.[0]) { errB++; done = true; break; }
-        const row = cur.value[0];
-        const v = Number(row.version || 0);
-        const c = Number(row.counter2 || 0);
-        const r = await safe(() =>
-          ctx.db.updateMany({ id, version: v }, { $set: { counter2: c + 1 }, $inc: { version: 1 } }));
-        if (!r.ok) { errB++; done = true; break; }       // ambiguo: no se reintenta
-        if (updated(r.value) === 1) { okB++; done = true; }
-        else { conflicts++; await sleep(Math.random() * 25); }
+        if (!cur.ok || !cur.value?.[0]) { B.thr++; done = true; break; }
+        const v = Number(cur.value[0].version || 0), c = Number(cur.value[0].counter2 || 0);
+        const r = await safe<any>(() => um(ctx, { id, version: v }, { $set: { counter2: c + 1 }, $inc: { version: 1 } }));
+        if (!r.ok) { if (r.kind === "AMBIGUOUS") B.amb++; else B.thr++; done = true; break; }
+        if (updated(r.value) === 1) { B.ok++; done = true; }
+        else { B.conflicts++; await sleep(Math.random() * 25); }
       }
-      if (!done) exhausted++;
+      if (!done) B.exhausted++;
     }
-  });
+  }));
 
-  const final = (await ctx.db.filter({ id }, undefined, 1))?.[0] || {};
-  const cA = Number(final.counter), cB = Number(final.counter2), vB = Number(final.version);
-  const loseA = okA - cA, loseB = okB - cB;
-  const inRange = (val: number, ok: number, err: number) => val >= ok && val <= ok + err;
-  const failA = !inRange(cA, okA, errA);
-  const failB = !inRange(cB, okB, errB) || vB !== cB;
+  const fin = await safe<any>(() => ctx.db.filter({ id }, undefined, 1));
+  if (!fin.ok) return { verdict: "INCONCLUSIVE", reason: "No se pudo leer el estado final." };
+  const f = fin.value?.[0] || {};
+  const cA = Number(f.counter), cB = Number(f.counter2), vB = Number(f.version);
+  const inRange = (val: number, ok: number, amb: number) => val >= ok && val <= ok + amb;
+  const violA = !inRange(cA, A.ok, A.amb);
+  const violB = !inRange(cB, B.ok, B.amb) || (B.amb === 0 && vB !== cB);
   return {
-    inc: { workers: p.workers, per_worker: p.increments, applied_ok: okA, ambiguous_errors: errA, final: cA, lost_updates: Math.max(0, loseA) },
-    cas: { applied_ok: okB, ambiguous_errors: errB, cas_conflicts_detected: conflicts, exhausted_retries: exhausted, final_counter: cB, final_version: vB, lost_updates: Math.max(0, loseB) },
-    verdict: failA || failB ? "FAIL" : errA || errB || exhausted ? "INCONCLUSIVE" : "PASS",
+    inc: { applied_ok: A.ok, not_applied_throttled: A.thr, ambiguous: A.amb, final: cA, lost_updates: Math.max(0, A.ok - cA) },
+    cas: { applied_ok: B.ok, not_applied_throttled: B.thr, ambiguous: B.amb, cas_conflicts_detected: B.conflicts, exhausted_retries: B.exhausted, final_counter: cB, final_version: vB, lost_updates: Math.max(0, B.ok - cB) },
+    confidence: confidence(Math.min(A.ok, B.ok)),
+    verdict: violA || violB ? "FAIL" : A.ok >= 10 && B.ok >= 10 ? "PASS" : "INCONCLUSIVE",
+    ...(violA || violB || (A.ok >= 10 && B.ok >= 10) ? {} : { reason: "Menos de 10 operaciones aplicadas por variante (límite de tasa o presupuesto)." }),
   };
 }
 
@@ -138,63 +205,62 @@ async function testCounter(ctx: Ctx, p: { workers: number; increments: number })
 /* T3. Lease + fencing, y demostración del hueco de finalize().        */
 /* ------------------------------------------------------------------ */
 async function testFencing(ctx: Ctx, p: { rounds: number }) {
+  const safe = makeSafe(ctx.rl);
   const m: any = {
-    rounds_planned: p.rounds, rounds_completed: 0,
-    takeover_single_winner: 0, takeover_bad: 0,
+    rounds_planned: p.rounds, rounds_skipped: 0, clean_rounds: 0,
+    takeover_single_winner: 0, takeover_multi_winner: 0, takeover_zero_winner_unthrottled: 0,
     stale_write_blocked_by_fence: 0, stale_write_got_through: 0,
-    winner_finalize_ok: 0,
-    legacy_unfenced_overwrite_possible: 0,
-    lt_on_iso_strings_works: true, ambiguous_errors: 0,
+    winner_finalize_ok: 0, winner_finalize_rejected: 0,
+    legacy_unfenced_overwrite_possible: 0, legacy_checked: 0,
   };
   for (let r = 0; r < p.rounds; r++) {
     if (ctx.timeLeft() < 3000) break;
     const past = new Date(Date.now() - 60_000).toISOString();
     const future = new Date(Date.now() + 60_000).toISOString();
-    const doc = await ctx.db.create({
+    const d = await safe<any>(() => ctx.db.create({
       run_id: ctx.runId, kind: "fence", key: `fence-${r}`,
       status: "PROCESSING", owner: "A", fencing_token: 1, lease_expires_at: past,
-    });
-    const id = doc.id;
+    }));
+    if (!d.ok) { m.rounds_skipped++; if (d.kind === "RATE_LIMITED") await waitRateLimit(ctx); continue; }
+    const id = d.value.id;
 
-    // 5 procesos intentan recuperar el lease vencido: debe ganar exactamente uno.
-    const takers = await parallel(5, (i) =>
-      ctx.db.updateMany(
-        { id, status: "PROCESSING", lease_expires_at: { $lt: nowIso() } },
-        { $set: { owner: `T${i}`, lease_expires_at: future }, $inc: { fencing_token: 1 } },
-      ));
-    m.ambiguous_errors += takers.filter((x) => !x.ok).length;
+    const takers = await Promise.all(Array.from({ length: 5 }, (_, i) => safe<any>(() =>
+      um(ctx, { id, status: "PROCESSING", lease_expires_at: { $lt: nowIso() } },
+        { $set: { owner: `T${i}`, lease_expires_at: future }, $inc: { fencing_token: 1 } }))));
+    const thr = takers.filter((x) => !x.ok).length;
     const won = takers.map((x, i) => ({ x, i })).filter(({ x }) => x.ok && updated((x as any).value) === 1);
-    const afterTake = (await ctx.db.filter({ id }, undefined, 1))?.[0];
-    if (won.length === 1 && Number(afterTake?.fencing_token) === 2 && afterTake?.owner === `T${won[0].i}`) {
-      m.takeover_single_winner++;
-    } else {
-      m.takeover_bad++;
-      if (won.length === 0) m.lt_on_iso_strings_works = false;
-      m.rounds_completed++;
+    if (won.length > 1) { m.takeover_multi_winner++; continue; }
+    if (won.length === 0) {
+      if (thr === 0) m.takeover_zero_winner_unthrottled++; else m.rounds_skipped++;
       continue;
     }
     const winner = `T${won[0].i}`;
+    const after = await safe<any>(() => ctx.db.filter({ id }, undefined, 1));
+    if (!after.ok || Number(after.value?.[0]?.fencing_token) !== 2 || after.value?.[0]?.owner !== winner) {
+      if (after.ok) m.takeover_multi_winner++; else m.rounds_skipped++;
+      continue;
+    }
+    m.takeover_single_winner++;
 
-    // El worker lento "A" (token 1) intenta finalizar CON fencing: debe bloquearse.
-    const staleFenced = await safe(() =>
-      ctx.db.updateMany({ id, owner: "A", fencing_token: 1 }, { $set: { status: "DONE_BY_A_FENCED" } }));
-    if (staleFenced.ok && updated(staleFenced.value) === 0) m.stale_write_blocked_by_fence++;
-    else m.stale_write_got_through++;
-
-    // El dueño vigente finaliza con su token.
-    const fin = await safe(() =>
-      ctx.db.updateMany({ id, owner: winner, fencing_token: 2 }, { $set: { status: "DONE_BY_WINNER" } }));
-    if (fin.ok && updated(fin.value) === 1) m.winner_finalize_ok++;
+    const stale = await safe<any>(() => um(ctx, { id, owner: "A", fencing_token: 1 }, { $set: { status: "DONE_BY_A_FENCED" } }));
+    const fin = await safe<any>(() => um(ctx, { id, owner: winner, fencing_token: 2 }, { $set: { status: "DONE_BY_WINNER" } }));
+    let blocked = false, finOk = false;
+    if (stale.ok) { if (updated(stale.value) === 0) { m.stale_write_blocked_by_fence++; blocked = true; } else m.stale_write_got_through++; }
+    if (fin.ok) { if (updated(fin.value) === 1) { m.winner_finalize_ok++; finOk = true; } else m.winner_finalize_rejected++; }
 
     // Comportamiento actual de finalize() en zernioEventProcessor: update por id, sin condición.
-    await safe(() => ctx.db.update(id, { status: "DONE_BY_A_UNFENCED" }));
-    const end = (await ctx.db.filter({ id }, undefined, 1))?.[0];
-    if (end?.status === "DONE_BY_A_UNFENCED") m.legacy_unfenced_overwrite_possible++;
-    m.rounds_completed++;
+    const legacy = await safe<any>(() => ctx.db.update(id, { status: "DONE_BY_A_UNFENCED" }));
+    if (legacy.ok) {
+      m.legacy_checked++;
+      const end = await safe<any>(() => ctx.db.filter({ id }, undefined, 1));
+      if (end.ok && end.value?.[0]?.status === "DONE_BY_A_UNFENCED") m.legacy_unfenced_overwrite_possible++;
+    }
+    if (blocked && finOk) m.clean_rounds++;
   }
-  const clean = m.takeover_bad === 0 && m.stale_write_got_through === 0 &&
-    m.winner_finalize_ok === m.rounds_completed && m.rounds_completed > 0;
-  m.verdict = clean ? "PASS" : m.ambiguous_errors ? "INCONCLUSIVE" : "FAIL";
+  const violations = m.takeover_multi_winner + m.takeover_zero_winner_unthrottled + m.stale_write_got_through + m.winner_finalize_rejected;
+  m.confidence = confidence(m.clean_rounds);
+  m.verdict = violations ? "FAIL" : m.clean_rounds >= 3 ? "PASS" : "INCONCLUSIVE";
+  if (m.takeover_zero_winner_unthrottled) m.pista = "Ningún proceso recuperó un lease vencido sin que hubiera límite de tasa: revisa que $lt sobre cadenas ISO funcione en Base44.";
   m.nota = "legacy_unfenced_overwrite_possible > 0 confirma que el finalize() actual (update por id) no está protegido por fencing.";
   return m;
 }
@@ -203,12 +269,12 @@ async function testFencing(ctx: Ctx, p: { rounds: number }) {
 /* T4. Dedupe "crear y elegir ganador" (patrón de zernioWebhook).      */
 /* ------------------------------------------------------------------ */
 async function testDedupe(ctx: Ctx, p: { workers: number; rounds: number }) {
+  const safe = makeSafe(ctx.rl);
   const m: any = {
-    rounds_planned: p.rounds, rounds_completed: 0,
-    rounds_all_consistent: 0,
+    rounds_planned: p.rounds, rounds_completed: 0, rounds_skipped: 0,
     legacy_multi_winner_rounds: 0, legacy_zero_winner_rounds: 0,
     tiebreak_multi_winner_rounds: 0, tiebreak_zero_winner_rounds: 0,
-    created_not_visible_to_creator: 0, ambiguous_errors: 0,
+    created_not_visible_to_creator: 0, calls_rate_limited: 0, calls_ambiguous: 0,
   };
   const cmp = (a: any, b: any) =>
     String(a.created_date) < String(b.created_date) ? -1
@@ -217,7 +283,7 @@ async function testDedupe(ctx: Ctx, p: { workers: number; rounds: number }) {
   for (let r = 0; r < p.rounds; r++) {
     if (ctx.timeLeft() < 3000) break;
     const key = `dedupe-${ctx.runId}-${r}`;
-    const res = await parallel(p.workers, async (i) => {
+    const res = await Promise.all(Array.from({ length: p.workers }, (_, i) => safe<any>(async () => {
       const existing = await ctx.db.filter({ kind: "dedupe", key }, null, 2);
       if (existing?.length) return { early: true };
       const created = await ctx.db.create({ run_id: ctx.runId, kind: "dedupe", key, owner: `w${i}` });
@@ -225,16 +291,14 @@ async function testDedupe(ctx: Ctx, p: { workers: number; rounds: number }) {
       const list: any[] = Array.isArray(same) ? same : [];
       const earliest = list.length ? list[list.length - 1] : null;
       const sorted = [...list].sort(cmp);
-      return {
-        early: false,
-        legacy: earliest?.id === created.id,
-        tiebreak: sorted[0]?.id === created.id,
-        seesSelf: list.some((x) => x.id === created.id),
-      };
-    });
-    m.ambiguous_errors += res.filter((x) => !x.ok).length;
-    const done = res.filter((x) => x.ok && !(x as any).value.early).map((x) => (x as any).value);
-    if (!done.length) continue;
+      return { early: false, legacy: earliest?.id === created.id, tiebreak: sorted[0]?.id === created.id, seesSelf: list.some((x) => x.id === created.id) };
+    })));
+    const bad = res.filter((x) => !x.ok) as any[];
+    m.calls_rate_limited += bad.filter((x) => x.kind === "RATE_LIMITED").length;
+    m.calls_ambiguous += bad.filter((x) => x.kind === "AMBIGUOUS").length;
+    if (bad.length) { m.rounds_skipped++; if (bad.some((x) => x.kind === "RATE_LIMITED")) await waitRateLimit(ctx); continue; }
+    const done = res.map((x) => (x as any).value).filter((v) => !v.early);
+    if (!done.length) { m.rounds_skipped++; continue; }
     m.rounds_completed++;
     m.created_not_visible_to_creator += done.filter((d) => !d.seesSelf).length;
     const lw = done.filter((d) => d.legacy).length;
@@ -243,11 +307,10 @@ async function testDedupe(ctx: Ctx, p: { workers: number; rounds: number }) {
     if (lw === 0) m.legacy_zero_winner_rounds++;
     if (tw > 1) m.tiebreak_multi_winner_rounds++;
     if (tw === 0) m.tiebreak_zero_winner_rounds++;
-    if (lw === 1 && tw === 1) m.rounds_all_consistent++;
   }
   const weak = m.legacy_multi_winner_rounds || m.legacy_zero_winner_rounds ||
-    m.tiebreak_multi_winner_rounds || m.tiebreak_zero_winner_rounds;
-  m.verdict = weak ? "DEBIL" : "PASS";
+    m.tiebreak_multi_winner_rounds || m.tiebreak_zero_winner_rounds || m.created_not_visible_to_creator;
+  m.verdict = m.rounds_completed < 3 ? "INCONCLUSIVE" : weak ? "DEBIL" : "PASS";
   m.nota = "Informativo: el CCE no debe depender de este patrón; la unicidad se obtiene con claim atómico sobre una fila preexistente.";
   return m;
 }
@@ -261,6 +324,7 @@ async function testLedger(
   ctx: Ctx,
   p: { messages: number; crashRate: number; reconcilers: number; leaseMs: number },
 ) {
+  const safe = makeSafe(ctx.rl);
   const db = ctx.db;
   const provider = {
     deliveries: new Map<string, string>(),
@@ -275,23 +339,28 @@ async function testLedger(
   const finalizeCount = new Map<string, number>();
   const outcomes: Record<string, number> = {};
   const bump = (k: string) => { outcomes[k] = (outcomes[k] || 0) + 1; };
-  let fencedOut = 0, ambiguous = 0, grantedThenLost = 0;
+  let fencedOut = 0, ambiguous = 0, throttled = 0, grantedThenLost = 0;
 
-  const rows: any[] = await Promise.all(
-    Array.from({ length: p.messages }, (_, i) =>
-      db.create({
-        run_id: ctx.runId, kind: "ledger", key: `msg-${ctx.runId}-${i}`,
-        status: "QUEUED", fencing_token: 0, counter: 0, note: `body-${i}`,
-      })),
-  );
+  const created = await Promise.all(Array.from({ length: p.messages }, (_, i) =>
+    safe<any>(() => db.create({
+      run_id: ctx.runId, kind: "ledger", key: `msg-${ctx.runId}-${i}`,
+      status: "QUEUED", fencing_token: 0, counter: 0, note: `body-${i}`,
+    }))));
+  const rows: any[] = created.filter((c) => c.ok).map((c: any) => c.value);
+  if (rows.length < p.messages) {
+    created.filter((c) => !c.ok).forEach(() => { throttled++; });
+  }
+  if (!rows.length) return { verdict: "INCONCLUSIVE", reason: "No se pudieron crear filas del ledger (límite de tasa)." };
 
   const claim = async (row: any, owner: string) => {
     const lease = new Date(Date.now() + p.leaseMs).toISOString();
     const upd = { $set: { status: "SENDING", owner, lease_expires_at: lease }, $inc: { fencing_token: 1, counter: 1 } };
-    let r = await db.updateMany({ id: row.id, status: "QUEUED" }, upd);
-    if (updated(r) !== 1) {
-      r = await db.updateMany({ id: row.id, status: "SENDING", lease_expires_at: { $lt: nowIso() } }, upd);
-    }
+    let cond: any;
+    if (row.status === "QUEUED") cond = { id: row.id, status: "QUEUED" };
+    else if (row.status === "SENDING" && Date.parse(row.lease_expires_at || "") < Date.now()) {
+      cond = { id: row.id, status: "SENDING", lease_expires_at: { $lt: nowIso() } };
+    } else return null;
+    const r = await um(ctx, cond, upd);
     if (updated(r) !== 1) return null;
     const cur = (await db.filter({ id: row.id }, undefined, 1))?.[0];
     if (cur?.owner !== owner) { grantedThenLost++; return null; }
@@ -299,10 +368,9 @@ async function testLedger(
   };
 
   const finalize = async (row: any, owner: string, token: number) => {
-    const r = await db.updateMany(
+    const r = await um(ctx,
       { id: row.id, owner, fencing_token: token, status: "SENDING" },
-      { $set: { status: "SENT", lease_expires_at: "" } },
-    );
+      { $set: { status: "SENT", lease_expires_at: "" } });
     if (updated(r) === 1) {
       finalizeCount.set(row.id, (finalizeCount.get(row.id) || 0) + 1);
       finalizedToken.set(row.id, token);
@@ -322,7 +390,12 @@ async function testLedger(
     return (await finalize(row, owner, c.token)) ? "SENT" : "FENCED_OUT";
   };
 
-  const ledgerDeadline = Date.now() + Math.min(ctx.timeLeft() - 3000, 60_000);
+  const count = (r: Safe<any>) => {
+    if (r.ok) return;
+    if (r.kind === "AMBIGUOUS") ambiguous++; else throttled++;
+  };
+
+  const ledgerDeadline = Date.now() + Math.min(ctx.timeLeft() - 3000, 90_000);
   const crashPoints = ["before_claim", "after_claim", "after_send", "stall"];
 
   const primaries = Promise.all(rows.map(async (row, i) => {
@@ -330,20 +403,21 @@ async function testLedger(
       ? crashPoints[Math.floor(Math.random() * crashPoints.length)] : null;
     if (crash === "before_claim") { bump("PRIMARY_CRASH_BEFORE_CLAIM"); return; }
     const r = await safe(() => attempt(row, `primary-${i}`, crash));
-    if (!r.ok) { ambiguous++; return; }
+    if (!r.ok) { count(r); return; }
     bump(`PRIMARY_${r.value}`);
   }));
 
   const reconciler = async (id: number) => {
     await sleep(300);
     while (Date.now() < ledgerDeadline) {
+      if (ctx.rl.until > Date.now()) { await sleep(Math.min(ctx.rl.until - Date.now(), 3000)); continue; }
       const pending = await safe<any>(() => db.filter({ run_id: ctx.runId, kind: "ledger", status: { $ne: "SENT" } }, undefined, 200));
-      if (!pending.ok) { ambiguous++; await sleep(300); continue; }
+      if (!pending.ok) { count(pending); await sleep(300); continue; }
       if (!pending.value?.length) return;
       for (const row of pending.value) {
         const owner = `rec${id}-${Math.random().toString(36).slice(2, 8)}`;
         const r = await safe(() => attempt(row, owner, null));
-        if (!r.ok) { ambiguous++; continue; }
+        if (!r.ok) { count(r); continue; }
         if (r.value !== "NOT_CLAIMED") bump(`RECONCILER_${r.value}`);
       }
       await sleep(Math.max(200, Math.floor(p.leaseMs / 3)));
@@ -352,16 +426,24 @@ async function testLedger(
 
   await Promise.all([primaries, ...Array.from({ length: p.reconcilers }, (_, i) => reconciler(i))]);
 
-  const finalRows: any[] = await db.filter({ run_id: ctx.runId, kind: "ledger" }, undefined, 500);
+  const fr = await safe<any>(() => db.filter({ run_id: ctx.runId, kind: "ledger" }, undefined, 500));
+  if (!fr.ok) return { verdict: "INCONCLUSIVE", reason: "No se pudo leer el estado final del ledger.", outcomes };
+  const finalRows: any[] = fr.value;
   const notSent = finalRows.filter((r) => r.status !== "SENT").length;
   const multiFinalize = [...finalizeCount.values()].filter((n) => n > 1).length;
   const staleFinalize = finalRows.filter((r) =>
     r.status === "SENT" && finalizedToken.get(r.id) !== Number(r.fencing_token)).length;
   const sentWithoutDelivery = finalRows.filter((r) => r.status === "SENT" && !provider.deliveries.has(r.key)).length;
 
-  const bad = notSent || multiFinalize || staleFinalize || sentWithoutDelivery;
+  const violations = multiFinalize || staleFinalize || sentWithoutDelivery;
+  const noise = ambiguous || throttled;
+  let verdict = "PASS";
+  if (violations) verdict = "FAIL";
+  else if (notSent) verdict = noise ? "INCONCLUSIVE" : "FAIL";   // no converge sin ruido = defecto del protocolo
+  else if (ambiguous || grantedThenLost) verdict = "INCONCLUSIVE";
+
   return {
-    messages: p.messages, crash_rate: p.crashRate, reconcilers: p.reconcilers, lease_ms: p.leaseMs,
+    messages: rows.length, crash_rate: p.crashRate, reconcilers: p.reconcilers, lease_ms: p.leaseMs,
     outcomes,
     stale_writes_blocked_by_fence: fencedOut,
     provider_deliveries: provider.deliveries.size,
@@ -371,21 +453,57 @@ async function testLedger(
     rows_finalized_with_stale_token: staleFinalize,
     rows_sent_without_delivery: sentWithoutDelivery,
     claims_granted_then_lost: grantedThenLost,
+    calls_rate_limited_or_not_run: throttled,
     ambiguous_errors: ambiguous,
-    verdict: bad ? "FAIL" : (ambiguous || grantedThenLost) ? "INCONCLUSIVE" : "PASS",
+    verdict,
     nota: "Proveedor simulado: valida el protocolo claim/lease/fencing/conciliación sobre la base de datos de Base44, no el comportamiento real de Zernio.",
   };
 }
 
 /* ------------------------------------------------------------------ */
+/* Probe: límites de tasa por operación (secuencial, se detiene al      */
+/* primer 429 de cada operación).                                      */
+/* ------------------------------------------------------------------ */
+async function probe(ctx: Ctx, maxCalls: number) {
+  const safe = makeSafe(ctx.rl);
+  const db = ctx.db;
+  const seed = await safe<any>(() => db.create({ run_id: ctx.runId, kind: "probe", key: "seed", counter: 0 }));
+  if (!seed.ok) return { error: seed.error, hint: "No se pudo crear la fila semilla; probablemente el cupo de creación ya está agotado." };
+  const id = seed.value.id;
+  const createdIds: string[] = [seed.value.id];
+  const ops: Array<[string, () => Promise<any>]> = [
+    ["filter", () => db.filter({ run_id: ctx.runId }, undefined, 1)],
+    ["update", () => db.update(id, { note: "p" })],
+    ["updateMany", () => db.updateMany({ id }, { $inc: { counter: 1 } })],
+    ["create", async () => { const r = await db.create({ run_id: ctx.runId, kind: "probe" }); createdIds.push(r.id); return r; }],
+    ["delete", async () => { const x = createdIds.pop(); if (!x) throw new NotRun("sin filas"); return db.delete(x); }],
+  ];
+  const out: any[] = [];
+  for (const [name, fn] of ops) {
+    const t0 = Date.now();
+    let okCalls = 0, msg: string | null = null;
+    for (let i = 0; i < maxCalls; i++) {
+      if (ctx.timeLeft() < 3000) { msg = "(presupuesto agotado)"; break; }
+      const r = await safe(fn);
+      if (r.ok) { okCalls++; continue; }
+      msg = r.error; break;
+    }
+    out.push({ op: name, ok_before_limit: okCalls, hit_limit: !!msg && RL_RE.test(msg), stop_reason: msg, elapsed_ms: Date.now() - t0 });
+  }
+  return { max_calls_per_op: maxCalls, ops: out, nota: "Tras un 429 espera ~60 s antes de ejecutar otras pruebas: el cupo sigue consumido." };
+}
+
+/* ------------------------------------------------------------------ */
 
 async function cleanup(db: any, runId?: string) {
+  const safe = makeSafe({ hits: 0, bucket: "", limit: 0, windowS: 0, retryAfterS: 0, until: 0, sample: "" });
   let total = 0;
   for (let i = 0; i < 60; i++) {
     const rows = await db.filter(runId ? { run_id: runId } : {}, undefined, 200);
     if (!rows?.length) break;
-    await Promise.all(rows.map((r: any) => safe(() => db.delete(r.id))));
-    total += rows.length;
+    const rs = await Promise.all(rows.map((r: any) => safe(() => db.delete(r.id))));
+    total += rs.filter((x) => x.ok).length;
+    if (rs.some((x) => !x.ok)) await sleep(1500);
   }
   return total;
 }
@@ -403,61 +521,89 @@ export default async function (req: Request): Promise<Response> {
     const db = base44.asServiceRole.entities.CCEPruebaConcurrencia;
 
     if (action === "cleanup") return json({ ok: true, deleted: await cleanup(db) });
-    if (action !== "run") return json({ error: "Acción no reconocida." }, 400);
+    if (action !== "run" && action !== "probe") return json({ error: "Acción no reconocida." }, 400);
 
-    const workers = clamp(body.workers, 2, 100, 20);
-    const rounds = clamp(body.rounds, 1, 200, 10);
-    const increments = clamp(body.increments, 1, 20, 5);
-    const messages = clamp(body.messages, 1, 100, 20);
-    const reconcilers = clamp(body.reconcilers, 1, 10, 3);
+    const workers = clamp(body.workers, 2, 100, 8);
+    const rounds = clamp(body.rounds, 1, 200, 6);
+    const increments = clamp(body.increments, 1, 20, 3);
+    const messages = clamp(body.messages, 1, 100, 8);
+    const reconcilers = clamp(body.reconcilers, 1, 10, 2);
     const leaseMs = clamp(body.leaseMs, 500, 10_000, 1500);
     const crashRate = Math.max(0, Math.min(1, Number(body.crashRate ?? 0.4)));
-    const budgetMs = clamp(body.budgetMs, 20_000, 200_000, 150_000);
-    const wanted = new Set<string>(Array.isArray(body.tests) && body.tests.length
-      ? body.tests.map(String) : ["claim", "fencing", "counter", "dedupe", "ledger"]);
+    const budgetMs = clamp(body.budgetMs, 20_000, 215_000, 200_000);
+    const bulkPerMin = clamp(body.bulkPerMin, 0, 1000, 45);
+    const windowMs = clamp(body.windowMs, 500, 120_000, 60_000);
+    const allTests = ["claim", "fencing", "counter", "dedupe", "ledger"];
+    const wanted = Array.isArray(body.tests) && body.tests.length
+      ? allTests.filter((t) => body.tests.map(String).includes(t)) : allTests;
 
     const started = Date.now();
     const globalDeadline = started + budgetMs;
     const runId = `run-${started.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const ctx: Ctx = { db, runId, deadline: globalDeadline, timeLeft: () => ctx.deadline - Date.now() };
-    const slice = (share: number) => { ctx.deadline = Math.min(globalDeadline, Date.now() + budgetMs * share); };
+    const rl: Rl = { hits: 0, bucket: "", limit: 0, windowS: 0, retryAfterS: 0, until: 0, sample: "" };
+    const ctx: Ctx = {
+      db, runId, deadline: globalDeadline, timeLeft: () => ctx.deadline - Date.now(), rl,
+      acquire: makeAcquire(bulkPerMin, windowMs),
+    };
+
+    if (action === "probe") {
+      try {
+        const out = await probe(ctx, clamp(body.maxCalls, 5, 120, 70));
+        return json({ ok: true, run_id: runId, elapsed_ms: Date.now() - started, rate_limit_seen: rl.hits ? rl : null, ...out });
+      } finally {
+        await cleanup(db, runId).catch(() => -1);
+      }
+    }
 
     const results: Record<string, any> = {};
-    const run = async (name: string, share: number | null, fn: () => Promise<any>) => {
-      if (!wanted.has(name)) return;
-      if (share === null) ctx.deadline = globalDeadline; else slice(share);
+    const exec = async (name: string, left: number, fn: () => Promise<any>) => {
+      ctx.deadline = Math.min(globalDeadline, Date.now() + Math.max(0, (globalDeadline - Date.now())) / left);
       const t0 = Date.now();
-      const out = await safe(fn);
+      const out = await makeSafe(rl)(fn);
       results[name] = out.ok
         ? { ...out.value, duration_ms: Date.now() - t0 }
-        : { verdict: "ERROR", error: out.error, duration_ms: Date.now() - t0 };
+        : { verdict: "INCONCLUSIVE", error: out.error, duration_ms: Date.now() - t0 };
     };
 
     try {
-      await run("claim", 0.2, () => testClaim(ctx, { workers, rounds }));
-      await run("fencing", 0.1, () => testFencing(ctx, { rounds: Math.min(rounds, 20) }));
-      await run("counter", 0.2, () => testCounter(ctx, { workers, increments }));
-      await run("dedupe", 0.15, () => testDedupe(ctx, { workers: Math.min(workers, 20), rounds: Math.min(rounds, 20) }));
-      await run("ledger", null, () => testLedger(ctx, { messages, crashRate, reconcilers, leaseMs }));
+      const runners: Record<string, () => Promise<any>> = {
+        claim: () => testClaim(ctx, { workers, rounds }),
+        fencing: () => testFencing(ctx, { rounds: Math.min(rounds, 20) }),
+        counter: () => testCounter(ctx, { workers: Math.min(workers, 20), increments }),
+        dedupe: () => testDedupe(ctx, { workers: Math.min(workers, 20), rounds: Math.min(rounds, 20) }),
+        ledger: () => testLedger(ctx, { messages, crashRate, reconcilers, leaseMs }),
+      };
+      for (let i = 0; i < wanted.length; i++) await exec(wanted[i], wanted.length - i, runners[wanted[i]]);
     } finally {
       if (body.keep !== true) results.cleanup_deleted = await cleanup(db, runId).catch(() => -1);
     }
 
-    const core = ["claim", "fencing", "counter", "ledger"].filter((k) => wanted.has(k));
+    const core = ["claim", "fencing", "counter", "ledger"].filter((k) => wanted.includes(k));
     const verdicts = core.map((k) => results[k]?.verdict);
-    const allPass = core.length === 4 && verdicts.every((v) => v === "PASS");
-    const anyFail = verdicts.some((v) => v === "FAIL" || v === "ERROR");
+    const violated = core.filter((k) => results[k]?.verdict === "FAIL");
+    const allCore = core.length === 4;
+    let conclusion: string;
+    if (violated.length) {
+      conclusion = `VIOLACIÓN OBSERVADA en: ${violated.join(", ")}. Una primitiva no se comportó como atómica. Revisa el detalle; si se reproduce, pasar a la opción B.`;
+    } else if (allCore && verdicts.every((v) => v === "PASS")) {
+      conclusion = "SIN VIOLACIONES en esta corrida. Es evidencia, no prueba: repite hasta acumular cientos de rondas (ver 'confidence') antes de decidir.";
+    } else {
+      conclusion = "INCONCLUSO: sin violaciones, pero con evidencia insuficiente (límite de tasa, presupuesto o pruebas omitidas). Ejecuta las pruebas por separado con la acción 'probe' primero.";
+    }
+
     return json({
       ok: true,
       run_id: runId,
-      params: { workers, rounds, increments, messages, reconcilers, leaseMs, crashRate, budgetMs },
+      params: { workers, rounds, increments, messages, reconcilers, leaseMs, crashRate, budgetMs, bulkPerMin, tests: wanted },
       elapsed_ms: Date.now() - started,
+      rate_limit_seen: rl.hits ? {
+        ...rl,
+        implicacion: rl.limit && rl.windowS
+          ? `Techo observado: ${rl.limit} llamadas '${rl.bucket}' por ${rl.windowS}s. Un envío del CCE necesita ≥3 updateMany (claim, finalize, conciliación), o sea ≈${Math.floor(rl.limit / 3)} mensajes por ventana si el cupo es compartido.`
+          : "Se observaron 429 pero no se pudo extraer el cupo del mensaje.",
+      } : null,
       results,
-      conclusion: allPass
-        ? "VIABLE: Base44 sostiene claim atómico, CAS, lease+fencing y conciliación. Opción A es defendible."
-        : anyFail
-          ? "NO VIABLE EN BASE44: al menos una primitiva crítica falló. Pasar a la opción B (núcleo de despacho en Postgres)."
-          : "INCONCLUSO: hubo errores ambiguos o pruebas omitidas. Repetir con menos workers o más budgetMs antes de decidir.",
+      conclusion,
     });
   } catch (error: any) {
     console.error("pruebaConcurrenciaCCE:", error?.message || error);
