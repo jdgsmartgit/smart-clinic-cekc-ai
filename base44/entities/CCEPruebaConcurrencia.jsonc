@@ -1,0 +1,57 @@
+{
+  "name": "CCEPruebaConcurrencia",
+  "type": "object",
+  "description": "Filas temporales del harness de concurrencia del CCE. Solo backend; se limpian al terminar cada corrida.",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "Identificador de la corrida de prueba"
+    },
+    "kind": {
+      "type": "string",
+      "description": "Tipo de prueba: claim, counter, fence, dedupe, ledger"
+    },
+    "key": {
+      "type": "string",
+      "description": "Clave l\u00f3gica de la fila de prueba"
+    },
+    "status": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    },
+    "counter": {
+      "type": "number",
+      "default": 0
+    },
+    "counter2": {
+      "type": "number",
+      "default": 0
+    },
+    "version": {
+      "type": "number",
+      "default": 0
+    },
+    "fencing_token": {
+      "type": "number",
+      "default": 0
+    },
+    "lease_expires_at": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "kind"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
