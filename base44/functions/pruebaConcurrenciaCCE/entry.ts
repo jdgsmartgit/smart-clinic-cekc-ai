@@ -353,14 +353,17 @@ async function testLedger(
   if (!rows.length) return { verdict: "INCONCLUSIVE", reason: "No se pudieron crear filas del ledger (límite de tasa)." };
 
   const claim = async (row: any, owner: string) => {
+    const fromQueue = row.status === "QUEUED";
+    const expired = row.status === "SENDING" && Date.parse(row.lease_expires_at || "") < Date.now();
+    if (!fromQueue && !expired) return null;
+    // El lease debe empezar DESPUÉS de obtener cupo; si se calcula antes, la espera del pacer lo consume.
+    if (!(await ctx.acquire(ctx.deadline))) throw new NotRun("Sin cupo de updateMany dentro del presupuesto.");
     const lease = new Date(Date.now() + p.leaseMs).toISOString();
     const upd = { $set: { status: "SENDING", owner, lease_expires_at: lease }, $inc: { fencing_token: 1, counter: 1 } };
-    let cond: any;
-    if (row.status === "QUEUED") cond = { id: row.id, status: "QUEUED" };
-    else if (row.status === "SENDING" && Date.parse(row.lease_expires_at || "") < Date.now()) {
-      cond = { id: row.id, status: "SENDING", lease_expires_at: { $lt: nowIso() } };
-    } else return null;
-    const r = await um(ctx, cond, upd);
+    const cond = fromQueue
+      ? { id: row.id, status: "QUEUED" }
+      : { id: row.id, status: "SENDING", lease_expires_at: { $lt: nowIso() } };
+    const r = await db.updateMany(cond, upd);
     if (updated(r) !== 1) return null;
     const cur = (await db.filter({ id: row.id }, undefined, 1))?.[0];
     if (cur?.owner !== owner) { grantedThenLost++; return null; }
