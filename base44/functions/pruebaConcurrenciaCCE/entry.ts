@@ -106,7 +106,7 @@ async function testCounter(ctx: Ctx, p: { workers: number; increments: number })
     for (let k = 0; k < p.increments; k++) {
       let done = false;
       for (let a = 0; a < 60 && !done; a++) {
-        const cur = await safe(() => ctx.db.filter({ id }, undefined, 1));
+        const cur = await safe<any>(() => ctx.db.filter({ id }, undefined, 1));
         if (!cur.ok || !cur.value?.[0]) { errB++; done = true; break; }
         const row = cur.value[0];
         const v = Number(row.version || 0);
@@ -337,7 +337,7 @@ async function testLedger(
   const reconciler = async (id: number) => {
     await sleep(300);
     while (Date.now() < ledgerDeadline) {
-      const pending = await safe(() => db.filter({ run_id: ctx.runId, kind: "ledger", status: { $ne: "SENT" } }, undefined, 200));
+      const pending = await safe<any>(() => db.filter({ run_id: ctx.runId, kind: "ledger", status: { $ne: "SENT" } }, undefined, 200));
       if (!pending.ok) { ambiguous++; await sleep(300); continue; }
       if (!pending.value?.length) return;
       for (const row of pending.value) {

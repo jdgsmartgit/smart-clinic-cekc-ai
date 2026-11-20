@@ -4,6 +4,7 @@
     "npm:@base44/sdk@0.8.23": "0.8.23",
     "npm:@base44/sdk@0.8.25": "0.8.25",
     "npm:@base44/sdk@0.8.40": "0.8.40",
+    "npm:@base44/sdk@0.8.54": "0.8.54",
     "npm:@base44/sdk@~0.8.63": "0.8.63",
     "npm:@base44/vite-plugin@^1.0.52": "1.0.52",
     "npm:@eslint/js@^9.19.0": "9.39.5",
@@ -252,6 +253,15 @@
       "integrity": "sha512-eU9M5yo3EEbvbLqZrLo70I1RWC+TkV+zQ9KGXuyXF4pQX2rLiB5IVL5LwUZMnOwiMjr2kga+9UEMc5Kv+6vSzQ==",
       "dependencies": [
         "axios",
+        "socket.io-client",
+        "uuid"
+      ]
+    },
+    "@base44/sdk@0.8.54": {
+      "integrity": "sha512-22LDIbhoe89RTeqG5bCD5yGQk8IC9wW9hOk7gm53YuxiZyDZ5YI4Xmz8JgVB1AOoflKzpw+yYK2O+m+ulGeq+Q==",
+      "dependencies": [
+        "axios",
+        "partysocket",
         "socket.io-client",
         "uuid"
       ]
