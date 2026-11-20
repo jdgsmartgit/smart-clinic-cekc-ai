@@ -9,8 +9,9 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
  *
  * Acciones (POST, solo administradores):
  *   { action: "probe" }   Mide límites de tasa por operación (filter/create/update/updateMany/delete).
- *   { action: "run", tests?: ["claim","fencing","counter","dedupe","ledger"], workers?, rounds?,
- *     increments?, messages?, crashRate?, reconcilers?, leaseMs?, budgetMs?, bulkPerMin?, keep? }
+ *   { action: "run", tests?: ["claim","fencing","counter","batch","dedupe","ledger"], workers?, rounds?,
+ *     increments?, messages?, crashRate?, crashMode?("random"|"after_send"|"stall"|"after_claim"),
+ *     convs?, perConv?, dispatchers?, reconcilers?, leaseMs?, budgetMs?, bulkPerMin?, keep? }
  *   { action: "cleanup" }
  *
  * Clasificación de cada llamada (v2):
@@ -322,7 +323,7 @@ async function testDedupe(ctx: Ctx, p: { workers: number; rounds: number }) {
 /* ------------------------------------------------------------------ */
 async function testLedger(
   ctx: Ctx,
-  p: { messages: number; crashRate: number; reconcilers: number; leaseMs: number },
+  p: { messages: number; crashRate: number; reconcilers: number; leaseMs: number; crashMode: string },
 ) {
   const safe = makeSafe(ctx.rl);
   const db = ctx.db;
@@ -399,7 +400,8 @@ async function testLedger(
   };
 
   const ledgerDeadline = Date.now() + Math.min(ctx.timeLeft() - 3000, 90_000);
-  const crashPoints = ["before_claim", "after_claim", "after_send", "stall"];
+  const allPoints = ["before_claim", "after_claim", "after_send", "stall"];
+  const crashPoints = allPoints.includes(p.crashMode) ? [p.crashMode] : allPoints;
 
   const primaries = Promise.all(rows.map(async (row, i) => {
     const crash = Math.random() < p.crashRate
@@ -444,6 +446,12 @@ async function testLedger(
   if (violations) verdict = "FAIL";
   else if (notSent) verdict = noise ? "INCONCLUSIVE" : "FAIL";   // no converge sin ruido = defecto del protocolo
   else if (ambiguous || grantedThenLost) verdict = "INCONCLUSIVE";
+  const hard = provider.replays > 0 || fencedOut > 0;
+  let reason: string | undefined;
+  if (verdict === "PASS" && allPoints.includes(p.crashMode) && p.crashRate > 0 && !hard) {
+    verdict = "INCONCLUSIVE";
+    reason = "Se pidió un modo de caída concreto pero no se ejercitó ningún replay ni bloqueo por fencing; sube messages o crashRate.";
+  }
 
   return {
     messages: rows.length, crash_rate: p.crashRate, reconcilers: p.reconcilers, lease_ms: p.leaseMs,
@@ -458,9 +466,85 @@ async function testLedger(
     claims_granted_then_lost: grantedThenLost,
     calls_rate_limited_or_not_run: throttled,
     ambiguous_errors: ambiguous,
+    hard_paths_exercised: hard,
+    ...(reason ? { reason } : {}),
     verdict,
     nota: "Proveedor simulado: valida el protocolo claim/lease/fencing/conciliación sobre la base de datos de Base44, no el comportamiento real de Zernio.",
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* T6. Claim multi-fila por conversación: varios despachadores         */
+/*     compiten con UN updateMany por conversación. Verifica que ninguna */
+/*     fila se reclame dos veces y reporta si un lote se parte entre    */
+/*     despachadores (un updateMany multi-fila no es atómico como       */
+/*     conjunto; solo se garantiza por fila).                           */
+/* ------------------------------------------------------------------ */
+async function testBatchClaim(
+  ctx: Ctx,
+  p: { convs: number; perConv: number; dispatchers: number; rounds: number },
+) {
+  const safe = makeSafe(ctx.rl);
+  const db = ctx.db;
+  const m: any = {
+    rounds_planned: p.rounds, rounds_completed: 0, rounds_skipped: 0, rows_total: 0,
+    contested_claims: 0, rows_double_claimed: 0, batch_count_mismatch: 0,
+    rows_left_queued_clean_rounds: 0, conversations_whole: 0, conversations_split: 0,
+    calls_rate_limited: 0, calls_not_run: 0, calls_ambiguous: 0,
+  };
+  const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+  for (let r = 0; r < p.rounds; r++) {
+    if (ctx.timeLeft() < 8000) break;
+    const tag = `${ctx.runId}-b${r}`;
+    const total = p.convs * p.perConv;
+    const made = await Promise.all(Array.from({ length: total }, (_, i) => safe<any>(() => db.create({
+      run_id: ctx.runId, kind: "batch", key: `${tag}-c${Math.floor(i / p.perConv)}`, status: "QUEUED", owner: "", note: "",
+    }))));
+    if (made.some((x) => !x.ok)) { m.rounds_skipped++; if (made.some((x) => !x.ok && x.kind === "RATE_LIMITED")) await waitRateLimit(ctx); continue; }
+
+    const calls: Array<{ batch: string; updated: number; conv: number }> = [];
+    let thr = 0, amb = 0;
+    await Promise.all(Array.from({ length: p.dispatchers }, async (_, d) => {
+      for (const c of shuffle(Array.from({ length: p.convs }, (_, i) => i))) {
+        const batch = `${tag}-d${d}-c${c}`;
+        const res = await safe<any>(() => um(ctx,
+          { run_id: ctx.runId, kind: "batch", key: `${tag}-c${c}`, status: "QUEUED" },
+          { $set: { status: "CLAIMED", owner: `d${d}`, note: batch } }));
+        if (res.ok) calls.push({ batch, updated: updated(res.value), conv: c });
+        else if (res.kind === "AMBIGUOUS") { amb++; m.calls_ambiguous++; }
+        else { thr++; if (res.kind === "RATE_LIMITED") m.calls_rate_limited++; else m.calls_not_run++; }
+      }
+    }));
+
+    const snap = await safe<any>(() => db.filter({ run_id: ctx.runId, kind: "batch" }, undefined, 500));
+    if (!snap.ok) { m.rounds_skipped++; continue; }
+    const rows: any[] = snap.value.filter((x: any) => String(x.key).startsWith(`${tag}-c`));
+    const sumUpdated = calls.reduce((a, c) => a + c.updated, 0);
+    const clean = thr === 0 && amb === 0;
+    m.rounds_completed++;
+    m.rows_total += rows.length;
+    if (sumUpdated > rows.length) m.rows_double_claimed += sumUpdated - rows.length;
+    for (const c of calls) {
+      if (c.updated > 0 && rows.filter((x) => x.note === c.batch).length !== c.updated) m.batch_count_mismatch++;
+    }
+    if (clean) m.rows_left_queued_clean_rounds += rows.filter((x) => x.status === "QUEUED").length;
+    for (let c = 0; c < p.convs; c++) {
+      const mine = calls.filter((x) => x.conv === c);
+      if (mine.length >= 2) m.contested_claims++;
+      const owners = new Set(rows.filter((x) => x.key === `${tag}-c${c}` && x.note).map((x) => x.note));
+      if (owners.size > 1) m.conversations_split++; else if (owners.size === 1) m.conversations_whole++;
+    }
+    await Promise.all(rows.map((x) => safe(() => db.delete(x.id))));
+  }
+  const violations = m.rows_double_claimed + m.batch_count_mismatch + m.rows_left_queued_clean_rounds;
+  m.confidence = confidence(m.contested_claims);
+  m.verdict = violations ? "FAIL" : m.contested_claims >= 20 ? "PASS" : "INCONCLUSIVE";
+  if (m.verdict === "INCONCLUSIVE") m.reason = "Menos de 20 reclamos disputados (límite de tasa o presupuesto).";
+  m.lectura_lotes_partidos = m.conversations_split > 0
+    ? "Hubo conversaciones cuyo lote se repartió entre despachadores: el claim multi-fila es atómico por fila pero NO como conjunto. Para ordenar por conversación usa una fila de lease por conversación (CAS de un solo documento) y reclama los mensajes después."
+    : "Ningún lote se partió en esta corrida; no implica que no pueda ocurrir.";
+  return m;
 }
 
 /* ------------------------------------------------------------------ */
@@ -535,8 +619,12 @@ export default async function (req: Request): Promise<Response> {
     const crashRate = Math.max(0, Math.min(1, Number(body.crashRate ?? 0.4)));
     const budgetMs = clamp(body.budgetMs, 20_000, 215_000, 200_000);
     const bulkPerMin = clamp(body.bulkPerMin, 0, 1000, 45);
+    const convs = clamp(body.convs, 2, 40, 12);
+    const perConv = clamp(body.perConv, 1, 20, 5);
+    const dispatchers = clamp(body.dispatchers, 2, 10, 3);
+    const crashMode = String(body.crashMode || "random");
     const windowMs = clamp(body.windowMs, 500, 120_000, 60_000);
-    const allTests = ["claim", "fencing", "counter", "dedupe", "ledger"];
+    const allTests = ["claim", "fencing", "counter", "batch", "dedupe", "ledger"];
     const wanted = Array.isArray(body.tests) && body.tests.length
       ? allTests.filter((t) => body.tests.map(String).includes(t)) : allTests;
 
@@ -574,17 +662,18 @@ export default async function (req: Request): Promise<Response> {
         fencing: () => testFencing(ctx, { rounds: Math.min(rounds, 20) }),
         counter: () => testCounter(ctx, { workers: Math.min(workers, 20), increments }),
         dedupe: () => testDedupe(ctx, { workers: Math.min(workers, 20), rounds: Math.min(rounds, 20) }),
-        ledger: () => testLedger(ctx, { messages, crashRate, reconcilers, leaseMs }),
+        batch: () => testBatchClaim(ctx, { convs, perConv, dispatchers, rounds: Math.min(rounds, 10) }),
+        ledger: () => testLedger(ctx, { messages, crashRate, reconcilers, leaseMs, crashMode }),
       };
       for (let i = 0; i < wanted.length; i++) await exec(wanted[i], wanted.length - i, runners[wanted[i]]);
     } finally {
       if (body.keep !== true) results.cleanup_deleted = await cleanup(db, runId).catch(() => -1);
     }
 
-    const core = ["claim", "fencing", "counter", "ledger"].filter((k) => wanted.includes(k));
+    const core = ["claim", "fencing", "counter", "batch", "ledger"].filter((k) => wanted.includes(k));
     const verdicts = core.map((k) => results[k]?.verdict);
     const violated = core.filter((k) => results[k]?.verdict === "FAIL");
-    const allCore = core.length === 4;
+    const allCore = core.length === 5;
     let conclusion: string;
     if (violated.length) {
       conclusion = `VIOLACIÓN OBSERVADA en: ${violated.join(", ")}. Una primitiva no se comportó como atómica. Revisa el detalle; si se reproduce, pasar a la opción B.`;
@@ -597,7 +686,7 @@ export default async function (req: Request): Promise<Response> {
     return json({
       ok: true,
       run_id: runId,
-      params: { workers, rounds, increments, messages, reconcilers, leaseMs, crashRate, budgetMs, bulkPerMin, tests: wanted },
+      params: { workers, rounds, increments, messages, reconcilers, leaseMs, crashRate, crashMode, convs, perConv, dispatchers, budgetMs, bulkPerMin, tests: wanted },
       elapsed_ms: Date.now() - started,
       rate_limit_seen: rl.hits ? {
         ...rl,
