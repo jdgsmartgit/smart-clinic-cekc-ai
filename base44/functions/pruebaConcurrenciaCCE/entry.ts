@@ -448,7 +448,7 @@ async function testLedger(
   else if (ambiguous || grantedThenLost) verdict = "INCONCLUSIVE";
   const hard = provider.replays > 0 || fencedOut > 0;
   let reason: string | undefined;
-  if (verdict === "PASS" && ["after_send", "stall"].includes(p.crashMode) && p.crashRate > 0 && !hard) {
+  if (verdict === "PASS" && allPoints.includes(p.crashMode) && p.crashRate > 0 && !hard) {
     verdict = "INCONCLUSIVE";
     reason = "Se pidió un modo de caída concreto pero no se ejercitó ningún replay ni bloqueo por fencing; sube messages o crashRate.";
   }
