@@ -10,6 +10,7 @@ import {
   fechaHoraRegional,
 } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
+import { filtrarServiciosElegibles, obtenerEstadoComercial } from "../../shared/elegibilidadServicio.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -568,8 +569,8 @@ async function contextoClinica(base44, config, regional) {
   const configServicios = resultadoConfigServicios?.item || { disponibilidad_comercial_activa: true };
   // El agente nunca recibe servicios invasivos, incluso si están visibles en el catálogo.
   const serviciosInvasivos = serviciosUnicos.filter((servicio) => servicio.is_invasive === true);
-  const estadoComercial = (servicio) => servicio.estado_comercial || (servicio.activo === false ? "INACTIVO" : "ACTIVO");
-  const serviciosActivos = configServicios.disponibilidad_comercial_activa === false ? [] : serviciosUnicos.filter(servicio => servicio.is_invasive !== true && estadoComercial(servicio) === "ACTIVO" && servicio.tipo_servicio_especial !== "COMODIN_AGENDA");
+  const estadoComercial = obtenerEstadoComercial;
+  const serviciosActivos = filtrarServiciosElegibles(serviciosUnicos, configServicios, "AGENTE");
   const serviciosInactivos = serviciosUnicos.filter(servicio => servicio.is_invasive !== true && estadoComercial(servicio) !== "ACTIVO");
   const lista = serviciosActivos.map((servicio) => {
     const precioNumerico = Number(servicio?.precio);
