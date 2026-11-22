@@ -1024,7 +1024,7 @@ async function procesarTenant(base44, config, contexto) {
         body: JSON.stringify({ accountId: conversacion.cuenta_id, message: respuesta }),
       });
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
-      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: proveedor === "OPENROUTER" ? "openrouter/free" : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
+      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: proveedor === "OPENROUTER" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
       resumen.enviadas += 1;
     } catch (error) {
       console.error("automatizacionBandeja:", error);
