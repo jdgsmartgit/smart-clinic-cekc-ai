@@ -1,0 +1,51 @@
+/**
+ * Motor central de elegibilidad de servicios.
+ * La única condición comercial individual es Servicio.estado_comercial.
+ * No muta registros ni altera citas/cotizaciones históricas.
+ */
+export const CANALES_ELEGIBILIDAD = Object.freeze({
+  AGENDA: "AGENDA",
+  POS: "POS",
+  COTIZACION: "COTIZACION",
+  AGENTE: "AGENTE",
+  ONLINE: "ONLINE",
+});
+
+export function obtenerEstadoComercial(servicio) {
+  const estado = String(servicio?.estado_comercial || "").toUpperCase();
+  if (["ACTIVO", "INACTIVO", "DESCONTINUADO"].includes(estado)) return estado;
+  // Compatibilidad de lectura para registros históricos sin estado_comercial.
+  return servicio?.activo === false ? "INACTIVO" : "ACTIVO";
+}
+
+export function evaluarElegibilidadServicio(servicio, configuracion = {}, canal = "POS") {
+  const motivos = [];
+  const estado = obtenerEstadoComercial(servicio);
+  const canalNormalizado = String(canal || "POS").toUpperCase();
+  if (!servicio?.id) motivos.push("SERVICIO_NO_IDENTIFICADO");
+  if (estado !== "ACTIVO") motivos.push(`ESTADO_COMERCIAL_${estado}`);
+  if (servicio?.is_invasive === true) motivos.push("SERVICIO_INVASIVO_RESTRINGIDO");
+  if (servicio?.tipo_servicio_especial === "COMODIN_AGENDA") motivos.push("SERVICIO_ESPECIAL_NO_COMERCIAL");
+  if (configuracion?.disponibilidad_comercial_activa === false) motivos.push("DISPONIBILIDAD_COMERCIAL_GLOBAL_DESACTIVADA");
+  if (canalNormalizado === CANALES_ELEGIBILIDAD.ONLINE) {
+    if (configuracion?.venta_online_activa !== true) motivos.push("VENTA_ONLINE_GLOBAL_DESACTIVADA");
+    if (servicio?.disponible_online !== true) motivos.push("SERVICIO_NO_HABILITADO_ONLINE");
+  }
+  return {
+    elegible: motivos.length === 0,
+    servicio_id: servicio?.id || null,
+    estado_comercial: estado,
+    canal: canalNormalizado,
+    motivos,
+  };
+}
+
+export function filtrarServiciosElegibles(servicios = [], configuracion = {}, canal = "POS") {
+  return (servicios || []).filter((servicio) => evaluarElegibilidadServicio(servicio, configuracion, canal).elegible);
+}
+
+/** Visibilidad del catálogo administrativo; no equivale a elegibilidad comercial. */
+export function puedeMostrarServicioEnCatalogo(servicio, configuracion = {}, puedeGestionarInvasivos = false) {
+  if (servicio?.is_invasive !== true) return true;
+  return puedeGestionarInvasivos || configuracion?.mostrar_invasivos === true;
+}
