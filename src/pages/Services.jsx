@@ -983,7 +983,7 @@ function ServiceDetail({ servicio, onBack }) {
 // ─── Services (main page) ─────────────────────────────────────────────────────
 export default function Services() {
   const queryClient = useQueryClient();
-  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant, isSuperAdmin } = useTenant();
   const { config } = useRegional();
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
   const empresaId = empresa?.id || usuarioTenant?.empresa_id || null;
@@ -999,9 +999,15 @@ export default function Services() {
   const [showFilters, setShowFilters] = useState(false);
 
   const { data: servicios = [], isLoading } = useQuery({
-    queryKey: ["servicios"],
-    queryFn: () => base44.entities.Servicio.list("-created_date")
+    queryKey: ["servicios", tenantId], enabled: !!tenantId,
+    queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "-created_date", 500)
   });
+  const { data: configServiciosRows = [] } = useQuery({
+    queryKey: ["configuracion_servicios", tenantId], enabled: !!tenantId,
+    queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1)
+  });
+  const configServicios = configServiciosRows[0] || { mostrar_invasivos: false };
+  const puedeVerInvasivos = isSuperAdmin || ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"].includes(usuarioTenant?.rol);
 
   const { data: tiposServicio = [], isError: tiposServicioError, error: tiposServicioErrorDetail, refetch: refetchTiposServicio } = useQuery({
     queryKey: ["tipos_servicio", tenantId, empresaId],
@@ -1083,7 +1089,8 @@ export default function Services() {
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
     const estado = s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
     const matchEstado = filterEstado === "Todos" || estado === filterEstado;
-    return matchSearch && matchTipo && matchInvasivo && matchEstado;
+    const visiblePorPolitica = puedeVerInvasivos || configServicios.mostrar_invasivos === true || s.is_invasive !== true;
+    return matchSearch && matchTipo && matchInvasivo && matchEstado && visiblePorPolitica;
   });
 
   if (selected) return (
