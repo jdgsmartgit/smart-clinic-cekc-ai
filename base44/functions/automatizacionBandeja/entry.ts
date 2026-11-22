@@ -742,7 +742,7 @@ async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
   return interpretarSalidaModelo(data);
 }
 
-const MODELOS_OPENROUTER = {
+const MODELOS_OPENROUTER: Record<string, string> = {
   "gpt-4o-mini": "openai/gpt-4o-mini",
   "gpt-4o": "openai/gpt-4o",
   "gpt-4.1-mini": "openai/gpt-4.1-mini",
@@ -795,7 +795,7 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   const mensaje = eleccion?.message || {};
   const contenido = mensaje?.content;
   const finishReason = texto(eleccion?.finish_reason).toLowerCase();
-  const extraerTexto = (valor) => {
+  const extraerTexto = (valor: unknown): string => {
     if (typeof valor === "string") return valor;
     if (Array.isArray(valor)) return valor.map(extraerTexto).filter(Boolean).join("\n");
     if (valor && typeof valor === "object") {
