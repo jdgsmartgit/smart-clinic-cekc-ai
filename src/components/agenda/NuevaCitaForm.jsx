@@ -88,7 +88,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     enabled: !!tenantId
   });
   const configServicios = configServiciosRows[0] || { mostrar_invasivos: false, disponibilidad_comercial_activa: true };
-  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.disponible_comercialmente !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
 
   // Evolución por Sesión es la fuente de verdad del progreso.
   const { data: sesionesPaciente = [], isLoading: loadingSesiones } = useQuery({
