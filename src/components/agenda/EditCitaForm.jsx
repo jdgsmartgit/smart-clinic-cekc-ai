@@ -14,6 +14,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { filtrarServiciosElegibles, evaluarElegibilidadServicio } from "@/lib/elegibilidadServicio";
 
 const VALORACIONES = [
   { id: "valoracion_corporal", nombre: "Valoración Corporal" },
@@ -65,7 +66,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
     enabled: !!tenantId
   });
   const configServicios = configServiciosRows[0] || { disponibilidad_comercial_activa: true };
-  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+  const serviciosElegibles = filtrarServiciosElegibles(serviciosCatalogo, configServicios, "AGENDA");
   const servicioSeleccionado = useMemo(
     () => serviciosCatalogo.find(s => s.nombre === form.servicio && !form.treatment_plan_id) || null,
     [serviciosCatalogo, form.servicio, form.treatment_plan_id]
@@ -147,7 +148,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const handleSelectTratamiento = (id) => {
     const valoracion = VALORACIONES.find(v => v.id === id);
     if (valoracion) { setForm(p => ({ ...p, servicio: valoracion.nombre, treatment_plan_id: null, numero_sesion: "" })); return; }
-    const servicio = serviciosCatalogo.find(s => s.id === id && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+    const servicio = serviciosCatalogo.find(s => s.id === id && evaluarElegibilidadServicio(s, configServicios, "AGENDA").elegible);
     if (servicio) { setForm(p => ({ ...p, servicio: servicio.nombre, treatment_plan_id: null, numero_sesion: "", duracion: servicio.duracion_minutos > 0 ? String(servicio.duracion_minutos) : "" })); return; }
     const planSel = planesPaciente.find(p => p.id === id);
     if (planSel) {
