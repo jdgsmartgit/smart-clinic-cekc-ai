@@ -742,7 +742,20 @@ async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
   return interpretarSalidaModelo(data);
 }
 
-async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
+const MODELOS_OPENROUTER = {
+  "gpt-4o-mini": "openai/gpt-4o-mini",
+  "gpt-4o": "openai/gpt-4o",
+  "gpt-4.1-mini": "openai/gpt-4.1-mini",
+  "gpt-4.1": "openai/gpt-4.1",
+};
+
+function modeloOpenRouter(modelo) {
+  const solicitado = texto(modelo);
+  return MODELOS_OPENROUTER[solicitado] || "openrouter/free";
+}
+
+async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }) {
+  const modeloSolicitado = modeloOpenRouter(modelo);
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(45000),
@@ -753,29 +766,11 @@ async function llamarOpenRouter({ apiKey, sistema, mensaje }) {
       "X-Title": "Smart Clinik - Pruebas de respuestas",
     },
     body: JSON.stringify({
-      model: "openrouter/free",
-      temperature: 0.4,
-      max_tokens: 2000,
-      reasoning: { enabled: true },
+      model: modeloSolicitado,
+      temperature: 0.2,
+      max_tokens: 1200,
       provider: { require_parameters: true },
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "respuesta_auto_cekc",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              responder: { type: "boolean" },
-              respuesta: { type: "string" },
-              motivo: { type: "string" },
-            },
-            required: ["responder", "respuesta", "motivo"],
-            additionalProperties: false,
-          },
-        },
-      },
-      plugins: [{ id: "response-healing" }],
+      response_format: { type: "json_object" },
       messages: [
         { role: "system", content: sistema },
         { role: "user", content: mensaje },
@@ -799,18 +794,20 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   const eleccion = data?.choices?.[0] || {};
   const mensaje = eleccion?.message || {};
   const contenido = mensaje?.content;
-  let crudo = "";
-
-  if (typeof contenido === "string") {
-    crudo = contenido.trim();
-  } else if (Array.isArray(contenido)) {
-    crudo = contenido
-      .map((parte) => typeof parte === "string" ? parte : texto(parte?.text || parte?.content))
-      .filter(Boolean)
-      .join("\n")
-      .trim();
-  } else if (contenido && typeof contenido === "object") {
-    crudo = texto(contenido.text || contenido.content);
+  const finishReason = texto(eleccion?.finish_reason).toLowerCase();
+  const extraerTexto = (valor) => {
+    if (typeof valor === "string") return valor;
+    if (Array.isArray(valor)) return valor.map(extraerTexto).filter(Boolean).join("\n");
+    if (valor && typeof valor === "object") {
+      if (typeof valor.text === "string") return valor.text;
+      if (typeof valor.content === "string") return valor.content;
+      if (typeof valor.value === "string") return valor.value;
+    }
+    return "";
+  };
+  let crudo = extraerTexto(contenido).trim();
+  if (!crudo && mensaje?.parsed && typeof mensaje.parsed === "object") {
+    crudo = JSON.stringify(mensaje.parsed);
   }
 
   if (!crudo && typeof mensaje?.refusal === "string") {
@@ -845,18 +842,19 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
     }
   }
 
-  const razon = texto(eleccion?.finish_reason) || "no informada";
-  const tipo = Array.isArray(contenido) ? "bloques de contenido" : typeof contenido;
-  const clavesRespuesta = data && typeof data === "object" ? Object.keys(data).slice(0, 12).join(",") : "sin objeto";
+  const tipo = Array.isArray(contenido) ? "array" : contenido === null ? "null" : typeof contenido;
   const modelo = texto(data?.model) || "no informado";
-  const detalle = !crudo
-    ? "El proveedor no devolvió contenido textual."
-    : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
-  return {
-    responder: false,
-    respuesta: "",
-    motivo: `Respuesta no interpretable de ${proveedor}: ${detalle} Tipo=${tipo}; finish_reason=${razon}; modelo=${modelo}; claves=${clavesRespuesta || "ninguna"}.`,
-  };
+  const detalle = finishReason === "length"
+    ? "La generación alcanzó el límite de tokens antes de producir un JSON completo."
+    : !crudo
+      ? "El proveedor no devolvió contenido textual interpretable."
+      : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
+  const motivo = `Respuesta no interpretable de ${proveedor}: ${detalle} finish_reason=${finishReason || "no informada"}; modelo=${modelo}; tipo_contenido=${tipo}.`;
+  console.warn("automatizacionBandeja: salida IA no interpretable", {
+    proveedor, modelo, finish_reason: finishReason || "no informada", tipo_contenido: tipo,
+    content_length: crudo.length,
+  });
+  return { responder: false, respuesta: "", motivo };
 }
 
 /* ------------------------- Procesamiento ------------------------ */
@@ -896,7 +894,7 @@ function extraerIdMensaje(data) {
 async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }) {
   if (proveedor === "OPENROUTER") {
     if (!apiKeyOpenRouter) throw new Error("El proveedor configurado es OpenRouter, pero falta OPENROUTER_API_KEY.");
-    return llamarOpenRouter({ apiKey: apiKeyOpenRouter, sistema, mensaje });
+    return llamarOpenRouter({ apiKey: apiKeyOpenRouter, modelo, sistema, mensaje });
   }
   if (!apiKeyOpenAI) throw new Error("El proveedor configurado es OpenAI, pero falta OPENAI_API_KEY.");
   return llamarChatGPT({ apiKey: apiKeyOpenAI, modelo: MODELOS.includes(modelo) ? modelo : MODELOS[0], sistema, mensaje });
@@ -1060,18 +1058,44 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const action = texto(body.action);
 
-    let todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
-    if ((!todasLasMembresias || todasLasMembresias.length === 0) && user.email) {
-      todasLasMembresias = await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, undefined, 100);
+    const membresiasPorUserId = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
+    const membresiasPorEmail = user.email
+      ? await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, undefined, 100)
+      : [];
+    const todasLasMembresias = [...(membresiasPorUserId || [])];
+    for (const registro of (membresiasPorEmail || [])) {
+      if (!todasLasMembresias.some((item) => item.id === registro.id)) todasLasMembresias.push(registro);
     }
-    const membresias = (todasLasMembresias || []).filter((item) => item.activo !== false);
+    const membresias = todasLasMembresias.filter((item) => item.activo !== false);
     if (membresias.length > 1) {
-      return json({ error: "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad." }, 409);
+      console.warn("automatizacionBandeja: usuario con múltiples membresías activas", {
+        action, user_id: user.id, email: user.email || "", active_memberships: membresias.length,
+      });
+      return json({ error: "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad.", code: "MULTIPLE_ACTIVE_TENANT_MEMBERSHIPS" }, 409);
     }
     const membresia = membresias[0] || null;
     const esSuperAdminPlataforma = user.role === "admin" && (todasLasMembresias || []).length === 0;
     if (!membresia && !esSuperAdminPlataforma) {
-      return json({ error: "El usuario no tiene una membresía activa ni privilegios de plataforma válidos." }, 403);
+      console.warn("automatizacionBandeja: membresía no resuelta para la sesión autenticada", {
+        action,
+        user_id: user.id,
+        email: user.email || "",
+        platform_role: user.role || "",
+        memberships_by_user_id: (membresiasPorUserId || []).length,
+        memberships_by_email: (membresiasPorEmail || []).length,
+        inactive_memberships: todasLasMembresias.length,
+      });
+      return json({
+        error: "El usuario autenticado no tiene una membresía activa asociada a su identidad. Verifica que Testing Agent utilice la cuenta correcta.",
+        code: "TENANT_MEMBERSHIP_NOT_FOUND",
+        diagnostico_sesion: {
+          action,
+          authenticated_email: user.email || "",
+          platform_role: user.role || "",
+          memberships_by_user_id: (membresiasPorUserId || []).length,
+          memberships_by_email: (membresiasPorEmail || []).length,
+        },
+      }, 403);
     }
     const esAdmin = esSuperAdminPlataforma || ROLES_ADMIN.includes(membresia?.rol);
     const permisos = await permisosDeUsuario(base44, user);
@@ -1303,7 +1327,7 @@ export default async function (req) {
       return json({
         regla: { id: regla.id, nombre: regla.nombre },
         proveedor_ia: proveedorPrueba,
-        modelo_ia: proveedorPrueba === "OpenRouter" ? "openrouter/free" : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
+        modelo_ia: proveedorPrueba === "OpenRouter" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
         escalado: false,
         notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
         catalogo: clinica.diagnostico,
