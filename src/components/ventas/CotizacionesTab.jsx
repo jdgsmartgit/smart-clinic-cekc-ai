@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import CotizacionVistaPrevia from "./CotizacionVistaPrevia";
 import { toast } from "sonner";
 import { useTenant } from "@/lib/TenantContext";
+import { filtrarServiciosElegibles, evaluarElegibilidadServicio } from "@/lib/elegibilidadServicio";
 
 // fmt se define por componente usando useRegional (ver dentro de cada función)
 
@@ -454,7 +455,8 @@ export default function CotizacionesTab() {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const qc = useQueryClient();
-  const { scopeData } = useTenant();
+  const { scopeData, tenant, usuarioTenant } = useTenant();
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -470,7 +472,10 @@ export default function CotizacionesTab() {
     queryKey: ["cotizaciones"],
     queryFn: () => base44.entities.Cotizacion.list("-created_date")
   });
-  const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: serviciosList = [] } = useQuery({ queryKey: ["servicios_cot", tenantId], queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500), enabled: !!tenantId });
+  const { data: configServiciosRows = [] } = useQuery({ queryKey: ["configuracion_servicios", tenantId], queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1), enabled: !!tenantId });
+  const configServicios = configServiciosRows[0] || { disponibilidad_comercial_activa: true };
+  const serviciosElegibles = filtrarServiciosElegibles(serviciosList, configServicios, "COTIZACION");
   const { data: productosList = [] } = useQuery({
     queryKey: ["inventario_cot_venta"],
     queryFn: () => base44.entities.Inventario.filter({ venta_publica: true })
@@ -545,6 +550,11 @@ export default function CotizacionesTab() {
     mutationFn: async ({ cot, pagosData }) => {
       // PASO 0: Verificar estado FRESCO desde la DB antes de proceder
       const cotFresh = await base44.entities.Cotizacion.list().then(list => list.find(c => c.id === cot.id));
+      const lineasServicio = (cot.lineas || []).filter(l => ["Servicio", "Sesión Individual"].includes(l.articulo_tipo));
+      const serviciosFrescos = await base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500);
+      const idsServicio = new Set(serviciosFrescos.filter(s => evaluarElegibilidadServicio(s, configServicios, "COTIZACION").elegible).map(s => s.id));
+      const noElegibles = lineasServicio.filter(l => l.articulo_id && !idsServicio.has(l.articulo_id));
+      if (noElegibles.length) throw new Error("La cotización contiene servicios que ya no son elegibles comercialmente. Actualiza sus líneas antes de convertirla.");
       if (!cotFresh || cotFresh.estado === "Convertido_OV") {
         const err = new Error("YA_CONVERTIDA");
         throw err;
@@ -774,7 +784,7 @@ export default function CotizacionesTab() {
             onClose={() => setSelected(null)}
             saving={saveCot.isPending}
             converting={convertirOV.isPending}
-            servicios={serviciosList}
+            servicios={serviciosElegibles}
             productos={productosList}
             membresias={membresiasList}
             tarjetasRegalo={[]}
