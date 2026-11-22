@@ -73,7 +73,7 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
             <SelectItem value="OPENROUTER" disabled={!estado?.ia_openrouter_configurada}>OpenRouter {!estado?.ia_openrouter_configurada ? "(clave no configurada)" : ""}</SelectItem>
           </SelectContent>
         </Select>
-        <p className="text-[11px] text-slate-500">El mismo proveedor seleccionado se utilizará en las pruebas manuales y en el workflow. OpenRouter/free puede cambiar de modelo y disponibilidad; mantén la automatización apagada hasta validar estabilidad.</p>
+        <p className="text-[11px] text-slate-500">El mismo proveedor y modelo seleccionado se utilizarán en las pruebas manuales y en el workflow. Con OpenRouter se enviará el identificador equivalente del modelo seleccionado.</p>
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
