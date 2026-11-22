@@ -38,10 +38,6 @@
       "type": "boolean",
       "default": false
     },
-    "disponible_comercialmente": {
-      "type": "boolean",
-      "default": true
-    },
     "disponible_online": {
       "type": "boolean",
       "default": false
@@ -56,7 +52,8 @@
         "ACTIVO",
         "INACTIVO",
         "DESCONTINUADO"
-      ]
+      ],
+      "default": "ACTIVO"
     },
     "tipo_servicio_especial": {
       "type": "string",
