@@ -8,6 +8,7 @@ import GestionPermisosSection from "@/components/configuracion/GestionPermisosSe
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
+import ServiciosOperacionSection from "@/components/configuracion/ServiciosOperacionSection";
 import IntegracionesCatalogo from "@/components/integraciones/IntegracionesCatalogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +50,7 @@ const CATEGORIES = [
       { id: "tipos_formulario", label: "Tipos de formulario", icon: Tag },
       { id: "categorias_componente", label: "Categorías de componentes", icon: Layers },
       { id: "tipos_servicio", label: "Tipos de servicio", icon: Tag },
+      { id: "servicios", label: "Servicios", icon: Package },
       { id: "unidades_medida", label: "Unidades de medida", icon: Package },
     ]
   },
@@ -247,6 +249,7 @@ export default function Configuracion() {
           {activeTab === "fidelizacion" && <FidelizacionSection />}
           {activeTab === "categorias_componente" && <CategoriasComponenteSection />}
           {activeTab === "tipos_servicio" && <TiposServicioSection />}
+          {activeTab === "servicios" && <ServiciosOperacionSection />}
           {activeTab === "regional" && <ConfigRegionalSection />}
           {activeTab === "tipos_formulario" && <FormulariosSection />}
 
