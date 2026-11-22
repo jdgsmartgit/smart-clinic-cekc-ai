@@ -1046,7 +1046,7 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, disponible_comercialmente: true, disponible_online: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
