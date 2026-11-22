@@ -26,26 +26,33 @@
         "POR_DEFINIR"
       ],
       "default": "POR_DEFINIR",
-      "description": "Regla comercial del precio. FIJO exige precio mayor a cero; GRATUITO exige precio cero; POR_DEFINIR no puede cotizarse autom\u00e1ticamente."
+      "description": "Regla comercial del precio."
     },
     "duracion_minutos": {
-      "type": "number",
-      "description": "Duraci\u00f3n general del servicio en minutos"
+      "type": "number"
     },
     "numero_sesiones": {
-      "type": "number",
-      "description": "N\u00famero de sesiones del servicio"
+      "type": "number"
     },
     "sesiones_regalo": {
       "type": "number",
       "minimum": 0,
-      "default": 0,
-      "description": "N\u00famero de sesiones de regalo incluidas con el servicio"
+      "default": 0
     },
     "is_invasive": {
       "type": "boolean",
       "default": false,
-      "description": "Indica si el servicio es invasivo"
+      "description": "Clasificaci\u00f3n del servicio como invasivo."
+    },
+    "disponible_comercialmente": {
+      "type": "boolean",
+      "default": true,
+      "description": "Habilitaci\u00f3n comercial individual; ausencia legacy se interpreta como true."
+    },
+    "disponible_online": {
+      "type": "boolean",
+      "default": false,
+      "description": "Habilitaci\u00f3n individual para futura venta online."
     },
     "activo": {
       "type": "boolean",
@@ -58,8 +65,7 @@
         "ACTIVO",
         "INACTIVO",
         "DESCONTINUADO"
-      ],
-      "description": "Estado comercial vigente. Si falta en registros hist\u00f3ricos, aplicar compatibilidad seg\u00fan activo."
+      ]
     },
     "tipo_servicio_especial": {
       "type": "string",
@@ -67,23 +73,19 @@
         "NINGUNO",
         "COMODIN_AGENDA"
       ],
-      "default": "NINGUNO",
-      "description": "Identifica servicios especiales excluidos de oferta/cotizaci\u00f3n autom\u00e1tica."
+      "default": "NINGUNO"
     },
     "total_costo_servicio": {
       "type": "number",
-      "minimum": 0,
-      "description": "Costo est\u00e1ndar total calculado autom\u00e1ticamente"
+      "minimum": 0
     },
     "total_costo_servicio_m": {
       "type": "number",
-      "minimum": 0,
-      "description": "Costo est\u00e1ndar total ingresado manualmente"
+      "minimum": 0
     },
     "costo_directo_venta": {
       "type": "number",
-      "minimum": 0,
-      "description": "Costo directo est\u00e1ndar efectivo usado para la venta"
+      "minimum": 0
     },
     "tipo_costeo": {
       "type": "string",
@@ -95,8 +97,7 @@
       "default": "NO_CONFIGURADO"
     },
     "version_costeo": {
-      "type": "number",
-      "description": "Versi\u00f3n del esquema/regla de costeo"
+      "type": "number"
     },
     "creado_por": {
       "type": "string"
@@ -128,7 +129,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -140,7 +141,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -152,7 +153,7 @@
     "update": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -164,7 +165,7 @@
     "delete": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
