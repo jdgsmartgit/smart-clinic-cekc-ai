@@ -21,6 +21,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const { config: regionalConfig } = useRegional();
   const { scopeData } = useTenant();
   const queryClient = useQueryClient();
+  const tenantId = scopeData()?.tenant_id;
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -77,10 +78,17 @@ export default function NuevaCitaForm({ open, onClose }) {
 
   // Catálogo de servicios disponibles para venta (solo al activar "ver todos")
   const { data: serviciosCatalogo = [] } = useQuery({
-    queryKey: ["servicios_catalogo"],
-    queryFn: () => base44.entities.Servicio.list("nombre"),
-    enabled: verTodos
+    queryKey: ["servicios_catalogo", tenantId],
+    queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+    enabled: !!tenantId && verTodos
   });
+  const { data: configServiciosRows = [] } = useQuery({
+    queryKey: ["configuracion_servicios", tenantId],
+    queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1),
+    enabled: !!tenantId
+  });
+  const configServicios = configServiciosRows[0] || { mostrar_invasivos: false, disponibilidad_comercial_activa: true };
+  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.disponible_comercialmente !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
 
   // Evolución por Sesión es la fuente de verdad del progreso.
   const { data: sesionesPaciente = [], isLoading: loadingSesiones } = useQuery({
