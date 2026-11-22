@@ -24,6 +24,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
   const { config: regionalConfig } = useRegional();
   const { scopeData } = useTenant();
   const queryClient = useQueryClient();
+  const tenantId = scopeData()?.tenant_id;
   const [form, setForm] = useState({});
   const [verTodos, setVerTodos] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -54,10 +55,17 @@ export default function EditCitaForm({ cita, open, onClose }) {
 
   // Catálogo de servicios disponibles para venta (solo al activar "ver todos")
   const { data: serviciosCatalogo = [] } = useQuery({
-    queryKey: ["servicios_catalogo"],
-    queryFn: () => base44.entities.Servicio.list("nombre"),
-    enabled: open && (!form.treatment_plan_id || verTodos)
+    queryKey: ["servicios_catalogo", tenantId],
+    queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+    enabled: !!tenantId && open && (!form.treatment_plan_id || verTodos)
   });
+  const { data: configServiciosRows = [] } = useQuery({
+    queryKey: ["configuracion_servicios", tenantId],
+    queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1),
+    enabled: !!tenantId
+  });
+  const configServicios = configServiciosRows[0] || { disponibilidad_comercial_activa: true };
+  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.disponible_comercialmente !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
   const servicioSeleccionado = useMemo(
     () => serviciosCatalogo.find(s => s.nombre === form.servicio && !form.treatment_plan_id) || null,
     [serviciosCatalogo, form.servicio, form.treatment_plan_id]
@@ -270,7 +278,7 @@ export default function EditCitaForm({ cita, open, onClose }) {
                     {servicioSeleccionado && (servicioSeleccionado.estado_comercial || (servicioSeleccionado.activo === false ? "INACTIVO" : "ACTIVO")) !== "ACTIVO" && (
                       <SelectItem value={servicioSeleccionado.id} disabled>{servicioSeleccionado.nombre} · No disponible (cita existente)</SelectItem>
                     )}
-                    {[...serviciosCatalogo.filter(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO")]
+                    {[...serviciosElegibles]
                       .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }))
                       .map(s => (
                         <SelectItem key={s.id} value={s.id}>
