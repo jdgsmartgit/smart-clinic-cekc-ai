@@ -4,6 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { Search, Plus, Zap, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useTenant } from "@/lib/TenantContext";
+import { filtrarServiciosElegibles } from "@/lib/elegibilidadServicio";
 
 const TABS = ["Servicios", "Productos", "Membresías", "Tarjetas Regalo"];
 const TAB_COLORS = { Sesiones: "bg-purple-100 text-purple-700", Servicios: "bg-teal-100 text-teal-700", Productos: "bg-blue-100 text-blue-700", "Membresías": "bg-orange-100 text-orange-700", "Tarjetas Regalo": "bg-pink-100 text-pink-700" };
@@ -13,16 +15,21 @@ const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency:
 export default function ArticulosGrid({ onAdd, onBack }) {
   const [tab, setTab] = useState("Servicios");
   const [search, setSearch] = useState("");
+  const { tenant, usuarioTenant } = useTenant();
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
 
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: configServiciosRows = [] } = useQuery({ queryKey: ["configuracion_servicios", tenantId], queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1), enabled: !!tenantId });
+  const configServicios = configServiciosRows[0] || { disponibilidad_comercial_activa: true };
+  const serviciosVenta = filtrarServiciosElegibles(servicios, configServicios, "POS");
   const { data: inventarios = [] } = useQuery({ queryKey: ["inventarios_venta"], queryFn: () => base44.entities.Inventario.filter({ venta_publica: true }) });
   const { data: productos = [] } = useQuery({ queryKey: ["productos"], queryFn: () => base44.entities.Producto.list() });
   const { data: membresias = [] } = useQuery({ queryKey: ["membresias"], queryFn: () => base44.entities.Membresia.list() });
 
   const getItems = () => {
     let all = [];
-    if (tab === "Servicios") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
-    else if (tab === "Sesiones") all = servicios.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
+    if (tab === "Servicios") all = serviciosVenta.map(s => ({ id: s.id, codigo: s.id, nombre: s.nombre, precio: s.precio || 0, tipo: "Servicio" }));
+    else if (tab === "Sesiones") all = serviciosVenta.map(s => ({ id: s.id, codigo: s.id, nombre: `Sesión: ${s.nombre}`, precio: s.precio ? s.precio / (s.numero_sesiones || 1) : 0, tipo: "Sesión Individual" }));
     else if (tab === "Productos") {
       const fromProductos = productos.map(p => ({ id: p.id, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio || 0, tipo: "Producto" }));
       const fromInventario = inventarios.map(p => ({ id: `inv_${p.id}`, codigo: p.codigo || p.id, nombre: p.nombre, precio: p.precio_venta || 0, tipo: "Producto", stock: p.stock_actual ?? null }));
