@@ -3,20 +3,16 @@
   "type": "object",
   "properties": {
     "nombre": {
-      "type": "string",
-      "description": "Nombre del servicio"
+      "type": "string"
     },
     "descripcion": {
-      "type": "string",
-      "description": "Descripci\u00f3n del servicio"
+      "type": "string"
     },
     "tipo_servicio": {
-      "type": "string",
-      "description": "C\u00f3digo del tipo de servicio configurado en TipoServicio"
+      "type": "string"
     },
     "precio": {
-      "type": "number",
-      "description": "Precio comercial; el significado depende de tipo_precio"
+      "type": "number"
     },
     "tipo_precio": {
       "type": "string",
@@ -25,8 +21,7 @@
         "GRATUITO",
         "POR_DEFINIR"
       ],
-      "default": "POR_DEFINIR",
-      "description": "Regla comercial del precio."
+      "default": "POR_DEFINIR"
     },
     "duracion_minutos": {
       "type": "number"
@@ -41,23 +36,19 @@
     },
     "is_invasive": {
       "type": "boolean",
-      "default": false,
-      "description": "Clasificaci\u00f3n del servicio como invasivo."
+      "default": false
     },
     "disponible_comercialmente": {
       "type": "boolean",
-      "default": true,
-      "description": "Habilitaci\u00f3n comercial individual; ausencia legacy se interpreta como true."
+      "default": true
     },
     "disponible_online": {
       "type": "boolean",
-      "default": false,
-      "description": "Habilitaci\u00f3n individual para futura venta online."
+      "default": false
     },
     "activo": {
       "type": "boolean",
-      "default": true,
-      "description": "Campo legado; mantener durante transici\u00f3n a estado_comercial."
+      "default": true
     },
     "estado_comercial": {
       "type": "string",
@@ -129,7 +120,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -141,7 +132,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -153,7 +144,7 @@
     "update": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -165,7 +156,7 @@
     "delete": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
