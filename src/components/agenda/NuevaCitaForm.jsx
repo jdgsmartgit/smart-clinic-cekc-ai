@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Search, User, Loader2, Info, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
+import { filtrarServiciosElegibles, evaluarElegibilidadServicio } from "@/lib/elegibilidadServicio";
 
 const emptyForm = { fecha: "", hora: "", duracion: "60", profesional: "", estado: "Pendiente", notas: "", numero_sesion: "" };
 
@@ -88,7 +89,7 @@ export default function NuevaCitaForm({ open, onClose }) {
     enabled: !!tenantId
   });
   const configServicios = configServiciosRows[0] || { mostrar_invasivos: false, disponibilidad_comercial_activa: true };
-  const serviciosElegibles = serviciosCatalogo.filter(s => configServicios.disponibilidad_comercial_activa !== false && s.is_invasive !== true && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+  const serviciosElegibles = filtrarServiciosElegibles(serviciosCatalogo, configServicios, "AGENDA");
 
   // Evolución por Sesión es la fuente de verdad del progreso.
   const { data: sesionesPaciente = [], isLoading: loadingSesiones } = useQuery({
@@ -185,7 +186,7 @@ export default function NuevaCitaForm({ open, onClose }) {
   const handleSelectPlan = (planId) => {
     const valoracion = VALORACIONES.find(v => v.id === planId);
     if (valoracion) { setSelectedPlan(valoracion); setForm(p => ({ ...p, numero_sesion: "" })); return; }
-    const servicio = serviciosCatalogo.find(s => s.id === planId && (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO");
+    const servicio = serviciosCatalogo.find(s => s.id === planId && evaluarElegibilidadServicio(s, configServicios, "AGENDA").elegible);
     if (servicio) { setSelectedPlan({ ...servicio, treatment_name: servicio.nombre, _esServicio: true }); setForm(p => ({ ...p, numero_sesion: "", duracion: servicio.duracion_minutos > 0 ? String(servicio.duracion_minutos) : "" })); return; }
     const plan = tratamientos.find(t => t.id === planId);
     if (!plan) return;
