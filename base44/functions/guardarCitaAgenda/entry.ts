@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { intervalosSeSolapan } from '../../shared/availabilityEngine.ts';
+import { evaluarElegibilidadServicio } from '../../shared/elegibilidadServicio.ts';
 
 const ESTADOS_NO_RESERVAN = new Set(['Cancelada', 'Reprogramada', 'Inasistencia']);
 
@@ -121,12 +122,26 @@ export default async function(req: Request): Promise<Response> {
       return true;
     };
 
+    const validarElegibilidadServicioCita = async (cita: any, validar: boolean) => {
+      if (!validar || cita.treatment_plan_id || !cita.servicio) return;
+      const [servicios, configuraciones] = await Promise.all([
+        db.Servicio.filter({ tenant_id: cita.tenant_id }, 'nombre', 500),
+        db.ConfiguracionServicios.filter({ tenant_id: cita.tenant_id }, '-fecha_modificacion', 1),
+      ]);
+      const servicio = (servicios || []).find((item: any) => String(item.nombre || '').trim().toLowerCase() === String(cita.servicio || '').trim().toLowerCase());
+      // Valoraciones y tratamientos históricos fuera del catálogo no se alteran.
+      if (!servicio) return;
+      const resultado = evaluarElegibilidadServicio(servicio, configuraciones?.[0] || { disponibilidad_comercial_activa: true }, 'AGENDA');
+      if (!resultado.elegible) throw new Error('El servicio seleccionado ya no es elegible para agendar. Revisa su estado comercial o la configuración de servicios.');
+    };
+
     if (payload.action === 'crear') {
       const cita = payload.cita || {};
       if (!cita.tenant_id || !cita.empresa_id || !cita.sede_id) throw new Error('La cita debe tener tenant, empresa y sede asignados.');
       if (!(await validarAmbito(cita))) {
         return Response.json({ error: 'La cita no pertenece a un ámbito activo y autorizado para este usuario.' }, { status: 403 });
       }
+      await validarElegibilidadServicioCita(cita, true);
       await validarExcepcion(base44, cita);
       const creada = await db.Cita.create(cita);
       return Response.json({ success: true, cita: creada });
@@ -146,6 +161,7 @@ export default async function(req: Request): Promise<Response> {
       // El ámbito de la cita existente no puede cambiarse desde esta operación.
       for (const key of ['tenant_id', 'empresa_id', 'sede_id']) delete cambios[key];
       const destino = { ...existente, ...cambios };
+      await validarElegibilidadServicioCita(destino, destino.servicio !== existente.servicio);
       await validarExcepcion(base44, destino, existente);
       const actualizada = await db.Cita.update(payload.cita_id, cambios);
       return Response.json({ success: true, cita: actualizada });
