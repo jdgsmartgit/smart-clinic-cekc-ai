@@ -468,9 +468,22 @@ async function contextoNotion(base44, config) {
       errores.push("No se pudo leer " + fuente + ": " + texto(error?.message).slice(0, 180));
     }
   }
+  let contenidoSeguro = partes.join("\n\n");
+  // Defensa en profundidad: retirar de Notion cualquier línea que mencione servicios invasivos del tenant.
+  try {
+    const invasivos = await base44.asServiceRole.entities.Servicio.filter({ tenant_id: config?.tenant_id, is_invasive: true }, null, 500);
+    const nombresInvasivos = (invasivos || []).map((servicio) => texto(servicio?.nombre).toLocaleLowerCase()).filter(Boolean);
+    if (nombresInvasivos.length) {
+      contenidoSeguro = contenidoSeguro.split("\n").filter((linea) => !nombresInvasivos.some((nombre) => linea.toLocaleLowerCase().includes(nombre))).join("\n");
+    }
+  } catch (error) {
+    // Ante fallo de lectura, el prompt conserva la restricción absoluta; no se expone el catálogo invasivo.
+    console.error("No se pudo aplicar el filtro de servicios invasivos a Notion:", texto(error?.message));
+    contenidoSeguro = "";
+  }
   return {
     conectado: true,
-    contenido: partes.join("\n\n"),
+    contenido: contenidoSeguro,
     etiquetas,
     fuentes_leidas: etiquetas.length,
     fuentes_configuradas: fuentes.length,
