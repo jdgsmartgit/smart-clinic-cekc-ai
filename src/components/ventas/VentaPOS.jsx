@@ -6,6 +6,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { generarSnapshotsCosteoOrden } from "@/lib/snapshotCosteoLineaOrden";
 import { registrarCostosVentaOrden } from "@/lib/transaccionCostoVenta";
 import { validarVentaConsolidadaPersistida } from "@/lib/validacionVentaConsolidada";
+import { filtrarServiciosElegibles } from "@/lib/elegibilidadServicio";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -91,6 +92,17 @@ export default function VentaPOS() {
 
   const guardarOrden = useMutation({
     mutationFn: async (estado) => {
+      const lineasServicio = items.filter(it => ["Servicio", "Sesión Individual"].includes(it.tipo));
+      if (lineasServicio.length) {
+        const tenantId = tenant?.id || scopeData()?.tenant_id;
+        const [serviciosFrescos, configRows] = await Promise.all([
+          base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+          base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1),
+        ]);
+        const elegibles = new Set(filtrarServiciosElegibles(serviciosFrescos || [], configRows?.[0] || { disponibilidad_comercial_activa: true }, "POS").map(s => s.id));
+        const rechazados = lineasServicio.filter(it => !elegibles.has(it.id));
+        if (rechazados.length) throw new Error("La venta contiene servicios que ya no son elegibles comercialmente: " + rechazados.map(it => it.nombre).join(", "));
+      }
       // Recalcular consecutivo en tiempo real para evitar duplicados
       const todasOrdenes = await base44.entities.OrdenVenta.list();
       const freshOvNum = getNextOvNum(todasOrdenes);
