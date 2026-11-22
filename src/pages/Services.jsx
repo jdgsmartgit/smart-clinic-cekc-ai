@@ -991,7 +991,7 @@ export default function Services() {
   const [selected, setSelected] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, disponible_comercialmente: true, disponible_online: false });
+  const [form, setForm] = useState({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, estado_comercial: "ACTIVO", disponible_online: false });
   const [search, setSearch] = useState("");
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
@@ -1052,11 +1052,11 @@ export default function Services() {
     }
   });
 
-  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, disponible_comercialmente: true, disponible_online: false });
+  const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, estado_comercial: "ACTIVO", disponible_online: false });
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, disponible_comercialmente: s.disponible_comercialmente !== false, disponible_online: s.disponible_online === true });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, estado_comercial: s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO"), disponible_online: s.disponible_online === true });
     setShowForm(true);
   };
 
@@ -1075,9 +1075,10 @@ export default function Services() {
       sesiones_regalo: form.sesiones_regalo === "" ? 0 : parseInt(form.sesiones_regalo),
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
-      disponible_comercialmente: form.disponible_comercialmente !== false,
+      estado_comercial: form.estado_comercial || "ACTIVO",
+      activo: (form.estado_comercial || "ACTIVO") === "ACTIVO",
       disponible_online: form.disponible_online === true,
-      ...(editingId ? {} : { activo: true, estado_comercial: "ACTIVO", tipo_servicio_especial: "NINGUNO" }),
+      ...(editingId ? {} : { tipo_servicio_especial: "NINGUNO" }),
       modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
       fecha_modificacion: fechaHoraRegional(config)
     });
@@ -1188,7 +1189,17 @@ export default function Services() {
               <Switch checked={!!form.is_invasive} onCheckedChange={v => setForm(p => ({ ...p, is_invasive: v }))} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3"><div className="pr-3"><Label>Disponible comercialmente</Label><p className="text-xs text-slate-500">Permite ofrecerlo en canales internos.</p></div><Switch checked={form.disponible_comercialmente !== false} onCheckedChange={v => setForm(p => ({ ...p, disponible_comercialmente: v }))} /></div>
+              <div className="space-y-1">
+                <Label>Estado comercial *</Label>
+                <Select value={form.estado_comercial || "ACTIVO"} onValueChange={v => setForm(p => ({ ...p, estado_comercial: v }))}>
+                  <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar estado" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ACTIVO">Activo</SelectItem>
+                    <SelectItem value="INACTIVO">Inactivo</SelectItem>
+                    <SelectItem value="DESCONTINUADO">Descontinuado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3"><div className="pr-3"><Label>Disponible online</Label><p className="text-xs text-slate-500">Preparación para futura integración Wix.</p></div><Switch checked={form.disponible_online === true} onCheckedChange={v => setForm(p => ({ ...p, disponible_online: v }))} /></div>
             </div>
             <div className="flex justify-end gap-3 pt-2">
