@@ -18,7 +18,7 @@ export default function ArticulosGrid({ onAdd, onBack }) {
   const { tenant, usuarioTenant } = useTenant();
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
 
-  const { data: servicios = [] } = useQuery({ queryKey: ["servicios"], queryFn: () => base44.entities.Servicio.list() });
+  const { data: servicios = [] } = useQuery({ queryKey: ["servicios", tenantId], queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500), enabled: !!tenantId });
   const { data: configServiciosRows = [] } = useQuery({ queryKey: ["configuracion_servicios", tenantId], queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1), enabled: !!tenantId });
   const configServicios = configServiciosRows[0] || { disponibilidad_comercial_activa: true };
   const serviciosVenta = filtrarServiciosElegibles(servicios, configServicios, "POS");
