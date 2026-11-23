@@ -1,0 +1,45 @@
+{
+  "name": "ConfiguracionServicios",
+  "type": "object",
+  "description": "Configuraci\u00f3n global de visibilidad, comercializaci\u00f3n y disponibilidad online de servicios por tenant.",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "mostrar_invasivos": {
+      "type": "boolean",
+      "default": false
+    },
+    "disponibilidad_comercial_activa": {
+      "type": "boolean",
+      "default": true
+    },
+    "venta_online_activa": {
+      "type": "boolean",
+      "default": false
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id"
+  ],
+  "rls": {
+    "read": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "create": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "update": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "delete": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    }
+  }
+}

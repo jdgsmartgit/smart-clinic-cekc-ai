@@ -9,7 +9,7 @@ Deno.serve(async (req: Request) => {
     const db = base44.asServiceRole.entities;
 
     const limpiarClaimsTenant = async (demoteAdmin = false) => {
-      const claims = {
+      const claims: Record<string, any> = {
         tenant_id: null,
         empresa_id: null,
         sede_id: null,
@@ -18,7 +18,14 @@ Deno.serve(async (req: Request) => {
         tenant_access_active: false,
         ...(demoteAdmin ? { role: "user" } : {}),
       };
-      await db.User.update(user.id, claims);
+      try {
+        await db.User.update(user.id, claims);
+      } catch (error) {
+        // El propietario de la app no puede cambiar su rol nativo desde la plataforma.
+        if (!demoteAdmin) throw error;
+        delete claims.role;
+        await db.User.update(user.id, claims);
+      }
     };
 
     const [membershipsByUser, membershipsByEmail] = await Promise.all([
@@ -115,10 +122,17 @@ Deno.serve(async (req: Request) => {
     const roleMustBeDemoted = user.role === "admin";
 
     if (claimsChanged || roleMustBeDemoted) {
-      await db.User.update(user.id, {
-        ...userClaims,
-        ...(roleMustBeDemoted ? { role: "user" } : {})
-      });
+      const claimsToApply: Record<string, any> = { ...userClaims };
+      if (roleMustBeDemoted) claimsToApply.role = "user";
+      try {
+        await db.User.update(user.id, claimsToApply);
+      } catch (error) {
+        // La plataforma impide modificar el rol del propietario de la app. En ese caso
+        // se conserva su rol nativo y solo se persisten los claims de tenant.
+        if (!roleMustBeDemoted) throw error;
+        delete claimsToApply.role;
+        await db.User.update(user.id, claimsToApply);
+      }
     }
 
     return Response.json({
