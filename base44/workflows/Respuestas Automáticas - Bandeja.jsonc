@@ -18,6 +18,7 @@
             "function_name": "automatizacionBandeja",
             "args": {
               "action": "procesar",
+              "tenantId": "${ .secrets.AUTO_REPLY_WORKFLOW_TENANT_ID }",
               "workflow_token": "${ .secrets.AUTO_REPLY_WORKFLOW_TOKEN }"
             }
           },
