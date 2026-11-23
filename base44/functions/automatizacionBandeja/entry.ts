@@ -1161,14 +1161,18 @@ export default async function (req) {
     if (action === "config.get") {
       if (!tenantId) return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const configActual = registros?.[0] || null;
+      const proveedorActual = configActual?.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
+      const iaProveedorConfigurado = proveedorActual === "OPENROUTER" ? Boolean(apiKeyOpenRouter) : Boolean(apiKeyOpenAI);
       const conectadoNotion = Boolean(await tokenNotion(base44));
       return json({
-        config: registros?.[0] || null,
+        config: configActual,
         notion_conectado: conectadoNotion,
-        ia_configurada: Boolean(apiKeyOpenAI),
+        ia_configurada: iaProveedorConfigurado,
+        ia_openai_configurada: Boolean(apiKeyOpenAI),
         ia_openrouter_configurada: Boolean(apiKeyOpenRouter),
         ia_prueba_configurada: Boolean(apiKeyOpenAI || apiKeyOpenRouter),
-        proveedor_prueba: apiKeyOpenRouter ? "OpenRouter" : apiKeyOpenAI ? "OpenAI" : "",
+        proveedor_prueba: proveedorActual === "OPENROUTER" ? "OpenRouter" : "OpenAI",
         zona_horaria: zonaHoraria,
         modelos: MODELOS,
         tonos: TONOS,
