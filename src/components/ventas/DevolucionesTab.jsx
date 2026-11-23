@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useTenant } from "@/lib/TenantContext";
 
 const ESTADO_COLOR = {
   Borrador: "bg-slate-100 text-slate-600",
@@ -25,6 +26,8 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const { config: regionalConfig } = useRegional();
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const queryClient = useQueryClient();
+  const { tenant, usuarioTenant } = useTenant();
+  const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
   const [step, setStep] = useState(1); // 1: seleccionar factura, 2: seleccionar artículos
   const [facturaSearch, setFacturaSearch] = useState("");
   const [facturaSeleccionada, setFacturaSeleccionada] = useState(null);
@@ -58,7 +61,11 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const facturas = Array.from(new Map(
     (facturasQuery.data?.pages.flatMap(page => page.items || []) || []).map(factura => [factura.id, factura])
   ).values());
-  const { data: metodosPago = [] } = useQuery({ queryKey: ["metodos_pago"], queryFn: () => base44.entities.MetodoPago.filter({ activo: true }) });
+  const { data: metodosPago = [], isLoading: metodosPagoLoading } = useQuery({
+    queryKey: ["metodos_pago", tenantId, "devoluciones"],
+    enabled: open && !!tenantId,
+    queryFn: () => base44.entities.MetodoPago.filter({ tenant_id: tenantId, activo: true }),
+  });
 
   const facturasFiltradas = facturas.filter(f => !f.archivada);
 
