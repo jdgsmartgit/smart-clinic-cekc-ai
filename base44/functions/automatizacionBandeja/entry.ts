@@ -1085,10 +1085,21 @@ export default async function (req) {
     const suppliedWorkflowToken = texto(
       body.workflow_token || body.args?.workflow_token || body.input?.workflow_token,
     );
-    const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
-    const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
-    const trustedWorkflow = action === "procesar" &&
-      tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
+    const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || Deno.env.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
+    const tokenValid = tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
+    const trustedWorkflow = action === "procesar" && tokenValid;
+    if (action === "procesar") {
+      console.warn("automatizacionBandeja workflow auth diagnostic", {
+        action_present: Boolean(action),
+        supplied_token_present: Boolean(suppliedWorkflowToken),
+        expected_token_present: Boolean(expectedWorkflowToken),
+        token_valid: tokenValid,
+        supplied_tenant_present: Boolean(texto(body.tenantId || body.args?.tenantId || body.input?.tenantId)),
+        expected_tenant_present: Boolean(expectedWorkflowTenantId),
+        tenant_matches: texto(body.tenantId || body.args?.tenantId || body.input?.tenantId) === expectedWorkflowTenantId,
+      });
+    }
 
     if (trustedWorkflow && (
       !expectedWorkflowTenantId ||
