@@ -67,7 +67,9 @@ export default function AutoRespuestaPanel() {
 
   const alternar = async (valor) => {
     if (valor && !estado.ia_configurada) {
-      toast.error("Falta configurar la clave de OpenAI para activar las respuestas automáticas.");
+      const proveedor = config?.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI";
+      const secreto = proveedor === "OpenRouter" ? "OPENROUTER_API_KEY" : "OPENAI_API_KEY";
+      toast.error(`No se puede activar: falta configurar el secreto ${secreto} del proveedor ${proveedor}.`);
       return;
     }
     await guardar({ activa: valor });
@@ -138,12 +140,12 @@ export default function AutoRespuestaPanel() {
 
       {!estado.ia_prueba_configurada && !cargando && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          No hay un proveedor de IA configurado. Agrega OPENROUTER_API_KEY para pruebas o OPENAI_API_KEY para OpenAI.
+          No hay claves de proveedor IA disponibles. Configura OPENAI_API_KEY u OPENROUTER_API_KEY en los secretos del backend.
         </div>
       )}
       {estado.ia_prueba_configurada && !estado.ia_configurada && !cargando && (
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">
-          OpenRouter está disponible para pruebas manuales. Para activar el procesamiento automático de mensajes se requiere OPENAI_API_KEY; la automatización permanece bloqueada sin esa clave.
+          El proveedor seleccionado ({config?.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI"}) no tiene su secreto disponible. Configura {config?.proveedor_ia === "OPENROUTER" ? "OPENROUTER_API_KEY" : "OPENAI_API_KEY"} o selecciona un proveedor cuya clave esté configurada.
         </div>
       )}
 
