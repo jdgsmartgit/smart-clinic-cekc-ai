@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { calcularSaldoFactura } from "@/lib/saldoFactura";
 
 function useFmt() {
   const { config } = useRegional();
@@ -13,7 +14,7 @@ function useFmt() {
 }
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
 
-function AbonoRow({ factura, patientId }) {
+function AbonoRow({ factura, patientId, devoluciones = [] }) {
   const fmt = useFmt();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -36,8 +37,11 @@ function AbonoRow({ factura, patientId }) {
     ? metodosList.map(m => m.nombre)
     : ["Efectivo", "Tarjeta Débito", "Tarjeta Crédito", "Transferencia Bancaria", "Nequi", "Daviplata"];
 
-  const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
-  const saldoPendiente = Math.max(0, (factura.total || 0) - totalPagado);
+  const { saldo: saldoPendiente } = calcularSaldoFactura({
+    total: factura.total,
+    pagos: transacciones,
+    devoluciones,
+  });
   const canAbono = factura.estado_factura === "Facturada" && factura.estado_pago === "Pagada Parcial";
 
   const abonoMutation = useMutation({
@@ -60,8 +64,11 @@ function AbonoRow({ factura, patientId }) {
         empresa_id: factura.empresa_id,
         sede_id: factura.sede_id
       });
-      const nuevoTotalPagado = totalPagado + montoNum;
-      const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
+      const { saldo: nuevoSaldo } = calcularSaldoFactura({
+        total: factura.total,
+        pagos: [...transacciones, { monto: montoNum }],
+        devoluciones,
+      });
       const nuevoEstadoPago = nuevoSaldo <= 0 ? "Pagada Total" : "Pagada Parcial";
       await base44.entities.Factura.update(factura.id, { saldo: nuevoSaldo, estado_pago: nuevoEstadoPago });
     },
@@ -160,6 +167,13 @@ export default function EstadoCuentaSection({ patientId }) {
 
   // Deduplicar por id para evitar facturas repetidas
   const facturas = rawFacturas.filter((f, idx, arr) => arr.findIndex(x => x.id === f.id) === idx);
+  const facturaIds = facturas.map(f => f.id);
+
+  const { data: devoluciones = [] } = useQuery({
+    queryKey: ["devoluciones_paciente", patientId, facturaIds.length],
+    queryFn: () => base44.entities.DevolucionVenta.filter({ factura_id: { $in: facturaIds } }),
+    enabled: facturaIds.length > 0
+  });
 
   const totalDeuda = facturas.filter(f => f.estado_pago !== "Pagada Total").reduce((s, f) => {
     return s + Math.max(0, f.saldo || 0);
@@ -190,14 +204,14 @@ export default function EstadoCuentaSection({ patientId }) {
       {parciales.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-orange-600 uppercase tracking-wide">Pagos Pendientes</h3>
-          {parciales.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} />)}
+          {parciales.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} devoluciones={devoluciones.filter(d => d.factura_id === f.id)} />)}
         </div>
       )}
 
       {otras.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Historial</h3>
-          {otras.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} />)}
+          {otras.map(f => <AbonoRow key={f.id} factura={f} patientId={patientId} devoluciones={devoluciones.filter(d => d.factura_id === f.id)} />)}
         </div>
       )}
 

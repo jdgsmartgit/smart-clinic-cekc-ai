@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import PatientQuickViewSheet from "@/components/ventas/PatientQuickViewSheet";
+import { calcularSaldoFactura } from "@/lib/saldoFactura";
 
 const ESTADO_F = { Facturada: "bg-green-100 text-green-700", "Sin facturar": "bg-slate-100 text-slate-600", Cancelada: "bg-red-100 text-red-700", Reembolsada: "bg-purple-100 text-purple-700" };
 const ESTADO_P = { "Pagada Total": "bg-green-100 text-green-700", "Pagada Parcial": "bg-yellow-100 text-yellow-700", Pendiente: "bg-orange-100 text-orange-700" };
@@ -144,8 +145,17 @@ export default function FacturaDetalle({ factura, onClose }) {
 
   const metodosOptions = metodosList.length > 0 ? metodosList.map(m => m.nombre) : ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transferencia Bancaria","Nequi","Daviplata"];
 
+  const { data: devoluciones = [] } = useQuery({
+    queryKey: ["devoluciones_factura", factura.id],
+    queryFn: () => base44.entities.DevolucionVenta.filter({ factura_id: factura.id })
+  });
+
   const totalPagado = transacciones.reduce((s, t) => s + (t.monto || 0), 0);
-  const saldoPendiente = Math.max(0, (factura.total || 0) - totalPagado);
+  const { devuelto: totalDevuelto, saldo: saldoPendiente } = calcularSaldoFactura({
+    total: factura.total,
+    pagos: transacciones,
+    devoluciones,
+  });
 
   const abonoMutation = useMutation({
     mutationFn: async () => {
@@ -172,8 +182,11 @@ export default function FacturaDetalle({ factura, onClose }) {
         empresa_id: factura.empresa_id,
         sede_id: factura.sede_id
       });
-      const nuevoTotalPagado = totalPagado + montoNum;
-      const nuevoSaldo = Math.max(0, (factura.total || 0) - nuevoTotalPagado);
+      const { saldo: nuevoSaldo } = calcularSaldoFactura({
+        total: factura.total,
+        pagos: [...transacciones, { monto: montoNum }],
+        devoluciones,
+      });
       const nuevoEstadoPago = nuevoSaldo <= 0 ? "Pagada Total" : "Pagada Parcial";
       const nowLocal = new Date();
       const fechaHoraLocalMod = nowLocal.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) + " " + nowLocal.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -336,6 +349,13 @@ export default function FacturaDetalle({ factura, onClose }) {
               <span className="font-semibold text-slate-600 text-sm">Total pagado</span>
               <span className="font-bold text-slate-800">{fmt(totalPagado)}</span>
             </div>
+          </div>
+        )}
+
+        {totalDevuelto > 0 && (
+          <div className="flex justify-between items-center px-4 py-3 rounded-xl bg-purple-50">
+            <span className="font-medium text-purple-700">Reembolsado por devoluciones</span>
+            <span className="font-bold text-purple-700">-{fmt(totalDevuelto)}</span>
           </div>
         )}
 

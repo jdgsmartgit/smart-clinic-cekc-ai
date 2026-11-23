@@ -71,6 +71,20 @@ function fechaLocalEnZonaHoraria(instante: Date, zonaHoraria: string) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+function fechaHoraLocalEnZonaHoraria(instante: Date, zonaHoraria: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zonaHoraria || "America/Bogota",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(instante);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value || "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
 Deno.serve(async (req: Request) => {
   try {
     if (req.method !== "POST") return Response.json({ error: "Método no permitido." }, { status: 405 });
@@ -383,6 +397,16 @@ Deno.serve(async (req: Request) => {
         if (cumulativeAmount > Number(factura.total || 0)) return Response.json({ error: "El reembolso acumulado superaría el total de la factura.", code: "REFUND_EXCEEDS_INVOICE_TOTAL" }, { status: 409 });
         await db.DevolucionVenta.update(dev.id, { operacion_confirmacion_pendiente_id: operationId });
         let gasto = null;
+        // La fecha contable debe corresponder al día local de la sede,
+        // nunca al día UTC (que puede ser el siguiente después de las 19:00 en Bogotá).
+        const regionalConfigs = await db.ConfiguracionRegional.filter({
+          tenant_id: scope.tenant_id,
+          empresa_id: scope.empresa_id,
+          sede_id: scope.sede_id,
+        }, undefined, 5);
+        const zonaHoraria = regionalConfigs.find((config: any) => config.zona_horaria)?.zona_horaria || "America/Bogota";
+        const fechaContable = fechaLocalEnZonaHoraria(new Date(), zonaHoraria);
+        const fechaHoraContable = fechaHoraLocalEnZonaHoraria(new Date(), zonaHoraria);
         const priorExpense = await db.Gasto.filter({ devolucion_venta_id: dev.id, categoria: "Devolución" }, undefined, 5);
         if (priorExpense.length > 1) return Response.json({ error: "Hay gastos duplicados asociados a esta devolución; requiere conciliación.", code: "DUPLICATE_REFUND_EXPENSE" }, { status: 409 });
         gasto = priorExpense[0] || null;
@@ -391,15 +415,6 @@ Deno.serve(async (req: Request) => {
           const paymentType = rawType.includes("efectivo") ? "Efectivo"
             : rawType.includes("transferencia") || rawType.includes("nequi") || rawType.includes("daviplata") ? "Transferencia"
             : rawType.includes("tarjeta") ? "Tarjeta" : rawType.includes("cheque") ? "Cheque" : "Otro";
-          // La fecha contable debe corresponder al día local de la sede,
-          // nunca al día UTC (que puede ser el siguiente después de las 19:00 en Bogotá).
-          const regionalConfigs = await db.ConfiguracionRegional.filter({
-            tenant_id: scope.tenant_id,
-            empresa_id: scope.empresa_id,
-            sede_id: scope.sede_id,
-          }, undefined, 5);
-          const zonaHoraria = regionalConfigs.find((config: any) => config.zona_horaria)?.zona_horaria || "America/Bogota";
-          const fechaContable = fechaLocalEnZonaHoraria(new Date(), zonaHoraria);
           gasto = await db.Gasto.create({
             numero: `GDV-${dev.numero}`, fecha: fechaContable, categoria: "Devolución",
             descripcion: `Reembolso devolución ${dev.numero} - ${dev.cliente_nombre || ""} (Factura ${dev.factura_numero || ""})`,
@@ -412,12 +427,18 @@ Deno.serve(async (req: Request) => {
         const cumulativeRefund = invoiceReturns.filter((d: any) => d.id !== dev.id && d.estado !== "Cancelada")
           .reduce((sum: number, d: any) => sum + (Number(d.monto_reembolso) || 0), Number(dev.monto_reembolso) || 0);
         const fullRefund = cumulativeRefund >= Number(factura.total || 0);
-        if (cumulativeRefund > 0) {
-          await db.Factura.update(factura.id, {
-            estado_factura: fullRefund ? "Reembolsada" : "Facturada",
-            estado_pago: fullRefund ? "Reembolsada Total" : "Reembolsada Parcial"
-          });
-        }
+        // El saldo facturado debe reflejar lo efectivamente pagado menos lo reembolsado.
+        const invoicePayments = await db.TransaccionPago.filter({ factura_id: factura.id }, undefined, 500);
+        const totalPaid = invoicePayments.reduce((sum: number, p: any) => sum + (Number(p.monto) || 0), 0);
+        const netoPagado = Math.max(0, totalPaid - cumulativeRefund);
+        const saldoFactura = Math.max(0, Math.min(Number(factura.total || 0), Number(factura.total || 0) - netoPagado));
+        await db.Factura.update(factura.id, {
+          saldo: saldoFactura,
+          estado_factura: fullRefund ? "Reembolsada" : "Facturada",
+          estado_pago: fullRefund ? "Reembolsada Total" : cumulativeRefund > 0 ? "Reembolsada Parcial" : factura.estado_pago,
+          modificado_por: actor,
+          fecha_modificacion: fechaHoraContable
+        });
         const productLines = await db.LineaDevolucionVenta.filter({ devolucion_venta_id: dev.id }, undefined, 500);
         const hasProducts = productLines.some((l: any) => l.tipo === "Producto");
         const nextState = hasProducts ? "Confirmado" : "Devuelto";

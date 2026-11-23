@@ -356,6 +356,11 @@ function DevolucionDetalle({ devolucionId, onBack }) {
       queryClient.invalidateQueries({ queryKey: ["devoluciones_venta"] });
       queryClient.invalidateQueries({ queryKey: ["inventarios"] });
       queryClient.invalidateQueries({ queryKey: ["gastos"] });
+      queryClient.invalidateQueries({ queryKey: ["facturas_todas"] });
+      queryClient.invalidateQueries({ queryKey: ["facturas_paciente"] });
+      queryClient.invalidateQueries({ queryKey: ["facturas_devolucion"] });
+      queryClient.invalidateQueries({ queryKey: ["devoluciones_factura"] });
+      queryClient.invalidateQueries({ queryKey: ["devoluciones_paciente"] });
       toast.success("Devolución confirmada y gasto registrado automáticamente");
     },
     onError: (error) => {
