@@ -1086,13 +1086,23 @@ export default async function (req) {
       body.workflow_token || body.args?.workflow_token || body.input?.workflow_token,
     );
     let expectedWorkflowToken = "";
+    let expectedWorkflowTenantId = "";
     try {
       expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+      expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
     } catch {
       expectedWorkflowToken = "";
+      expectedWorkflowTenantId = "";
     }
     const trustedWorkflow = action === "procesar" &&
       tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
+
+    if (trustedWorkflow && (
+      !expectedWorkflowTenantId ||
+      texto(body.tenantId || body.args?.tenantId || body.input?.tenantId) !== expectedWorkflowTenantId
+    )) {
+      return json({ error: "El workflow no tiene un tenant autorizado o el ámbito no coincide.", code: "WORKFLOW_TENANT_SCOPE_INVALID" }, 403);
+    }
 
     const user = trustedWorkflow
       ? null
@@ -1153,7 +1163,7 @@ export default async function (req) {
       return json({ error: "Solo un administrador puede modificar la automatización de respuestas." }, 403);
     }
 
-    const tenantId = membresia?.tenant_id || "";
+    const tenantId = membresia?.tenant_id || (trustedWorkflow ? expectedWorkflowTenantId : "");
     const regional = await cargarConfigRegional(base44, tenantId);
     const zonaHoraria = regional?.zona_horaria || "America/Bogota";
     const actor = trustedWorkflow
