@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
+import { tokenMatches } from "../../shared/zernioEventProcessor.ts";
 import {
   json,
   zernioRequest,
@@ -1078,14 +1079,30 @@ export default async function (req) {
 
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return json({ error: "Autenticación requerida" }, 401);
-
     const body = await req.json().catch(() => ({}));
     const action = texto(body.action);
 
-    const membresiasPorUserId = await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
-    const membresiasPorEmail = user.email
+    const suppliedWorkflowToken = texto(
+      body.workflow_token || body.args?.workflow_token || body.input?.workflow_token,
+    );
+    let expectedWorkflowToken = "";
+    try {
+      expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    } catch {
+      expectedWorkflowToken = "";
+    }
+    const trustedWorkflow = action === "procesar" &&
+      tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
+
+    const user = trustedWorkflow
+      ? null
+      : await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!trustedWorkflow && !user) return json({ error: "Autenticación requerida" }, 401);
+
+    const membresiasPorUserId = user
+      ? await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100)
+      : [];
+    const membresiasPorEmail = user?.email
       ? await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, undefined, 100)
       : [];
     const todasLasMembresias = [...(membresiasPorUserId || [])];
@@ -1100,7 +1117,8 @@ export default async function (req) {
       return json({ error: "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad.", code: "MULTIPLE_ACTIVE_TENANT_MEMBERSHIPS" }, 409);
     }
     const membresia = membresias[0] || null;
-    const esSuperAdminPlataforma = user.role === "admin" && (todasLasMembresias || []).length === 0;
+    const esSuperAdminPlataforma = trustedWorkflow ||
+      (user?.role === "admin" && (todasLasMembresias || []).length === 0);
     if (!membresia && !esSuperAdminPlataforma) {
       console.warn("automatizacionBandeja: membresía no resuelta para la sesión autenticada", {
         action,
@@ -1124,8 +1142,8 @@ export default async function (req) {
       }, 403);
     }
     const esAdmin = esSuperAdminPlataforma || ROLES_ADMIN.includes(membresia?.rol);
-    const permisos = await permisosDeUsuario(base44, user);
-    const puedeBandeja = esAdmin || permisos.includes(PERMISO_MENSAJERIA);
+    const permisos = user ? await permisosDeUsuario(base44, user) : [];
+    const puedeBandeja = trustedWorkflow || esAdmin || permisos.includes(PERMISO_MENSAJERIA);
 
     if (!puedeBandeja) {
       return json({ error: "No tienes permisos para gestionar la bandeja compartida." }, 403);
@@ -1138,7 +1156,9 @@ export default async function (req) {
     const tenantId = membresia?.tenant_id || "";
     const regional = await cargarConfigRegional(base44, tenantId);
     const zonaHoraria = regional?.zona_horaria || "America/Bogota";
-    const actor = user.email || user.id;
+    const actor = trustedWorkflow
+      ? "Sistema · Respuestas automáticas"
+      : (user.email || user.id);
     const fecha = fechaHoraRegional(zonaHoraria);
 
     const servicioConfig = base44.asServiceRole.entities.ConfiguracionAutoRespuesta;
