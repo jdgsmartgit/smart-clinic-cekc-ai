@@ -120,6 +120,22 @@ export default function AutoRespuestaPanel() {
         </div>
       </div>
 
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+        <div>
+          <h4 className="text-sm font-semibold text-slate-800">Canales de respuesta automática</h4>
+          <p className="text-xs text-slate-500 mt-1">Cada canal funciona de forma independiente, pero ambos dependen del interruptor general.</p>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="text-sm font-medium text-slate-700">Instagram</p><p className="text-xs text-slate-500">Permitir respuestas automáticas en Instagram</p></div>
+          <Switch checked={config?.instagram_activo !== false} onCheckedChange={(valor) => guardar({ instagram_activo: valor })} disabled={cargando || guardando || !activa} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="text-sm font-medium text-slate-700">WhatsApp</p><p className="text-xs text-slate-500">Permitir respuestas automáticas en WhatsApp</p></div>
+          <Switch checked={config?.whatsapp_activo !== false} onCheckedChange={(valor) => guardar({ whatsapp_activo: valor })} disabled={cargando || guardando || !activa} />
+        </div>
+        {!activa && <p className="text-xs text-amber-700">Activa primero el control general para habilitar respuestas por canal.</p>}
+      </div>
+
       {!estado.ia_prueba_configurada && !cargando && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           No hay un proveedor de IA configurado. Agrega OPENROUTER_API_KEY para pruebas o OPENAI_API_KEY para OpenAI.
