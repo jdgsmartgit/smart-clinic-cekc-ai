@@ -17,7 +17,17 @@
     "activa": {
       "type": "boolean",
       "default": false,
-      "description": "Interruptor global de respuestas autom\u00e1ticas del tenant"
+      "description": "Interruptor maestro global de respuestas autom\u00e1ticas del tenant"
+    },
+    "instagram_activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Habilita respuestas autom\u00e1ticas por Instagram, sujeto al interruptor global"
+    },
+    "whatsapp_activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Habilita respuestas autom\u00e1ticas por WhatsApp, sujeto al interruptor global"
     },
     "proveedor_ia": {
       "type": "string",
