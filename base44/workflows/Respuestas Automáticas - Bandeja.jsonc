@@ -8,7 +8,8 @@
       "namespace": "base44"
     },
     "secrets": [
-      "AUTO_REPLY_WORKFLOW_TOKEN"
+      "AUTO_REPLY_WORKFLOW_TOKEN",
+      "AUTO_REPLY_WORKFLOW_TENANT_ID"
     ],
     "do": [
       {
