@@ -13,7 +13,7 @@
     ],
     "do": [
       {
-        "procesar_bandeja": {
+        "run_function": {
           "call": "invoke_backend_function",
           "with": {
             "function_name": "automatizacionBandeja",
