@@ -1085,8 +1085,8 @@ export default async function (req) {
     const suppliedWorkflowToken = texto(
       body.workflow_token || body.args?.workflow_token || body.input?.workflow_token,
     );
-    const expectedWorkflowToken = Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
-    const expectedWorkflowTenantId = Deno.env.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
+    const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
     const trustedWorkflow = action === "procesar" &&
       tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
 
