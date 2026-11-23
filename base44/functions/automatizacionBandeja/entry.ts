@@ -1085,15 +1085,8 @@ export default async function (req) {
     const suppliedWorkflowToken = texto(
       body.workflow_token || body.args?.workflow_token || body.input?.workflow_token,
     );
-    let expectedWorkflowToken = "";
-    let expectedWorkflowTenantId = "";
-    try {
-      expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
-      expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
-    } catch {
-      expectedWorkflowToken = "";
-      expectedWorkflowTenantId = "";
-    }
+    const expectedWorkflowToken = Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    const expectedWorkflowTenantId = Deno.env.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
     const trustedWorkflow = action === "procesar" &&
       tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
 
@@ -1402,7 +1395,7 @@ export default async function (req) {
       const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
       if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
 
-      const solicitado = texto(body.tenantId);
+      const solicitado = texto(body.tenantId || body.args?.tenantId || body.input?.tenantId);
       let configuraciones = [];
       if (solicitado) {
         if (membresia && solicitado !== tenantId) {
