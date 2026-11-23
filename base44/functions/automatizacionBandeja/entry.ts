@@ -948,6 +948,13 @@ async function procesarTenant(base44, config, contexto) {
 
   for (const conversacion of conversaciones) {
     if (Date.now() - inicio > PRESUPUESTO_MS) break;
+    const canalConversacion = String(conversacion.canal || "").toLowerCase();
+    const canalHabilitado = canalConversacion === "instagram"
+      ? config.instagram_activo !== false
+      : canalConversacion === "whatsapp"
+        ? config.whatsapp_activo !== false
+        : false;
+    if (!canalHabilitado) continue;
     resumen.conversaciones_revisadas += 1;
     let ultimo = null;
     let regla = null;
@@ -1181,6 +1188,8 @@ export default async function (req) {
         empresa_id: membresia?.empresa_id || "",
         sede_id: membresia?.sede_id || "",
         activa: datos.activa === true,
+        instagram_activo: datos.instagram_activo !== false,
+        whatsapp_activo: datos.whatsapp_activo !== false,
         proveedor_ia: datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI",
         modelo: MODELOS.includes(datos.modelo) ? datos.modelo : MODELOS[0],
         tono: TONOS.includes(datos.tono) ? datos.tono : TONOS[0],
