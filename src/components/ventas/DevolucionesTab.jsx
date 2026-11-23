@@ -61,7 +61,7 @@ function NuevaDevolucionDialog({ open, onClose, onCreated }) {
   const facturas = Array.from(new Map(
     (facturasQuery.data?.pages.flatMap(page => page.items || []) || []).map(factura => [factura.id, factura])
   ).values());
-  const { data: metodosPago = [], isLoading: metodosPagoLoading } = useQuery({
+  const { data: metodosPago = [] } = useQuery({
     queryKey: ["metodos_pago", tenantId, "devoluciones"],
     enabled: open && !!tenantId,
     queryFn: () => base44.entities.MetodoPago.filter({ tenant_id: tenantId, activo: true }),
