@@ -7,6 +7,9 @@
       "version": "1.0",
       "namespace": "base44"
     },
+    "secrets": [
+      "AUTO_REPLY_WORKFLOW_TOKEN"
+    ],
     "do": [
       {
         "procesar_bandeja": {
@@ -14,7 +17,8 @@
           "with": {
             "function_name": "automatizacionBandeja",
             "args": {
-              "action": "procesar"
+              "action": "procesar",
+              "workflow_token": "${ .secrets.AUTO_REPLY_WORKFLOW_TOKEN }"
             }
           },
           "then": "end",
