@@ -35,7 +35,8 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, enviando, onEnviar, onSeguimiento,
-  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver
+  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
@@ -133,6 +134,17 @@ export default function ConversacionDetalle({
           <div className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
             {!cargandoMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
+            {hayMasMensajes &&
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={onCargarMasMensajes}
+                  disabled={cargandoMasMensajes}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:text-slate-400">
+                  {cargandoMasMensajes && <Loader2 className="w-3 h-3 animate-spin" />} Cargar mensajes anteriores
+                </button>
+              </div>
+            }
             {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
           </div>
           <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex items-end gap-2 shrink-0 bg-white">

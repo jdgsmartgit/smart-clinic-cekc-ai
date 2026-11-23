@@ -3,6 +3,10 @@
  * Compartido por el procesador invocado desde el workflow y por la recuperación programada.
  * Todas las mutaciones se hacen con asServiceRole (el evento ya fue autenticado por firma HMAC
  * en el receptor y persistido con un token de un solo uso).
+ *
+ * Idempotencia: cada transición final se aplica con updateMany condicionado al estado esperado,
+ * de modo que solo la invocación que reclamó el evento puede cerrarlo. Si el cierre no aplica,
+ * el evento permanece recuperable y no se reporta éxito.
  */
 
 import { resolveEventConversation } from "./zernioIdentity.ts";
@@ -13,10 +17,10 @@ export const SUPPORTED_CHANNELS = ["instagram", "whatsapp"];
 
 const nowIso = () => new Date().toISOString();
 
-/** Fecha y hora regional (America/Bogota) con el formato de Config. Regional. */
-export function regionalNow() {
+/** Fecha y hora regional con el formato de Config. Regional (zona explícita). */
+export function regionalNow(zona = "America/Bogota") {
   return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "America/Bogota",
+    timeZone: zona || "America/Bogota",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -24,6 +28,17 @@ export function regionalNow() {
     minute: "2-digit",
     hour12: false,
   }).format(new Date()).replace("T", " ").slice(0, 16);
+}
+
+/** Zona horaria configurada para la clínica; Bogotá solo como respaldo documentado. */
+export async function zonaHorariaConfig(db) {
+  try {
+    const configs = await db.ConfiguracionRegional.list("created_date", 1);
+    const lista = Array.isArray(configs) ? configs : (configs?.items ?? []);
+    return lista[0]?.zona_horaria || "America/Bogota";
+  } catch {
+    return "America/Bogota";
+  }
 }
 
 export function tokenMatches(expected, supplied) {
@@ -46,15 +61,25 @@ function isDue(value) {
   return !Number.isFinite(ts) || ts <= Date.now();
 }
 
-async function finalize(db, eventId, patch) {
-  await db.ZernioWebhookEvent.update(eventId, {
-    ...patch,
-    modificado_por: "zernio_processor",
-    fecha_modificacion: regionalNow(),
-  });
+/**
+ * Cierra el evento solo si sigue en uno de los estados esperados.
+ * Devuelve false cuando otra invocación ya lo cerró (no se confirma nada).
+ */
+async function finalize(db, eventId, patch, expected = ["PROCESSING"], zona = "America/Bogota") {
+  const resultado = await db.ZernioWebhookEvent.updateMany(
+    { id: eventId, processing_status: { $in: expected } },
+    {
+      $set: {
+        ...patch,
+        modificado_por: "zernio_processor",
+        fecha_modificacion: regionalNow(zona),
+      },
+    },
+  );
+  return Number(resultado?.updated || 0) === 1;
 }
 
-async function retryOrFail(db, event, attempt, code, note) {
+async function retryOrFail(db, event, attempt, code, note, zona) {
   if (attempt >= MAX_ATTEMPTS) {
     await finalize(db, event.id, {
       processing_status: "FAILED",
@@ -63,23 +88,24 @@ async function retryOrFail(db, event, attempt, code, note) {
       next_attempt_at: "",
       processor_token: "",
       processed_at: nowIso(),
-    });
+    }, ["PROCESSING"], zona);
     return { success: false, status: "FAILED", reason: code, httpStatus: 202 };
   }
+  const reintento = retryAt(attempt);
   await finalize(db, event.id, {
     processing_status: "PENDING",
     last_error_code: code,
     processing_note: `${note} Reintento programado (intento ${attempt}/${MAX_ATTEMPTS}).`,
-    next_attempt_at: retryAt(attempt),
-  });
-  return { success: false, status: "PENDING", reason: code, retry_at: retryAt(attempt), httpStatus: 202 };
+    next_attempt_at: reintento,
+  }, ["PROCESSING"], zona);
+  return { success: false, status: "PENDING", reason: code, retry_at: reintento, httpStatus: 202 };
 }
 
 /**
  * Fallo determinístico de identidad: no se aplica atribución y no se reintenta,
  * porque reintentar no puede cambiar el resultado.
  */
-async function terminalIdentityFailure(db, event, code, note) {
+async function terminalIdentityFailure(db, event, code, note, zona) {
   await finalize(db, event.id, {
     processing_status: "FAILED",
     last_error_code: code,
@@ -87,7 +113,7 @@ async function terminalIdentityFailure(db, event, code, note) {
     next_attempt_at: "",
     processor_token: "",
     processed_at: nowIso(),
-  });
+  }, ["PROCESSING"], zona);
   return { success: false, status: "FAILED", reason: code, httpStatus: 202 };
 }
 
@@ -119,6 +145,7 @@ function conversationScopeMismatch(current, event) {
 export async function processZernioEvent(db, event) {
   if (!event?.id) return { success: false, status: "NOT_FOUND", httpStatus: 404 };
 
+  const zona = await zonaHorariaConfig(db);
   const status = String(event.processing_status || "RECEIVED");
 
   if (status === "PROCESSED" || status === "IGNORED") {
@@ -142,7 +169,7 @@ export async function processZernioEvent(db, event) {
       processing_note: `Se agotaron los ${MAX_ATTEMPTS} intentos; requiere revisión manual.`,
       next_attempt_at: "",
       processor_token: "",
-    });
+    }, [status], zona);
     return { success: false, status: "FAILED", reason: "MAX_ATTEMPTS_REACHED", httpStatus: 202 };
   }
   if (!isDue(event.next_attempt_at)) {
@@ -163,7 +190,7 @@ export async function processZernioEvent(db, event) {
         last_error_code: "",
         processing_note: `Procesamiento iniciado (intento ${attempt}/${MAX_ATTEMPTS}).`,
         modificado_por: "zernio_processor",
-        fecha_modificacion: regionalNow(),
+        fecha_modificacion: regionalNow(zona),
       },
     },
   );
@@ -180,20 +207,21 @@ export async function processZernioEvent(db, event) {
       next_attempt_at: "",
       processor_token: "",
       last_error_code: "",
-    });
+    }, ["PROCESSING"], zona);
     return { success: true, status: "IGNORED", reason: "CHANNEL_OUT_OF_SCOPE" };
   }
 
   try {
     if (!event.referral_ad_id && !event.referral_ref) {
-      await finalize(db, event.id, {
+      const cerrado = await finalize(db, event.id, {
         processing_status: "PROCESSED",
         processing_note: "Procesado: sin atribución publicitaria explícita; no se infirió origen.",
         processed_at: nowIso(),
         next_attempt_at: "",
         processor_token: "",
         last_error_code: "",
-      });
+      }, ["PROCESSING"], zona);
+      if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
       return { success: true, status: "PROCESSED", attribution: "NONE" };
     }
 
@@ -206,6 +234,7 @@ export async function processZernioEvent(db, event) {
         db, event,
         "MISSING_CONVERSATION_ID",
         "El evento trae referencia publicitaria pero ningún identificador de conversación.",
+        zona,
       );
     }
     if (identity.strategy === "PLATFORM_ONLY") {
@@ -213,6 +242,7 @@ export async function processZernioEvent(db, event) {
         db, event,
         "CONVERSATION_IDENTITY_UNRESOLVED",
         "El evento solo trae el identificador de plataforma y no permite resolver la conversación del CRM.",
+        zona,
       );
     }
 
@@ -228,12 +258,14 @@ export async function processZernioEvent(db, event) {
           db, event,
           "CONVERSATION_IDENTITY_UNRESOLVED",
           "El evento previo al contrato de identidad no puede mapearse a una conversación del CRM.",
+          zona,
         );
       }
       return await retryOrFail(
         db, event, attempt,
         "CONVERSATION_NOT_FOUND",
         "La conversación aún no existe en el CRM; se reintentará.",
+        zona,
       );
     }
     if (matches.length !== 1) {
@@ -244,19 +276,19 @@ export async function processZernioEvent(db, event) {
         next_attempt_at: "",
         processor_token: "",
         processed_at: nowIso(),
-      });
+      }, ["PROCESSING"], zona);
       return { success: false, status: "FAILED", reason: "AMBIGUOUS_CONVERSATION", httpStatus: 202 };
     }
 
     const current = matches[0];
     const scope = conversationScopeMismatch(current, event);
     if (scope) {
-      return await terminalIdentityFailure(db, event, scope.code, scope.note);
+      return await terminalIdentityFailure(db, event, scope.code, scope.note, zona);
     }
 
     const updates = {
       modificado_por: "zernio_webhook",
-      fecha_modificacion: regionalNow(),
+      fecha_modificacion: regionalNow(zona),
     };
     if (event.referral_ad_id) {
       updates.meta_ad_id = event.referral_ad_id;
@@ -273,7 +305,7 @@ export async function processZernioEvent(db, event) {
     }
 
     await db.ZernioConversacion.update(current.id, updates);
-    await finalize(db, event.id, {
+    const cerrado = await finalize(db, event.id, {
       processing_status: "PROCESSED",
       processing_note: event.referral_ad_id
         ? `Atribución publicitaria aplicada a la conversación de ${canal}.`
@@ -282,7 +314,12 @@ export async function processZernioEvent(db, event) {
       next_attempt_at: "",
       processor_token: "",
       last_error_code: "",
-    });
+    }, ["PROCESSING"], zona);
+
+    // La atribución ya quedó aplicada (operación idempotente); si el cierre no aplica
+    // el evento sigue recuperable y no se declara procesado.
+    if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+
     return {
       success: true,
       status: "PROCESSED",
@@ -294,12 +331,14 @@ export async function processZernioEvent(db, event) {
       db, event, attempt,
       "PROCESSING_EXCEPTION",
       "Error controlado durante el procesamiento del evento.",
+      zona,
     );
   }
 }
 
 /** Devuelve los eventos que deben reintentarse o recuperarse de un estado estancado. */
 export async function collectRecoverableEvents(db, limit = 20) {
+  const zona = await zonaHorariaConfig(db);
   const graceMs = 90_000;
   const stale = await db.ZernioWebhookEvent.filter({ processing_status: "PROCESSING" }, "-processing_started_at", 20);
   for (const item of stale || []) {
@@ -310,7 +349,7 @@ export async function collectRecoverableEvents(db, limit = 20) {
         next_attempt_at: nowIso(),
         last_error_code: "RECOVERED_FROM_STALE_PROCESSING",
         processing_note: "Estado PROCESSING estancado recuperado para reintento.",
-      });
+      }, ["PROCESSING"], zona);
     }
   }
 

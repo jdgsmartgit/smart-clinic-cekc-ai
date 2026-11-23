@@ -9,6 +9,13 @@ import {
   permisosDeUsuario,
   fechaHoraRegional,
 } from "../../shared/zernioApi.ts";
+import {
+  resolverWorkspaceTenant,
+  cuentasDelPerfil,
+  resolverConversacion,
+  resumenIndice,
+  sincronizarIndice,
+} from "../../shared/zernioInbox.ts";
 
 const ALLOWED_ROLES = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -27,6 +34,65 @@ function normalizarCuenta(fila) {
     estado: fila?.status || fila?.estado || "activo",
     profile_id: String(fila?.profileId || fila?.profile_id || ""),
   };
+}
+
+// Proyección de seguimiento desde el índice local. Nunca crea registros: si la
+// conversación no está indexada se devuelven valores por defecto en memoria.
+function seguimientoDesdeIndice(registro, base) {
+  const atribucionIndexada = registro && (registro.meta_ad_id || registro.meta_ad_title || registro.meta_ad_post_id)
+    ? {
+        meta_ad_id: registro.meta_ad_id || "",
+        meta_ad_title: registro.meta_ad_title || "",
+        meta_ad_source: registro.meta_ad_source || "",
+        meta_ad_type: registro.meta_ad_type || "",
+        meta_ad_post_id: registro.meta_ad_post_id || "",
+        meta_ad_video_url: registro.meta_ad_video_url || "",
+        meta_ad_captured_at: registro.meta_ad_captured_at || "",
+        meta_ad_campaign_id: registro.meta_ad_campaign_id || "",
+        meta_ad_campaign_name: registro.meta_ad_campaign_name || "",
+        meta_ad_adset_id: registro.meta_ad_adset_id || "",
+        meta_ad_adset_name: registro.meta_ad_adset_name || "",
+        meta_ad_synced: registro.meta_ad_synced,
+        meta_ad_is_external: registro.meta_ad_is_external,
+      }
+    : (base?.atribucion_meta || null);
+
+  return {
+    atribucion_meta: atribucionIndexada,
+    estado_seguimiento: registro?.estado_seguimiento || "Pendiente",
+    asignado_user_id: registro?.asignado_user_id || "",
+    asignado_nombre: registro?.asignado_nombre || "",
+    origen_lead_tipo: registro?.origen_lead_tipo || (atribucionIndexada ? "PAGADO" : "NO_IDENTIFICADO"),
+    origen_lead_subtipo: registro?.origen_lead_subtipo || (atribucionIndexada ? "ANUNCIO" : "NO_IDENTIFICADO"),
+    origen_lead_confirmado: Boolean(registro?.origen_lead_confirmado || atribucionIndexada),
+    origen_lead_notas: registro?.origen_lead_notas || "",
+    anuncio_marketing_id: registro?.anuncio_marketing_id || "",
+    servicio_interes_inicial_id: registro?.servicio_interes_inicial_id || "",
+    servicio_interes_inicial_nombre: registro?.servicio_interes_inicial_nombre || "",
+    servicio_interes_actual_id: registro?.servicio_interes_actual_id || "",
+    servicio_interes_actual_nombre: registro?.servicio_interes_actual_nombre || "",
+    indexado: Boolean(registro),
+  };
+}
+
+// Filtros de seguimiento y lectura aplicados en backend, nunca solo en el navegador.
+function filtrarConversaciones(lista, body) {
+  const estado = String(body?.estado || "");
+  const responsable = String(body?.responsable || "");
+  const lectura = String(body?.lectura || "");
+  return lista.filter((conversacion) => {
+    if (estado && estado !== "Todas" && conversacion.estado_seguimiento !== estado) return false;
+    if (responsable) {
+      if (responsable === "sin_asignar") {
+        if (conversacion.asignado_user_id) return false;
+      } else if (conversacion.asignado_user_id !== responsable) {
+        return false;
+      }
+    }
+    if (lectura === "NoLeidos" && !(Number(conversacion.no_leidos) > 0)) return false;
+    if (lectura === "Leidos" && !(conversacion.no_leidos === 0)) return false;
+    return true;
+  });
 }
 
 async function cargarEquipo(base44, tenantId) {
@@ -91,15 +157,15 @@ async function sincronizarAnuncioDesdeInbox(base44, { tenantId, membership, conv
 }
 
 async function asegurarRegistroLead(base44, { tenantId, membership, workspace, conversacionId, apiKey, actor, zonaHoraria }) {
-  const inbox = await zernioRequest(
-    `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
+  const resolucion = await resolverConversacion({
+    db: base44.asServiceRole.entities,
     apiKey,
-  );
-  const raw = getRows(inbox, "conversations").find(
-    (item) => String(item?._id || item?.id || item?.conversationId || "") === conversacionId,
-  );
-  if (!raw) return { error: "La conversación no pertenece al perfil de Zernio de este tenant." };
-  const conversacion = normalizarConversacion(raw);
+    workspace,
+    tenantId,
+    conversationId: conversacionId,
+  });
+  if (resolucion.error) return { error: "La conversación no pertenece al perfil de Zernio de este tenant." };
+  const conversacion = resolucion.conversacion;
   await sincronizarResumenConversacion(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
   await guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
   const entidad = base44.asServiceRole.entities.ZernioConversacion;
@@ -275,12 +341,29 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
-    // Los privilegios del módulo proceden exclusivamente de UsuarioTenant.
-    // El rol nativo admin no debe elevar a un usuario que ya pertenece a un tenant.
+    // Los privilegios proceden de UsuarioTenant + roles asignados. Ningún rol
+    // administrativo concede por sí mismo el acceso a la mensajería: el permiso
+    // específico se valida siempre en backend.
     const esAdmin = ALLOWED_ROLES.includes(membership.rol);
-    const puedeMensajeria = esAdmin || (await permisosDeUsuario(base44, user)).includes(PERMISO_MENSAJERIA);
-    const accionEquipo = action.startsWith("inbox.") || action === "accounts.list" || action.startsWith("lead.") || action === "ads.catalog.list";
-    if (!esAdmin && !(accionEquipo && puedeMensajeria)) {
+    const esSuperAdminTenant = membership.rol === "superadmin";
+    const permisos = esSuperAdminTenant ? ["*"] : await permisosDeUsuario(base44, user);
+    // Mensajería y leads exigen el permiso específico; el catálogo admite además
+    // su propio permiso. Ningún rol administrativo sustituye estos permisos.
+    const accionMensajeria = action.startsWith("inbox.") || action.startsWith("lead.");
+    const accionCatalogo = action === "ads.catalog.list";
+    if (accionMensajeria && !permisos.includes(PERMISO_MENSAJERIA)) {
+      return json({
+        error: "Tu perfil no tiene el permiso de mensajería (marketing:mensajeria).",
+        code: "MESSAGING_PERMISSION_REQUIRED",
+      }, 403);
+    }
+    if (accionCatalogo && !permisos.includes(PERMISO_MENSAJERIA) && !permisos.includes("marketing:anuncios")) {
+      return json({
+        error: "Tu perfil no tiene permiso para consultar el catálogo de anuncios.",
+        code: "CATALOG_PERMISSION_REQUIRED",
+      }, 403);
+    }
+    if (!accionMensajeria && !accionCatalogo && !esAdmin) {
       return json({ error: "No tienes permisos de administración para gestionar Marketing." }, 403);
     }
 
@@ -297,16 +380,17 @@ export default async function (req) {
     const zonaHoraria = configRegional?.zona_horaria || "America/Bogota";
     const tenantId = membership.tenant_id;
     const service = base44.asServiceRole.entities.ZernioWorkspace;
-    const workspaces = await service.filter({ tenant_id: tenantId });
-    let workspace = workspaces?.[0] || null;
+    // Relación inequívoca tenant → workspace. Nunca se elige un perfil arbitrario.
+    const resolucionWorkspace = await resolverWorkspaceTenant(base44.asServiceRole.entities, tenantId);
+    if (resolucionWorkspace.error === "WORKSPACE_AMBIGUOUS") {
+      return json({
+        error: "Este tenant tiene más de un perfil de Zernio activo. La operación se bloqueó para no mezclar conversaciones; deja un único perfil activo.",
+        code: "WORKSPACE_AMBIGUOUS",
+      }, 409);
+    }
+    let workspace = resolucionWorkspace.workspace || null;
 
-    const datosCuentas = async () => {
-      const data = await zernioRequest(
-        `/v1/accounts?profileId=${encodeURIComponent(workspace.profile_id)}`,
-        apiKey,
-      );
-      return getRows(data, "accounts").map(normalizarCuenta).filter((a) => a.id);
-    };
+    const datosCuentas = async () => cuentasDelPerfil(apiKey, workspace.profile_id);
 
     if (action === "initialize") {
       if (!workspace) {
@@ -869,15 +953,15 @@ export default async function (req) {
     }
 
     if (action === "accounts.list") {
+      // Lectura: las plataformas se calculan en la respuesta; no se escribe el workspace.
       const cuentas = await datosCuentas();
       const conectadas = [...new Set(cuentas.map((a) => a.platform).filter(Boolean))];
-      await service.update(workspace.id, {
-        plataformas_conectadas: conectadas,
-        ultima_sincronizacion: new Date().toISOString(),
-        modificado_por: user.email || user.id,
-        fecha_modificacion: fechaHoraRegional(zonaHoraria),
+      return json({
+        workspace: { ...workspace, plataformas_conectadas: conectadas },
+        accounts: cuentas,
+        indice: resumenIndice(workspace),
+        zona_horaria: zonaHoraria,
       });
-      return json({ workspace, accounts: cuentas, zona_horaria: zonaHoraria });
     }
 
     if (action === "connect.url") {
@@ -987,10 +1071,12 @@ export default async function (req) {
     }
 
     if (action === "inbox.list") {
+      // Lectura estricta del perfil del tenant: no crea ni actualiza seguimientos,
+      // anuncios ni atribuciones. La sincronización es una acción separada.
       const params = new URLSearchParams({
         profileId: workspace.profile_id,
         limit: "100",
-        sortOrder: "desc",
+        sortOrder: String(body.ordenFecha === "Antiguos" ? "asc" : "desc"),
         status: "active",
       });
       const canal = String(body.canal || "").toLowerCase();
@@ -1005,228 +1091,120 @@ export default async function (req) {
       });
 
       const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
-      const actorAtribucion = user.email || user.id;
-      const entidadSeguimiento = base44.asServiceRole.entities.ZernioConversacion;
-      const entidadAnuncios = base44.asServiceRole.entities.AnuncioMarketing;
-
-      // Una lectura por tenant y entidad: evita N búsquedas entity_list por conversación.
-      const [seguimientosIniciales, anunciosIniciales, relacionesAnuncio, equipo, servicios] = await Promise.all([
-        entidadSeguimiento.filter({ tenant_id: tenantId }, "-created_date", 500),
-        entidadAnuncios.filter({ tenant_id: tenantId }, null, 500),
-        base44.asServiceRole.entities.AnuncioMarketingServicio.filter({ tenant_id: tenantId }, null, 1000),
+      const ids = pagina.map((c) => c.id);
+      const [indice, equipo, servicios] = await Promise.all([
+        ids.length
+          ? base44.asServiceRole.entities.ZernioConversacion.filter(
+            { tenant_id: tenantId, conversacion_id: { $in: ids } },
+            null,
+            ids.length,
+          )
+          : [],
         cargarEquipo(base44, tenantId),
         base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
       ]);
-
-      const mapa = new Map((seguimientosIniciales || []).map((registro) => [registro.conversacion_id, registro]));
-      const anunciosPorId = new Map((anunciosIniciales || []).map((a) => [a.anuncio_id_externo, a]));
-      const fechaSync = fechaHoraRegional(zonaHoraria);
-      let atribucionesPersistidas = 0;
-      let erroresAtribucion = 0;
-
-      // Crear seguimientos faltantes y completar atribuciones solo cuando aún no existen.
-      for (const conversacion of pagina) {
-        const atribucion = conversacion.atribucion_meta;
-        const tieneAtribucion = Boolean(atribucion?.meta_ad_id || atribucion?.meta_ad_title || atribucion?.meta_ad_post_id);
-        let seguimiento = mapa.get(conversacion.id);
-
-        if (!seguimiento) {
-          const datosAtribucion = {};
-          if (tieneAtribucion) {
-            for (const campo of [
-              "meta_ad_id", "meta_ad_title", "meta_ad_source", "meta_ad_type", "meta_ad_post_id",
-              "meta_ad_video_url", "meta_ad_captured_at", "meta_ad_campaign_id", "meta_ad_campaign_name",
-              "meta_ad_adset_id", "meta_ad_adset_name", "meta_ad_account_id", "meta_ad_account_name",
-              "meta_ad_attribution_json", "meta_ad_synced", "meta_ad_is_external",
-            ]) {
-              if (atribucion[campo] !== undefined && atribucion[campo] !== null) datosAtribucion[campo] = atribucion[campo];
-            }
-          }
-          try {
-            seguimiento = await entidadSeguimiento.create({
-              conversacion_id: conversacion.id,
-              profile_id: workspace.profile_id,
-              canal: conversacion.canal,
-              cuenta_id: conversacion.cuenta_id,
-              contacto_nombre: conversacion.contacto_nombre || "Contacto",
-              contacto_avatar: conversacion.contacto_avatar || "",
-              ultimo_mensaje: conversacion.ultimo_mensaje || "",
-              ultima_actividad: conversacion.ultima_actividad || "",
-              estado_seguimiento: "Pendiente",
-              asignado_user_id: "",
-              asignado_nombre: "",
-              origen_lead_tipo: tieneAtribucion ? "PAGADO" : "NO_IDENTIFICADO",
-              origen_lead_subtipo: tieneAtribucion ? "ANUNCIO" : "NO_IDENTIFICADO",
-              origen_lead_confirmado: tieneAtribucion,
-              ...datosAtribucion,
-              tenant_id: tenantId,
-              empresa_id: membership.empresa_id || "",
-              sede_id: membership.sede_id || "",
-              creado_por: actorAtribucion,
-              fecha_creacion: fechaSync,
-              modificado_por: actorAtribucion,
-              fecha_modificacion: fechaSync,
-            });
-            mapa.set(conversacion.id, seguimiento);
-            if (tieneAtribucion) atribucionesPersistidas++;
-          } catch (error) {
-            console.error("Zernio: no se pudo crear seguimiento de Inbox", conversacion.id, error);
-            if (tieneAtribucion) erroresAtribucion++;
-          }
-        } else if (tieneAtribucion && !seguimiento.meta_ad_id && !seguimiento.meta_ad_title && !seguimiento.meta_ad_post_id) {
-          const datosAtribucion = {};
-          for (const campo of [
-            "meta_ad_id", "meta_ad_title", "meta_ad_source", "meta_ad_type", "meta_ad_post_id",
-            "meta_ad_video_url", "meta_ad_captured_at", "meta_ad_campaign_id", "meta_ad_campaign_name",
-            "meta_ad_adset_id", "meta_ad_adset_name", "meta_ad_account_id", "meta_ad_account_name",
-            "meta_ad_attribution_json", "meta_ad_synced", "meta_ad_is_external",
-          ]) {
-            if (atribucion[campo] !== undefined && atribucion[campo] !== null) datosAtribucion[campo] = atribucion[campo];
-          }
-          try {
-            seguimiento = await entidadSeguimiento.update(seguimiento.id, {
-              ...datosAtribucion,
-              profile_id: workspace.profile_id,
-              canal: conversacion.canal,
-              cuenta_id: conversacion.cuenta_id,
-              modificado_por: actorAtribucion,
-              fecha_modificacion: fechaSync,
-            });
-            mapa.set(conversacion.id, seguimiento);
-            atribucionesPersistidas++;
-          } catch (error) {
-            console.error("Zernio: no se pudo completar atribución de Inbox", conversacion.id, error);
-            erroresAtribucion++;
-          }
-        }
-
-        if (tieneAtribucion) {
-          const adId = String(atribucion.meta_ad_id || "").trim();
-          if (adId && !anunciosPorId.has(adId)) {
-            try {
-              const anuncio = await entidadAnuncios.create({
-                plataforma: ["instagram", "facebook"].includes(conversacion.canal) ? conversacion.canal : "instagram",
-                origen_registro: "INBOX",
-                anuncio_id_externo: adId,
-                nombre: atribucion.meta_ad_title || "Anuncio sin nombre",
-                publicacion_id: atribucion.meta_ad_post_id || "",
-                contenido_url: atribucion.meta_ad_video_url || "",
-                campana_id: atribucion.meta_ad_campaign_id || "",
-                campana_nombre: atribucion.meta_ad_campaign_name || "",
-                conjunto_id: atribucion.meta_ad_adset_id || "",
-                conjunto_nombre: atribucion.meta_ad_adset_name || "",
-                cuenta_publicitaria_id: atribucion.meta_ad_account_id || "",
-                cuenta_publicitaria_nombre: atribucion.meta_ad_account_name || "",
-                estado_asociacion: "PENDIENTE",
-                tenant_id: tenantId,
-                empresa_id: membership.empresa_id || "",
-                sede_id: membership.sede_id || "",
-                creado_por: actorAtribucion,
-                fecha_creacion: fechaSync,
-                modificado_por: actorAtribucion,
-                fecha_modificacion: fechaSync,
-              });
-              anunciosPorId.set(adId, anuncio);
-            } catch (error) {
-              console.error("Zernio: no se pudo registrar anuncio detectado", adId, error);
-            }
-          }
-        }
-      }
-
-      const anuncios = [...anunciosPorId.values()];
-      const relacionesPorAnuncio = new Map();
-      for (const relacion of relacionesAnuncio || []) {
-        if (!relacionesPorAnuncio.has(relacion.anuncio_id)) relacionesPorAnuncio.set(relacion.anuncio_id, []);
-        relacionesPorAnuncio.get(relacion.anuncio_id).push(relacion);
-      }
-
-      let conversaciones = await Promise.all(pagina.map(async (conversacion) => {
-        const seguimiento = mapa.get(conversacion.id);
-        const anuncio = conversacion.atribucion_meta?.meta_ad_id
-          ? anunciosPorId.get(conversacion.atribucion_meta.meta_ad_id)
-          : null;
-        const relacionesConfirmadas = anuncio?.estado_asociacion === "CONFIRMADA"
-          ? (relacionesPorAnuncio.get(anuncio.id) || [])
-          : [];
-        const servicioInicial = relacionesConfirmadas.find((r) => r.destino_tipo === "SERVICIO");
-        if (seguimiento && anuncio && (!seguimiento.anuncio_marketing_id || (servicioInicial && !seguimiento.servicio_interes_inicial_id))) {
-          await base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
-            anuncio_marketing_id: anuncio.id,
-            origen_lead_tipo: "PAGADO",
-            origen_lead_subtipo: "ANUNCIO",
-            origen_lead_confirmado: true,
-            ...(servicioInicial && !seguimiento.servicio_interes_inicial_id ? {
-              servicio_interes_inicial_id: servicioInicial.servicio_id,
-              servicio_interes_inicial_nombre: servicioInicial.servicio_nombre,
-              ...(!seguimiento.servicio_interes_actual_id ? {
-                servicio_interes_actual_id: servicioInicial.servicio_id,
-                servicio_interes_actual_nombre: servicioInicial.servicio_nombre,
-              } : {}),
-            } : {}),
-          }).catch((error) => console.error("No se pudo enlazar el anuncio al lead:", error));
-        }
-        const atribucionGuardada = seguimiento?.meta_ad_id || seguimiento?.meta_ad_title || seguimiento?.meta_ad_post_id
-          ? {
-              meta_ad_id: seguimiento.meta_ad_id || "",
-              meta_ad_title: seguimiento.meta_ad_title || "",
-              meta_ad_source: seguimiento.meta_ad_source || "",
-              meta_ad_type: seguimiento.meta_ad_type || "",
-              meta_ad_post_id: seguimiento.meta_ad_post_id || "",
-              meta_ad_video_url: seguimiento.meta_ad_video_url || "",
-              meta_ad_captured_at: seguimiento.meta_ad_captured_at || "",
-              meta_ad_campaign_id: seguimiento.meta_ad_campaign_id || "",
-              meta_ad_campaign_name: seguimiento.meta_ad_campaign_name || "",
-              meta_ad_adset_id: seguimiento.meta_ad_adset_id || "",
-              meta_ad_adset_name: seguimiento.meta_ad_adset_name || "",
-              meta_ad_synced: seguimiento.meta_ad_synced,
-              meta_ad_is_external: seguimiento.meta_ad_is_external,
-            }
-          : null;
-        return {
+      const mapa = new Map((indice || []).map((registro) => [registro.conversacion_id, registro]));
+      const conversaciones = filtrarConversaciones(
+        pagina.map((conversacion) => ({
           ...conversacion,
-          atribucion_meta: conversacion.atribucion_meta || atribucionGuardada,
-          estado_seguimiento: seguimiento?.estado_seguimiento || "Pendiente",
-          asignado_user_id: seguimiento?.asignado_user_id || "",
-          asignado_nombre: seguimiento?.asignado_nombre || "",
-          origen_lead_tipo: seguimiento?.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"),
-          origen_lead_subtipo: seguimiento?.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"),
-          origen_lead_confirmado: Boolean(seguimiento?.origen_lead_confirmado || conversacion.atribucion_meta),
-          anuncio_marketing_id: seguimiento?.anuncio_marketing_id || anuncio?.id || "",
-          servicio_interes_inicial_id: seguimiento?.servicio_interes_inicial_id || servicioInicial?.servicio_id || "",
-          servicio_interes_inicial_nombre: seguimiento?.servicio_interes_inicial_nombre || servicioInicial?.servicio_nombre || "",
-          servicio_interes_actual_id: seguimiento?.servicio_interes_actual_id || servicioInicial?.servicio_id || "",
-          servicio_interes_actual_nombre: seguimiento?.servicio_interes_actual_nombre || servicioInicial?.servicio_nombre || "",
-          servicios_anuncio_confirmados: relacionesConfirmadas.filter((r) => r.destino_tipo === "SERVICIO"),
-          promociones_anuncio_confirmadas: relacionesConfirmadas.filter((r) => r.destino_tipo === "PROMOCION"),
-        };
-      }));
-
-      const estado = String(body.estado || "");
-      if (estado && estado !== "Todas") {
-        conversaciones = conversaciones.filter((c) => c.estado_seguimiento === estado);
-      }
-      const responsable = String(body.responsable || "");
-      if (responsable) {
-        conversaciones = conversaciones.filter((c) =>
-          responsable === "sin_asignar" ? !c.asignado_user_id : c.asignado_user_id === responsable,
-        );
-      }
-
-      const canales = [...new Set([
-        ...(workspace.plataformas_conectadas || []),
-        ...pagina.map((c) => c.canal).filter(Boolean),
-      ])];
+          ...seguimientoDesdeIndice(mapa.get(conversacion.id), conversacion),
+        })),
+        body,
+      );
 
       return json({
         conversations: conversaciones,
         equipo,
-        servicios: (servicios || []).filter((s) => s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false),
-        canales,
+        servicios: (servicios || []).filter((s) => (s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false)),
+        canales: [...new Set([...(workspace.plataformas_conectadas || []), ...pagina.map((c) => c.canal).filter(Boolean)])],
         has_more: Boolean(data?.pagination?.hasMore),
         next_cursor: data?.pagination?.nextCursor || "",
-        atribucion_meta_persistida: atribucionesPersistidas,
-        errores_persistencia_atribucion: erroresAtribucion,
+        indice: resumenIndice(workspace),
+        zona_horaria: zonaHoraria,
+      });
+    }
+
+    if (action === "inbox.buscar") {
+      // Búsqueda global sobre el índice local del tenant, paginada en servidor.
+      const termino = String(body.q || "").trim().slice(0, 120);
+      if (termino.length < 2) return json({ error: "Escribe al menos dos caracteres para buscar." }, 400);
+
+      const filtro: Record<string, unknown> = { tenant_id: tenantId, profile_id: workspace.profile_id };
+      const canalBusqueda = String(body.canal || "").toLowerCase();
+      if (canalBusqueda) filtro.canal = canalBusqueda;
+      const estadoBusqueda = String(body.estado || "");
+      if (estadoBusqueda && estadoBusqueda !== "Todas") filtro.estado_seguimiento = estadoBusqueda;
+      const responsableBusqueda = String(body.responsable || "");
+      if (responsableBusqueda === "sin_asignar") filtro.asignado_user_id = "";
+      else if (responsableBusqueda) filtro.asignado_user_id = responsableBusqueda;
+
+      const seguro = termino.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filtro.$or = [
+        { contacto_nombre: { $regex: seguro, $options: "i" } },
+        { ultimo_mensaje: { $regex: seguro, $options: "i" } },
+      ];
+
+      const [paginaIndice, equipo, servicios] = await Promise.all([
+        base44.asServiceRole.entities.ZernioConversacion.filter(filtro, {
+          sort: String(body.ordenFecha === "Antiguos" ? "ultima_actividad" : "-ultima_actividad"),
+          limit: 50,
+          cursor: body.cursor || undefined,
+        }),
+        cargarEquipo(base44, tenantId),
+        base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+      ]);
+      const filasIndice = Array.isArray(paginaIndice) ? paginaIndice : (paginaIndice?.items || []);
+
+      const conversaciones = filasIndice.map((registro) => ({
+        id: registro.conversacion_id,
+        canal: registro.canal || "",
+        cuenta_id: registro.cuenta_id || "",
+        cuenta_nombre: "",
+        contacto_nombre: registro.contacto_nombre || "Contacto",
+        contacto_avatar: registro.contacto_avatar || "",
+        ultimo_mensaje: registro.ultimo_mensaje || "",
+        ultima_actividad: registro.ultima_actividad || "",
+        es_grupo: false,
+        no_leidos: null,
+        ...seguimientoDesdeIndice(registro),
+      }));
+
+      return json({
+        conversations: conversaciones,
+        equipo,
+        servicios: (servicios || []).filter((s) => (s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false)),
+        canales: workspace.plataformas_conectadas || [],
+        has_more: Array.isArray(paginaIndice) ? false : Boolean(paginaIndice?.has_more),
+        next_cursor: Array.isArray(paginaIndice) ? "" : (paginaIndice?.next_cursor || ""),
+        indice: resumenIndice(workspace),
+        origen_busqueda: "INDICE_LOCAL",
+        zona_horaria: zonaHoraria,
+      });
+    }
+
+    if (action === "inbox.sincronizar") {
+      // Sincronización explícita del índice: incremental, acotada y sin envíos.
+      const resultado = await sincronizarIndice({
+        db: base44.asServiceRole.entities,
+        apiKey,
+        workspace,
+        tenantId,
+        membership,
+        actor: user.email || user.id,
+        zonaHoraria,
+        maxPaginas: Math.min(Math.max(Number(body.paginas) || 3, 1), 5),
+      });
+      return json({
+        procesadas: resultado.procesadas,
+        creadas: resultado.creadas,
+        actualizadas: resultado.actualizadas,
+        anuncios_creados: resultado.anuncios_creados,
+        errores: resultado.errores,
+        paginas: resultado.paginas,
+        completo: resultado.completo,
+        has_more: resultado.has_more,
+        next_cursor: resultado.next_cursor,
+        indice: resumenIndice(resultado.workspace),
         zona_horaria: zonaHoraria,
       });
     }
@@ -1240,17 +1218,20 @@ export default async function (req) {
         return json({ error: "Estado de seguimiento no válido." }, 400);
       }
 
-      const inbox = await zernioRequest(
-        `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
+      const resolucion = await resolverConversacion({
+        db: base44.asServiceRole.entities,
         apiKey,
-      );
-      const conversacionRaw = getRows(inbox, "conversations").find(
-        (item) => String(item?._id || item?.id || item?.conversationId || "") === conversacionId,
-      );
-      const conversacion = conversacionRaw ? normalizarConversacion(conversacionRaw) : null;
-      if (!conversacion) {
-        return json({ error: "La conversación no pertenece al perfil de marketing de este tenant." }, 403);
+        workspace,
+        tenantId,
+        conversationId: conversacionId,
+      });
+      if (resolucion.error) {
+        return json({
+          error: "La conversación no pertenece al perfil de marketing de este tenant.",
+          code: resolucion.error,
+        }, 403);
       }
+      const conversacion = resolucion.conversacion;
 
       let asignado = null;
       if (body.asignadoUserId !== undefined) {
@@ -1316,31 +1297,40 @@ export default async function (req) {
     if (action === "inbox.messages" || action === "inbox.send") {
       const conversationId = String(body.conversationId || "");
       if (!conversationId) return json({ error: "Selecciona una conversación." }, 400);
-      const inbox = await zernioRequest(
-        `/v1/inbox/conversations?profileId=${encodeURIComponent(workspace.profile_id)}&limit=100`,
+      // Pertenencia validada contra el perfil del tenant y sus cuentas conectadas.
+      const resolucion = await resolverConversacion({
+        db: base44.asServiceRole.entities,
         apiKey,
-      );
-      const conversations = getRows(inbox, "conversations");
-      const conversation = conversations.find(
-        (item) => String(item._id || item.id || item.conversationId) === conversationId,
-      );
-      if (!conversation) return json({ error: "La conversación no pertenece al perfil de este tenant." }, 403);
+        workspace,
+        tenantId,
+        conversationId,
+      });
+      if (resolucion.error) {
+        return json({ error: "La conversación no pertenece al perfil de este tenant.", code: resolucion.error }, 403);
+      }
+      const accountId = String(resolucion.cuentaId || "");
+      if (!accountId) {
+        return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
+      }
 
       if (action === "inbox.messages") {
-        // La lectura de mensajes no sincroniza ni escribe seguimiento/atribución.
-        // La conversación ya fue validada contra el profile_id del tenant.
-        const accountId = String(conversation.accountId || conversation.account_id || "");
-        if (!accountId) {
-          return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
-        }
-        const params = new URLSearchParams({ accountId, limit: "100", sortOrder: "asc" });
+        // Lectura pura: no sincroniza, no escribe seguimiento y no marca como leído.
+        const params = new URLSearchParams({
+          accountId,
+          limit: String(Math.min(Math.max(Number(body.limit) || 100, 1), 100)),
+          sortOrder: "asc",
+        });
+        const cursor = String(body.cursor || "");
+        if (cursor) params.set("cursor", cursor);
         const data = await zernioRequest(
           `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
           apiKey,
         );
         return json({
           messages: getRows(data, "messages").map(normalizarMensaje),
-          conversation,
+          has_more: Boolean(data?.pagination?.hasMore),
+          next_cursor: data?.pagination?.nextCursor || "",
+          conversation: resolucion.raw,
           zona_horaria: zonaHoraria,
         });
       }
@@ -1348,8 +1338,6 @@ export default async function (req) {
       const message = String(body.message || "").trim();
       if (!message) return json({ error: "El mensaje no puede estar vacío." }, 400);
       if (message.length > 6000) return json({ error: "El mensaje supera el límite de 6.000 caracteres." }, 400);
-      const accountId = conversation.accountId || conversation.account_id;
-      if (!accountId) return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
       const data = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, apiKey, {
         method: "POST",
         body: JSON.stringify({ accountId, message }),

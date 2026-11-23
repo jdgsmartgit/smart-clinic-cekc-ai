@@ -110,6 +110,11 @@ export default async function (req: Request): Promise<Response> {
 
     const db = createClientFromRequest(req).asServiceRole.entities;
 
+    // Auditoría con la zona horaria de Config. Regional (no fija en Bogotá).
+    const configs = await db.ConfiguracionRegional.list("created_date", 1).catch(() => []);
+    const listaConfig = Array.isArray(configs) ? configs : (configs?.items ?? []);
+    const zonaHoraria = listaConfig[0]?.zona_horaria || "America/Bogota";
+
     let workspace: any = null;
     if (profileFromPayload) {
       const rows = await db.ZernioWorkspace.filter({ profile_id: profileFromPayload, estado: "activo" }, null, 2);
@@ -183,7 +188,7 @@ export default async function (req: Request): Promise<Response> {
         : "Evento recibido sin metadatos de referencia.",
       payload_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody))),
       creado_por: "zernio_webhook",
-      fecha_creacion: regionalNow(),
+      fecha_creacion: regionalNow(zonaHoraria),
     });
 
     // Base44 no ofrece índice único: la entrega ganadora es la más antigua para la
@@ -197,7 +202,7 @@ export default async function (req: Request): Promise<Response> {
         last_error_code: "DUPLICATE_EVENT",
         next_attempt_at: "",
         modificado_por: "zernio_webhook",
-        fecha_modificacion: regionalNow(),
+        fecha_modificacion: regionalNow(zonaHoraria),
       });
       return json({ success: true, accepted: true, duplicate: true, event_id: eventId });
     }

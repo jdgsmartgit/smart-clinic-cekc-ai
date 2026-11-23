@@ -110,6 +110,7 @@ export function normalizarAtribucionMeta(fila) {
 }
 
 export function normalizarConversacion(fila) {
+  const conteoNoLeidos = fila?.unreadCount ?? fila?.unread_count ?? fila?.unreadMessagesCount;
   return {
     id: String(fila?.id || fila?._id || fila?.conversationId || ""),
     canal: String(fila?.platform || "").toLowerCase(),
@@ -118,8 +119,11 @@ export function normalizarConversacion(fila) {
     contacto_nombre: String(fila?.participantName || fila?.whatsappUsername || fila?.participantId || "Contacto"),
     contacto_avatar: fila?.participantPicture || "",
     ultimo_mensaje: String(fila?.lastMessage || ""),
+    // Se conserva el timestamp original de Zernio; el formato regional es de presentación.
     ultima_actividad: fila?.updatedTime || fila?.lastMessageAt || "",
     es_grupo: Boolean(fila?.isGroup),
+    // null = el proveedor no informó el estado de lectura (no se asume leído).
+    no_leidos: conteoNoLeidos == null ? null : Number(conteoNoLeidos) || 0,
     atribucion_meta: normalizarAtribucionMeta(fila),
   };
 }

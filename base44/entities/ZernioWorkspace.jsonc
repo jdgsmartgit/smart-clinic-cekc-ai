@@ -29,6 +29,11 @@
         "pendiente",
         "error"
       ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
       "default": "pendiente",
       "description": "Estado de la conexi\u00f3n del perfil"
     },
@@ -39,6 +44,32 @@
     "ultima_sincronizacion": {
       "type": "string",
       "description": "\u00daltima sincronizaci\u00f3n de cuentas con Zernio"
+    },
+    "sync_cursor": {
+      "type": "string",
+      "description": "Cursor opaco de Zernio para la sincronizaci\u00f3n incremental del \u00edndice del inbox. Vac\u00edo cuando el recorrido termin\u00f3."
+    },
+    "sync_estado": {
+      "type": "string",
+      "enum": [
+        "COMPLETO",
+        "PARCIAL"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "PARCIAL",
+      "description": "Resultado de la \u00faltima sincronizaci\u00f3n del \u00edndice: COMPLETO (recorrido terminado sin errores) o PARCIAL (quedan p\u00e1ginas pendientes o hubo errores)."
+    },
+    "sync_indice_completo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si al menos un recorrido completo del perfil termin\u00f3 correctamente"
+    },
+    "sync_ultima_corrida": {
+      "type": "string",
+      "description": "Fecha ISO de la \u00faltima sincronizaci\u00f3n del \u00edndice; base para marcarlo como desactualizado"
     },
     "plataformas_conectadas": {
       "type": "array",
