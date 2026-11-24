@@ -36,6 +36,8 @@ import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
 import CRM from './pages/CRM';
 import DiagnosticoRLS from './pages/DiagnosticoRLS';
+import DiagnosticoIdentidad from '@/pages/DiagnosticoIdentidad';
+import { DIAGNOSTIC_PATH } from '@/lib/diagnosticoIdentidad';
 import SuperAdminLayout from "@/components/super-admin/SuperAdminLayout";
 import SuperAdminGuard from "@/components/super-admin/SuperAdminGuard";
 import SuperAdminDashboard from "./pages/super-admin/SuperAdminDashboard";
@@ -140,7 +142,7 @@ const AppRoutes = () => (
   </Routes>
 );
 
-const AuthenticatedApp = () => {
+const AuthenticatedApp = ({ diagnosticOnly = false }) => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -159,6 +161,9 @@ const AuthenticatedApp = () => {
       return null;
     }
   }
+
+  // El diagnóstico no monta proveedores que puedan vincular membresías o actualizar claims.
+  if (diagnosticOnly) return <DiagnosticoIdentidad />;
 
   return (
     <TenantProvider authenticatedUser={user}>
@@ -185,8 +190,22 @@ const LoginRedirect = () => {
   );
 };
 
-const RootRouter = () => (
-  <Routes>
+const RootRouter = () => {
+  const { pathname } = useLocation();
+  // Exclusivo de Preview/Vite dev. Ruta explícita fuera de RegionalProvider,
+  // TenantProvider, PermisosProvider, Layout y NavigationTracker.
+  if (import.meta.env.DEV && pathname === DIAGNOSTIC_PATH) {
+    return (
+      <Routes>
+        <Route path={DIAGNOSTIC_PATH} element={
+          <AuthProvider><AuthenticatedApp diagnosticOnly /></AuthProvider>
+        } />
+      </Routes>
+    );
+  }
+  return (
+    <RegionalProvider>
+      <Routes>
     <Route path="/Registro" element={<Registro />} />
     <Route path="/registro" element={<Registro />} />
     <Route path="/login" element={<LoginRedirect />} />
@@ -197,18 +216,18 @@ const RootRouter = () => (
         <AuthenticatedApp />
       </AuthProvider>
     } />
-  </Routes>
-);
+      </Routes>
+    </RegionalProvider>
+  );
+};
 
 function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
-      <RegionalProvider>
-        <Router>
-          <RootRouter />
-        </Router>
-        <Toaster />
-      </RegionalProvider>
+      <Router>
+        <RootRouter />
+      </Router>
+      <Toaster />
     </QueryClientProvider>
   );
 }
