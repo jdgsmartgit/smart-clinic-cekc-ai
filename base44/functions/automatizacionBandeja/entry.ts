@@ -956,6 +956,20 @@ async function procesarTenant(base44, config, contexto) {
         ? config.whatsapp_activo !== false
         : false;
     if (!canalHabilitado) continue;
+
+    // Handoff persistente: una conversación asignada a un asesor humano queda fuera
+    // del procesamiento automático, incluso si el workflow vuelve a ejecutarse.
+    const seguimientos = await base44.asServiceRole.entities.ZernioConversacion.filter(
+      { tenant_id: tenantId, conversacion_id: conversacion.id },
+      null,
+      1,
+    );
+    const seguimiento = seguimientos?.[0] || null;
+    if (texto(seguimiento?.asignado_user_id || conversacion.asignado_user_id)) {
+      resumen.omitidas += 1;
+      continue;
+    }
+
     resumen.conversaciones_revisadas += 1;
     let ultimo = null;
     let regla = null;
