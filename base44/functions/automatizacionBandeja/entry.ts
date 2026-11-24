@@ -921,9 +921,9 @@ async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, mo
 }
 
 async function procesarTenant(base44, config, contexto) {
-  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio } = contexto;
+  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false } = contexto;
   const tenantId = config.tenant_id;
-  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, conversaciones_revisadas: 0, cobertura_truncada: false, detalle: "" };
+  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, previsualizadas: 0, conversaciones_revisadas: 0, cobertura_truncada: false, dry_run: dryRun, detalle: "" };
   const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
 
   const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ tenant_id: tenantId }, null, 1);
@@ -964,6 +964,7 @@ async function procesarTenant(base44, config, contexto) {
     let clave = "";
 
     const registrar = async (datos) => {
+      if (dryRun) return { dry_run: true, estado: datos.estado };
       const payload = {
         tenant_id: tenantId,
         empresa_id: config.empresa_id || "",
@@ -1045,6 +1046,11 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
+      if (dryRun) {
+        resumen.previsualizadas += 1;
+        continue;
+      }
+
       const resultadoEnvio = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages`, apiKeyZernio, {
         method: "POST",
         headers: { "Idempotency-Key": clave },
@@ -1063,11 +1069,13 @@ async function procesarTenant(base44, config, contexto) {
     }
   }
 
-  await base44.asServiceRole.entities.ConfiguracionAutoRespuesta.update(config.id, {
-    inbox_cursor: loteInbox.siguienteCursor,
-    modificado_por: actor,
-    fecha_modificacion: fechaHoraRegional(zonaHoraria),
-  }).catch((error) => console.error("No se pudo persistir cursor de bandeja:", error));
+  if (!dryRun) {
+    await base44.asServiceRole.entities.ConfiguracionAutoRespuesta.update(config.id, {
+      inbox_cursor: loteInbox.siguienteCursor,
+      modificado_por: actor,
+      fecha_modificacion: fechaHoraRegional(zonaHoraria),
+    }).catch((error) => console.error("No se pudo persistir cursor de bandeja:", error));
+  }
 
   return resumen;
 }
@@ -1430,6 +1438,7 @@ export default async function (req) {
       if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
       if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
 
+      const dryRun = body.dryRun === true || body.dry_run === true;
       const inicio = Date.now();
       const resultados = [];
       for (const config of configuraciones || []) {
@@ -1451,16 +1460,19 @@ export default async function (req) {
           zonaHoraria,
           actor,
           inicio,
+          dryRun,
         });
         resultados.push(resumen);
-        await servicioConfig
-          .update(config.id, {
-            ultima_ejecucion: fechaHoraRegional(zonaHoraria),
-            ultimo_resultado: `${resumen.enviadas} enviada(s) · ${resumen.omitidas} omitida(s)${resumen.errores ? ` · ${resumen.errores} error(es)` : ""}`,
-            modificado_por: actor,
-            fecha_modificacion: fechaHoraRegional(zonaHoraria),
-          })
-          .catch(() => null);
+        if (!dryRun) {
+          await servicioConfig
+            .update(config.id, {
+              ultima_ejecucion: fechaHoraRegional(zonaHoraria),
+              ultimo_resultado: `${resumen.enviadas} enviada(s) · ${resumen.omitidas} omitida(s)${resumen.errores ? ` · ${resumen.errores} error(es)` : ""}`,
+              modificado_por: actor,
+              fecha_modificacion: fechaHoraRegional(zonaHoraria),
+            })
+            .catch(() => null);
+        }
       }
 
       return json({
@@ -1469,6 +1481,8 @@ export default async function (req) {
         enviadas: resultados.reduce((suma, item) => suma + item.enviadas, 0),
         omitidas: resultados.reduce((suma, item) => suma + item.omitidas, 0),
         errores: resultados.reduce((suma, item) => suma + item.errores, 0),
+        previsualizadas: resultados.reduce((suma, item) => suma + (item.previsualizadas || 0), 0),
+        dry_run: dryRun,
       });
     }
 
