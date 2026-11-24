@@ -1406,24 +1406,29 @@ export default async function (req) {
       const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
       if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
 
-      const solicitado = texto(body.tenantId || body.args?.tenantId || body.input?.tenantId);
+      // La ejecución manual/programada con identidad de usuario queda limitada
+      // al tenant de su membresía activa. Nunca se amplía a todos los tenants.
+      const solicitado = texto(body.tenantId || body.args?.tenantId || body.input?.tenantId) || tenantId;
       let configuraciones = [];
-      if (solicitado) {
-        if (membresia && solicitado !== tenantId) {
-          return json({ error: "No puedes procesar la automatización de otro tenant." }, 403);
-        }
-        if (!membresia && !esSuperAdminPlataforma) {
-          return json({ error: "Solo un superadministrador de plataforma puede seleccionar un tenant." }, 403);
-        }
-        configuraciones = await servicioConfig.filter({ tenant_id: solicitado }, null, 1);
-        if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
-        if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
-      } else {
-        if (!esSuperAdminPlataforma) {
-          return json({ error: "Solo un superadministrador de plataforma puede procesar todos los tenants." }, 403);
-        }
-        configuraciones = await servicioConfig.filter({ activa: true }, null, 10);
+      if (!solicitado) {
+        return json({
+          error: "No se pudo determinar un tenant autorizado para procesar la bandeja.",
+          code: "TENANT_SCOPE_REQUIRED",
+        }, 403);
       }
+      if (membresia && solicitado !== tenantId) {
+        return json({ error: "No puedes procesar la automatización de otro tenant." }, 403);
+      }
+      if (!membresia && !trustedWorkflow) {
+        return json({ error: "Se requiere una membresía activa para procesar la bandeja compartida." }, 403);
+      }
+      if (trustedWorkflow && solicitado !== expectedWorkflowTenantId) {
+        return json({ error: "El workflow no puede procesar un tenant distinto al autorizado." }, 403);
+      }
+
+      configuraciones = await servicioConfig.filter({ tenant_id: solicitado }, null, 1);
+      if (!configuraciones?.length) return json({ omitido: "La automatización no está configurada." });
+      if (configuraciones[0].activa !== true) return json({ omitido: "La automatización está pausada." });
 
       const inicio = Date.now();
       const resultados = [];
@@ -1444,7 +1449,7 @@ export default async function (req) {
           apiKeyOpenRouter,
           regional,
           zonaHoraria,
-          actor: "Sistema · Respuestas automáticas",
+          actor,
           inicio,
         });
         resultados.push(resumen);
@@ -1452,7 +1457,7 @@ export default async function (req) {
           .update(config.id, {
             ultima_ejecucion: fechaHoraRegional(zonaHoraria),
             ultimo_resultado: `${resumen.enviadas} enviada(s) · ${resumen.omitidas} omitida(s)${resumen.errores ? ` · ${resumen.errores} error(es)` : ""}`,
-            modificado_por: "Sistema · Respuestas automáticas",
+            modificado_por: actor,
             fecha_modificacion: fechaHoraRegional(zonaHoraria),
           })
           .catch(() => null);
