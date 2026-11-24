@@ -192,9 +192,9 @@ const LoginRedirect = () => {
 
 const RootRouter = () => {
   const { pathname } = useLocation();
-  // Exclusivo de Preview/Vite dev. Ruta explícita fuera de RegionalProvider,
-  // TenantProvider, PermisosProvider, Layout y NavigationTracker.
-  if (import.meta.env.DEV && pathname === DIAGNOSTIC_PATH) {
+  // Ruta diagnóstica aislada: fuera de RegionalProvider, TenantProvider,
+  // PermisosProvider, Layout y NavigationTracker.
+  if (pathname === DIAGNOSTIC_PATH) {
     return (
       <Routes>
         <Route path={DIAGNOSTIC_PATH} element={

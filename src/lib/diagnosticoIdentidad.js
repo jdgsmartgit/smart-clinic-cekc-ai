@@ -7,8 +7,10 @@ export const identityMatches = (user) => String(user?.email || '').trim().toLowe
 
 export function ownMembershipQuery(user) {
   if (!user?.id || !user?.email) throw new Error('SESSION_REQUIRED');
-  // Mismos criterios exactos que automatizacionBandeja, sin ejecutar esa función.
-  return { $or: [{ user_id: user.id }, { email: user.email }] };
+  // Mismos criterios que automatizacionBandeja (user_id y correo de la sesión),
+  // incluyendo el correo normalizado que usa el acceso real. Nunca otro tenant.
+  const correos = [...new Set([user.email, String(user.email).trim().toLowerCase()])];
+  return { $or: [{ user_id: user.id }, ...correos.map((email) => ({ email }))] };
 }
 
 export function readMembershipPage(user, cursor) {
@@ -29,16 +31,17 @@ export async function readMembershipDiagnosis(user) {
   // La RLS actual solo garantiza la lectura por correo sin user_id al admin nativo.
   // No se amplían permisos ni se interpreta un resultado vacío como ausencia global.
   const complete = user.role === 'admin';
-  const resolvedTenant = complete && active === 1 ? activePage.items[0]?.tenant_id || null : null;
-  const tenantPass = resolvedTenant === EXPECTED_TENANT;
+  // Con una única membresía activa visible su tenant es verificable aunque la lectura
+  // por correo sin user_id quede oculta; solo la multiplicidad puede quedar incompleta.
+  const resolvedTenant = active === 1 ? activePage.items[0]?.tenant_id || null : null;
+  const tenantPass = Boolean(resolvedTenant) && resolvedTenant === EXPECTED_TENANT;
   const dictamen = active > 1 ? 'MULTIPLE_MEMBERSHIPS'
-    : !complete || active === 0 ? 'IDENTITY_PASS'
-    : tenantPass ? 'MEMBERSHIP_PASS' : 'TENANT_MISMATCH';
-  const membershipState = !complete ? 'LECTURA_LIMITADA_POR_RLS'
+    : active === 1 ? (tenantPass ? 'MEMBERSHIP_PASS' : 'TENANT_MISMATCH')
+    : 'IDENTITY_PASS';
+  const membershipState = active > 1 ? 'MULTIPLE_MEMBERSHIPS'
+    : active === 1 ? (tenantPass ? 'MEMBERSHIP_PASS' : 'TENANT_MISMATCH')
     : total === 0 ? 'MEMBERSHIP_NOT_FOUND'
-    : active === 0 ? 'MEMBERSHIP_INACTIVE'
-    : active > 1 ? 'MULTIPLE_MEMBERSHIPS'
-    : tenantPass ? 'MEMBERSHIP_PASS' : 'TENANT_MISMATCH';
+    : 'MEMBERSHIP_INACTIVE';
   return { total, active, page, complete, resolvedTenant, tenantPass, dictamen, membershipState };
 }
 
