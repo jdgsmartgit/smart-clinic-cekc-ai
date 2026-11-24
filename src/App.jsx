@@ -190,14 +190,27 @@ const LoginRedirect = () => {
   );
 };
 
+// Preview puede servir la misma vista bajo el prefijo del editor.
+const DIAGNOSTIC_PREVIEW_PATH = `/editor/preview${DIAGNOSTIC_PATH}`;
+
+const normalizePath = (pathname) => {
+  const clean = String(pathname || '').replace(/\/+$/, '');
+  return clean || '/';
+};
+
+const isDiagnosticPath = (pathname) => {
+  const clean = normalizePath(pathname);
+  return clean === DIAGNOSTIC_PATH || clean === DIAGNOSTIC_PREVIEW_PATH;
+};
+
 const RootRouter = () => {
   const { pathname } = useLocation();
   // Ruta diagnóstica aislada: fuera de RegionalProvider, TenantProvider,
   // PermisosProvider, Layout y NavigationTracker.
-  if (pathname === DIAGNOSTIC_PATH) {
+  if (isDiagnosticPath(pathname)) {
     return (
       <Routes>
-        <Route path={DIAGNOSTIC_PATH} element={
+        <Route path="*" element={
           <AuthProvider><AuthenticatedApp diagnosticOnly /></AuthProvider>
         } />
       </Routes>
