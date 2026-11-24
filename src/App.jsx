@@ -190,24 +190,27 @@ const LoginRedirect = () => {
   );
 };
 
-// Preview puede servir la misma vista bajo el prefijo del editor.
-const DIAGNOSTIC_PREVIEW_PATH = `/editor/preview${DIAGNOSTIC_PATH}`;
+// Preview puede servir la misma vista bajo distintos prefijos, incluido /apps/{appId}/editor/preview.
+// La detección compara el último segmento de la ruta, sin depender del prefijo.
+const DIAGNOSTIC_SEGMENT = DIAGNOSTIC_PATH.replace(/^\//, '').toLowerCase();
 
-const normalizePath = (pathname) => {
-  const clean = String(pathname || '').replace(/\/+$/, '');
-  return clean || '/';
+const lastSegment = (pathname) => {
+  const segments = String(pathname || '').split(/[?#]/)[0].split('/').filter(Boolean);
+  return (segments[segments.length - 1] || '').toLowerCase();
 };
 
-const isDiagnosticPath = (pathname) => {
-  const clean = normalizePath(pathname);
-  return clean === DIAGNOSTIC_PATH || clean === DIAGNOSTIC_PREVIEW_PATH;
+const isDiagnosticPath = (location) => {
+  if (lastSegment(location?.pathname) === DIAGNOSTIC_SEGMENT) return true;
+  const search = new URLSearchParams(location?.search || '');
+  return (search.get('page') || '').toLowerCase() === DIAGNOSTIC_SEGMENT
+    || search.get('diagnostico') === '1';
 };
 
 const RootRouter = () => {
-  const { pathname } = useLocation();
+  const location = useLocation();
   // Ruta diagnóstica aislada: fuera de RegionalProvider, TenantProvider,
   // PermisosProvider, Layout y NavigationTracker.
-  if (isDiagnosticPath(pathname)) {
+  if (isDiagnosticPath(location)) {
     return (
       <Routes>
         <Route path="*" element={
