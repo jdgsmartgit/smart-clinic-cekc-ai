@@ -36,7 +36,7 @@
     },
     "platform_conversation_id": {
       "type": "string",
-      "description": "Id de conversaci\u00f3n de la plataforma (WhatsApp/Instagram). En WhatsApp coincide con el participantId. Solo trazabilidad: no se usa para buscar en el CRM."
+      "description": "Id de conversaci\u00f3n de la plataforma (WhatsApp/Instagram). En WhatsApp coincide con el participantId. Se usa como alternativa de resoluci\u00f3n solo en Instagram, validando tenant, workspace, cuenta y canal."
     },
     "conversation_id_source": {
       "type": "string",
@@ -45,7 +45,7 @@
         "PLATFORM_ONLY",
         "MISSING"
       ],
-      "description": "Naturaleza del identificador recibido: INTERNAL (id interno de Zernio disponible), PLATFORM_ONLY (solo lleg\u00f3 el id de plataforma, la conversaci\u00f3n no es resoluble) o MISSING (el evento no trae identificador de conversaci\u00f3n)."
+      "description": "Naturaleza del identificador recibido: INTERNAL (id interno de Zernio disponible), PLATFORM_ONLY (solo lleg\u00f3 el id de plataforma) o MISSING (el evento no trae identificador de conversaci\u00f3n)."
     },
     "message_id": {
       "type": "string"
@@ -78,6 +78,11 @@
       "type": "number",
       "default": 0
     },
+    "index_wait_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Esperas por conversaci\u00f3n todav\u00eda no indexada. No consumen processing_attempts; al superar el m\u00e1ximo el evento pasa a FAILED con CONVERSATION_NOT_INDEXED."
+    },
     "processing_status": {
       "type": "string",
       "enum": [
@@ -89,7 +94,7 @@
         "IGNORED"
       ],
       "default": "RECEIVED",
-      "description": "RECEIVED: persistido por el receptor. PENDING: error recuperable con reintento programado. PROCESSING: reclamado por un procesador. PROCESSED: atribuci\u00f3n aplicada o no requerida. FAILED: requiere revisi\u00f3n manual. IGNORED: fuera de alcance o duplicado."
+      "description": "RECEIVED: persistido por el receptor. PENDING: error recuperable con reintento programado (incluye conversaci\u00f3n a\u00fan no indexada). PROCESSING: reclamado por un procesador. PROCESSED: atribuci\u00f3n aplicada o no requerida. FAILED: requiere revisi\u00f3n manual. IGNORED: fuera de alcance o duplicado."
     },
     "processing_note": {
       "type": "string"
@@ -99,7 +104,7 @@
     },
     "processor_token": {
       "type": "string",
-      "description": "DEPRECADO: ya no se genera ni se valida. Se conserva solo por compatibilidad con registros hist\u00f3ricos."
+      "description": "Token de fencing de la reclamaci\u00f3n vigente. Toda transici\u00f3n final exige coincidencia, de modo que un procesador antiguo no puede cerrar ni sobrescribir el resultado de una reclamaci\u00f3n posterior. Se vac\u00eda al liberar el evento."
     },
     "next_attempt_at": {
       "type": "string",

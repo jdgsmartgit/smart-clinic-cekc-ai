@@ -1199,6 +1199,7 @@ export default async function (req) {
         creadas: resultado.creadas,
         actualizadas: resultado.actualizadas,
         anuncios_creados: resultado.anuncios_creados,
+        eventos_liberados: resultado.eventos_liberados,
         errores: resultado.errores,
         paginas: resultado.paginas,
         completo: resultado.completo,

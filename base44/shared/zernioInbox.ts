@@ -337,11 +337,38 @@ export async function sincronizarIndice({
     errores++;
   }
 
+  // Recuperación segura: una sincronización sin errores libera las esperas por conversación
+  // todavía no indexada, para que el ciclo de recuperación las reprocese de inmediato.
+  let eventosLiberados = 0;
+  if (errores === 0) {
+    try {
+      const liberados = await db.ZernioWebhookEvent.updateMany(
+        {
+          tenant_id: tenantId,
+          profile_id: workspace.profile_id,
+          processing_status: "PENDING",
+          last_error_code: "CONVERSATION_NOT_FOUND",
+        },
+        {
+          $set: {
+            next_attempt_at: "",
+            modificado_por: actor,
+            fecha_modificacion: fecha,
+          },
+        },
+      );
+      eventosLiberados = Number(liberados?.updated || 0);
+    } catch {
+      eventosLiberados = 0;
+    }
+  }
+
   return {
     procesadas,
     creadas,
     actualizadas,
     anuncios_creados: anunciosCreados,
+    eventos_liberados: eventosLiberados,
     errores,
     paginas,
     has_more: hasMore,
