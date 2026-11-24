@@ -921,7 +921,7 @@ async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, mo
 }
 
 async function procesarTenant(base44, config, contexto) {
-  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false } = contexto;
+  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false, conversationId = "" } = contexto;
   const tenantId = config.tenant_id;
   const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, previsualizadas: 0, conversaciones_revisadas: 0, cobertura_truncada: false, dry_run: dryRun, detalle: "" };
   const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
@@ -945,6 +945,7 @@ async function procesarTenant(base44, config, contexto) {
   const conversaciones = loteInbox.conversaciones
     .map(normalizarConversacion)
     .filter((conversacion) => conversacion.id && conversacion.cuenta_id && !conversacion.es_grupo)
+    .filter((conversacion) => !conversationId || conversacion.id === conversationId)
     .slice(0, MAX_CONVERSACIONES);
 
   for (const conversacion of conversaciones) {
@@ -1475,6 +1476,7 @@ export default async function (req) {
           actor,
           inicio,
           dryRun,
+          conversationId: texto(body.conversationId || body.conversation_id),
         });
         resultados.push(resumen);
         if (!dryRun) {
