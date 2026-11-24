@@ -32,13 +32,14 @@
           "with": {
             "function_name": "automatizacionBandeja",
             "args": {
-              "action": "procesar"
+              "action": "procesar",
+              "dryRun": true
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Procesar bandeja",
-            "description": "Procesa \u00fanicamente el tenant de la identidad autenticada con permisos de bandeja compartida"
+            "title": "Prueba segura de bandeja",
+            "description": "Simula la evaluaci\u00f3n y generaci\u00f3n sin enviar mensajes ni modificar el cursor"
           }
         }
       }
