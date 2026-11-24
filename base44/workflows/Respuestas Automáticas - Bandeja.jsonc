@@ -32,15 +32,13 @@
           "with": {
             "function_name": "automatizacionBandeja",
             "args": {
-              "action": "procesar",
-              "dryRun": true,
-              "conversationId": "6afcc77c766e6d5dcfd1ab63"
+              "action": "procesar"
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Prueba P1 aislada (dryRun)",
-            "description": "Eval\u00faa \u00fanicamente la conversaci\u00f3n de prueba sin enviar mensajes ni modificar cursores"
+            "title": "Procesar bandeja",
+            "description": "Procesa \u00fanicamente el tenant de la identidad autenticada con permisos de bandeja compartida"
           }
         }
       }
