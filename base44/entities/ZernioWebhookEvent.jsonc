@@ -47,8 +47,70 @@
       ],
       "description": "Naturaleza del identificador recibido: INTERNAL (id interno de Zernio disponible), PLATFORM_ONLY (solo lleg\u00f3 el id de plataforma) o MISSING (el evento no trae identificador de conversaci\u00f3n)."
     },
+    "contact_id": {
+      "type": "string",
+      "description": "Id de contacto de Zernio (conversation.contactId). Se conserva separado del id de conversaci\u00f3n, del id de plataforma y del id de mensaje; no se asume ninguna equivalencia entre ellos."
+    },
     "message_id": {
-      "type": "string"
+      "type": "string",
+      "description": "Identificador del mensaje tal como lo entreg\u00f3 el proveedor. Se mantiene por compatibilidad con los eventos previos al contrato."
+    },
+    "platform_message_id": {
+      "type": "string",
+      "description": "Id de mensaje de la plataforma (message.platformMessageId). Clave de idempotencia del resumen de conversaci\u00f3n; nunca se usa como id de conversaci\u00f3n."
+    },
+    "mensaje_direccion": {
+      "type": "string",
+      "description": "Direcci\u00f3n declarada del mensaje (incoming/outgoing). Los eventos salientes se descartan en la recepci\u00f3n."
+    },
+    "mensaje_texto": {
+      "type": "string",
+      "description": "Texto del mensaje entrante tal como lo entreg\u00f3 el proveedor. Vac\u00edo es un valor v\u00e1lido y distinto de ausente."
+    },
+    "mensaje_texto_presente": {
+      "type": "boolean",
+      "default": false,
+      "description": "true cuando el proveedor incluy\u00f3 el campo de texto, aunque su valor sea vac\u00edo. Permite distinguir texto nulo de texto vac\u00edo."
+    },
+    "mensaje_enviado_en": {
+      "type": "string",
+      "description": "Instante real del mensaje (message.sentAt) normalizado a ISO 8601 UTC. Base de la comparaci\u00f3n temporal del resumen."
+    },
+    "mensaje_remitente": {
+      "type": "string",
+      "description": "Nombre o identificador del remitente informado por el proveedor."
+    },
+    "mensaje_adjuntos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "url_temporal": {
+            "type": "string",
+            "description": "Enlace HTTPS entregado por el proveedor. Caduca y NO es un archivo permanente."
+          },
+          "es_temporal": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "Descriptores de adjuntos recibidos. Los enlaces se guardan marcados como temporales; la descarga y el almacenamiento privado se resuelven en una fase independiente."
+    },
+    "metadata_standby": {
+      "type": "boolean",
+      "default": false,
+      "description": "true cuando metadata.standby indica que otra aplicaci\u00f3n controla el hilo. Bloquea cualquier respuesta autom\u00e1tica."
+    },
+    "resumen_sincronizado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica si este evento actualiz\u00f3 el resumen de la conversaci\u00f3n (ultimo_mensaje / ultima_actividad)."
     },
     "referral_ad_id": {
       "type": "string"
@@ -94,7 +156,7 @@
         "IGNORED"
       ],
       "default": "RECEIVED",
-      "description": "RECEIVED: persistido por el receptor. PENDING: error recuperable con reintento programado (incluye conversaci\u00f3n a\u00fan no indexada). PROCESSING: reclamado por un procesador. PROCESSED: atribuci\u00f3n aplicada o no requerida. FAILED: requiere revisi\u00f3n manual. IGNORED: fuera de alcance o duplicado."
+      "description": "RECEIVED: persistido por el receptor. PENDING: error recuperable con reintento programado (incluye conversaci\u00f3n a\u00fan no indexada). PROCESSING: reclamado por un procesador. PROCESSED: resumen sincronizado y/o atribuci\u00f3n aplicada. FAILED: requiere revisi\u00f3n manual. IGNORED: fuera de alcance o duplicado."
     },
     "processing_note": {
       "type": "string"

@@ -91,3 +91,124 @@ export function resolveEventConversation(event: any): {
 export function platformFallbackAllowed(canal: unknown): boolean {
   return str(canal).toLowerCase() === "instagram";
 }
+
+/* ------------------------------ Mensaje entrante ------------------------------ */
+
+export type OrdenMensaje = "POSTERIOR" | "IGUAL" | "ANTERIOR";
+
+export interface AdjuntoEntrante {
+  tipo: string;
+  nombre: string;
+  /** Enlace entregado por el proveedor: caduca y nunca se trata como archivo permanente. */
+  url_temporal: string;
+  es_temporal: boolean;
+}
+
+export interface MensajeEntrante {
+  zernioMessageId: string;
+  platformMessageId: string;
+  /** Texto tal como llegó. Puede ser vacío: no es lo mismo que ausente. */
+  text: string;
+  /** true cuando el proveedor incluyó el campo de texto, aunque su valor sea "". */
+  textProvided: boolean;
+  direction: string;
+  /** Instante normalizado a ISO 8601 UTC; "" cuando el proveedor no lo informó. */
+  sentAt: string;
+  sender: string;
+  attachments: AdjuntoEntrante[];
+  standby: boolean;
+}
+
+/**
+ * Normaliza un instante del proveedor a ISO 8601 UTC.
+ * Acepta ISO con zona, epoch en segundos o en milisegundos. Nunca inventa la fecha actual.
+ */
+export function normalizarInstante(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "";
+
+  let ms: number;
+  if (typeof value === "number") {
+    ms = value;
+  } else {
+    const raw = String(value).trim();
+    if (!raw) return "";
+    ms = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+  }
+  if (!Number.isFinite(ms)) return "";
+
+  // Zernio entrega epoch en segundos en algunos canales y en milisegundos en otros.
+  const enMs = ms < 1e12 ? ms * 1000 : ms;
+  const fecha = new Date(enMs);
+  return Number.isNaN(fecha.getTime()) ? "" : fecha.toISOString();
+}
+
+/** Extrae el mensaje entrante del payload del webhook, sin inventar contenido. */
+export function extraerMensajeEntrante(payload: any): MensajeEntrante {
+  const message = payload?.message || {};
+  const metadata = message?.metadata || payload?.metadata || {};
+
+  const textPlano = message?.text;
+  const textAlterno = message?.message;
+  const textProvided = (textPlano !== undefined && textPlano !== null) || (textAlterno !== undefined && textAlterno !== null);
+
+  const sender = message?.sender && typeof message.sender === "object"
+    ? str(message.sender?.name || message.sender?.username || message.sender?.id, 200)
+    : str(message?.senderName || message?.sender, 200);
+
+  const attachments: AdjuntoEntrante[] = (Array.isArray(message?.attachments) ? message.attachments : [])
+    .map((adjunto: any) => {
+      const url = String(adjunto?.url || adjunto?.previewUrl || adjunto?.mediaUrl || "");
+      return {
+        tipo: str(adjunto?.type || adjunto?.mimeType || "file", 60),
+        nombre: str(adjunto?.name || adjunto?.filename || "", 200),
+        url_temporal: /^https:\/\//i.test(url) ? url.slice(0, 2000) : "",
+        es_temporal: true,
+      };
+    })
+    .filter((adjunto: AdjuntoEntrante) => adjunto.url_temporal);
+
+  return {
+    zernioMessageId: str(message?.id, 200),
+    platformMessageId: str(message?.platformMessageId || message?.messageId, 200),
+    text: textProvided ? str(textPlano ?? textAlterno ?? "", 2000) : "",
+    textProvided,
+    direction: str(message?.direction, 20).toLowerCase(),
+    sentAt: normalizarInstante(message?.sentAt || message?.createdAt || message?.timestamp),
+    sender,
+    attachments,
+    standby: metadata?.standby === true,
+  };
+}
+
+/**
+ * Orden determinista entre el mensaje entrante y el resumen vigente de la conversación.
+ * - Compara instantes normalizados (ISO UTC).
+ * - Con instantes iguales desempata por identificador de mensaje, de forma estable.
+ * - Sin instantes comparables, nunca sobrescribe un resumen ya existente.
+ */
+export function compararMensajeEntrante(
+  entrante: { id: string; sentAt: string },
+  actual: { ultimo_mensaje_id?: unknown; ultimo_mensaje_enviado_en?: unknown; ultima_actividad?: unknown },
+): OrdenMensaje {
+  const actualId = str(actual?.ultimo_mensaje_id);
+  const entranteId = str(entrante?.id);
+
+  if (entranteId && actualId && entranteId === actualId) return "IGUAL";
+
+  const entranteTs = normalizarInstante(entrante?.sentAt);
+  const actualTs = normalizarInstante(actual?.ultimo_mensaje_enviado_en || actual?.ultima_actividad);
+
+  if (entranteTs && actualTs) {
+    if (entranteTs < actualTs) return "ANTERIOR";
+    if (entranteTs > actualTs) return "POSTERIOR";
+    if (entranteId && actualId) {
+      if (entranteId === actualId) return "IGUAL";
+      return entranteId > actualId ? "POSTERIOR" : "ANTERIOR";
+    }
+    return "IGUAL";
+  }
+  if (entranteTs && !actualTs) return "POSTERIOR";
+  if (!entranteTs && actualTs) return "ANTERIOR";
+  if (!actualId && !actualTs) return "POSTERIOR";
+  return "ANTERIOR";
+}

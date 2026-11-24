@@ -5,6 +5,7 @@
 // marca conversaciones como leídas.
 
 import { zernioRequest, getRows, normalizarConversacion, fechaHoraRegional } from "./zernioApi.ts";
+import { normalizarInstante } from "./zernioIdentity.ts";
 
 export const FRESCURA_INDICE_MS = 30 * 60_000;
 const MAX_PAGINAS_VALIDACION = 3;
@@ -241,10 +242,15 @@ export async function sincronizarIndice({
             if ((actual.contacto_avatar || "") !== (conversacion.contacto_avatar || "")) {
               cambios.contacto_avatar = conversacion.contacto_avatar || "";
             }
-            if ((actual.ultimo_mensaje || "") !== (conversacion.ultimo_mensaje || "")) {
+            // El resumen ya pudo ser escrito por un webhook con el instante real del mensaje:
+            // el índice nunca lo reemplaza por una lectura más antigua.
+            const actividadEntrante = normalizarInstante(conversacion.ultima_actividad);
+            const actividadVigente = normalizarInstante(actual.ultimo_mensaje_enviado_en || actual.ultima_actividad);
+            const puedeActualizarResumen = !actividadVigente || !actividadEntrante || actividadEntrante >= actividadVigente;
+            if (puedeActualizarResumen && (actual.ultimo_mensaje || "") !== (conversacion.ultimo_mensaje || "")) {
               cambios.ultimo_mensaje = conversacion.ultimo_mensaje || "";
             }
-            if ((actual.ultima_actividad || "") !== (conversacion.ultima_actividad || "")) {
+            if (puedeActualizarResumen && (actual.ultima_actividad || "") !== (conversacion.ultima_actividad || "")) {
               cambios.ultima_actividad = conversacion.ultima_actividad || "";
             }
             if ((actual.cuenta_id || "") !== (conversacion.cuenta_id || "")) {

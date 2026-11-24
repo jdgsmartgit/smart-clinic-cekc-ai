@@ -16,12 +16,14 @@
  * cerrar ni sobrescribir el resultado de una reclamación posterior.
  */
 
-import { resolveEventConversation, platformFallbackAllowed } from "./zernioIdentity.ts";
+import { resolveEventConversation, platformFallbackAllowed, compararMensajeEntrante, normalizarInstante } from "./zernioIdentity.ts";
+import { zonaHorariaTenant } from "./zernioWorkspace.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
 export const INDEX_WAIT_MS = 5 * 60_000;
 export const STALE_PROCESSING_MS = 10 * 60_000;
+export const MAX_SYNC_RETRIES = 3;
 export const SUPPORTED_CHANNELS = ["instagram", "whatsapp"];
 
 const nowIso = () => new Date().toISOString();
@@ -40,15 +42,12 @@ export function regionalNow(zona = "America/Bogota") {
   }).format(new Date()).replace("T", " ").slice(0, 16);
 }
 
-/** Zona horaria configurada para la clínica; Bogotá solo como respaldo documentado. */
-export async function zonaHorariaConfig(db) {
-  try {
-    const configs = await db.ConfiguracionRegional.list("created_date", 1);
-    const lista = Array.isArray(configs) ? configs : (configs?.items ?? []);
-    return lista[0]?.zona_horaria || "America/Bogota";
-  } catch {
-    return "America/Bogota";
-  }
+/**
+ * Zona horaria de Config. Regional dentro del tenant autorizado del evento.
+ * No existe consulta global ambigua: sin configuración del tenant se usa el respaldo documentado.
+ */
+export async function zonaHorariaConfig(db, tenantId = "") {
+  return await zonaHorariaTenant(db, tenantId);
 }
 
 export function tokenMatches(expected, supplied) {
@@ -201,13 +200,74 @@ function conversationScopeMismatch(current, event, strict = false) {
 }
 
 /**
+ * Sincroniza el resumen de la conversación con el mensaje entrante.
+ * Es independiente de la atribución publicitaria: el texto y la actividad se guardan
+ * aunque el evento no traiga ninguna referencia de anuncio.
+ *
+ * Idempotencia y concurrencia:
+ * - Un mensaje ya registrado (mismo id) no se vuelve a escribir.
+ * - Un mensaje más antiguo que el vigente nunca sobrescribe el resumen.
+ * - Con instantes iguales se desempata por id de mensaje (orden estable).
+ * - La escritura es condicional sobre un único registro identificado por id; si `updated`
+ *   no es 1 se perdió una carrera, se relee la fila y se reevalúa el orden (máximo acotado).
+ */
+async function sincronizarResumen(db, event, current, zona) {
+  const entrante = {
+    id: str(event.platform_message_id || event.message_id),
+    sentAt: normalizarInstante(event.mensaje_enviado_en || event.event_timestamp),
+  };
+  if (!entrante.id && !entrante.sentAt) return { aplicado: false, motivo: "SIN_IDENTIDAD_DE_MENSAJE" };
+
+  const textoPresente = event.mensaje_texto_presente === true;
+  const texto = str(event.mensaje_texto ?? "", 2000);
+  const direccion = str(event.mensaje_direccion, 20) || "incoming";
+
+  let fila = current;
+  for (let intento = 0; intento < MAX_SYNC_RETRIES; intento++) {
+    const orden = compararMensajeEntrante(entrante, fila);
+    if (orden === "IGUAL") return { aplicado: false, motivo: "MENSAJE_YA_SINCRONIZADO" };
+    if (orden === "ANTERIOR") return { aplicado: false, motivo: "MENSAJE_ANTERIOR" };
+
+    const cambios: Record<string, unknown> = {
+      ultimo_mensaje_id: entrante.id,
+      ultimo_mensaje_enviado_en: entrante.sentAt,
+      ultima_actividad: entrante.sentAt || str(fila?.ultima_actividad),
+      ultimo_mensaje_direccion: direccion,
+      modificado_por: "zernio_webhook",
+      fecha_modificacion: regionalNow(zona),
+    };
+    // El texto solo se escribe cuando el proveedor lo envió: ausente y vacío no son lo mismo.
+    if (textoPresente) cambios.ultimo_mensaje = texto;
+
+    const guarda: Record<string, unknown> = { id: fila.id };
+    if (fila.updated_date) {
+      guarda.updated_date = fila.updated_date;
+    } else {
+      guarda.ultimo_mensaje_id = fila.ultimo_mensaje_id ?? "";
+      guarda.ultima_actividad = fila.ultima_actividad ?? "";
+    }
+
+    const resultado = await db.ZernioConversacion.updateMany(guarda, { $set: cambios });
+    if (Number(resultado?.updated || 0) === 1) return { aplicado: true, motivo: "SINCRONIZADO" };
+
+    // Carrera perdida: se relee el estado vigente antes de volver a decidir.
+    const releidas = await db.ZernioConversacion.filter({ id: fila.id }, null, 1);
+    const vigente = (releidas || [])[0];
+    if (!vigente) return { aplicado: false, motivo: "CONVERSACION_NO_ENCONTRADA" };
+    fila = vigente;
+  }
+
+  return { aplicado: false, motivo: "CONFLICTO_CONCURRENCIA" };
+}
+
+/**
  * Procesa un evento ya persistido. Devuelve un resultado técnico sin datos sensibles.
  * `event` es el registro leído de ZernioWebhookEvent.
  */
 export async function processZernioEvent(db, event) {
   if (!event?.id) return { success: false, status: "NOT_FOUND", httpStatus: 404 };
 
-  const zona = await zonaHorariaConfig(db);
+  const zona = await zonaHorariaConfig(db, event.tenant_id);
   const status = String(event.processing_status || "RECEIVED");
 
   if (status === "PROCESSED" || status === "IGNORED") {
@@ -279,10 +339,17 @@ export async function processZernioEvent(db, event) {
   }
 
   try {
-    if (!event.referral_ad_id && !event.referral_ref) {
+    const tieneContenido = Boolean(
+      String(event.event_type || "") === "message.received" &&
+      (str(event.platform_message_id) || str(event.mensaje_enviado_en)),
+    );
+    const tieneReferencia = Boolean(str(event.referral_ad_id) || str(event.referral_ref));
+
+    // Nada que sincronizar ni atribuir: se cierra sin consultar el CRM.
+    if (!tieneContenido && !tieneReferencia) {
       const cerrado = await finalize(db, event.id, {
         processing_status: "PROCESSED",
-        processing_note: "Procesado: sin atribución publicitaria explícita; no se infirió origen.",
+        processing_note: "Procesado: evento sin contenido de mensaje ni referencia publicitaria; nada que sincronizar.",
         processed_at: nowIso(),
         next_attempt_at: "",
         processor_token: "",
@@ -299,7 +366,7 @@ export async function processZernioEvent(db, event) {
       return await terminalFailure(
         db, event,
         "MISSING_CONVERSATION_ID",
-        "El evento trae referencia publicitaria pero ningún identificador de conversación.",
+        "El evento no aporta ningún identificador de conversación utilizable.",
         zona, token, attempts,
       );
     }
@@ -366,10 +433,13 @@ export async function processZernioEvent(db, event) {
       return { success: false, status: "PROCESSING", reason: "CLAIM_LOST", httpStatus: 202 };
     }
 
-    const updates = {
-      modificado_por: "zernio_webhook",
-      fecha_modificacion: regionalNow(zona),
-    };
+    // Sincronización del contenido: se ejecuta siempre, con o sin referencia publicitaria.
+    const resumen = tieneContenido
+      ? await sincronizarResumen(db, event, current, zona)
+      : { aplicado: false, motivo: "SIN_CONTENIDO" };
+
+    // Atribución publicitaria: rama independiente; nunca borra la atribución ya registrada.
+    const updates: Record<string, unknown> = {};
     if (event.referral_ad_id) {
       updates.meta_ad_id = event.referral_ad_id;
       updates.meta_ad_source = event.referral_source || current.meta_ad_source || "";
@@ -383,28 +453,44 @@ export async function processZernioEvent(db, event) {
       updates.origen_lead_confirmado = false;
       updates.origen_lead_notas = "Referencia de enlace recibida; requiere clasificación.";
     }
+    if (Object.keys(updates).length) {
+      updates.modificado_por = "zernio_webhook";
+      updates.fecha_modificacion = regionalNow(zona);
+      await db.ZernioConversacion.update(current.id, updates);
+    }
 
-    await db.ZernioConversacion.update(current.id, updates);
+    // Handoff y standby se registran; este procesador nunca responde a un cliente.
+    const asignada = Boolean(str(current.asignado_user_id));
+    const standby = event.metadata_standby === true;
+    const notas = [
+      resumen.aplicado
+        ? "Resumen de conversación sincronizado con el mensaje entrante."
+        : `Resumen sin cambios (${resumen.motivo}).`,
+      event.referral_ad_id ? "Atribución publicitaria aplicada." : "",
+      asignada ? "Conversación asignada a un usuario humano; sin respuesta automática." : "",
+      standby ? "Condición de standby de plataforma registrada; respuesta automática bloqueada." : "",
+    ].filter(Boolean);
 
     const cerrado = await finalize(db, event.id, {
       processing_status: "PROCESSED",
-      processing_note: event.referral_ad_id
-        ? `Atribución publicitaria aplicada a la conversación de ${canal}${resolution === "PLATFORM" ? " (resuelta por id de plataforma)" : ""}.`
-        : "Referencia de enlace registrada como no identificada; no se infirió origen orgánico.",
+      resumen_sincronizado: resumen.aplicado,
+      processing_note: notas.join(" "),
       processed_at: nowIso(),
       next_attempt_at: "",
       processor_token: "",
       last_error_code: "",
     }, ["PROCESSING"], zona, token);
 
-    // La atribución ya quedó aplicada (operación idempotente); si el cierre no aplica,
-    // otra reclamación tomó el evento y no se declara procesado.
+    // Si el cierre no aplica, otra reclamación tomó el evento y no se declara procesado.
     if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
 
     return {
       success: true,
       status: "PROCESSED",
-      attribution: event.referral_ad_id ? "PAID_AD" : "UNIDENTIFIED_REF",
+      attribution: event.referral_ad_id ? "PAID_AD" : (event.referral_ref ? "UNIDENTIFIED_REF" : "NONE"),
+      resumen: resumen.aplicado ? "SINCRONIZADO" : resumen.motivo,
+      handoff: asignada,
+      standby,
       resolution,
     };
   } catch (error) {
@@ -420,7 +506,6 @@ export async function processZernioEvent(db, event) {
 
 /** Devuelve los eventos que deben reintentarse o recuperarse de un estado estancado. */
 export async function collectRecoverableEvents(db, limit = 20) {
-  const zona = await zonaHorariaConfig(db);
   const graceMs = 90_000;
   const stale = await db.ZernioWebhookEvent.filter({ processing_status: "PROCESSING" }, "-processing_started_at", 20);
   for (const item of stale || []) {
@@ -428,6 +513,7 @@ export async function collectRecoverableEvents(db, limit = 20) {
     if (started && Date.now() - started > STALE_PROCESSING_MS) {
       // Solo se libera la reclamación exacta que estaba estancada: si otra invocación
       // ya la reemplazó, el match por processing_started_at no aplica.
+      const zona = await zonaHorariaConfig(db, item.tenant_id);
       await finalize(db, item.id, {
         processing_status: "PENDING",
         next_attempt_at: nowIso(),

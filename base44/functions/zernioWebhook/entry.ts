@@ -1,7 +1,8 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { tokenMatches, regionalNow } from "../../shared/zernioEventProcessor.ts";
-import { extractConversationIdentity } from "../../shared/zernioIdentity.ts";
+import { extractConversationIdentity, extraerMensajeEntrante } from "../../shared/zernioIdentity.ts";
+import { resolverWorkspacePorCuenta, zonaHorariaTenant } from "../../shared/zernioWorkspace.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const HANDLED_EVENTS = new Set(["message.received", "referral.received", "conversation.started"]);
@@ -99,35 +100,26 @@ export default async function (req: Request): Promise<Response> {
     const conversation = payload?.conversation || message?.conversation || {};
 
     const accountId = str(account?.accountId || account?.id || payload?.accountId, 200);
-    const profileFromPayload = str(
-      account?.profileId || payload?.profileId ||
-      (Array.isArray(payload?.profiles) ? payload.profiles[0]?.id : ""),
-      200,
-    );
+    // El perfil solo se toma de un campo declarado del contrato. Nunca de profiles[0].
+    const profileFromPayload = str(account?.profileId || payload?.profileId, 200);
     const platform = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
 
     if (!accountId) return json({ error: "Webhook event is missing account context." }, 422);
 
     const db = createClientFromRequest(req).asServiceRole.entities;
 
-    // Auditoría con la zona horaria de Config. Regional (no fija en Bogotá).
-    const configs = await db.ConfiguracionRegional.list("created_date", 1).catch(() => []);
-    const listaConfig = Array.isArray(configs) ? configs : (configs?.items ?? []);
-    const zonaHoraria = listaConfig[0]?.zona_horaria || "America/Bogota";
+    // Sin tenant resuelto no se persiste nada: se registra el motivo y se rechaza el evento.
+    const resuelto = await resolverWorkspacePorCuenta(db, { profileId: profileFromPayload, accountId });
+    if (resuelto.error) {
+      console.error(
+        `zernioWebhook: workspace no resuelto (${resuelto.error}) cuenta=${accountId} perfil=${profileFromPayload || "sin_perfil"}`,
+      );
+      return json({ success: true, accepted: true, ignored: true, reason: resuelto.error });
+    }
+    const workspace = resuelto.workspace;
 
-    let workspace: any = null;
-    if (profileFromPayload) {
-      const rows = await db.ZernioWorkspace.filter({ profile_id: profileFromPayload, estado: "activo" }, null, 2);
-      workspace = rows?.length === 1 ? rows[0] : null;
-    } else {
-      // Algunos eventos de WhatsApp omiten account.profileId. Solo se resuelve por
-      // perfil único activo, nunca por cuenta de otro negocio.
-      const rows = await db.ZernioWorkspace.filter({ estado: "activo" }, null, 2);
-      workspace = rows?.length === 1 ? rows[0] : null;
-    }
-    if (!workspace) {
-      return json({ success: true, accepted: true, ignored: true, reason: "PROFILE_NOT_MAPPED" });
-    }
+    // Config. Regional dentro del tenant resuelto; Bogotá solo como respaldo documentado.
+    const zonaHoraria = await zonaHorariaTenant(db, workspace.tenant_id);
 
     if (!SUPPORTED_CHANNELS.has(platform)) {
       return json({ success: true, accepted: true, ignored: true, reason: platform ? "PLATFORM_OUT_OF_SCOPE" : "PLATFORM_MISSING" });
@@ -139,7 +131,8 @@ export default async function (req: Request): Promise<Response> {
     // Contrato de identidad: el id interno de Zernio identifica la conversación del CRM;
     // el id de plataforma (teléfono en WhatsApp) solo se conserva para trazabilidad.
     const identity = extractConversationIdentity(payload);
-    const messageId = str(message?.platformMessageId || message?.messageId || message?.id || payload?.messageId, 200);
+    const entrante = extraerMensajeEntrante(payload);
+    const messageId = str(entrante.platformMessageId || entrante.zernioMessageId || payload?.messageId, 200);
 
     // Zernio envía la referencia directamente en referral.received y bajo
     // metadata.referral en el primer mensaje entrante tras un clic en anuncio.
@@ -161,7 +154,8 @@ export default async function (req: Request): Promise<Response> {
 
     const now = nowIsoLocal();
 
-    // Solo se persiste enrutamiento y atribución. No se guarda texto ni payload completo.
+    // Se persiste enrutamiento, contenido del mensaje y atribución. Nunca el payload completo.
+    // Los enlaces de adjuntos se guardan marcados como temporales: no son archivos permanentes.
     const created = await db.ZernioWebhookEvent.create({
       tenant_id: workspace.tenant_id,
       empresa_id: workspace.empresa_id || "",
@@ -176,6 +170,16 @@ export default async function (req: Request): Promise<Response> {
       platform_conversation_id: identity.platformConversationId,
       conversation_id_source: identity.source,
       message_id: messageId,
+      platform_message_id: entrante.platformMessageId,
+      contact_id: identity.contactId,
+      mensaje_direccion: entrante.direction,
+      mensaje_texto: entrante.text,
+      mensaje_texto_presente: entrante.textProvided,
+      mensaje_enviado_en: entrante.sentAt,
+      mensaje_remitente: entrante.sender,
+      mensaje_adjuntos: entrante.attachments,
+      metadata_standby: entrante.standby,
+      resumen_sincronizado: false,
       referral_ad_id: adId,
       referral_ref: ref,
       referral_source: source,

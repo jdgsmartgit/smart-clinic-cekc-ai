@@ -34,6 +34,18 @@
       "type": "string",
       "description": "Fecha y hora ISO del \u00faltimo mensaje conocido"
     },
+    "ultimo_mensaje_id": {
+      "type": "string",
+      "description": "Id del mensaje (platformMessageId) que origin\u00f3 el resumen vigente. Clave de idempotencia: un mismo mensaje no se aplica dos veces."
+    },
+    "ultimo_mensaje_enviado_en": {
+      "type": "string",
+      "description": "Instante real del \u00faltimo mensaje aplicado, normalizado a ISO 8601 UTC. Base de la comparaci\u00f3n temporal antes de sobrescribir el resumen."
+    },
+    "ultimo_mensaje_direccion": {
+      "type": "string",
+      "description": "Direcci\u00f3n del \u00faltimo mensaje aplicado al resumen (incoming/outgoing)."
+    },
     "meta_ad_id": {
       "type": "string",
       "description": "Identificador estable del anuncio atribuido por Zernio"
