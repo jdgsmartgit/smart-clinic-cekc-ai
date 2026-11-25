@@ -40,13 +40,12 @@ function normalizarTexto(valor) {
     .trim();
 }
 
+// Config. Regional exclusivamente dentro del tenant autorizado. Sin configuración propia
+// se usan los respaldos documentados; nunca la configuración de otro inquilino.
 async function cargarConfigRegional(base44, tenantId) {
-  if (tenantId) {
-    const propios = await base44.asServiceRole.entities.ConfiguracionRegional.filter({ tenant_id: tenantId }, null, 1);
-    if (propios?.length) return propios[0];
-  }
-  const todos = await base44.asServiceRole.entities.ConfiguracionRegional.list("created_date", 1);
-  return todos?.[0] || {};
+  if (!tenantId) return {};
+  const propios = await base44.asServiceRole.entities.ConfiguracionRegional.filter({ tenant_id: tenantId }, null, 1);
+  return propios?.[0] || {};
 }
 
 function formatearMonto(valor, regional) {

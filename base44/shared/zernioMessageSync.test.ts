@@ -392,3 +392,20 @@ Deno.test("concurrencia: dos eventos con el mismo mensaje aplican el resumen una
   expect(segundo.resumen === "MENSAJE_YA_SINCRONIZADO", "El segundo reconoce el mensaje aplicado");
   expect(state.conversationWrites.length === escrituras, "Sin escrituras adicionales");
 });
+
+Deno.test("13. sin id de plataforma, el id interno del mensaje protege el resumen igual", async () => {
+  const interno = "6afcc0000000000000000abc";
+  const { db, state } = mockDb({
+    events: [event({ platform_message_id: "", zernio_message_id: interno, message_id: interno })],
+    conversations: [conversation()],
+  });
+  const primero: any = await processZernioEvent(db, state.events[0]);
+  expect(primero.resumen === "SINCRONIZADO", "Sincroniza con el id interno del mensaje");
+  expect(state.conversations[0].ultimo_mensaje_id === interno, "Guarda el id interno usado como clave");
+
+  state.events[0].processing_status = "PENDING";
+  state.events[0].processor_token = "";
+  const segundo: any = await processZernioEvent(db, state.events[0]);
+  expect(segundo.resumen === "MENSAJE_YA_SINCRONIZADO", "El mismo mensaje no se aplica dos veces");
+  expect(state.conversations[0].ultimo_mensaje === "Hola, quiero una cita", "El texto se conserva");
+});
