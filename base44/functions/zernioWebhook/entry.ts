@@ -170,6 +170,7 @@ export default async function (req: Request): Promise<Response> {
       platform_conversation_id: identity.platformConversationId,
       conversation_id_source: identity.source,
       message_id: messageId,
+      zernio_message_id: entrante.zernioMessageId,
       platform_message_id: entrante.platformMessageId,
       contact_id: identity.contactId,
       mensaje_direccion: entrante.direction,

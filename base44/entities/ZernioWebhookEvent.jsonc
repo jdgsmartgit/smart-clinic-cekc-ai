@@ -49,11 +49,15 @@
     },
     "contact_id": {
       "type": "string",
-      "description": "Id de contacto de Zernio (conversation.contactId). Se conserva separado del id de conversaci\u00f3n, del id de plataforma y del id de mensaje; no se asume ninguna equivalencia entre ellos."
+      "description": "Id de contacto de Zernio (conversation.contactId o message.sender.contactId). Se conserva separado del id de conversaci\u00f3n, del id de plataforma y del id de mensaje; no se asume ninguna equivalencia entre ellos."
     },
     "message_id": {
       "type": "string",
-      "description": "Identificador del mensaje tal como lo entreg\u00f3 el proveedor. Se mantiene por compatibilidad con los eventos previos al contrato."
+      "description": "Clave de correlaci\u00f3n del mensaje con el id que devuelve la API REST de mensajes. Se toma de platformMessageId, luego del id interno del mensaje y por \u00faltimo de messageId del sobre. No es un id de conversaci\u00f3n."
+    },
+    "zernio_message_id": {
+      "type": "string",
+      "description": "Id INTERNO del mensaje en Zernio (message.id). Se conserva separado de platform_message_id: el contrato documenta ambos como valores distintos y no se asume equivalencia."
     },
     "platform_message_id": {
       "type": "string",
@@ -105,7 +109,7 @@
     "metadata_standby": {
       "type": "boolean",
       "default": false,
-      "description": "true cuando metadata.standby indica que otra aplicaci\u00f3n controla el hilo. Bloquea cualquier respuesta autom\u00e1tica."
+      "description": "true cuando metadata.standby indica que otra aplicaci\u00f3n controla el hilo. Bloquea cualquier respuesta autom\u00e1tica a ese mensaje."
     },
     "resumen_sincronizado": {
       "type": "boolean",

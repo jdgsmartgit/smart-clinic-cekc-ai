@@ -54,7 +54,8 @@ export function extractConversationIdentity(payload: any): ConversationIdentity 
   );
 
   const participantId = str(conversation?.participantId || message?.participantId);
-  const contactId = str(conversation?.contactId || message?.contactId);
+  // El contacto del sobre puede llegar en la conversación o en el remitente (message.sender.contactId).
+  const contactId = str(conversation?.contactId || message?.contactId || message?.sender?.contactId);
 
   const source: ConversationIdSource = internalId
     ? "INTERNAL"

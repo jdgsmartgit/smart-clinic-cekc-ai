@@ -212,8 +212,10 @@ function conversationScopeMismatch(current, event, strict = false) {
  *   no es 1 se perdió una carrera, se relee la fila y se reevalúa el orden (máximo acotado).
  */
 async function sincronizarResumen(db, event, current, zona) {
+  // Clave de idempotencia del resumen: el id de plataforma es la referencia documentada;
+  // el id interno del mensaje y la clave de correlación REST son alternativas compatibles.
   const entrante = {
-    id: str(event.platform_message_id || event.message_id),
+    id: str(event.platform_message_id || event.zernio_message_id || event.message_id),
     sentAt: normalizarInstante(event.mensaje_enviado_en || event.event_timestamp),
   };
   if (!entrante.id && !entrante.sentAt) return { aplicado: false, motivo: "SIN_IDENTIDAD_DE_MENSAJE" };
@@ -341,7 +343,7 @@ export async function processZernioEvent(db, event) {
   try {
     const tieneContenido = Boolean(
       String(event.event_type || "") === "message.received" &&
-      (str(event.platform_message_id) || str(event.mensaje_enviado_en)),
+      (str(event.platform_message_id) || str(event.zernio_message_id) || str(event.mensaje_enviado_en)),
     );
     const tieneReferencia = Boolean(str(event.referral_ad_id) || str(event.referral_ref));
 

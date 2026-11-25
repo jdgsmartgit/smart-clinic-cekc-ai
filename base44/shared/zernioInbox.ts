@@ -29,16 +29,6 @@ export function camposAtribucion(atribucion: any): Record<string, unknown> {
   return datos;
 }
 
-/** Zona horaria de Config. Regional; Bogotá solo como respaldo documentado. */
-export async function zonaHorariaRegional(db: any): Promise<string> {
-  try {
-    const configs = filas(await db.ConfiguracionRegional.list("created_date", 1));
-    return configs[0]?.zona_horaria || "America/Bogota";
-  } catch {
-    return "America/Bogota";
-  }
-}
-
 /**
  * Relación inequívoca tenant → workspace. Si el tenant tiene más de un perfil
  * activo la operación se rechaza; nunca se elige uno arbitrariamente.

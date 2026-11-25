@@ -1029,6 +1029,25 @@ async function procesarTenant(base44, config, contexto) {
       }
 
       clave = registroPrevio?.idempotency_key || await claveIdempotencia(tenantId, conversacion.id, ultimo.id);
+
+      // Standby declarado por el proveedor para este mensaje: otra aplicación controla el hilo
+      // y ya lo atendió, así que no se responde automáticamente. Solo se bloquea con evidencia
+      // positiva (metadata_standby === true) del evento correspondiente a este mensaje.
+      const enStandby = await base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+        { tenant_id: tenantId, message_id: ultimo.id, metadata_standby: true },
+        null,
+        1,
+      );
+      if (enStandby?.length) {
+        await registrar({
+          estado: "OMITIDA",
+          motivo: "La plataforma reportó standby: el hilo lo controla otra aplicación.",
+          intentos: 0,
+        });
+        resumen.omitidas += 1;
+        continue;
+      }
+
       regla = reglaAplicable(reglas, ultimo.texto, conversacion.canal);
       if (!regla) {
         await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje.", intentos: 0 });
