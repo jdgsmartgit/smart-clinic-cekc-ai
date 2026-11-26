@@ -233,9 +233,11 @@ async function materializarConversacionInstagram(db, event, identity, apiKey, zo
     });
     if (resolucion.error) {
       if (resolucion.error === "CONVERSATION_OUT_OF_SCOPE" ||
+          resolucion.error === "AMBIGUOUS_CONVERSATION" ||
           resolucion.error === "CONVERSATION_ACCOUNT_MISMATCH" ||
           resolucion.error === "CONVERSATION_CHANNEL_MISMATCH" ||
           resolucion.error === "REMOTE_CONVERSATION_ID_MISMATCH" ||
+          resolucion.error === "REMOTE_CONVERSATION_INVALID" ||
           resolucion.error === "PLATFORM_CONVERSATION_MISMATCH") {
         return { error: resolucion.error };
       }
