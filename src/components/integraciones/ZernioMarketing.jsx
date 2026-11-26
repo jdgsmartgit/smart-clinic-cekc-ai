@@ -89,6 +89,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [julianaVerifyLoading, setJulianaVerifyLoading] = useState(false);
   const [julianaVerifyResult, setJulianaVerifyResult] = useState(null);
   const [julianaVerifyError, setJulianaVerifyError] = useState("");
+  const [julianaDetailLoading, setJulianaDetailLoading] = useState(false);
+  const [julianaDetailResult, setJulianaDetailResult] = useState(null);
+  const [julianaDetailError, setJulianaDetailError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
