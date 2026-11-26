@@ -231,12 +231,12 @@ export default function ZernioMarketing({ view = "all" }) {
     setJulianaVerifyError("");
     setJulianaVerifyResult(null);
     try {
-      const result = await invoke("inbox.juliana.verify");
-      if (!result || result.read_only !== true || typeof result.verified !== "boolean" || result.mutations !== 0) {
-        throw new Error(result?.error || "La respuesta no cumple el contrato de verificación de solo lectura.");
+      const result = await invoke("inbox.juliana.locate");
+      if (!result || result.read_only !== true || typeof result.found !== "boolean" || result.mutations !== 0) {
+        throw new Error(result?.error || "La respuesta no cumple el contrato de búsqueda de solo lectura.");
       }
       setJulianaVerifyResult(result);
-      toast.success(result.verified ? "Los dos mensajes fueron verificados en Zernio." : "Verificación ejecutada; hay coincidencias pendientes.");
+      toast.success(result.verified_unique ? "Se localizó una conversación única en Zernio." : "Búsqueda finalizada; revisa los candidatos y el alcance consultado.");
     } catch (e) {
       const message = mensajeError(e);
       setJulianaVerifyError(message);
@@ -288,12 +288,12 @@ export default function ZernioMarketing({ view = "all" }) {
         <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold text-amber-950">Verificación puntual · Juliana Heredia</p>
-              <p className="text-xs text-amber-800">Consulta de solo lectura de los dos mensajes Instagram. No modifica eventos ni envía mensajes.</p>
+              <p className="text-sm font-semibold text-amber-950">Búsqueda directa · Juliana Heredia</p>
+              <p className="text-xs text-amber-800">Busca el hilo por ID de conversación de Instagram en Zernio. Solo lectura: no modifica eventos ni envía mensajes.</p>
             </div>
             <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading} className="bg-white">
               {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-              Ejecutar VERIFY
+              Buscar conversación
             </Button>
           </div>
           {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
