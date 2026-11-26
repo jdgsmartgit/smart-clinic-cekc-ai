@@ -86,6 +86,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [webhookAuditLoading, setWebhookAuditLoading] = useState(false);
   const [webhookAuditResult, setWebhookAuditResult] = useState(null);
   const [webhookAuditError, setWebhookAuditError] = useState("");
+  const [julianaVerifyLoading, setJulianaVerifyLoading] = useState(false);
+  const [julianaVerifyResult, setJulianaVerifyResult] = useState(null);
+  const [julianaVerifyError, setJulianaVerifyError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -223,6 +226,26 @@ export default function ZernioMarketing({ view = "all" }) {
     if (usuarioTenant?.tenant_id && esAdminMarketing) refresh(false);
   }, [usuarioTenant?.tenant_id, esAdminMarketing, refresh]);
 
+  const ejecutarVerificacionJuliana = async () => {
+    setJulianaVerifyLoading(true);
+    setJulianaVerifyError("");
+    setJulianaVerifyResult(null);
+    try {
+      const result = await invoke("inbox.juliana.verify");
+      if (!result || result.read_only !== true || typeof result.verified !== "boolean" || result.mutations !== 0) {
+        throw new Error(result?.error || "La respuesta no cumple el contrato de verificación de solo lectura.");
+      }
+      setJulianaVerifyResult(result);
+      toast.success(result.verified ? "Los dos mensajes fueron verificados en Zernio." : "Verificación ejecutada; hay coincidencias pendientes.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setJulianaVerifyError(message);
+      toast.error(message);
+    } finally {
+      setJulianaVerifyLoading(false);
+    }
+  };
+
   const initialize = async () => {
     const ok = await refresh(true);
     if (ok) toast.success("Perfil de marketing inicializado.");
@@ -261,6 +284,24 @@ export default function ZernioMarketing({ view = "all" }) {
 
   return (
     <div className={view === "inbox" ? "h-full min-h-0 overflow-hidden" : "space-y-6"}>
+      {view === "inbox" && esAdminMarketing && (
+        <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-amber-950">Verificación puntual · Juliana Heredia</p>
+              <p className="text-xs text-amber-800">Consulta de solo lectura de los dos mensajes Instagram. No modifica eventos ni envía mensajes.</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading} className="bg-white">
+              {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+              Ejecutar VERIFY
+            </Button>
+          </div>
+          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
+          {julianaVerifyResult && (
+            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
+          )}
+        </section>
+      )}
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
