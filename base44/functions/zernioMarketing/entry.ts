@@ -582,13 +582,16 @@ export default async function (req) {
           expectedEventIds.every((eventId) => uniqueCandidates[0].matched_event_ids.includes(eventId)) &&
           uniqueCandidates[0].account_match &&
           uniqueCandidates[0].platform_match &&
-          uniqueCandidates[0].participant_name_matches,
+          uniqueCandidates[0].participant_name_matches &&
+          (uniqueCandidates[0].conversation_id_matches_platform_id || uniqueCandidates[0].conversation_id_matches_webhook_id),
         target: {
           tenant_id: TARGET_TENANT,
           profile_id: TARGET_PROFILE,
           account_id: TARGET_ACCOUNT,
           platform_conversation_id: TARGET_PLATFORM_CONVERSATION,
+          webhook_conversation_id: TARGET_WEBHOOK_CONVERSATION,
           expected_local_contact_id: TARGET_CONTACT,
+          expected_contact_name: TARGET_CONTACT_NAME,
         },
         searches,
         candidates: uniqueCandidates,
