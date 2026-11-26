@@ -443,6 +443,105 @@ export default async function (req) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
     }
 
+    if (action === "inbox.juliana.locate") {
+      // Diagnóstico excepcional, solo lectura: localizar el hilo por ID de plataforma.
+      if (!esAdmin) return json({ error: "Búsqueda reservada a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      const TARGET_ACCOUNT = "6ae5176567ed98e5d9937913";
+      const TARGET_PLATFORM_CONVERSATION = "3749178755248762";
+      const TARGET_CONTACT = "6b08218d7460e99287963d64";
+      if (tenantId !== TARGET_TENANT || workspace.profile_id !== TARGET_PROFILE) {
+        return json({ read_only: true, found: false, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
+      }
+
+      const cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      const cuenta = cuentas.find((item) => item.id === TARGET_ACCOUNT && item.platform === "instagram");
+      if (!cuenta) {
+        return json({ read_only: true, found: false, code: "TARGET_ACCOUNT_NOT_IN_PROFILE", mutations: 0 });
+      }
+
+      const resultadosEstado = [];
+      const candidatos = [];
+      for (const status of ["active", "archived"]) {
+        let cursor = "";
+        let pages = 0;
+        let hasMore = false;
+        let queryError = "";
+        for (; pages < 10; pages++) {
+          const params = new URLSearchParams({
+            profileId: TARGET_PROFILE,
+            limit: "100",
+            sortOrder: "desc",
+            status,
+          });
+          if (cursor) params.set("cursor", cursor);
+          let data;
+          try {
+            data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
+          } catch (error) {
+            queryError = String(error?.message || "ZERNIO_LIST_QUERY_FAILED").slice(0, 180);
+            break;
+          }
+          const rows = getRows(data, "conversations");
+          if (!Array.isArray(rows) || typeof data?.pagination?.hasMore !== "boolean") {
+            queryError = "UNEXPECTED_CONVERSATIONS_RESPONSE";
+            break;
+          }
+          for (const item of rows) {
+            const itemAccount = String(item?.accountId || item?.account_id || item?.account?.id || "");
+            if (itemAccount !== TARGET_ACCOUNT) continue;
+            const platformConversationId = String(
+              item?.platformConversationId ||
+              item?.platform_conversation_id ||
+              item?.platformConversation?.id ||
+              item?.platform_conversation?.id ||
+              "",
+            );
+            if (platformConversationId === TARGET_PLATFORM_CONVERSATION) {
+              candidates.push({
+                internal_id: String(item?._id || item?.id || item?.conversationId || ""),
+                platform_conversation_id: platformConversationId,
+                account_id: itemAccount,
+                platform: String(item?.platform || "").toLowerCase(),
+                participant_id: String(item?.participantId || item?.participant_id || item?.contactId || item?.contact_id || ""),
+                participant_name: String(item?.participantName || item?.participant_name || ""),
+                status,
+                matched_fields: {
+                  platform_conversation_id: true,
+                  account_id: itemAccount === TARGET_ACCOUNT,
+                  participant_id_matches_local_contact: String(item?.participantId || item?.participant_id || item?.contactId || item?.contact_id || "") === TARGET_CONTACT,
+                },
+              });
+            }
+          }
+          hasMore = data.pagination.hasMore;
+          const next = String(data?.pagination?.nextCursor || "");
+          if (!hasMore || !next) break;
+          cursor = next;
+        }
+        resultadosEstado.push({ status, pages_scanned: Math.min(pages + (pages < 10 ? 1 : 0), 10), has_more: hasMore, query_error: queryError || null });
+      }
+
+      const unique = [...new Map(candidatos.map((item) => [item.internal_id, item])).values()];
+      return json({
+        read_only: true,
+        found: unique.length > 0,
+        verified_unique: unique.length === 1,
+        target: {
+          tenant_id: TARGET_TENANT,
+          profile_id: TARGET_PROFILE,
+          account_id: TARGET_ACCOUNT,
+          platform_conversation_id: TARGET_PLATFORM_CONVERSATION,
+          expected_local_contact_id: TARGET_CONTACT,
+        },
+        search: resultadosEstado,
+        candidates: unique,
+        candidate_count: unique.length,
+        mutations: 0,
+      });
+    }
+
     if (action === "inbox.juliana.verify") {
       // VERIFY excepcional, solo lectura y con alcance cerrado a los dos eventos autorizados.
       if (!esAdmin) return json({ error: "Verificación reservada a administradores." }, 403);
