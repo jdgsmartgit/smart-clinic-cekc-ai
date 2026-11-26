@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useRegional } from "@/lib/RegionalContext";
@@ -33,6 +33,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [cursor, setCursor] = useState("");
   const [cargando, setCargando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
+  const [progresoSync, setProgresoSync] = useState("");
+  const syncEnCursoRef = useRef(false);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState("");
   const [seleccionada, setSeleccionada] = useState(null);
@@ -94,15 +96,71 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     return () => clearTimeout(timer);
   }, [cargar]);
 
-  // Sincronización explícita del índice antes de releer la bandeja.
+  // Completa el recorrido del índice mediante lotes secuenciales y reanudables.
   const refrescar = async () => {
+    if (syncEnCursoRef.current) return;
+    syncEnCursoRef.current = true;
     setSincronizando(true);
+    setProgresoSync("Iniciando sincronización del índice…");
+    let paginasTotales = 0;
+    let procesadasTotales = 0;
+    let creadasTotales = 0;
+    let actualizadasTotales = 0;
+    let erroresTotales = 0;
+    let resultadoFinal = null;
+    let cursorAnterior = null;
+    let completado = false;
+    const MAX_LOTES_POR_EJECUCION = 5;
     try {
-      const resultado = await invoke("inbox.sincronizar", {});
-      setIndice(resultado?.indice || null);
+      for (let lote = 1; lote <= MAX_LOTES_POR_EJECUCION; lote++) {
+        const resultado = await invoke("inbox.sincronizar", { paginas: 5 });
+        resultadoFinal = resultado;
+        paginasTotales += Number(resultado?.paginas || 0);
+        procesadasTotales += Number(resultado?.procesadas || 0);
+        creadasTotales += Number(resultado?.creadas || 0);
+        actualizadasTotales += Number(resultado?.actualizadas || 0);
+        erroresTotales += Number(resultado?.errores || 0);
+        setIndice(resultado?.indice || null);
+        setProgresoSync(
+          `Lote ${lote}/${MAX_LOTES_POR_EJECUCION} · ${paginasTotales} páginas · ${procesadasTotales} conversaciones procesadas`
+        );
+
+        if (erroresTotales > 0) break;
+        if (!resultado?.has_more) {
+          completado = resultado?.completo === true;
+          break;
+        }
+
+        const cursorSiguiente = String(resultado?.next_cursor || "");
+        if (!cursorSiguiente || cursorSiguiente === cursorAnterior) {
+          erroresTotales++;
+          break;
+        }
+        cursorAnterior = cursorSiguiente;
+      }
+
+      if (completado && erroresTotales === 0) {
+        toast.success(
+          `Índice completo: ${paginasTotales} páginas, ${creadasTotales} nuevas y ${actualizadasTotales} actualizadas.`
+        );
+        setProgresoSync("Recorrido completo y sin errores.");
+      } else if (erroresTotales > 0) {
+        toast.error("La sincronización se detuvo por un error. El cursor pendiente se conserva para reanudar.");
+        setProgresoSync("Sincronización parcial · error detectado; cursor conservado.");
+      } else if (resultadoFinal?.has_more) {
+        toast.warning("Se alcanzó el límite seguro de lotes de esta ejecución. Puedes continuar con Actualizar.");
+        setProgresoSync(
+          `Recorrido parcial · ${paginasTotales} páginas procesadas · quedan páginas pendientes.`
+        );
+      } else {
+        toast.warning("El índice no pudo certificarse como completo. Revisa el estado antes de continuar.");
+        setProgresoSync("Sincronización parcial · requiere revisión.");
+      }
     } catch (e) {
       toast.error(mensajeError(e));
+      setProgresoSync("Error de sincronización · vuelve a intentar para reanudar desde el cursor seguro.");
     } finally {
+      syncEnCursoRef.current = false;
       setSincronizando(false);
     }
     await cargar();
@@ -264,6 +322,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
             {buscando ? "Resultados del índice del tenant · " : ""}
             {estadoIndice}{estadoIndice ? ` · ${detalleIndice}` : ""}
             {indice?.pendiente ? " · quedan páginas por sincronizar" : ""}
+            {progresoSync ? ` · ${progresoSync}` : ""}
           </p>
         }
       </div>
