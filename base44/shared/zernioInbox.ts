@@ -283,9 +283,24 @@ export async function sincronizarIndice({
     }
 
     paginas++;
+    // Una escritura fallida deja la página pendiente. Repetirla es seguro porque
+    // las operaciones de conversación son idempotentes por conversacion_id.
+    if (errores > erroresAntesPagina) {
+      hasMore = true;
+      nextCursor = cursorPagina;
+      break;
+    }
+
     hasMore = Boolean(data?.pagination?.hasMore);
-    nextCursor = String(data?.pagination?.nextCursor || "");
-    if (!hasMore || !nextCursor) break;
+    const cursorRespuesta = String(data?.pagination?.nextCursor || "");
+    if (hasMore && !cursorRespuesta) {
+      errores++;
+      hasMore = true;
+      nextCursor = cursorPagina;
+      break;
+    }
+    nextCursor = hasMore ? cursorRespuesta : "";
+    if (!hasMore) break;
   }
 
   // El catálogo de anuncios se mantiene aquí, nunca en una lectura del inbox.
