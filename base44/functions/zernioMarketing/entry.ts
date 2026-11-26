@@ -500,6 +500,19 @@ export default async function (req) {
             queryError = "UNEXPECTED_SEARCH_RESPONSE";
             break;
           }
+          providerMeta = {
+            accounts_queried: Number(response?.meta?.accountsQueried || 0),
+            accounts_failed: Number(response?.meta?.accountsFailed || 0),
+            failed_accounts: Array.isArray(response?.meta?.failedAccounts)
+              ? response.meta.failedAccounts.map((item) => ({
+                  account_id: String(item?.accountId || ""),
+                  platform: String(item?.platform || ""),
+                  code: String(item?.code || ""),
+                  error: String(item?.error || "").slice(0, 160),
+                }))
+              : [],
+          };
+          if (providerMeta.accounts_failed > 0) queryError = "ZERNIO_ACCOUNT_QUERY_FAILED";
 
           for (const row of rows) {
             const conversation = row?.conversation || {};
