@@ -55,6 +55,12 @@ function mockDb({ events = [], conversations = [], claimFails = false, hooks = {
         if (hooks.afterConversationUpdate) await hooks.afterConversationUpdate(state);
         return row;
       },
+      updateMany: async (query: any, data: any) => {
+        const rows = state.conversations.filter((c: any) => matches(c, query));
+        rows.forEach((row: any) => Object.assign(row, data.$set || {}));
+        state.conversationWrites.push({ query, patch: data.$set, matched: rows.length });
+        return { success: true, updated: rows.length };
+      },
     },
   };
   return { db, state };
