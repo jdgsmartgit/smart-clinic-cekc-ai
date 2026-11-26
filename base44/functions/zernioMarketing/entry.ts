@@ -501,7 +501,7 @@ export default async function (req) {
           for (const row of rows) {
             const conversation = row?.conversation || {};
             const conversationId = String(conversation?.id || conversation?._id || conversation?.conversationId || "");
-            const accountId = String(conversation?.accountId || conversation?.account_id || "");
+            const accountId = String(conversation?.accountId || conversation?.account_id || conversation?.account?.id || "");
             const messageMatches = Array.isArray(row?.matches) ? row.matches : [];
             const normalizedMatches = messageMatches.map((message) => ({
               id: String(message?.id || message?._id || ""),
