@@ -132,7 +132,15 @@ export default async function (req: Request): Promise<Response> {
     // el id de plataforma (teléfono en WhatsApp) solo se conserva para trazabilidad.
     const identity = extractConversationIdentity(payload);
     const entrante = extraerMensajeEntrante(payload);
+    // messageId de nivel raíz se conserva solo como correlación sin tipo.
+    // Solo los campos contractuales message.id y message.platformMessageId
+    // pueden poblar los identificadores tipados.
     const messageId = str(entrante.platformMessageId || entrante.zernioMessageId || payload?.messageId, 200);
+    const messageIdSource = entrante.platformMessageId
+      ? "PLATFORM"
+      : entrante.zernioMessageId
+        ? "ZERNO"
+        : str(payload?.messageId) ? "UNCLASSIFIED" : "MISSING";
 
     // Zernio envía la referencia directamente en referral.received y bajo
     // metadata.referral en el primer mensaje entrante tras un clic en anuncio.
@@ -170,6 +178,7 @@ export default async function (req: Request): Promise<Response> {
       platform_conversation_id: identity.platformConversationId,
       conversation_id_source: identity.source,
       message_id: messageId,
+      message_id_source: messageIdSource,
       zernio_message_id: entrante.zernioMessageId,
       platform_message_id: entrante.platformMessageId,
       contact_id: identity.contactId,
