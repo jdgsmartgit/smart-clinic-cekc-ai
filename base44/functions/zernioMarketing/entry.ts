@@ -580,9 +580,9 @@ export default async function (req) {
         read_only: true,
         verified: uniqueCandidates.length === 1 &&
           expectedEventIds.every((eventId) => uniqueCandidates[0].matched_event_ids.includes(eventId)) &&
-          uniqueCandidates[0].platform_conversation_match &&
           uniqueCandidates[0].account_match &&
-          uniqueCandidates[0].platform_match,
+          uniqueCandidates[0].platform_match &&
+          uniqueCandidates[0].participant_name_matches,
         target: {
           tenant_id: TARGET_TENANT,
           profile_id: TARGET_PROFILE,
