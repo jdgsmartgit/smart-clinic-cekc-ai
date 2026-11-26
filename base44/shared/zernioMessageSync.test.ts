@@ -6,6 +6,7 @@ import {
   normalizarInstante,
 } from "./zernioIdentity.ts";
 import { resolverWorkspacePorCuenta, zonaHorariaTenant } from "./zernioWorkspace.ts";
+import { normalizarMensaje } from "./zernioApi.ts";
 
 const TENANT = "69cfb3cd04d115e0f255f6a2";
 const OTRO_TENANT = "69cfb3cd04d115e0f255f999";
@@ -226,6 +227,14 @@ Deno.test("Gate fail-closed exige evento exacto, standby explícito false y cont
   expect(!evaluar([base], { threadControl: undefined }).allowed, "control ausente bloquea");
   expect(!evaluar([base], { threadControl: "other" }).allowed, "control de otro agente bloquea");
   expect(!evaluar([base, { ...base, id: "evt-2" }]).allowed, "eventos ambiguos bloquean");
+});
+
+Deno.test("REST conserva IDs interno y de plataforma en campos separados", () => {
+  const normalizado = normalizarMensaje({ id: "msg-zernio-1", platformMessageId: "wamid.123", text: "hola" });
+  expect(normalizado.id === "msg-zernio-1" && normalizado.zernioMessageId === "msg-zernio-1", "id REST se conserva como interno Zernio");
+  expect(normalizado.platformMessageId === "wamid.123", "id de plataforma queda separado");
+  const sinPlataforma = normalizarMensaje({ id: "msg-zernio-2", messageId: "opaque-generic" });
+  expect(sinPlataforma.platformMessageId === "", "messageId genérico REST no se tipa");
 });
 
 Deno.test("ID genérico del sobre no se promueve a ID interno ni de plataforma", () => {
