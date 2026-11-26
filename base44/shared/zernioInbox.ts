@@ -58,6 +58,9 @@ export async function cuentasDelPerfil(apiKey: string, profileId: string) {
 
 /** Estado del índice: COMPLETO, PARCIAL o DESACTUALIZADO (nunca sincronizado o vencido). */
 export function estadoIndice(workspace: any): "COMPLETO" | "PARCIAL" | "DESACTUALIZADO" {
+  // Un cursor pendiente siempre significa que el recorrido vigente está incompleto,
+  // incluso si el último intento es antiguo o hubo un recorrido completo histórico.
+  if (String(workspace?.sync_cursor || "")) return "PARCIAL";
   const ultima = Date.parse(String(workspace?.sync_ultima_corrida || ""));
   if (!Number.isFinite(ultima)) return "DESACTUALIZADO";
   if (Date.now() - ultima > FRESCURA_INDICE_MS) return "DESACTUALIZADO";
@@ -65,10 +68,12 @@ export function estadoIndice(workspace: any): "COMPLETO" | "PARCIAL" | "DESACTUA
 }
 
 export function resumenIndice(workspace: any) {
+  const estado = estadoIndice(workspace);
   return {
-    estado: estadoIndice(workspace),
+    estado,
     ultima_sincronizacion: workspace?.sync_ultima_corrida || "",
-    completo: Boolean(workspace?.sync_indice_completo),
+    completo: estado === "COMPLETO",
+    recorrido_completo_historico: Boolean(workspace?.sync_indice_completo),
     pendiente: Boolean(workspace?.sync_cursor),
   };
 }
