@@ -1066,13 +1066,19 @@ async function procesarTenant(base44, config, contexto) {
       // Gate final fail-closed: correlaciona el evento por IDs tipados y consulta el
       // control ACTUAL del hilo en Zernio inmediatamente antes de cualquier POST.
       // metadata.standby es histórico y nunca sustituye threadControl.
+      const zernioMessageId = texto(ultimo.zernioMessageId || ultimo.id);
+      const platformMessageId = texto(ultimo.platformMessageId);
       const [eventosZernio, eventosPlataforma, detalleControl] = await Promise.all([
-        base44.asServiceRole.entities.ZernioWebhookEvent.filter(
-          { tenant_id: tenantId, zernio_message_id: ultimo.id }, null, 5,
-        ),
-        base44.asServiceRole.entities.ZernioWebhookEvent.filter(
-          { tenant_id: tenantId, platform_message_id: ultimo.id }, null, 5,
-        ),
+        zernioMessageId
+          ? base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+            { tenant_id: tenantId, zernio_message_id: zernioMessageId }, null, 5,
+          )
+          : Promise.resolve([]),
+        platformMessageId
+          ? base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+            { tenant_id: tenantId, platform_message_id: platformMessageId }, null, 5,
+          )
+          : Promise.resolve([]),
         zernioRequest(
           `/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}?accountId=${encodeURIComponent(conversacion.cuenta_id)}`,
           apiKeyZernio,
@@ -1085,7 +1091,8 @@ async function procesarTenant(base44, config, contexto) {
         conversationId: conversacion.id,
         accountId: conversacion.cuenta_id,
         canal: conversacion.canal,
-        messageId: ultimo.id,
+        zernioMessageId,
+        platformMessageId,
         threadControl: detalleConversacion?.threadControl,
       });
       if (!gate.allowed) {
