@@ -833,7 +833,7 @@ export default async function (req) {
       });
       const remoteVerified = messageChecks.length === 2 &&
         messageChecks.every((item) => item.found && item.text_match && item.direction_match && item.timestamp_match) &&
-        messagesData?.pagination?.hasMore !== true;
+        messagesData?.pagination?.hasMore === false;
       if (!remoteVerified) {
         return json({
           success: false,
@@ -931,7 +931,8 @@ export default async function (req) {
             code: "EVENT_REOPEN_CONFLICT",
             event_id: event.id,
             conversation_created: conversationCreated,
-            mutations: results.length + (conversationCreated ? 1 : 0),
+            events_processed_before_conflict: results.length,
+            conversation_created: conversationCreated,
             results,
           }, 409);
         }
@@ -973,8 +974,8 @@ export default async function (req) {
         conversation_count: finalConversation.length,
         results,
         final_events: finalEvents,
+        events_recovered: finalEvents.filter((item) => item.processing_status === "PROCESSED").length,
         messages_sent: 0,
-        mutations: results.length + (conversationCreated ? 1 : 0),
       });
     }
 
