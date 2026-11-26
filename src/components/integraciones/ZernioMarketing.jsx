@@ -95,6 +95,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [julianaRecoveryLoading, setJulianaRecoveryLoading] = useState(false);
   const [julianaRecoveryResult, setJulianaRecoveryResult] = useState(null);
   const [julianaRecoveryError, setJulianaRecoveryError] = useState("");
+  const [indexAuditLoading, setIndexAuditLoading] = useState(false);
+  const [indexAuditResult, setIndexAuditResult] = useState(null);
+  const [indexAuditError, setIndexAuditError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -293,6 +296,28 @@ export default function ZernioMarketing({ view = "all" }) {
     }
   };
 
+  const ejecutarAuditoriaIndice = async () => {
+    setIndexAuditLoading(true);
+    setIndexAuditError("");
+    setIndexAuditResult(null);
+    try {
+      const result = await invoke("inbox.auditIndex");
+      if (!result || result.read_only !== true || result.mutations !== 0 || !result.remote || !result.local || !result.reconciliation) {
+        throw new Error(result?.error || result?.code || "La respuesta no cumple el contrato de auditoría de solo lectura.");
+      }
+      setIndexAuditResult(result);
+      toast.success(result.complete
+        ? "Inventario remoto y local consultados; conciliación terminada."
+        : "Auditoría ejecutada con pendientes de cobertura o identidad.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setIndexAuditError(message);
+      toast.error(message);
+    } finally {
+      setIndexAuditLoading(false);
+    }
+  };
+
   const initialize = async () => {
     const ok = await refresh(true);
     if (ok) toast.success("Perfil de marketing inicializado.");
@@ -365,6 +390,40 @@ export default function ZernioMarketing({ view = "all" }) {
           {julianaRecoveryResult && (
             <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaRecoveryResult, null, 2)}</pre>
           )}
+          <div className="border-t border-amber-200 pt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-amber-950">Auditoría global del índice · Zernio ↔ Smart Clinik</p>
+                <p className="text-xs text-amber-800">Consulta todas las páginas activas y archivadas y las compara con el índice local por cuenta y canal. Solo lectura; no modifica conversaciones ni cursores.</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="bg-white">
+                {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+                {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
+              </Button>
+            </div>
+            {indexAuditError && <p className="text-xs text-red-700">{indexAuditError}</p>}
+            {indexAuditResult && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-700">
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.remote.returned_total}</b><p>Remotas leídas</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.local.returned_total}</b><p>Locales leídas</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.matched}</b><p>Coincidencias</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.remote_missing_local}</b><p>Remotas sin índice</p></div>
+                </div>
+                <p className="text-xs text-slate-700">
+                  Archivadas: {indexAuditResult.remote.statuses?.find((x) => x.status === "archived")?.conversations_returned ?? "—"} ·
+                  Duplicados remotos: {indexAuditResult.remote.duplicates} ·
+                  Duplicados locales: {indexAuditResult.local.duplicate_keys} ·
+                  Locales ausentes en remoto: {indexAuditResult.reconciliation.local_absent_remote} ·
+                  Identidades remotas no conciliables: {indexAuditResult.remote.unmatchable}
+                </p>
+                <details className="rounded-lg bg-white p-2">
+                  <summary className="cursor-pointer text-xs font-medium">Ver informe técnico completo</summary>
+                  <pre className="mt-2 max-h-72 overflow-auto text-[10px] leading-4 text-slate-700">{JSON.stringify(indexAuditResult, null, 2)}</pre>
+                </details>
+              </div>
+            )}
+          </div>
         </section>
       )}
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
