@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { secrets } from "base44:runtime";
 import { processZernioEvent } from "../../shared/zernioEventProcessor.ts";
 
 /**
@@ -31,7 +32,7 @@ export default async function (req: Request): Promise<Response> {
     }
     // Estados finales (PROCESSED/IGNORED/FAILED) se resuelven de forma idempotente en processZernioEvent.
 
-    const result = await processZernioEvent(db, event);
+    const result = await processZernioEvent(db, event, { apiKey: secrets.get("ZERNIO_API_KEY") || "" });
     return Response.json(result, { status: Number(result?.httpStatus) || 200 });
   } catch (error) {
     console.error("procesarZernioWebhookEvent error:", error?.message || error);
