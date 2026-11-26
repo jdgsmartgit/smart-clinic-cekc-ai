@@ -71,7 +71,7 @@ function isDue(value) {
 }
 
 /** Solo RECEIVED/PENDING pueden entrar al ciclo automático. FAILED requiere revisión manual. */
-export function isRecoveryEligibleStatus(status) {
+export function isRecoveryEligibleStatus(status: unknown): boolean {
   return status === "RECEIVED" || status === "PENDING";
 }
 
