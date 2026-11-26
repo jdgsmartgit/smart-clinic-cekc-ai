@@ -250,12 +250,6 @@ async function materializarConversacionInstagram(db, event, identity, apiKey, zo
         String(remote.canal || "").toLowerCase() !== "instagram") {
       return { error: "REMOTE_CONVERSATION_SCOPE_MISMATCH" };
     }
-    const nombreEvento = str(event.mensaje_remitente, 200).toLowerCase();
-    const nombreRemoto = str(remote.contacto_nombre, 200).toLowerCase();
-    if (nombreEvento && nombreRemoto && nombreEvento !== nombreRemoto) {
-      return { error: "CONVERSATION_PARTICIPANT_MISMATCH" };
-    }
-
     const existentes = await db.ZernioConversacion.filter({
       tenant_id: event.tenant_id,
       profile_id: event.profile_id,
