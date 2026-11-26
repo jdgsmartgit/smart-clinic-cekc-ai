@@ -7,7 +7,7 @@ import {
 } from "./zernioIdentity.ts";
 import { resolverWorkspacePorCuenta, zonaHorariaTenant } from "./zernioWorkspace.ts";
 import { normalizarMensaje } from "./zernioApi.ts";
-import { sincronizarIndice } from "./zernioInbox.ts";
+import { sincronizarIndice, estadoIndice, resumenIndice } from "./zernioInbox.ts";
 
 const TENANT = "69cfb3cd04d115e0f255f6a2";
 const OTRO_TENANT = "69cfb3cd04d115e0f255f999";
@@ -590,4 +590,28 @@ Deno.test("P1.3: una página correcta confirma el cursor siguiente sin liberar e
   expect(result.has_more === true && result.next_cursor === "cursor-page-2", "Avanza solo tras procesar la página");
   expect(state.workspacePatch.sync_cursor === "cursor-page-2", "El cursor siguiente queda persistido");
   expect(state.eventosModificados === 0 && result.eventos_liberados === 0, "La sincronización no altera eventos pendientes ni fallidos");
+});
+
+Deno.test("Índice: cursor pendiente prevalece sobre recorrido completo histórico", () => {
+  const workspace = {
+    sync_cursor: "cursor-pendiente",
+    sync_estado: "COMPLETO",
+    sync_indice_completo: true,
+    sync_ultima_corrida: new Date().toISOString(),
+  };
+  const resumen = resumenIndice(workspace);
+  expect(estadoIndice(workspace) === "PARCIAL", "El cursor pendiente impide declarar completo el recorrido vigente");
+  expect(resumen.estado === "PARCIAL" && resumen.pendiente, "El resumen comunica el estado parcial vigente");
+  expect(resumen.completo === false, "completo representa el recorrido vigente, no el histórico");
+  expect(resumen.recorrido_completo_historico === true, "Se conserva la evidencia histórica de un recorrido completo");
+});
+
+Deno.test("Índice: solo se declara completo cuando no hay cursor y el último estado fue completo", () => {
+  const workspace = {
+    sync_cursor: "",
+    sync_estado: "COMPLETO",
+    sync_indice_completo: true,
+    sync_ultima_corrida: new Date().toISOString(),
+  };
+  expect(estadoIndice(workspace) === "COMPLETO", "Sin cursor y con estado completo vigente se certifica el índice");
 });
