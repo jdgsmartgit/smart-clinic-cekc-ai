@@ -346,14 +346,28 @@ export async function processZernioEvent(db, event) {
   }
 
   try {
-    const tieneContenido = Boolean(
-      String(event.event_type || "") === "message.received" &&
-      (str(event.platform_message_id) || str(event.zernio_message_id) || str(event.mensaje_enviado_en)),
+    const esMensajeRecibido = String(event.event_type || "") === "message.received";
+    const tieneMensajeCompleto = Boolean(
+      str(event.zernio_message_id) &&
+      str(event.platform_message_id) &&
+      String(event.mensaje_direccion || "").toLowerCase() === "incoming" &&
+      str(event.mensaje_enviado_en)
     );
     const tieneReferencia = Boolean(str(event.referral_ad_id) || str(event.referral_ref));
 
-    // Nada que sincronizar ni atribuir: se cierra sin consultar el CRM.
-    if (!tieneContenido && !tieneReferencia) {
+    // Un message.received sin los campos obligatorios del contrato no puede declararse PROCESSED.
+    // No se intenta inferir IDs desde messageId/event.id ni se inventa sentAt.
+    if (esMensajeRecibido && !tieneMensajeCompleto) {
+      return await terminalFailure(
+        db, event,
+        "INCOMPLETE_MESSAGE_PAYLOAD",
+        "message.received no contiene IDs tipados interno/plataforma, dirección incoming y sentAt verificables.",
+        zona, token, attempts,
+      );
+    }
+
+    // Eventos sin mensaje ni referencia (p. ej. conversation.started) pueden cerrarse como no-op.
+    if (!esMensajeRecibido && !tieneReferencia) {
       const cerrado = await finalize(db, event.id, {
         processing_status: "PROCESSED",
         processing_note: "Procesado: evento sin contenido de mensaje ni referencia publicitaria; nada que sincronizar.",
