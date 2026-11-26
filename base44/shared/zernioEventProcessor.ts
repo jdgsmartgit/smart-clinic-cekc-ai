@@ -70,6 +70,11 @@ function isDue(value) {
   return !Number.isFinite(ts) || ts <= Date.now();
 }
 
+/** Solo RECEIVED/PENDING pueden entrar al ciclo automático. FAILED requiere revisión manual. */
+export function isRecoveryEligibleStatus(status) {
+  return status === "RECEIVED" || status === "PENDING";
+}
+
 /**
  * Cierra el evento solo si sigue en uno de los estados esperados y, cuando se indica,
  * si la reclamación vigente sigue siendo la de este procesador (fencing por token).
