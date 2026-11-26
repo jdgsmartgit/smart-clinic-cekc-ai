@@ -58,7 +58,7 @@
     "message_id_source": {
       "type": "string",
       "enum": [
-        "ZERNO",
+        "ZERNIO",
         "PLATFORM",
         "UNCLASSIFIED",
         "MISSING"
