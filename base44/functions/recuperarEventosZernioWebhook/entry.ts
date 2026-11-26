@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { secrets } from "base44:runtime";
 import { processZernioEvent, collectRecoverableEvents, isRecoveryEligibleStatus } from "../../shared/zernioEventProcessor.ts";
 
 /**
@@ -24,7 +25,7 @@ export default async function (req: Request): Promise<Response> {
       // Segunda barrera: incluso si el selector cambia, FAILED/PROCESSED/IGNORED
       // nunca entran al procesamiento automático ni se reabren por este workflow.
       if (!isRecoveryEligibleStatus(event?.processing_status)) continue;
-      const result = await processZernioEvent(db, event);
+      const result = await processZernioEvent(db, event, { apiKey: secrets.get("ZERNIO_API_KEY") || "" });
       if (result?.status === "PROCESSED") summary.procesados += 1;
       else if (result?.status === "PENDING") summary.reintento += 1;
       else if (result?.status === "FAILED") summary.fallidos += 1;
