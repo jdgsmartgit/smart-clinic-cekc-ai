@@ -457,3 +457,102 @@ Deno.test("13. sin id de plataforma, el id interno del mensaje protege el resume
   expect(segundo.resumen === "MENSAJE_YA_SINCRONIZADO", "El mismo mensaje no se aplica dos veces");
   expect(state.conversations[0].ultimo_mensaje === "Hola, quiero una cita", "El texto se conserva");
 });
+
+/* ------------------------------ Índice Zernio: cursor e integridad ------------------------------ */
+
+async function ejecutarSyncIndice({ cursor = "", response, fallaLectura = false, fallaEscritura = false }: any = {}) {
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify(response ?? {
+    conversations: [{ id: "conv-index-1", platform: "whatsapp", accountId: CUENTA_WA, participantName: "Contacto", lastMessage: "Hola", updatedTime: "2026-11-25T10:00:00.000Z" }],
+    pagination: { hasMore: false, nextCursor: "" },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  const state: any = { creadas: 0, actualizadas: 0, workspacePatch: null, eventosModificados: 0 };
+  const workspace = { id: "workspace-1", profile_id: PROFILE, sync_cursor: cursor, sync_indice_completo: false };
+  const db: any = {
+    ZernioConversacion: {
+      filter: async () => {
+        if (fallaLectura) throw new Error("DB_READ_FAILED");
+        return [];
+      },
+      create: async () => {
+        if (fallaEscritura) throw new Error("DB_WRITE_FAILED");
+        state.creadas++;
+        return { id: "created-1" };
+      },
+      update: async () => { state.actualizadas++; },
+    },
+    ZernioWorkspace: {
+      update: async (_id: string, patch: any) => { state.workspacePatch = patch; return { ...workspace, ...patch }; },
+    },
+    AnuncioMarketing: { filter: async () => [], create: async () => ({}) },
+    ZernioWebhookEvent: {
+      updateMany: async () => { state.eventosModificados++; return { updated: 0 }; },
+    },
+  };
+
+  try {
+    const result = await sincronizarIndice({
+      db, apiKey: "test-key", workspace, tenantId: TENANT,
+      membership: { empresa_id: "empresa-1", sede_id: "sede-1" },
+      actor: "test", zonaHoraria: "America/Bogota", maxPaginas: 1,
+    });
+    return { result, state };
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+}
+
+Deno.test("P1.3: si falla la lectura de existentes, no crea duplicados y conserva cursor", async () => {
+  const { result, state }: any = await ejecutarSyncIndice({
+    cursor: "cursor-page-1",
+    fallaLectura: true,
+    response: {
+      conversations: [{ id: "conv-index-1", platform: "whatsapp", accountId: CUENTA_WA }],
+      pagination: { hasMore: true, nextCursor: "cursor-page-2" },
+    },
+  });
+  expect(state.creadas === 0, "Una lectura fallida nunca debe disparar create");
+  expect(result.estado === "PARCIAL" && result.has_more === true, "La página queda pendiente");
+  expect(result.next_cursor === "cursor-page-1", "Se conserva el cursor de entrada");
+  expect(state.workspacePatch.sync_cursor === "cursor-page-1", "El workspace conserva el cursor seguro");
+  expect(state.eventosModificados === 0 && result.eventos_liberados === 0, "P1.3 no modifica eventos");
+});
+
+Deno.test("P1.3: si falla una escritura, la página completa queda reanudable", async () => {
+  const { result, state }: any = await ejecutarSyncIndice({
+    cursor: "cursor-page-1",
+    fallaEscritura: true,
+    response: {
+      conversations: [{ id: "conv-index-1", platform: "whatsapp", accountId: CUENTA_WA }],
+      pagination: { hasMore: true, nextCursor: "cursor-page-2" },
+    },
+  });
+  expect(state.creadas === 0, "La escritura fallida no se contabiliza como creada");
+  expect(result.has_more === true && result.next_cursor === "cursor-page-1", "No avanza el cursor tras error");
+  expect(state.workspacePatch.sync_cursor === "cursor-page-1", "El cursor persistido permite reintentar la misma página");
+});
+
+Deno.test("P1.3: respuesta sin paginación válida no certifica índice completo", async () => {
+  const { result, state }: any = await ejecutarSyncIndice({
+    cursor: "cursor-page-1",
+    response: { conversations: [] },
+  });
+  expect(result.estado === "PARCIAL" && result.has_more === true, "Respuesta incompleta se trata como parcial");
+  expect(result.next_cursor === "cursor-page-1", "Cursor de entrada se conserva");
+  expect(state.workspacePatch.sync_indice_completo === false, "No se marca recorrido completo");
+});
+
+Deno.test("P1.3: una página correcta confirma el cursor siguiente sin liberar eventos", async () => {
+  const { result, state }: any = await ejecutarSyncIndice({
+    cursor: "cursor-page-1",
+    response: {
+      conversations: [{ id: "conv-index-1", platform: "whatsapp", accountId: CUENTA_WA }],
+      pagination: { hasMore: true, nextCursor: "cursor-page-2" },
+    },
+  });
+  expect(state.creadas === 1, "La conversación nueva se indexa");
+  expect(result.has_more === true && result.next_cursor === "cursor-page-2", "Avanza solo tras procesar la página");
+  expect(state.workspacePatch.sync_cursor === "cursor-page-2", "El cursor siguiente queda persistido");
+  expect(state.eventosModificados === 0 && result.eventos_liberados === 0, "La sincronización no altera eventos pendientes ni fallidos");
+});
