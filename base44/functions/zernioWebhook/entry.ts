@@ -139,7 +139,7 @@ export default async function (req: Request): Promise<Response> {
     const messageIdSource = entrante.platformMessageId
       ? "PLATFORM"
       : entrante.zernioMessageId
-        ? "ZERNO"
+        ? "ZERNIO"
         : str(payload?.messageId) ? "UNCLASSIFIED" : "MISSING";
 
     // Zernio envía la referencia directamente en referral.received y bajo
