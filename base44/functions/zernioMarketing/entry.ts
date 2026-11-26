@@ -16,6 +16,7 @@ import {
   resumenIndice,
   sincronizarIndice,
 } from "../../shared/zernioInbox.ts";
+import { processZernioEvent } from "../../shared/zernioEventProcessor.ts";
 
 const ALLOWED_ROLES = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -732,6 +733,248 @@ export default async function (req) {
         conversation_detail: { found: Boolean(remoteId), remote_id: remoteId, account_id: remoteAccount, platform: remotePlatform, platform_conversation_id: remotePlatformConversation, contact_id: remoteContact, participant_name: remoteName, checks: detailChecks },
         messages: { returned: remoteMessages.length, has_more: hasMore, checks: messageChecks },
         mutations: 0,
+      });
+    }
+
+    if (action === "inbox.juliana.recover") {
+      // Recuperación manual y acotada: solo los dos eventos de Juliana ya verificados.
+      if (!esAdmin) return json({ error: "Recuperación reservada a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      const TARGET_ACCOUNT = "6ae5176567ed98e5d9937913";
+      const TARGET_PLATFORM_CONVERSATION = "3749178755248762";
+      const TARGET_WEBHOOK_CONVERSATION = "6b08218d7460e99287963d62";
+      const TARGET_CONTACT = "6b08218d7460e99287963d64";
+      const TARGET_NAME = "Juliana Heredia";
+      const TARGET_EVENTS = [
+        { id: "6b086d4970b5c922edff243c", text: "Solo vendes el paquete completo?" },
+        { id: "6b086d43b30610439265ae7f", text: "Definir la cintura" },
+      ];
+      if (tenantId !== TARGET_TENANT || workspace.profile_id !== TARGET_PROFILE) {
+        return json({ success: false, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
+      }
+
+      const accounts = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      if (!accounts.some((item) => item.id === TARGET_ACCOUNT && item.platform === "instagram")) {
+        return json({ success: false, code: "TARGET_ACCOUNT_NOT_IN_PROFILE", mutations: 0 }, 409);
+      }
+
+      const eventEntity = base44.asServiceRole.entities.ZernioWebhookEvent;
+      const events = [];
+      for (const target of TARGET_EVENTS) {
+        const rows = await eventEntity.filter({ tenant_id: TARGET_TENANT, id: target.id }, undefined, 2);
+        if (!Array.isArray(rows) || rows.length !== 1) {
+          return json({ success: false, code: "EVENT_NOT_UNIQUE_IN_TENANT", event_id: target.id, mutations: 0 }, 409);
+        }
+        const event = rows[0];
+        const valid = event.tenant_id === TARGET_TENANT &&
+          event.profile_id === TARGET_PROFILE &&
+          event.account_id === TARGET_ACCOUNT &&
+          event.canal === "instagram" &&
+          event.event_type === "message.received" &&
+          event.conversation_id === TARGET_WEBHOOK_CONVERSATION &&
+          event.platform_conversation_id === TARGET_PLATFORM_CONVERSATION &&
+          event.contact_id === TARGET_CONTACT &&
+          event.processing_status === "FAILED" &&
+          event.last_error_code === "CONVERSATION_NOT_INDEXED" &&
+          event.mensaje_remitente === TARGET_NAME &&
+          event.mensaje_texto === target.text &&
+          event.mensaje_direccion === "incoming" &&
+          Boolean(event.platform_message_id) &&
+          Boolean(event.zernio_message_id) &&
+          Boolean(event.mensaje_enviado_en);
+        if (!valid) {
+          return json({ success: false, code: "EVENT_IDENTITY_OR_STATUS_MISMATCH", event_id: target.id, mutations: 0 }, 409);
+        }
+        events.push(event);
+      }
+
+      // Revalidación remota completa antes de cualquier escritura.
+      const detailData = await zernioRequest(
+        `/v1/inbox/conversations/${encodeURIComponent(TARGET_PLATFORM_CONVERSATION)}?accountId=${encodeURIComponent(TARGET_ACCOUNT)}`,
+        apiKey,
+      );
+      const conversation = detailData?.conversation || detailData?.data?.conversation || detailData?.data || detailData;
+      const remoteId = String(conversation?._id || conversation?.id || conversation?.conversationId || "");
+      const remoteAccount = String(conversation?.accountId || conversation?.account_id || conversation?.account?.id || "");
+      const remotePlatform = String(conversation?.platform || "").toLowerCase();
+      const remotePlatformId = String(conversation?.platformConversationId || conversation?.platform_conversation_id || "");
+      const remoteName = String(conversation?.participantName || conversation?.participant_name || conversation?.contact?.name || conversation?.participant?.name || "");
+      const detailValid = remoteId === TARGET_PLATFORM_CONVERSATION &&
+        remoteAccount === TARGET_ACCOUNT &&
+        remotePlatform === "instagram" &&
+        (!remotePlatformId || remotePlatformId === TARGET_PLATFORM_CONVERSATION) &&
+        remoteName.trim().toLowerCase() === TARGET_NAME.toLowerCase();
+      if (!detailValid) {
+        return json({ success: false, code: "REMOTE_CONVERSATION_VALIDATION_FAILED", mutations: 0 }, 409);
+      }
+
+      const params = new URLSearchParams({ accountId: TARGET_ACCOUNT, limit: "100", sortOrder: "asc" });
+      const messagesData = await zernioRequest(
+        `/v1/inbox/conversations/${encodeURIComponent(TARGET_PLATFORM_CONVERSATION)}/messages?${params.toString()}`,
+        apiKey,
+      );
+      const remoteMessages = getRows(messagesData, "messages");
+      const messageChecks = events.map((event) => {
+        const remote = remoteMessages.find((message) => {
+          const remoteId = String(message?.id || message?._id || "");
+          const remotePlatformId = String(message?.platformMessageId || message?.platform_message_id || "");
+          return remoteId === String(event.platform_message_id) ||
+            remotePlatformId === String(event.platform_message_id);
+        });
+        const remoteTime = String(remote?.sentAt || remote?.createdAt || remote?.timestamp || "");
+        return {
+          event,
+          found: Boolean(remote),
+          text_match: Boolean(remote && String(remote.text ?? remote.message ?? "") === String(event.mensaje_texto || "")),
+          direction_match: String(remote?.direction || "").toLowerCase() === "incoming",
+          timestamp_match: Boolean(remoteTime && Date.parse(remoteTime) === Date.parse(event.mensaje_enviado_en)),
+        };
+      });
+      const remoteVerified = messageChecks.length === 2 &&
+        messageChecks.every((item) => item.found && item.text_match && item.direction_match && item.timestamp_match) &&
+        messagesData?.pagination?.hasMore !== true;
+      if (!remoteVerified) {
+        return json({
+          success: false,
+          code: "REMOTE_MESSAGE_VALIDATION_FAILED",
+          message_checks: messageChecks.map(({ event, ...check }) => ({ event_id: event.id, ...check })),
+          mutations: 0,
+        }, 409);
+      }
+
+      // Crear la fila del índice con el ID de plataforma, que es la clave que usa el Inbox REST.
+      const conversationEntity = base44.asServiceRole.entities.ZernioConversacion;
+      const indexed = await conversationEntity.filter({
+        tenant_id: TARGET_TENANT,
+        profile_id: TARGET_PROFILE,
+        conversacion_id: TARGET_PLATFORM_CONVERSATION,
+      }, undefined, 2);
+      if (indexed.length > 1) {
+        return json({ success: false, code: "AMBIGUOUS_LOCAL_CONVERSATION", mutations: 0 }, 409);
+      }
+      let conversationRecord = indexed[0] || null;
+      if (conversationRecord && (
+        conversationRecord.cuenta_id !== TARGET_ACCOUNT ||
+        conversationRecord.canal !== "instagram" ||
+        conversationRecord.contacto_nombre !== TARGET_NAME
+      )) {
+        return json({ success: false, code: "LOCAL_CONVERSATION_SCOPE_MISMATCH", mutations: 0 }, 409);
+      }
+      let conversationCreated = false;
+      if (!conversationRecord) {
+        const fecha = fechaHoraRegional(zonaHoraria);
+        conversationRecord = await conversationEntity.create({
+          conversacion_id: TARGET_PLATFORM_CONVERSATION,
+          profile_id: TARGET_PROFILE,
+          canal: "instagram",
+          cuenta_id: TARGET_ACCOUNT,
+          contacto_nombre: TARGET_NAME,
+          contacto_avatar: conversation?.participantPicture || "",
+          ultimo_mensaje: "",
+          ultima_actividad: "",
+          ultimo_mensaje_id: "",
+          ultimo_mensaje_enviado_en: "",
+          ultimo_mensaje_direccion: "",
+          estado_seguimiento: "Pendiente",
+          asignado_user_id: "",
+          asignado_nombre: "",
+          origen_lead_tipo: "NO_IDENTIFICADO",
+          origen_lead_subtipo: "NO_IDENTIFICADO",
+          origen_lead_confirmado: false,
+          tenant_id: TARGET_TENANT,
+          empresa_id: membership.empresa_id || "",
+          sede_id: membership.sede_id || "",
+          creado_por: user.email || user.id,
+          fecha_creacion: fecha,
+          modificado_por: user.email || user.id,
+          fecha_modificacion: fecha,
+        });
+        conversationCreated = true;
+      }
+
+      // Procesar cronológicamente: primero el mensaje anterior y luego el más reciente.
+      const orderedEvents = [...events].sort((a, b) =>
+        Date.parse(a.mensaje_enviado_en) - Date.parse(b.mensaje_enviado_en)
+      );
+      const results = [];
+      for (const event of orderedEvents) {
+        const reopened = await eventEntity.updateMany({
+          id: event.id,
+          tenant_id: TARGET_TENANT,
+          profile_id: TARGET_PROFILE,
+          account_id: TARGET_ACCOUNT,
+          canal: "instagram",
+          conversation_id: TARGET_WEBHOOK_CONVERSATION,
+          platform_conversation_id: TARGET_PLATFORM_CONVERSATION,
+          contact_id: TARGET_CONTACT,
+          processing_status: "FAILED",
+          last_error_code: "CONVERSATION_NOT_INDEXED",
+          mensaje_texto: event.mensaje_texto,
+          platform_message_id: event.platform_message_id,
+        }, {
+          $set: {
+            processing_status: "RECEIVED",
+            last_error_code: "",
+            processing_note: "Recuperación manual autorizada: identidad remota y mensaje exacto revalidados.",
+            processing_started_at: "",
+            processed_at: "",
+            processor_token: "",
+            next_attempt_at: "",
+            modificado_por: user.email || user.id,
+            fecha_modificacion: fechaHoraRegional(zonaHoraria),
+          },
+        });
+        if (Number(reopened?.updated || 0) !== 1) {
+          return json({
+            success: false,
+            code: "EVENT_REOPEN_CONFLICT",
+            event_id: event.id,
+            conversation_created: conversationCreated,
+            mutations: results.length + (conversationCreated ? 1 : 0),
+            results,
+          }, 409);
+        }
+        const refreshed = await eventEntity.filter({ id: event.id, tenant_id: TARGET_TENANT }, undefined, 1);
+        if (!refreshed?.[0]) {
+          return json({ success: false, code: "EVENT_READ_AFTER_REOPEN_FAILED", event_id: event.id, results }, 500);
+        }
+        const processed = await processZernioEvent(base44.asServiceRole.entities, refreshed[0], { apiKey });
+        results.push({
+          event_id: event.id,
+          status: processed.status,
+          reason: processed.reason || "",
+          resumen_sincronizado: processed.resumen_sincronizado ?? null,
+        });
+      }
+
+      const finalEvents = await Promise.all(TARGET_EVENTS.map(async (target) => {
+        const rows = await eventEntity.filter({ id: target.id, tenant_id: TARGET_TENANT }, undefined, 1);
+        const row = rows?.[0];
+        return row ? {
+          event_id: row.id,
+          processing_status: row.processing_status,
+          last_error_code: row.last_error_code || "",
+          resumen_sincronizado: Boolean(row.resumen_sincronizado),
+          processing_note: row.processing_note || "",
+        } : { event_id: target.id, missing: true };
+      }));
+      const finalConversation = await conversationEntity.filter({
+        tenant_id: TARGET_TENANT,
+        profile_id: TARGET_PROFILE,
+        conversacion_id: TARGET_PLATFORM_CONVERSATION,
+      }, undefined, 2);
+      return json({
+        success: finalEvents.length === 2 && finalEvents.every((item) => item.processing_status === "PROCESSED") &&
+          finalConversation.length === 1,
+        verified_remote: true,
+        conversation_created: conversationCreated,
+        conversation_record_id: conversationRecord.id,
+        conversation_count: finalConversation.length,
+        results,
+        final_events: finalEvents,
+        messages_sent: 0,
+        mutations: results.length + (conversationCreated ? 1 : 0),
       });
     }
 
