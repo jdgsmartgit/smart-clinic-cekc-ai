@@ -149,19 +149,25 @@ export async function sincronizarIndice({
   const anunciosDetectados = new Map<string, { atribucion: any; canal: string }>();
 
   while (paginas < maxPaginas) {
+    // El cursor de entrada identifica la página que debe repetirse si falla cualquier
+    // lectura/escritura. Solo se confirma el cursor siguiente tras procesar la página.
+    const cursorPagina = nextCursor;
+    const erroresAntesPagina = errores;
     const params = new URLSearchParams({
       profileId: workspace.profile_id,
       limit: "100",
       sortOrder: "desc",
       status: "active",
     });
-    if (nextCursor) params.set("cursor", nextCursor);
+    if (cursorPagina) params.set("cursor", cursorPagina);
 
     let data: any;
     try {
       data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
     } catch {
       errores++;
+      hasMore = true;
+      nextCursor = cursorPagina;
       break;
     }
 
@@ -170,19 +176,29 @@ export async function sincronizarIndice({
       .filter((conversacion: any) => conversacion.id && !vistos.has(conversacion.id));
     nuevas.forEach((conversacion: any) => vistos.add(conversacion.id));
 
+    let lecturaExistentesCorrecta = true;
     if (nuevas.length) {
       const ids = nuevas.map((conversacion: any) => conversacion.id);
       let existentes: any[] = [];
       try {
         existentes = filas(
           await db.ZernioConversacion.filter(
-            { tenant_id: tenantId, conversacion_id: { $in: ids } },
+            { tenant_id: tenantId, profile_id: workspace.profile_id, conversacion_id: { $in: ids } },
             null,
             ids.length,
           ),
         );
       } catch {
         errores++;
+        lecturaExistentesCorrecta = false;
+      }
+      // Sin lectura fiable no se puede distinguir entre crear y actualizar.
+      // Se detiene antes de escribir para evitar duplicados.
+      if (!lecturaExistentesCorrecta) {
+        paginas++;
+        hasMore = true;
+        nextCursor = cursorPagina;
+        break;
       }
       const mapa = new Map(existentes.map((registro: any) => [registro.conversacion_id, registro]));
 
