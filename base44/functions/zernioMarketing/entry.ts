@@ -596,7 +596,7 @@ export default async function (req) {
       }
       if (localPages >= 100 && localHasMore) localErrors.push("LOCAL_SAFETY_PAGE_LIMIT_REACHED");
 
-      const keyOf = (accountId, platform, id) => `${accountId}| ${platform}| ${id}`;
+      const keyOf = (accountId, platform, id) => `${accountId}|${platform}|${id}`;
       const localMap = new Map();
       const localDuplicates = [];
       const localMissingIdentity = [];
