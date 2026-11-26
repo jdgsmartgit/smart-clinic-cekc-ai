@@ -1,4 +1,4 @@
-import { processZernioEvent, MAX_INDEX_WAITS } from "./zernioEventProcessor.ts";
+import { processZernioEvent, MAX_INDEX_WAITS, isRecoveryEligibleStatus } from "./zernioEventProcessor.ts";
 import { extractConversationIdentity, resolveEventConversation, platformFallbackAllowed } from "./zernioIdentity.ts";
 
 const INTERNAL_WA = "6afcc77c766e6d5dcfd1ab63";
