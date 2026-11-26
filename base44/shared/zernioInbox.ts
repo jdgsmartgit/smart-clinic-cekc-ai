@@ -107,7 +107,8 @@ export async function resolverConversacion({
     const normalizada = raw ? normalizarConversacion(raw) : null;
     const cuentaRemota = String(raw?.accountId || raw?.account_id || raw?.account?.id || "");
     const canalRemoto = String(raw?.platform || "").toLowerCase();
-    if (normalizada?.id && cuentaRemota === cuentaIndexada && canalRemoto === normalizada.canal) {
+    const canalIndexado = String(indexadas[0]?.canal || "").toLowerCase();
+    if (normalizada?.id && cuentaRemota === cuentaIndexada && canalRemoto && canalRemoto === canalIndexado) {
       return { conversacion: normalizada, raw, cuentaId: cuentaIndexada, resolution: "LOCAL_INDEX" };
     }
   }
