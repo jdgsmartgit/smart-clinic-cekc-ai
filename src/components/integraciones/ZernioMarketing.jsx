@@ -347,7 +347,7 @@ export default function ZernioMarketing({ view = "all" }) {
                 {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
                 Verificar detalle e historial
               </Button>
-              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading} className="bg-teal-700 text-white hover:bg-teal-800">
+              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading || julianaRecoveryResult?.success} className="bg-teal-700 text-white hover:bg-teal-800">
                 {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
                 Recuperar dos eventos
               </Button>
