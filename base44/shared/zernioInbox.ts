@@ -74,11 +74,16 @@ export function resumenIndice(workspace: any) {
 }
 
 /**
- * Valida que la conversación pertenezca al perfil del tenant y a una de sus
- * cuentas conectadas. Usa primero el índice local (una lectura) y, si no hay
- * fila, recorre páginas del perfil (acotado). Nunca consulta sin profileId.
+ * Resuelve una conversación sin depender exclusivamente del índice local.
+ * Para Instagram admite consulta directa por platformConversationId + accountId,
+ * siempre que la cuenta pertenezca al workspace del tenant y el detalle remoto
+ * confirme id, cuenta y canal. WhatsApp nunca usa el identificador de plataforma.
  */
-export async function resolverConversacion({ db, apiKey, workspace, tenantId, conversationId, cuentas }: any) {
+export async function resolverConversacion({
+  db, apiKey, workspace, tenantId, conversationId, cuentas,
+  platformConversationId = "", accountId = "",
+}: any) {
+  if (!workspace?.profile_id || !tenantId || !conversationId) return { error: "INVALID_RESOLUTION_SCOPE" };
   const listaCuentas = cuentas || (await cuentasDelPerfil(apiKey, workspace.profile_id));
   const idsCuentas = new Set(listaCuentas.map((cuenta: any) => cuenta.id));
 
@@ -100,7 +105,44 @@ export async function resolverConversacion({ db, apiKey, workspace, tenantId, co
     ).catch((error: any) => (error?.status === 404 ? null : Promise.reject(error)));
     const raw = detalle?.conversation || detalle?.data?.conversation || detalle?.data || detalle;
     const normalizada = raw ? normalizarConversacion(raw) : null;
-    if (normalizada?.id) return { conversacion: normalizada, raw, cuentaId: cuentaIndexada };
+    const cuentaRemota = String(raw?.accountId || raw?.account_id || raw?.account?.id || "");
+    const canalRemoto = String(raw?.platform || "").toLowerCase();
+    if (normalizada?.id && cuentaRemota === cuentaIndexada && canalRemoto === normalizada.canal) {
+      return { conversacion: normalizada, raw, cuentaId: cuentaIndexada, resolution: "LOCAL_INDEX" };
+    }
+  }
+
+  const platformId = String(platformConversationId || "");
+  const accountSolicitada = String(accountId || "");
+  if (platformId && accountSolicitada) {
+    if (String(workspace?.profile_id || "") !== String(workspace.profile_id)) {
+      return { error: "WORKSPACE_SCOPE_MISMATCH" };
+    }
+    const cuenta = listaCuentas.find((item: any) => item.id === accountSolicitada);
+    if (!cuenta || cuenta.profile_id !== workspace.profile_id) return { error: "CONVERSATION_OUT_OF_SCOPE" };
+    if (String(cuenta.platform || "").toLowerCase() !== "instagram") {
+      return { error: "PLATFORM_FALLBACK_NOT_ALLOWED" };
+    }
+    const detalle = await zernioRequest(
+      `/v1/inbox/conversations/${encodeURIComponent(platformId)}?accountId=${encodeURIComponent(accountSolicitada)}`,
+      apiKey,
+    ).catch((error: any) => (error?.status === 404 ? null : Promise.reject(error)));
+    const raw = detalle?.conversation || detalle?.data?.conversation || detalle?.data || detalle;
+    if (raw) {
+      const remoteId = String(raw?._id || raw?.id || raw?.conversationId || "");
+      const remoteAccount = String(raw?.accountId || raw?.account_id || raw?.account?.id || "");
+      const remotePlatform = String(raw?.platform || "").toLowerCase();
+      const remotePlatformId = String(raw?.platformConversationId || raw?.platform_conversation_id || "");
+      if (remoteId !== platformId) return { error: "REMOTE_CONVERSATION_ID_MISMATCH" };
+      if (remoteAccount !== accountSolicitada) return { error: "CONVERSATION_ACCOUNT_MISMATCH" };
+      if (remotePlatform !== "instagram") return { error: "CONVERSATION_CHANNEL_MISMATCH" };
+      if (remotePlatformId && remotePlatformId !== platformId) return { error: "PLATFORM_CONVERSATION_MISMATCH" };
+      const normalizada = normalizarConversacion(raw);
+      if (!normalizada?.id || normalizada.id !== platformId || normalizada.cuenta_id !== accountSolicitada) {
+        return { error: "REMOTE_CONVERSATION_INVALID" };
+      }
+      return { conversacion: normalizada, raw, cuentaId: accountSolicitada, resolution: "PLATFORM_DETAIL" };
+    }
   }
 
   let cursor = "";
@@ -113,13 +155,15 @@ export async function resolverConversacion({ db, apiKey, workspace, tenantId, co
     });
     if (cursor) params.set("cursor", cursor);
     const data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
-    const encontrada = getRows(data, "conversations").find(
-      (item: any) => String(item?._id || item?.id || item?.conversationId || "") === conversationId,
-    );
+    const encontrada = getRows(data, "conversations").find((item: any) => {
+      const remoteId = String(item?._id || item?.id || item?.conversationId || "");
+      return remoteId === conversationId || (platformId && remoteId === platformId);
+    });
     if (encontrada) {
       const cuenta = String(encontrada.accountId || encontrada.account_id || "");
       if (cuenta && !idsCuentas.has(cuenta)) return { error: "CONVERSATION_OUT_OF_SCOPE" };
-      return { conversacion: normalizarConversacion(encontrada), raw: encontrada, cuentaId: cuenta };
+      if (accountSolicitada && cuenta !== accountSolicitada) return { error: "CONVERSATION_ACCOUNT_MISMATCH" };
+      return { conversacion: normalizarConversacion(encontrada), raw: encontrada, cuentaId: cuenta, resolution: "PROFILE_SCAN" };
     }
     const siguiente = String(data?.pagination?.nextCursor || "");
     if (!data?.pagination?.hasMore || !siguiente) break;
