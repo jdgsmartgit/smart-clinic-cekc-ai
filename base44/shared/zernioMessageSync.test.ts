@@ -592,6 +592,20 @@ Deno.test("P1.3: una página correcta confirma el cursor siguiente sin liberar e
   expect(state.eventosModificados === 0 && result.eventos_liberados === 0, "La sincronización no altera eventos pendientes ni fallidos");
 });
 
+Deno.test("P1.3: cursor estancado detiene la sincronización y conserva la página pendiente", async () => {
+  const { result, state }: any = await ejecutarSyncIndice({
+    cursor: "cursor-page-1",
+    response: {
+      conversations: [],
+      pagination: { hasMore: true, nextCursor: "cursor-page-1" },
+    },
+  });
+  expect(result.estado === "PARCIAL" && result.has_more, "El cursor estancado nunca certifica el índice");
+  expect(result.errores === 1, "El cursor estancado se reporta como error");
+  expect(result.next_cursor === "cursor-page-1", "Se conserva el cursor de entrada para revisión/reintento");
+  expect(state.workspacePatch.sync_cursor === "cursor-page-1", "El workspace conserva la página pendiente");
+});
+
 Deno.test("Índice: cursor pendiente prevalece sobre recorrido completo histórico", () => {
   const workspace = {
     sync_cursor: "cursor-pendiente",
