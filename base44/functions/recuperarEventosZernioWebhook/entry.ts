@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
-import { processZernioEvent, collectRecoverableEvents } from "../../shared/zernioEventProcessor.ts";
+import { processZernioEvent, collectRecoverableEvents, isRecoveryEligibleStatus } from "../../shared/zernioEventProcessor.ts";
 
 /**
  * Recuperación programada de eventos webhook de Zernio.
@@ -21,6 +21,9 @@ export default async function (req: Request): Promise<Response> {
     const summary = { recuperables: events.length, procesados: 0, reintento: 0, fallidos: 0, ignorados: 0 };
 
     for (const event of events) {
+      // Segunda barrera: incluso si el selector cambia, FAILED/PROCESSED/IGNORED
+      // nunca entran al procesamiento automático ni se reabren por este workflow.
+      if (!isRecoveryEligibleStatus(event?.processing_status)) continue;
       const result = await processZernioEvent(db, event);
       if (result?.status === "PROCESSED") summary.procesados += 1;
       else if (result?.status === "PENDING") summary.reintento += 1;
