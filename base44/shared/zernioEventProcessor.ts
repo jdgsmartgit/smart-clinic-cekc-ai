@@ -348,11 +348,11 @@ export async function processZernioEvent(db, event) {
   try {
     const esMensajeRecibido = String(event.event_type || "") === "message.received";
     const tieneMensajeCompleto = Boolean(
-      str(event.zernio_message_id) &&
-      str(event.platform_message_id) &&
+      (str(event.zernio_message_id) || str(event.platform_message_id)) &&
       String(event.mensaje_direccion || "").toLowerCase() === "incoming" &&
       str(event.mensaje_enviado_en)
     );
+    const tieneContenido = esMensajeRecibido && tieneMensajeCompleto;
     const tieneReferencia = Boolean(str(event.referral_ad_id) || str(event.referral_ref));
 
     // Un message.received sin los campos obligatorios del contrato no puede declararse PROCESSED.
