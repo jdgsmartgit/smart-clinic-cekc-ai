@@ -329,6 +329,10 @@ export default function ZernioMarketing({ view = "all" }) {
           {julianaVerifyResult && (
             <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
           )}
+          {julianaDetailError && <p className="text-xs text-red-700">{julianaDetailError}</p>}
+          {julianaDetailResult && (
+            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaDetailResult, null, 2)}</pre>
+          )}
         </section>
       )}
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
