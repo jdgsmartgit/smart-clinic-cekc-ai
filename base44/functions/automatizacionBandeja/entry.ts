@@ -1066,7 +1066,7 @@ async function procesarTenant(base44, config, contexto) {
       // Gate final fail-closed: correlaciona el evento por IDs tipados y consulta el
       // control ACTUAL del hilo en Zernio inmediatamente antes de cualquier POST.
       // metadata.standby es histórico y nunca sustituye threadControl.
-      const zernioMessageId = texto(ultimo.zernioMessageId || ultimo.id);
+      const zernioMessageId = texto(ultimo.zernioMessageId);
       const platformMessageId = texto(ultimo.platformMessageId);
       const [eventosZernio, eventosPlataforma, detalleControl] = await Promise.all([
         zernioMessageId
