@@ -180,6 +180,7 @@ export default async function (req: Request): Promise<Response> {
       mensaje_remitente: entrante.sender,
       mensaje_adjuntos: entrante.attachments,
       metadata_standby: entrante.standby,
+      metadata_standby_present: entrante.standby !== null,
       resumen_sincronizado: false,
       referral_ad_id: adId,
       referral_ref: ref,
