@@ -129,12 +129,13 @@ export function normalizarConversacion(fila) {
 }
 
 export function normalizarMensaje(mensaje) {
-  // El id REST interno y el id de plataforma son identidades distintas.
-  // Nunca promover messageId genérico a una de ellas sin evidencia del contrato.
-  const zernioMessageId = String(mensaje?.id || mensaje?._id || "");
+  // El id REST se conserva como clave de consulta, pero no se tipa sin contrato explícito.
+  // Solo campos nombrados específicamente pueden poblar los IDs internos/de plataforma.
+  const id = String(mensaje?.id || mensaje?._id || "");
+  const zernioMessageId = String(mensaje?.zernioMessageId || mensaje?.zernio_message_id || "");
   const platformMessageId = String(mensaje?.platformMessageId || mensaje?.platform_message_id || "");
   return {
-    id: zernioMessageId,
+    id,
     zernioMessageId,
     platformMessageId,
     texto: String(mensaje?.message || mensaje?.text || ""),
