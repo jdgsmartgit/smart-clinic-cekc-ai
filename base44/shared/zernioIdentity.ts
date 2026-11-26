@@ -187,18 +187,24 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
  * metadata.standby es histórico: por sí solo nunca demuestra quién controla hoy el hilo.
  */
 export function evaluarGateRespuestaAutomatica({
-  eventos, tenantId, conversationId, accountId, canal, messageId, threadControl,
+  eventos, tenantId, conversationId, accountId, canal,
+  zernioMessageId, platformMessageId, threadControl,
 }: any): { allowed: boolean; reason: string } {
   if (threadControl !== "app") return { allowed: false, reason: "THREAD_CONTROL_NOT_CONFIRMED" };
-  const candidatos = (Array.isArray(eventos) ? eventos : []).filter((evento: any) =>
-    (evento?.zernio_message_id === messageId || evento?.platform_message_id === messageId) &&
-    evento?.tenant_id === tenantId &&
-    evento?.conversation_id === conversationId &&
-    evento?.account_id === accountId &&
-    String(evento?.canal || "").toLowerCase() === String(canal || "").toLowerCase() &&
-    evento?.event_type === "message.received" &&
-    String(evento?.mensaje_direccion || "").toLowerCase() === "incoming"
-  );
+  if (!str(zernioMessageId) && !str(platformMessageId)) {
+    return { allowed: false, reason: "TYPED_MESSAGE_ID_MISSING" };
+  }
+  const candidatos = (Array.isArray(eventos) ? eventos : []).filter((evento: any) => {
+    const idZernioMatch = Boolean(str(zernioMessageId) && evento?.zernio_message_id === zernioMessageId);
+    const idPlatformMatch = Boolean(str(platformMessageId) && evento?.platform_message_id === platformMessageId);
+    return (idZernioMatch || idPlatformMatch) &&
+      evento?.tenant_id === tenantId &&
+      evento?.conversation_id === conversationId &&
+      evento?.account_id === accountId &&
+      String(evento?.canal || "").toLowerCase() === String(canal || "").toLowerCase() &&
+      evento?.event_type === "message.received" &&
+      String(evento?.mensaje_direccion || "").toLowerCase() === "incoming";
+  });
   const unicos = [...new Map(candidatos.map((evento: any) => [evento.id, evento])).values()];
   if (unicos.length !== 1) return { allowed: false, reason: unicos.length ? "MESSAGE_EVENT_AMBIGUOUS" : "MESSAGE_EVENT_NOT_FOUND" };
   const evento = unicos[0];
