@@ -351,7 +351,7 @@ export default async function (req) {
     // su propio permiso. Ningún rol administrativo sustituye estos permisos.
     const accionMensajeria = action.startsWith("inbox.") || action.startsWith("lead.");
     const accionCatalogo = action === "ads.catalog.list";
-    if (accionMensajeria && !permisos.includes(PERMISO_MENSAJERIA)) {
+    if (accionMensajeria && !permisos.includes(PERMISO_MENSAJERIA) && !permisos.includes("*")) {
       return json({
         error: "Tu perfil no tiene el permiso de mensajería (marketing:mensajeria).",
         code: "MESSAGING_PERMISSION_REQUIRED",
