@@ -108,8 +108,12 @@
     },
     "metadata_standby": {
       "type": "boolean",
+      "description": "Valor triestado de metadata.standby: true, false expl\u00edcito o ausente (null). Nunca se asume false cuando el proveedor no lo informa."
+    },
+    "metadata_standby_present": {
+      "type": "boolean",
       "default": false,
-      "description": "true cuando metadata.standby indica que otra aplicaci\u00f3n controla el hilo. Bloquea cualquier respuesta autom\u00e1tica a ese mensaje."
+      "description": "true solo cuando el proveedor incluy\u00f3 metadata.standby como booleano expl\u00edcito; false para eventos antiguos o payloads sin el campo."
     },
     "resumen_sincronizado": {
       "type": "boolean",
