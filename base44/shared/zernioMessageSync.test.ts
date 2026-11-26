@@ -1,6 +1,7 @@
 import { processZernioEvent, MAX_SYNC_RETRIES } from "./zernioEventProcessor.ts";
 import {
   extraerMensajeEntrante,
+  evaluarGateRespuestaAutomatica,
   compararMensajeEntrante,
   normalizarInstante,
 } from "./zernioIdentity.ts";
@@ -187,6 +188,9 @@ Deno.test("extrae el mensaje entrante y conserva texto vacío como presente", ()
 
   const ausente = extraerMensajeEntrante({ message: { id: "msg-3", attachments: [{ type: "image", url: "https://cdn.zernio.com/y.jpg" }] } });
   expect(ausente.textProvided === false, "sin campo de texto no se inventa contenido");
+  expect(ausente.standby === null, "standby ausente permanece desconocido");
+  const standbyFalso = extraerMensajeEntrante({ message: { id: "msg-4" }, metadata: { standby: false } });
+  expect(standbyFalso.standby === false, "standby false explícito se conserva");
 });
 
 Deno.test("ordena mensajes por instante y desempata por id de forma determinista", () => {
@@ -196,6 +200,29 @@ Deno.test("ordena mensajes por instante y desempata por id de forma determinista
   expect(compararMensajeEntrante({ id: "wamid.c", sentAt: "2026-11-24T20:01:00.000Z" }, vigente) === "POSTERIOR", "más nuevo");
   expect(compararMensajeEntrante({ id: "wamid.a", sentAt: "2026-11-24T20:00:00.000Z" }, vigente) === "ANTERIOR", "empate resuelto por id");
   expect(compararMensajeEntrante({ id: "wamid.c", sentAt: "2026-11-24T20:00:00.000Z" }, vigente) === "POSTERIOR", "empate resuelto por id (mayor)");
+});
+
+Deno.test("Gate fail-closed exige evento exacto, standby explícito false y control actual app", () => {
+  const base = {
+    id: "evt-1", tenant_id: TENANT, conversation_id: CONV_WA, account_id: CUENTA_WA,
+    canal: "whatsapp", event_type: "message.received", mensaje_direccion: "incoming",
+    zernio_message_id: "msg-interno", platform_message_id: "wamid.123",
+    metadata_standby_present: true, metadata_standby: false,
+  };
+  const evaluar = (eventos: any[], overrides: any = {}) => evaluarGateRespuestaAutomatica({
+    eventos, tenantId: TENANT, conversationId: CONV_WA, accountId: CUENTA_WA,
+    canal: "whatsapp", messageId: "msg-interno", threadControl: "app", ...overrides,
+  });
+  expect(evaluar([base]).allowed, "evidencia explícita y control actual app permite");
+  expect(!evaluar([{ ...base, metadata_standby: true }]).allowed, "standby true bloquea");
+  expect(!evaluar([{ ...base, metadata_standby_present: false }]).allowed, "standby ausente bloquea");
+  expect(!evaluar([{ ...base, metadata_standby_present: undefined }]).allowed, "standby desconocido bloquea");
+  expect(!evaluar([]).allowed, "evento inexistente bloquea");
+  expect(!evaluar([{ ...base, zernio_message_id: "otro-id" }]).allowed, "ID inconsistente bloquea");
+  expect(!evaluar([{ ...base, tenant_id: OTRO_TENANT }]).allowed, "tenant distinto bloquea");
+  expect(!evaluar([base], { threadControl: undefined }).allowed, "control ausente bloquea");
+  expect(!evaluar([base], { threadControl: "other" }).allowed, "control de otro agente bloquea");
+  expect(!evaluar([base, { ...base, id: "evt-2" }]).allowed, "eventos ambiguos bloquean");
 });
 
 /* ------------------------------ Sincronización real ------------------------------ */
