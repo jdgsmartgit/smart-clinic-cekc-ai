@@ -231,12 +231,12 @@ export default function ZernioMarketing({ view = "all" }) {
     setJulianaVerifyError("");
     setJulianaVerifyResult(null);
     try {
-      const result = await invoke("inbox.juliana.locate");
-      if (!result || result.read_only !== true || typeof result.found !== "boolean" || result.mutations !== 0) {
-        throw new Error(result?.error || "La respuesta no cumple el contrato de búsqueda de solo lectura.");
+      const result = await invoke("inbox.juliana.searchMessages");
+      if (!result || result.read_only !== true || !Array.isArray(result.searches) || typeof result.verified !== "boolean" || result.mutations !== 0) {
+        throw new Error(result?.error || "La respuesta no cumple el contrato de búsqueda de mensajes de solo lectura.");
       }
       setJulianaVerifyResult(result);
-      toast.success(result.verified_unique ? "Se localizó una conversación única en Zernio." : "Búsqueda finalizada; revisa los candidatos y el alcance consultado.");
+      toast.success(result.verified ? "Mensajes y conversación coinciden con el objetivo." : "Búsqueda por mensajes finalizada; revisa las coincidencias y validaciones.");
     } catch (e) {
       const message = mensajeError(e);
       setJulianaVerifyError(message);
