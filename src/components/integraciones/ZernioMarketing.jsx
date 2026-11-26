@@ -314,10 +314,16 @@ export default function ZernioMarketing({ view = "all" }) {
               <p className="text-sm font-semibold text-amber-950">Búsqueda de mensajes · Juliana Heredia</p>
               <p className="text-xs text-amber-800">Busca los dos textos en los mensajes almacenados por Zernio, filtrados por cuenta Instagram CEKC. Solo lectura.</p>
             </div>
-            <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading} className="bg-white">
-              {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-              Buscar conversación
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading || julianaDetailLoading} className="bg-white">
+                {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                Buscar conversación
+              </Button>
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading} className="bg-white">
+                {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+                Verificar detalle e historial
+              </Button>
+            </div>
           </div>
           {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
           {julianaVerifyResult && (
