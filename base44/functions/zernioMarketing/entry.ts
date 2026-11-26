@@ -551,14 +551,34 @@ export default async function (req) {
         });
       }
 
-      const uniqueCandidates = [...new Map(allCandidates.map((item) => [item.conversation_id, item])).values()];
+      const groupedCandidates = new Map();
+      for (const item of allCandidates) {
+        const existing = groupedCandidates.get(item.conversation_id);
+        if (!existing) {
+          groupedCandidates.set(item.conversation_id, {
+            ...item,
+            matched_event_ids: item.exact_incoming_match ? [item.event_id] : [],
+            matched_targets: item.exact_incoming_match ? [item.target_text] : [],
+          });
+          continue;
+        }
+        if (item.exact_incoming_match && !existing.matched_event_ids.includes(item.event_id)) {
+          existing.matched_event_ids.push(item.event_id);
+          existing.matched_targets.push(item.target_text);
+        }
+        existing.messages = [...existing.messages, ...item.messages];
+        existing.exact_text_match = existing.exact_text_match || item.exact_text_match;
+        existing.exact_incoming_match = existing.exact_incoming_match || item.exact_incoming_match;
+      }
+      const uniqueCandidates = [...groupedCandidates.values()];
+      const expectedEventIds = TARGET_MESSAGES.map((item) => item.event_id);
       return json({
         read_only: true,
         verified: uniqueCandidates.length === 1 &&
+          expectedEventIds.every((eventId) => uniqueCandidates[0].matched_event_ids.includes(eventId)) &&
           uniqueCandidates[0].platform_conversation_match &&
           uniqueCandidates[0].account_match &&
-          uniqueCandidates[0].platform_match &&
-          uniqueCandidates[0].exact_text_match,
+          uniqueCandidates[0].platform_match,
         target: {
           tenant_id: TARGET_TENANT,
           profile_id: TARGET_PROFILE,
