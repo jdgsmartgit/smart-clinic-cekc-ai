@@ -443,6 +443,134 @@ export default async function (req) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
     }
 
+    if (action === "inbox.juliana.searchMessages") {
+      // Diagnóstico excepcional, solo lectura: buscar los dos mensajes exactos de Juliana.
+      if (!esAdmin) return json({ error: "Búsqueda reservada a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      const TARGET_ACCOUNT = "6ae5176567ed98e5d9937913";
+      const TARGET_CONTACT = "6b08218d7460e99287963d64";
+      const TARGET_PLATFORM_CONVERSATION = "3749178755248762";
+      const TARGET_MESSAGES = [
+        { event_id: "6b086d4970b5c922edff243c", text: "Solo vendes el paquete completo?", event_sent_at: "2026-11-26T17:32:54.285Z" },
+        { event_id: "6b086d43b30610439265ae7f", text: "Definir la cintura", event_sent_at: "2026-11-26T17:32:47.625Z" },
+      ];
+      if (tenantId !== TARGET_TENANT || workspace.profile_id !== TARGET_PROFILE) {
+        return json({ read_only: true, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
+      }
+
+      const cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      const cuenta = cuentas.find((item) => item.id === TARGET_ACCOUNT && item.platform === "instagram");
+      if (!cuenta) {
+        return json({ read_only: true, code: "TARGET_ACCOUNT_NOT_IN_PROFILE", mutations: 0 });
+      }
+
+      const searches = [];
+      const allCandidates = [];
+      for (const target of TARGET_MESSAGES) {
+        let cursor = "";
+        let pages = 0;
+        let hasMore = false;
+        let queryError = "";
+        const matches = [];
+        for (; pages < 5; pages++) {
+          const params = new URLSearchParams({
+            query: target.text,
+            direction: "incoming",
+            platform: "instagram",
+            profileId: TARGET_PROFILE,
+            accountId: TARGET_ACCOUNT,
+            limit: "50",
+          });
+          if (cursor) params.set("cursor", cursor);
+          let response;
+          try {
+            response = await zernioRequest(`/v1/inbox/conversations/search?${params.toString()}`, apiKey);
+          } catch (error) {
+            queryError = String(error?.message || "ZERNIO_MESSAGE_SEARCH_FAILED").slice(0, 180);
+            break;
+          }
+
+          const rows = getRows(response, "data");
+          if (!Array.isArray(rows) || !response?.pagination || typeof response.pagination.hasMore !== "boolean") {
+            queryError = "UNEXPECTED_SEARCH_RESPONSE";
+            break;
+          }
+
+          for (const row of rows) {
+            const conversation = row?.conversation || {};
+            const conversationId = String(conversation?.id || conversation?._id || conversation?.conversationId || "");
+            const accountId = String(conversation?.accountId || conversation?.account_id || "");
+            const messageMatches = Array.isArray(row?.matches) ? row.matches : [];
+            const normalizedMatches = messageMatches.map((message) => ({
+              id: String(message?.id || message?._id || ""),
+              text: String(message?.message || message?.text || ""),
+              direction: String(message?.direction || "").toLowerCase(),
+              created_at: String(message?.createdAt || message?.sentAt || ""),
+              exact_text_match: String(message?.message || message?.text || "").trim() === target.text,
+            }));
+            const candidate = {
+              conversation_id: conversationId,
+              platform_conversation_id: String(conversation?.platformConversationId || conversation?.platform_conversation_id || ""),
+              account_id: accountId,
+              platform: String(conversation?.platform || "").toLowerCase(),
+              participant_id: String(conversation?.participantId || conversation?.participant_id || ""),
+              participant_name: String(conversation?.participantName || conversation?.participant_name || ""),
+              status: String(conversation?.status || ""),
+              match_count: Number(row?.matchCount || 0),
+              messages: normalizedMatches,
+              event_id: target.event_id,
+              target_text: target.text,
+              exact_text_match: normalizedMatches.some((message) => message.exact_text_match),
+              account_match: accountId === TARGET_ACCOUNT,
+              platform_match: String(conversation?.platform || "").toLowerCase() === "instagram",
+              platform_conversation_match: String(conversation?.platformConversationId || conversation?.platform_conversation_id || "") === TARGET_PLATFORM_CONVERSATION,
+              participant_id_matches_local_contact: String(conversation?.participantId || conversation?.participant_id || "") === TARGET_CONTACT,
+            };
+            if (conversationId && accountId === TARGET_ACCOUNT) {
+              matches.push(candidate);
+              allCandidates.push(candidate);
+            }
+          }
+
+          hasMore = response.pagination.hasMore;
+          const next = String(response.pagination.nextCursor || "");
+          if (!hasMore || !next) break;
+          cursor = next;
+        }
+        searches.push({
+          event_id: target.event_id,
+          query: target.text,
+          pages_scanned: pages,
+          has_more: hasMore,
+          query_error: queryError || null,
+          candidates_returned: matches.length,
+          matches,
+        });
+      }
+
+      const uniqueCandidates = [...new Map(allCandidates.map((item) => [item.conversation_id, item])).values()];
+      return json({
+        read_only: true,
+        verified: uniqueCandidates.length === 1 &&
+          uniqueCandidates[0].platform_conversation_match &&
+          uniqueCandidates[0].account_match &&
+          uniqueCandidates[0].platform_match &&
+          uniqueCandidates[0].exact_text_match,
+        target: {
+          tenant_id: TARGET_TENANT,
+          profile_id: TARGET_PROFILE,
+          account_id: TARGET_ACCOUNT,
+          platform_conversation_id: TARGET_PLATFORM_CONVERSATION,
+          expected_local_contact_id: TARGET_CONTACT,
+        },
+        searches,
+        candidates: uniqueCandidates,
+        candidate_count: uniqueCandidates.length,
+        mutations: 0,
+      });
+    }
+
     if (action === "inbox.juliana.locate") {
       // Diagnóstico excepcional, solo lectura: localizar el hilo por ID de plataforma.
       if (!esAdmin) return json({ error: "Búsqueda reservada a administradores." }, 403);
