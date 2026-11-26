@@ -117,7 +117,8 @@ export interface MensajeEntrante {
   sentAt: string;
   sender: string;
   attachments: AdjuntoEntrante[];
-  standby: boolean;
+  /** null cuando el proveedor no informó metadata.standby. */
+  standby: boolean | null;
 }
 
 /**
@@ -177,8 +178,34 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
     sentAt: normalizarInstante(message?.sentAt || message?.createdAt || message?.timestamp),
     sender,
     attachments,
-    standby: metadata?.standby === true,
+    standby: typeof metadata?.standby === "boolean" ? metadata.standby : null,
   };
+}
+
+/**
+ * Autoriza respuestas automáticas solo con evidencia explícita y vigente.
+ * metadata.standby es histórico: por sí solo nunca demuestra quién controla hoy el hilo.
+ */
+export function evaluarGateRespuestaAutomatica({
+  eventos, tenantId, conversationId, accountId, canal, messageId, threadControl,
+}: any): { allowed: boolean; reason: string } {
+  if (threadControl !== "app") return { allowed: false, reason: "THREAD_CONTROL_NOT_CONFIRMED" };
+  const candidatos = (Array.isArray(eventos) ? eventos : []).filter((evento: any) =>
+    (evento?.zernio_message_id === messageId || evento?.platform_message_id === messageId) &&
+    evento?.tenant_id === tenantId &&
+    evento?.conversation_id === conversationId &&
+    evento?.account_id === accountId &&
+    String(evento?.canal || "").toLowerCase() === String(canal || "").toLowerCase() &&
+    evento?.event_type === "message.received" &&
+    String(evento?.mensaje_direccion || "").toLowerCase() === "incoming"
+  );
+  const unicos = [...new Map(candidatos.map((evento: any) => [evento.id, evento])).values()];
+  if (unicos.length !== 1) return { allowed: false, reason: unicos.length ? "MESSAGE_EVENT_AMBIGUOUS" : "MESSAGE_EVENT_NOT_FOUND" };
+  const evento = unicos[0];
+  if (evento.metadata_standby_present !== true || evento.metadata_standby !== false) {
+    return { allowed: false, reason: evento.metadata_standby === true ? "STANDBY_TRUE" : "STANDBY_UNKNOWN" };
+  }
+  return { allowed: true, reason: "EXPLICIT_STANDBY_FALSE_AND_CURRENT_APP_CONTROL" };
 }
 
 /**
