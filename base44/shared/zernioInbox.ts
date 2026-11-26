@@ -161,7 +161,12 @@ export async function resolverConversacion({
       const cuenta = String(encontrada.accountId || encontrada.account_id || "");
       if (cuenta && !idsCuentas.has(cuenta)) return { error: "CONVERSATION_OUT_OF_SCOPE" };
       if (accountSolicitada && cuenta !== accountSolicitada) return { error: "CONVERSATION_ACCOUNT_MISMATCH" };
-      return { conversacion: normalizarConversacion(encontrada), raw: encontrada, cuentaId: cuenta, resolution: "PROFILE_SCAN" };
+      const normalizada = normalizarConversacion(encontrada);
+      const cuentaConectada = listaCuentas.find((item: any) => item.id === cuenta);
+      if (accountSolicitada && (!cuentaConectada || normalizada.canal !== String(cuentaConectada.platform || "").toLowerCase())) {
+        return { error: "CONVERSATION_CHANNEL_MISMATCH" };
+      }
+      return { conversacion: normalizada, raw: encontrada, cuentaId: cuenta, resolution: "PROFILE_SCAN" };
     }
     const siguiente = String(data?.pagination?.nextCursor || "");
     if (!data?.pagination?.hasMore || !siguiente) break;
