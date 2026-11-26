@@ -491,6 +491,7 @@ export default async function (req) {
             break;
           }
 
+          pagesScanned++;
           const rows = getRows(response, "data");
           if (!Array.isArray(rows) || !response?.pagination || typeof response.pagination.hasMore !== "boolean") {
             queryError = "UNEXPECTED_SEARCH_RESPONSE";
