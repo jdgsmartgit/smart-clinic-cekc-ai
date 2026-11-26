@@ -397,7 +397,8 @@ export default async function (req) {
       if (!workspace) {
         const profileName = String(body.profileName || `SmartClinik - ${tenantId}`).slice(0, 100);
         const created = await zernioRequest("/v1/profiles", apiKey, {
-          method: "POST",          body: JSON.stringify({ name: profileName }),
+          method: "POST",
+          body: JSON.stringify({ name: profileName }),
         });
         const profile = created.profile || created.data?.profile || created;
         const profileId = profile._id || profile.id || profile.profileId;
@@ -796,7 +797,8 @@ export default async function (req) {
       const conversation = detailData?.conversation || detailData?.data?.conversation || detailData?.data || detailData;
       const remoteId = String(conversation?._id || conversation?.id || conversation?.conversationId || "");
       const remoteAccount = String(conversation?.accountId || conversation?.account_id || conversation?.account?.id || "");
-      const remotePlatform = String(conversation?.platform || "").toLowerCase();      const remotePlatformId = String(conversation?.platformConversationId || conversation?.platform_conversation_id || "");
+      const remotePlatform = String(conversation?.platform || "").toLowerCase();
+      const remotePlatformId = String(conversation?.platformConversationId || conversation?.platform_conversation_id || "");
       const remoteName = String(conversation?.participantName || conversation?.participant_name || conversation?.contact?.name || conversation?.participant?.name || "");
       const detailValid = remoteId === TARGET_PLATFORM_CONVERSATION &&
         remoteAccount === TARGET_ACCOUNT &&
@@ -1195,7 +1197,8 @@ export default async function (req) {
       );
       const elegibles = idsSolicitados
         ? elegiblesBase.filter((r) => idsSolicitados.has(String(r.conversacion_id)))
-        : elegiblesBase;      const results = [];
+        : elegiblesBase;
+      const results = [];
       const errors = [];
       for (let i = 0; i < elegibles.length; i++) {
         const r = elegibles[i];
@@ -1594,7 +1597,8 @@ export default async function (req) {
         })),
         ...promociones.map((p) => String(p || "").trim()).filter(Boolean).slice(0, 10).map((nombrePromo) => ({
           anuncio_id: anuncio.id, destino_tipo: "PROMOCION", promocion_nombre: nombrePromo.slice(0, 200),
-          tenant_id: tenantId, empresa_id: membership.empresa_id || "", sede_id: membership.sede_id || "",          confirmado_por: actor, fecha_confirmacion: fecha,
+          tenant_id: tenantId, empresa_id: membership.empresa_id || "", sede_id: membership.sede_id || "",
+          confirmado_por: actor, fecha_confirmacion: fecha,
         })),
       ];
       for (const relacion of relacionesNuevas) await asociacionEntidad.create(relacion);
@@ -1993,7 +1997,8 @@ export default async function (req) {
         actor,
         zonaHoraria,
       });
-      const servicio = base44.asServiceRole.entities.ZernioConversacion;      const existentes = await servicio.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
+      const servicio = base44.asServiceRole.entities.ZernioConversacion;
+      const existentes = await servicio.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
 
       const cambios: Record<string, unknown> = {
         conversacion_id: conversacionId,
