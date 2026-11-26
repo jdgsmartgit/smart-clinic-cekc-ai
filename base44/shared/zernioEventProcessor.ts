@@ -538,6 +538,7 @@ export async function collectRecoverableEvents(db, limit = 20) {
   );
 
   const due = (candidates || []).filter((item) => {
+    if (!isRecoveryEligibleStatus(item.processing_status)) return false;
     const received = Date.parse(item.received_at || item.created_date || "") || 0;
     if (!received || Date.now() - received < graceMs) return false;
     return isDue(item.next_attempt_at);
