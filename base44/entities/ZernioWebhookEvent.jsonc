@@ -55,6 +55,17 @@
       "type": "string",
       "description": "Clave de correlaci\u00f3n del mensaje con el id que devuelve la API REST de mensajes. Se toma de platformMessageId, luego del id interno del mensaje y por \u00faltimo de messageId del sobre. No es un id de conversaci\u00f3n."
     },
+    "message_id_source": {
+      "type": "string",
+      "enum": [
+        "ZERNO",
+        "PLATFORM",
+        "UNCLASSIFIED",
+        "MISSING"
+      ],
+      "default": "UNCLASSIFIED",
+      "description": "Clasificaci\u00f3n expl\u00edcita de message_id. UNCLASSIFIED cubre messageId gen\u00e9rico del sobre, cuya naturaleza no est\u00e1 garantizada."
+    },
     "zernio_message_id": {
       "type": "string",
       "description": "Id INTERNO del mensaje en Zernio (message.id). Se conserva separado de platform_message_id: el contrato documenta ambos como valores distintos y no se asume equivalencia."
