@@ -580,7 +580,11 @@ export default async function (req) {
         const pageRows = Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
         local.push(...pageRows);
         localPages++;
-        localHasMore = Array.isArray(result) ? false : Boolean(result?.has_more ?? result?.hasMore);
+        localHasMore = Array.isArray(result) ? pageRows.length === LOCAL_PAGE_SIZE : Boolean(result?.has_more ?? result?.hasMore);
+        if (Array.isArray(result) && pageRows.length === LOCAL_PAGE_SIZE) {
+          localErrors.push("LOCAL_PAGINATION_METADATA_UNAVAILABLE_AT_PAGE_LIMIT");
+          break;
+        }
         if (!localHasMore) break;
         const next = String(result?.next_cursor || result?.nextCursor || "");
         if (!next || next === localCursor || localCursors.has(next)) {
@@ -656,6 +660,10 @@ export default async function (req) {
 
       const localAbsentRemote = [];
       const remoteKeysByAccountPlatform = new Map();
+      for (const account of cuentas) {
+        const group = `${account.id}|${account.platform}`;
+        remoteKeysByAccountPlatform.set(group, new Set());
+      }
       for (const item of remote) {
         const group = `${item.account_id}|${item.platform}`;
         if (!remoteKeysByAccountPlatform.has(group)) remoteKeysByAccountPlatform.set(group, new Set());
