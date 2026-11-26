@@ -171,6 +171,17 @@ export async function sincronizarIndice({
       break;
     }
 
+    const respuestaTieneConversaciones = Array.isArray(data) ||
+      Array.isArray(data?.conversations) ||
+      Array.isArray(data?.data?.conversations) ||
+      Array.isArray(data?.data);
+    if (!respuestaTieneConversaciones || typeof data?.pagination?.hasMore !== "boolean") {
+      errores++;
+      hasMore = true;
+      nextCursor = cursorPagina;
+      break;
+    }
+
     const nuevas = getRows(data, "conversations")
       .map(normalizarConversacion)
       .filter((conversacion: any) => conversacion.id && !vistos.has(conversacion.id));
