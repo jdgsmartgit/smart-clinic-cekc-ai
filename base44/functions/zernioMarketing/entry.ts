@@ -553,6 +553,7 @@ export default async function (req) {
             }
           }
 
+          if (queryError) break;
           hasMore = response.pagination.hasMore;
           const next = String(response.pagination.nextCursor || "");
           if (!hasMore || !next) break;
