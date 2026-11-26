@@ -1,6 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { tokenMatches } from "../../shared/zernioEventProcessor.ts";
+import { evaluarGateRespuestaAutomatica } from "../../shared/zernioIdentity.ts";
 import {
   json,
   zernioRequest,
@@ -1029,23 +1030,6 @@ async function procesarTenant(base44, config, contexto) {
 
       clave = registroPrevio?.idempotency_key || await claveIdempotencia(tenantId, conversacion.id, ultimo.id);
 
-      // Standby declarado por el proveedor para este mensaje: otra aplicación controla el hilo
-      // y ya lo atendió, así que no se responde automáticamente. Solo se bloquea con evidencia
-      // positiva (metadata_standby === true) del evento correspondiente a este mensaje.
-      const enStandby = await base44.asServiceRole.entities.ZernioWebhookEvent.filter(
-        { tenant_id: tenantId, message_id: ultimo.id, metadata_standby: true },
-        null,
-        1,
-      );
-      if (enStandby?.length) {
-        await registrar({
-          estado: "OMITIDA",
-          motivo: "La plataforma reportó standby: el hilo lo controla otra aplicación.",
-          intentos: 0,
-        });
-        resumen.omitidas += 1;
-        continue;
-      }
 
       regla = reglaAplicable(reglas, ultimo.texto, conversacion.canal);
       if (!regla) {
@@ -1075,6 +1059,41 @@ async function procesarTenant(base44, config, contexto) {
       const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
+        resumen.omitidas += 1;
+        continue;
+      }
+
+      // Gate final fail-closed: correlaciona el evento por IDs tipados y consulta el
+      // control ACTUAL del hilo en Zernio inmediatamente antes de cualquier POST.
+      // metadata.standby es histórico y nunca sustituye threadControl.
+      const [eventosZernio, eventosPlataforma, detalleControl] = await Promise.all([
+        base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+          { tenant_id: tenantId, zernio_message_id: ultimo.id }, null, 5,
+        ),
+        base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+          { tenant_id: tenantId, platform_message_id: ultimo.id }, null, 5,
+        ),
+        zernioRequest(
+          `/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}?accountId=${encodeURIComponent(conversacion.cuenta_id)}`,
+          apiKeyZernio,
+        ),
+      ]);
+      const detalleConversacion = detalleControl?.conversation || detalleControl?.data?.conversation || detalleControl?.data || detalleControl;
+      const gate = evaluarGateRespuestaAutomatica({
+        eventos: [...(eventosZernio || []), ...(eventosPlataforma || [])],
+        tenantId,
+        conversationId: conversacion.id,
+        accountId: conversacion.cuenta_id,
+        canal: conversacion.canal,
+        messageId: ultimo.id,
+        threadControl: detalleConversacion?.threadControl,
+      });
+      if (!gate.allowed) {
+        await registrar({
+          estado: "OMITIDA",
+          motivo: `Fail-closed: no existe evidencia suficiente de control automático vigente (${gate.reason}).`,
+          intentos: 0,
+        });
         resumen.omitidas += 1;
         continue;
       }
