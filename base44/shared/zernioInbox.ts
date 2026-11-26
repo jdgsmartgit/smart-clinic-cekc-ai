@@ -356,7 +356,8 @@ export async function sincronizarIndice({
 
     hasMore = Boolean(data?.pagination?.hasMore);
     const cursorRespuesta = String(data?.pagination?.nextCursor || "");
-    if (hasMore && !cursorRespuesta) {
+    if (hasMore && (!cursorRespuesta || cursorRespuesta === cursorPagina)) {
+      // Un cursor ausente o estancado no permite avanzar de forma segura.
       errores++;
       hasMore = true;
       nextCursor = cursorPagina;
