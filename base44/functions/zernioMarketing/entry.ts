@@ -642,7 +642,10 @@ export default async function (req) {
 
       const remoteMissingLocal = [];
       for (const [key, item] of remoteMap.entries()) {
-        if (!localMap.has(key) && !canonicalLocalKeyExists(item, localMap, keyOf)) {
+        const hasLocalMatch = (item.match_keys || []).some((id) =>
+          localMap.has(keyOf(item.account_id, item.platform, id))
+        );
+        if (!hasLocalMatch) {
           remoteMissingLocal.push({
             status: item.status, remote_id: item.remote_id, platform_conversation_id: item.platform_conversation_id,
             participant_id: item.participant_id, account_id: item.account_id, platform: item.platform,
