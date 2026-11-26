@@ -249,6 +249,26 @@ export default function ZernioMarketing({ view = "all" }) {
     }
   };
 
+  const ejecutarVerificacionDetalleJuliana = async () => {
+    setJulianaDetailLoading(true);
+    setJulianaDetailError("");
+    setJulianaDetailResult(null);
+    try {
+      const result = await invoke("inbox.juliana.verifySearchCandidate");
+      if (!result || result.read_only !== true || typeof result.verified !== "boolean" || result.mutations !== 0) {
+        throw new Error(result?.error || "La respuesta no cumple el contrato de verificación de solo lectura.");
+      }
+      setJulianaDetailResult(result);
+      toast.success(result.verified ? "Detalle e historial remoto verificados." : "Consulta completada; quedan validaciones pendientes.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setJulianaDetailError(message);
+      toast.error(message);
+    } finally {
+      setJulianaDetailLoading(false);
+    }
+  };
+
   const initialize = async () => {
     const ok = await refresh(true);
     if (ok) toast.success("Perfil de marketing inicializado.");
