@@ -505,10 +505,10 @@ export default async function (req) {
             const messageMatches = Array.isArray(row?.matches) ? row.matches : [];
             const normalizedMatches = messageMatches.map((message) => ({
               id: String(message?.id || message?._id || ""),
-              text: String(message?.message || message?.text || ""),
+              text: String(message?.text || message?.message || ""),
               direction: String(message?.direction || "").toLowerCase(),
-              created_at: String(message?.createdAt || message?.sentAt || ""),
-              exact_text_match: String(message?.message || message?.text || "").trim() === target.text,
+              created_at: String(message?.timestamp || message?.createdAt || message?.sentAt || ""),
+              exact_text_match: String(message?.text || message?.message || "").trim() === target.text,
             }));
             const candidate = {
               conversation_id: conversationId,
