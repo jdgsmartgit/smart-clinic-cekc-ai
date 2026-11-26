@@ -474,6 +474,7 @@ export default async function (req) {
         let pagesScanned = 0;
         let hasMore = false;
         let queryError = "";
+        let providerMeta = null;
         const matches = [];
         while (pagesScanned < 5) {
           const params = new URLSearchParams({
