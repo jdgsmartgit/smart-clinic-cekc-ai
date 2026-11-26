@@ -71,6 +71,13 @@ function eventRecord(overrides: any = {}) {
     conversation_id: INTERNAL_WA,
     platform_conversation_id: PLATFORM_WA,
     conversation_id_source: "INTERNAL",
+    zernio_message_id: "msg-zernio-test",
+    platform_message_id: "wamid-platform-test",
+    mensaje_direccion: "incoming",
+    mensaje_enviado_en: "2026-11-24T20:17:35.000Z",
+    mensaje_texto: "Mensaje de prueba",
+    mensaje_texto_presente: true,
+    mensaje_adjuntos: [],
     referral_ad_id: AD_ID,
     referral_ref: "",
     referral_source: "ADS",
@@ -295,7 +302,7 @@ Deno.test("14. un error definitivo no se reintenta automáticamente", async () =
 
 Deno.test("5. evento sin metadata de atribución se procesa sin buscar conversación", async () => {
   const { db, state } = mockDb({
-    events: [eventRecord({ referral_ad_id: "", referral_ref: "" })],
+    events: [eventRecord({ event_type: "conversation.started", referral_ad_id: "", referral_ref: "" })],
     conversations: [conversationRecord()],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
