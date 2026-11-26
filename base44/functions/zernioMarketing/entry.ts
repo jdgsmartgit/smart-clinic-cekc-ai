@@ -469,11 +469,11 @@ export default async function (req) {
       const allCandidates = [];
       for (const target of TARGET_MESSAGES) {
         let cursor = "";
-        let pages = 0;
+        let pagesScanned = 0;
         let hasMore = false;
         let queryError = "";
         const matches = [];
-        for (; pages < 5; pages++) {
+        while (pagesScanned < 5) {
           const params = new URLSearchParams({
             query: target.text,
             direction: "incoming",
