@@ -1,0 +1,112 @@
+import { resolverConversacion } from "./zernioInbox.ts";
+
+const assert = (condition: unknown, message: string) => {
+  if (!condition) throw new Error(message);
+};
+
+Deno.test("resolver consulta el detalle de Instagram por ID de plataforma y cuenta cuando falta el índice", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes("/v1/accounts?")) {
+      return Response.json({ accounts: [{ id: "account-cekc", platform: "instagram", profileId: "profile-cekc" }] });
+    }
+    if (url.includes("/v1/inbox/conversations/platform-thread?")) {
+      return Response.json({
+        conversation: {
+          id: "platform-thread",
+          accountId: "account-cekc",
+          platform: "instagram",
+          participantName: "Juliana Heredia",
+        },
+      });
+    }
+    throw new Error("Unexpected URL " + url);
+  };
+
+  try {
+    const db = { ZernioConversacion: { filter: async () => [] } };
+    const result = await resolverConversacion({
+      db,
+      apiKey: "test-key",
+      workspace: { profile_id: "profile-cekc" },
+      tenantId: "tenant-cekc",
+      conversationId: "internal-thread",
+      platformConversationId: "platform-thread",
+      accountId: "account-cekc",
+    });
+    assert(!result.error, "La resolución no debe fallar: " + result.error);
+    assert(result.resolution === "PLATFORM_DETAIL", "Debe indicar resolución por detalle remoto");
+    assert(result.conversacion.id === "platform-thread", "Debe conservar el ID remoto de plataforma");
+    assert(result.cuentaId === "account-cekc", "Debe devolver la cuenta validada");
+    assert(calls.length === 2, "Debe consultar cuentas y detalle remoto");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("resolver rechaza detalle remoto cuya cuenta no coincide con el evento", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/v1/accounts?")) {
+      return Response.json({ accounts: [{ id: "account-cekc", platform: "instagram", profileId: "profile-cekc" }] });
+    }
+    return Response.json({
+      conversation: {
+        id: "platform-thread",
+        accountId: "another-account",
+        platform: "instagram",
+        participantName: "Juliana Heredia",
+      },
+    });
+  };
+
+  try {
+    const db = { ZernioConversacion: { filter: async () => [] } };
+    const result = await resolverConversacion({
+      db,
+      apiKey: "test-key",
+      workspace: { profile_id: "profile-cekc" },
+      tenantId: "tenant-cekc",
+      conversationId: "internal-thread",
+      platformConversationId: "platform-thread",
+      accountId: "account-cekc",
+    });
+    assert(result.error === "CONVERSATION_ACCOUNT_MISMATCH", "Debe rechazar una cuenta diferente");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("resolver nunca usa fallback por ID de plataforma para WhatsApp", async () => {
+  const originalFetch = globalThis.fetch;
+  let detailCalled = false;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/v1/accounts?")) {
+      return Response.json({ accounts: [{ id: "account-cekc", platform: "whatsapp", profileId: "profile-cekc" }] });
+    }
+    detailCalled = true;
+    return Response.json({});
+  };
+
+  try {
+    const db = { ZernioConversacion: { filter: async () => [] } };
+    const result = await resolverConversacion({
+      db,
+      apiKey: "test-key",
+      workspace: { profile_id: "profile-cekc" },
+      tenantId: "tenant-cekc",
+      conversationId: "internal-thread",
+      platformConversationId: "573001234567",
+      accountId: "account-cekc",
+    });
+    assert(result.error === "PLATFORM_FALLBACK_NOT_ALLOWED", "Debe bloquear fallback por plataforma en WhatsApp");
+    assert(!detailCalled, "No debe consultar un teléfono como ID de conversación");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
