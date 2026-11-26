@@ -7,6 +7,7 @@ import {
 } from "./zernioIdentity.ts";
 import { resolverWorkspacePorCuenta, zonaHorariaTenant } from "./zernioWorkspace.ts";
 import { normalizarMensaje } from "./zernioApi.ts";
+import { sincronizarIndice } from "./zernioInbox.ts";
 
 const TENANT = "69cfb3cd04d115e0f255f6a2";
 const OTRO_TENANT = "69cfb3cd04d115e0f255f999";
