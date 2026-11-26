@@ -528,7 +528,9 @@ export default async function (req) {
               exact_incoming_match: normalizedMatches.some((message) => message.exact_text_match && message.direction === "incoming"),
               account_match: accountId === TARGET_ACCOUNT,
               platform_match: String(conversation?.platform || "").toLowerCase() === "instagram",
-              platform_conversation_match: String(conversation?.platformConversationId || conversation?.platform_conversation_id || "") === TARGET_PLATFORM_CONVERSATION,
+              conversation_id_matches_platform_id: conversationId === TARGET_PLATFORM_CONVERSATION,
+              conversation_id_matches_webhook_id: conversationId === TARGET_WEBHOOK_CONVERSATION,
+              participant_name_matches: String(conversation?.participantName || conversation?.participant_name || "").trim().toLowerCase() === TARGET_CONTACT_NAME.toLowerCase(),
               participant_id_matches_local_contact: String(conversation?.participantId || conversation?.participant_id || "") === TARGET_CONTACT,
             };
             if (conversationId && accountId === TARGET_ACCOUNT) {
