@@ -451,6 +451,8 @@ export default async function (req) {
       const TARGET_ACCOUNT = "6ae5176567ed98e5d9937913";
       const TARGET_CONTACT = "6b08218d7460e99287963d64";
       const TARGET_PLATFORM_CONVERSATION = "3749178755248762";
+      const TARGET_WEBHOOK_CONVERSATION = "6b08218d7460e99287963d62";
+      const TARGET_CONTACT_NAME = "Juliana Heredia";
       const TARGET_MESSAGES = [
         { event_id: "6b086d4970b5c922edff243c", text: "Solo vendes el paquete completo?", event_sent_at: "2026-11-26T17:32:54.285Z" },
         { event_id: "6b086d43b30610439265ae7f", text: "Definir la cintura", event_sent_at: "2026-11-26T17:32:47.625Z" },
