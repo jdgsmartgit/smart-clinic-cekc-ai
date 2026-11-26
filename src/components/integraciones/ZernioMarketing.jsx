@@ -288,8 +288,8 @@ export default function ZernioMarketing({ view = "all" }) {
         <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold text-amber-950">Búsqueda directa · Juliana Heredia</p>
-              <p className="text-xs text-amber-800">Busca el hilo por ID de conversación de Instagram en Zernio. Solo lectura: no modifica eventos ni envía mensajes.</p>
+              <p className="text-sm font-semibold text-amber-950">Búsqueda de mensajes · Juliana Heredia</p>
+              <p className="text-xs text-amber-800">Busca los dos textos en los mensajes almacenados por Zernio, filtrados por cuenta Instagram CEKC. Solo lectura.</p>
             </div>
             <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading} className="bg-white">
               {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
