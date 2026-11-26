@@ -444,6 +444,274 @@ export default async function (req) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
     }
 
+    if (action === "inbox.auditIndex") {
+      // Auditoría global estrictamente de solo lectura: inventario remoto activo/archivado
+      // contra el índice local del tenant. Nunca crea, actualiza ni elimina registros.
+      if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      if (tenantId !== TARGET_TENANT || workspace.profile_id !== TARGET_PROFILE) {
+        return json({ read_only: true, complete: false, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
+      }
+
+      const cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      const cuentasMap = new Map(cuentas.map((c) => [c.id, c]));
+      if (!cuentas.length || cuentas.some((c) => c.profile_id !== workspace.profile_id)) {
+        return json({ read_only: true, complete: false, code: "ACCOUNT_SCOPE_INVALID", account_count: cuentas.length, mutations: 0 }, 409);
+      }
+
+      const remote = [];
+      const remoteErrors = [];
+      const statusResults = [];
+      const MAX_PAGES_PER_STATUS = 1000;
+      const PAGE_SIZE = 100;
+
+      for (const status of ["active", "archived"]) {
+        let cursor = "";
+        let pages = 0;
+        let hasMore = false;
+        const cursors = new Set();
+        let statusError = "";
+        let rowsStatus = 0;
+
+        while (pages < MAX_PAGES_PER_STATUS) {
+          const params = new URLSearchParams({
+            profileId: workspace.profile_id,
+            limit: String(PAGE_SIZE),
+            sortOrder: "desc",
+            status,
+          });
+          if (cursor) params.set("cursor", cursor);
+
+          let data;
+          try {
+            data = await zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
+          } catch (error) {
+            statusError = String(error?.message || "ZERNIO_LIST_QUERY_FAILED").slice(0, 180);
+            break;
+          }
+
+          const pageRows = getRows(data, "conversations");
+          if (!Array.isArray(pageRows) || typeof data?.pagination?.hasMore !== "boolean") {
+            statusError = "UNEXPECTED_CONVERSATIONS_RESPONSE";
+            break;
+          }
+
+          pages++;
+          rowsStatus += pageRows.length;
+          for (const item of pageRows) {
+            const accountId = String(item?.accountId || item?.account_id || item?.account?.id || "");
+            const account = cuentasMap.get(accountId);
+            const platform = String(item?.platform || "").toLowerCase();
+            if (!accountId || !account || account.platform !== platform) {
+              remoteErrors.push({
+                status,
+                reason: !accountId ? "REMOTE_ACCOUNT_MISSING" : !account ? "REMOTE_ACCOUNT_OUT_OF_PROFILE" : "REMOTE_PLATFORM_ACCOUNT_MISMATCH",
+                remote_id: String(item?._id || item?.id || item?.conversationId || ""),
+                account_id: accountId,
+                platform,
+              });
+              continue;
+            }
+
+            const remoteId = String(item?._id || item?.id || item?.conversationId || "");
+            const platformId = String(item?.platformConversationId || item?.platform_conversation_id || "");
+            const participantId = String(item?.participantId || item?.participant_id || item?.contactId || item?.contact_id || "");
+            const phone = String(item?.phoneNumber || item?.phone_number || item?.whatsappNumber || item?.whatsapp_number || "");
+            const matchKeys = platform === "instagram"
+              ? [platformId]
+              : platform === "whatsapp"
+                ? [participantId, phone, remoteId]
+                : [platformId, participantId, remoteId];
+
+            remote.push({
+              status,
+              remote_id: remoteId,
+              platform_conversation_id: platformId,
+              participant_id: participantId,
+              phone,
+              account_id: accountId,
+              platform,
+              match_keys: [...new Set(matchKeys.filter(Boolean))],
+            });
+          }
+
+          hasMore = data.pagination.hasMore;
+          if (!hasMore) break;
+          const next = String(data?.pagination?.nextCursor || "");
+          if (!next || next === cursor || cursors.has(next)) {
+            statusError = !next ? "NEXT_CURSOR_MISSING" : "CURSOR_STALLED_OR_REPEATED";
+            break;
+          }
+          cursors.add(next);
+          cursor = next;
+        }
+
+        if (pages >= MAX_PAGES_PER_STATUS && hasMore && !statusError) statusError = "SAFETY_PAGE_LIMIT_REACHED";
+        statusResults.push({
+          status,
+          pages_scanned: pages,
+          conversations_returned: rowsStatus,
+          has_more: hasMore,
+          complete: !statusError && !hasMore,
+          error: statusError || null,
+        });
+      }
+
+      // Carga local paginada, siempre limitada al tenant y al perfil resuelto.
+      const local = [];
+      const localErrors = [];
+      const LOCAL_PAGE_SIZE = 500;
+      let localCursor = "";
+      let localPages = 0;
+      let localHasMore = false;
+      const localCursors = new Set();
+      while (localPages < 100) {
+        let result;
+        try {
+          result = await base44.asServiceRole.entities.ZernioConversacion.filter(
+            { tenant_id: tenantId, profile_id: workspace.profile_id },
+            { sort: "conversacion_id", limit: LOCAL_PAGE_SIZE, ...(localCursor ? { cursor: localCursor } : {}) },
+          );
+        } catch (error) {
+          localErrors.push(String(error?.message || "LOCAL_INDEX_QUERY_FAILED").slice(0, 180));
+          break;
+        }
+        const pageRows = Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
+        local.push(...pageRows);
+        localPages++;
+        localHasMore = Array.isArray(result) ? false : Boolean(result?.has_more ?? result?.hasMore);
+        if (!localHasMore) break;
+        const next = String(result?.next_cursor || result?.nextCursor || "");
+        if (!next || next === localCursor || localCursors.has(next)) {
+          localErrors.push(!next ? "LOCAL_NEXT_CURSOR_MISSING" : "LOCAL_CURSOR_STALLED_OR_REPEATED");
+          break;
+        }
+        localCursors.add(next);
+        localCursor = next;
+      }
+      if (localPages >= 100 && localHasMore) localErrors.push("LOCAL_SAFETY_PAGE_LIMIT_REACHED");
+
+      const keyOf = (accountId, platform, id) => `${accountId}| ${platform}| ${id}`;
+      const localMap = new Map();
+      const localDuplicates = [];
+      const localMissingIdentity = [];
+      for (const item of local) {
+        const accountId = String(item?.cuenta_id || "");
+        const platform = String(item?.canal || "").toLowerCase();
+        const id = String(item?.conversacion_id || "");
+        if (!accountId || !platform || !id) {
+          localMissingIdentity.push({ record_id: String(item?.id || ""), account_id: accountId, platform, conversation_id: id });
+          continue;
+        }
+        const key = keyOf(accountId, platform, id);
+        if (localMap.has(key)) localDuplicates.push({ key, record_ids: [String(localMap.get(key)?.id || ""), String(item?.id || "")] });
+        else localMap.set(key, item);
+      }
+
+      const remoteMap = new Map();
+      const remoteDuplicates = [];
+      const remoteUnmatchable = [];
+      const remoteMatchedLocalKeys = new Set();
+      const remoteKeyCoverage = {};
+      for (const item of remote) {
+        const keys = item.match_keys || [];
+        const canonical = keys.map((id) => keyOf(item.account_id, item.platform, id));
+        const primaryKey = canonical[0] || "";
+        if (!primaryKey) {
+          remoteUnmatchable.push({
+            status: item.status, remote_id: item.remote_id, account_id: item.account_id, platform: item.platform,
+            reason: "NO_SUPPORTED_LOCAL_IDENTITY",
+          });
+          continue;
+        }
+        remoteKeyCoverage[item.platform] = remoteKeyCoverage[item.platform] || { conversations: 0, matched: 0, unmatched: 0 };
+        remoteKeyCoverage[item.platform].conversations++;
+        const previous = remoteMap.get(primaryKey);
+        if (previous) remoteDuplicates.push({ key: primaryKey, remote_ids: [previous.remote_id, item.remote_id] });
+        else remoteMap.set(primaryKey, item);
+
+        const matchingLocal = canonical.find((key) => localMap.has(key));
+        if (matchingLocal) {
+          remoteMatchedLocalKeys.add(matchingLocal);
+          remoteKeyCoverage[item.platform].matched++;
+        } else {
+          remoteKeyCoverage[item.platform].unmatched++;
+        }
+      }
+
+      const remoteMissingLocal = [];
+      for (const [key, item] of remoteMap.entries()) {
+        if (!localMap.has(key) && !canonicalLocalKeyExists(item, localMap, keyOf)) {
+          remoteMissingLocal.push({
+            status: item.status, remote_id: item.remote_id, platform_conversation_id: item.platform_conversation_id,
+            participant_id: item.participant_id, account_id: item.account_id, platform: item.platform,
+            candidate_local_keys: item.match_keys,
+          });
+        }
+      }
+
+      const localAbsentRemote = [];
+      const remoteKeysByAccountPlatform = new Map();
+      for (const item of remote) {
+        const group = `${item.account_id}|${item.platform}`;
+        if (!remoteKeysByAccountPlatform.has(group)) remoteKeysByAccountPlatform.set(group, new Set());
+        for (const id of item.match_keys || []) remoteKeysByAccountPlatform.get(group).add(id);
+      }
+      for (const [key, item] of localMap.entries()) {
+        const group = `${item.cuenta_id}|${String(item.canal || "").toLowerCase()}`;
+        const remoteKeys = remoteKeysByAccountPlatform.get(group);
+        if (remoteKeys && !remoteKeys.has(String(item.conversacion_id))) {
+          localAbsentRemote.push({
+            record_id: String(item.id || ""), conversation_id: String(item.conversacion_id),
+            account_id: String(item.cuenta_id), platform: String(item.canal || "").toLowerCase(),
+          });
+        }
+      }
+
+      const remoteUnique = remoteMap.size;
+      const remotePagesComplete = statusResults.length === 2 && statusResults.every((s) => s.complete);
+      const localPagesComplete = localErrors.length === 0 && !localHasMore;
+      const complete = remotePagesComplete && localPagesComplete && remoteErrors.length === 0;
+      return json({
+        read_only: true,
+        complete,
+        mutations: 0,
+        scope: { tenant_id: tenantId, profile_id: workspace.profile_id, account_count: cuentas.length },
+        remote: {
+          statuses: statusResults,
+          returned_total: remote.length,
+          unique_by_primary_key: remoteUnique,
+          duplicates: remoteDuplicates.length,
+          duplicate_samples: remoteDuplicates.slice(0, 50),
+          unmatchable: remoteUnmatchable.length,
+          unmatchable_samples: remoteUnmatchable.slice(0, 50),
+          account_platform_errors: remoteErrors.length,
+          account_platform_error_samples: remoteErrors.slice(0, 50),
+          key_coverage_by_platform: remoteKeyCoverage,
+        },
+        local: {
+          pages_scanned: localPages,
+          returned_total: local.length,
+          unique_by_account_platform_id: localMap.size,
+          duplicate_keys: localDuplicates.length,
+          duplicate_samples: localDuplicates.slice(0, 50),
+          missing_identity: localMissingIdentity.length,
+          missing_identity_samples: localMissingIdentity.slice(0, 50),
+          errors: localErrors,
+        },
+        reconciliation: {
+          matched: remoteMatchedLocalKeys.size,
+          remote_missing_local: remoteMissingLocal.length,
+          remote_missing_local_samples: remoteMissingLocal.slice(0, 100),
+          local_absent_remote: localAbsentRemote.length,
+          local_absent_remote_samples: localAbsentRemote.slice(0, 100),
+        },
+        remote_errors: remoteErrors,
+        generated_at: new Date().toISOString(),
+      });
+    }
+
     if (action === "inbox.juliana.searchMessages") {
       // Diagnóstico excepcional, solo lectura: buscar los dos mensajes exactos de Juliana.
       if (!esAdmin) return json({ error: "Búsqueda reservada a administradores." }, 403);
