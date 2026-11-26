@@ -211,18 +211,27 @@ Deno.test("Gate fail-closed exige evento exacto, standby explícito false y cont
   };
   const evaluar = (eventos: any[], overrides: any = {}) => evaluarGateRespuestaAutomatica({
     eventos, tenantId: TENANT, conversationId: CONV_WA, accountId: CUENTA_WA,
-    canal: "whatsapp", messageId: "msg-interno", threadControl: "app", ...overrides,
+    canal: "whatsapp", zernioMessageId: "msg-interno", platformMessageId: "", threadControl: "app", ...overrides,
   });
   expect(evaluar([base]).allowed, "evidencia explícita y control actual app permite");
   expect(!evaluar([{ ...base, metadata_standby: true }]).allowed, "standby true bloquea");
   expect(!evaluar([{ ...base, metadata_standby_present: false }]).allowed, "standby ausente bloquea");
   expect(!evaluar([{ ...base, metadata_standby_present: undefined }]).allowed, "standby desconocido bloquea");
   expect(!evaluar([]).allowed, "evento inexistente bloquea");
-  expect(!evaluar([{ ...base, zernio_message_id: "otro-id" }]).allowed, "ID inconsistente bloquea");
+  expect(!evaluar([{ ...base, zernio_message_id: "otro-id" }]).allowed, "ID interno inconsistente bloquea");
+  expect(!evaluar([{ ...base, zernio_message_id: "", platform_message_id: "wamid.123" }]).allowed, "no se cruza ID plataforma con ID interno");
+  expect(!evaluar([base], { zernioMessageId: "", platformMessageId: "" }).allowed, "sin IDs tipados bloquea");
+  expect(evaluar([{ ...base, zernio_message_id: "", platform_message_id: "wamid.123" }], { zernioMessageId: "", platformMessageId: "wamid.123" }).allowed, "coincidencia de ID plataforma tipado permite");
   expect(!evaluar([{ ...base, tenant_id: OTRO_TENANT }]).allowed, "tenant distinto bloquea");
   expect(!evaluar([base], { threadControl: undefined }).allowed, "control ausente bloquea");
   expect(!evaluar([base], { threadControl: "other" }).allowed, "control de otro agente bloquea");
   expect(!evaluar([base, { ...base, id: "evt-2" }]).allowed, "eventos ambiguos bloquean");
+});
+
+Deno.test("ID genérico del sobre no se promueve a ID interno ni de plataforma", () => {
+  const payload = { messageId: "ig:opaque:123", conversation: { id: CONV_IG } };
+  const entrante = extraerMensajeEntrante(payload);
+  expect(entrante.zernioMessageId === "" && entrante.platformMessageId === "", "messageId genérico no se tipa");
 });
 
 /* ------------------------------ Sincronización real ------------------------------ */
