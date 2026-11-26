@@ -523,6 +523,7 @@ export default async function (req) {
               event_id: target.event_id,
               target_text: target.text,
               exact_text_match: normalizedMatches.some((message) => message.exact_text_match),
+              exact_incoming_match: normalizedMatches.some((message) => message.exact_text_match && message.direction === "incoming"),
               account_match: accountId === TARGET_ACCOUNT,
               platform_match: String(conversation?.platform || "").toLowerCase() === "instagram",
               platform_conversation_match: String(conversation?.platformConversationId || conversation?.platform_conversation_id || "") === TARGET_PLATFORM_CONVERSATION,
