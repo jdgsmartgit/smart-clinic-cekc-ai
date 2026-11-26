@@ -1,4 +1,4 @@
-import { processZernioEvent, MAX_INDEX_WAITS, isRecoveryEligibleStatus } from "./zernioEventProcessor.ts";
+import { processZernioEvent, MAX_INDEX_WAITS, isRecoveryEligibleStatus, collectRecoverableEvents } from "./zernioEventProcessor.ts";
 import { extractConversationIdentity, resolveEventConversation, platformFallbackAllowed } from "./zernioIdentity.ts";
 
 const INTERNAL_WA = "6afcc77c766e6d5dcfd1ab63";
@@ -417,6 +417,27 @@ Deno.test("15. fencing: un procesador desplazado no escribe ni cierra el evento"
   expect(result.status !== "PROCESSED", "No debe declararse procesado");
   expect(state.conversationWrites.length === 0, "No debe sobrescribir la conversación");
   expect(state.events[0].processor_token === "token-B" && state.events[0].processing_status === "PROCESSING", "La reclamación nueva sigue vigente");
+});
+
+Deno.test("P1.4: FAILED y estados cerrados quedan fuera de recuperación automática", async () => {
+  expect(isRecoveryEligibleStatus("RECEIVED"), "RECEIVED puede recuperarse");
+  expect(isRecoveryEligibleStatus("PENDING"), "PENDING puede recuperarse");
+  expect(!isRecoveryEligibleStatus("FAILED"), "FAILED requiere revisión manual");
+  expect(!isRecoveryEligibleStatus("PROCESSED"), "PROCESSED no se reabre");
+  expect(!isRecoveryEligibleStatus("IGNORED"), "IGNORED no se reabre");
+
+  const old = "2026-11-20T00:00:00.000Z";
+  const { db, state } = mockDb({ events: [
+    eventRecord({ id: "evt-received", processing_status: "RECEIVED", received_at: old, created_date: old }),
+    eventRecord({ id: "evt-pending", processing_status: "PENDING", received_at: old, created_date: old }),
+    eventRecord({ id: "evt-failed", processing_status: "FAILED", received_at: old, created_date: old, last_error_code: "CONVERSATION_NOT_FOUND", next_attempt_at: "" }),
+    eventRecord({ id: "evt-processed", processing_status: "PROCESSED", received_at: old, created_date: old }),
+  ] });
+  const selected = await collectRecoverableEvents(db, 20);
+  expect(selected.length === 2, "Solo dos eventos elegibles deben seleccionarse");
+  expect(selected.every((item: any) => item.processing_status === "RECEIVED" || item.processing_status === "PENDING"), "No se filtran estados cerrados");
+  const failed = state.events.find((item: any) => item.id === "evt-failed");
+  expect(failed.processing_status === "FAILED" && failed.last_error_code === "CONVERSATION_NOT_FOUND", "El FAILED permanece intacto");
 });
 
 Deno.test("16. fencing: si el cierre no aplica, el evento no se declara procesado", async () => {
