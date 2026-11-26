@@ -930,7 +930,6 @@ export default async function (req) {
             success: false,
             code: "EVENT_REOPEN_CONFLICT",
             event_id: event.id,
-            conversation_created: conversationCreated,
             events_processed_before_conflict: results.length,
             conversation_created: conversationCreated,
             results,
