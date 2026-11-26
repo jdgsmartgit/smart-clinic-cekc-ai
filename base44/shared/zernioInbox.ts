@@ -115,9 +115,6 @@ export async function resolverConversacion({
   const platformId = String(platformConversationId || "");
   const accountSolicitada = String(accountId || "");
   if (platformId && accountSolicitada) {
-    if (String(workspace?.profile_id || "") !== String(workspace.profile_id)) {
-      return { error: "WORKSPACE_SCOPE_MISMATCH" };
-    }
     const cuenta = listaCuentas.find((item: any) => item.id === accountSolicitada);
     if (!cuenta || cuenta.profile_id !== workspace.profile_id) return { error: "CONVERSATION_OUT_OF_SCOPE" };
     if (String(cuenta.platform || "").toLowerCase() !== "instagram") {
