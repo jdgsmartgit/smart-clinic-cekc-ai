@@ -92,6 +92,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [julianaDetailLoading, setJulianaDetailLoading] = useState(false);
   const [julianaDetailResult, setJulianaDetailResult] = useState(null);
   const [julianaDetailError, setJulianaDetailError] = useState("");
+  const [julianaRecoveryLoading, setJulianaRecoveryLoading] = useState(false);
+  const [julianaRecoveryResult, setJulianaRecoveryResult] = useState(null);
+  const [julianaRecoveryError, setJulianaRecoveryError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -269,6 +272,27 @@ export default function ZernioMarketing({ view = "all" }) {
     }
   };
 
+  const ejecutarRecuperacionJuliana = async () => {
+    setJulianaRecoveryLoading(true);
+    setJulianaRecoveryError("");
+    setJulianaRecoveryResult(null);
+    try {
+      const result = await invoke("inbox.juliana.recover");
+      if (!result || typeof result.success !== "boolean" || result.messages_sent !== 0 || !Array.isArray(result.final_events)) {
+        throw new Error(result?.error || result?.code || "La respuesta de recuperación no cumple el contrato esperado.");
+      }
+      setJulianaRecoveryResult(result);
+      if (result.success) toast.success("Los dos eventos de Juliana fueron recuperados y procesados.");
+      else toast.error("La recuperación terminó parcialmente. Revisa el resultado técnico.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setJulianaRecoveryError(message);
+      toast.error(message);
+    } finally {
+      setJulianaRecoveryLoading(false);
+    }
+  };
+
   const initialize = async () => {
     const ok = await refresh(true);
     if (ok) toast.success("Perfil de marketing inicializado.");
@@ -319,9 +343,13 @@ export default function ZernioMarketing({ view = "all" }) {
                 {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
                 Buscar conversación
               </Button>
-              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading} className="bg-white">
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading || julianaRecoveryLoading} className="bg-white">
                 {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
                 Verificar detalle e historial
+              </Button>
+              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading} className="bg-teal-700 text-white hover:bg-teal-800">
+                {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                Recuperar dos eventos
               </Button>
             </div>
           </div>
@@ -332,6 +360,10 @@ export default function ZernioMarketing({ view = "all" }) {
           {julianaDetailError && <p className="text-xs text-red-700">{julianaDetailError}</p>}
           {julianaDetailResult && (
             <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaDetailResult, null, 2)}</pre>
+          )}
+          {julianaRecoveryError && <p className="text-xs text-red-700">{julianaRecoveryError}</p>}
+          {julianaRecoveryResult && (
+            <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaRecoveryResult, null, 2)}</pre>
           )}
         </section>
       )}
