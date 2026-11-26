@@ -834,7 +834,14 @@ export default async function (req) {
       const remoteVerified = messageChecks.length === 2 &&
         messageChecks.every((item) => item.found && item.text_match && item.direction_match && item.timestamp_match) &&
         messagesData?.pagination?.hasMore === false;
-      if (!remoteVerified) {
+      const latestRemoteRaw = [...remoteMessages].sort((a, b) => {
+        const ta = Date.parse(String(a?.createdAt || a?.sentAt || a?.timestamp || "")) || 0;
+        const tb = Date.parse(String(b?.createdAt || b?.sentAt || b?.timestamp || "")) || 0;
+        return ta - tb;
+      }).at(-1);
+      const latestRemote = latestRemoteRaw ? normalizarMensaje(latestRemoteRaw) : null;
+      const latestRemoteTime = String(latestRemote?.fecha || "");
+      if (!remoteVerified || !latestRemote || !Number.isFinite(Date.parse(latestRemoteTime))) {
         return json({
           success: false,
           code: "REMOTE_MESSAGE_VALIDATION_FAILED",
@@ -871,11 +878,12 @@ export default async function (req) {
           cuenta_id: TARGET_ACCOUNT,
           contacto_nombre: TARGET_NAME,
           contacto_avatar: conversation?.participantPicture || "",
-          ultimo_mensaje: "",
-          ultima_actividad: "",
-          ultimo_mensaje_id: "",
-          ultimo_mensaje_enviado_en: "",
-          ultimo_mensaje_direccion: "",
+          ultimo_mensaje: latestRemote.texto,
+          ultima_actividad: latestRemoteTime,
+          ultimo_mensaje_id: latestRemote.platformMessageId ||
+            events.find((item) => item.platform_message_id === latestRemote.id)?.platform_message_id || "",
+          ultimo_mensaje_enviado_en: latestRemoteTime,
+          ultimo_mensaje_direccion: latestRemote.propio ? "outgoing" : "incoming",
           estado_seguimiento: "Pendiente",
           asignado_user_id: "",
           asignado_nombre: "",
