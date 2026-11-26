@@ -521,8 +521,8 @@ export default async function (req) {
             const matchKeys = platform === "instagram"
               ? [platformId]
               : platform === "whatsapp"
-                ? [participantId, phone, remoteId]
-                : [platformId, participantId, remoteId];
+                ? [participantId, phone]
+                : [];
 
             remote.push({
               status,
