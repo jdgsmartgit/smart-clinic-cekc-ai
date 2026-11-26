@@ -542,7 +542,7 @@ export default async function (req) {
         searches.push({
           event_id: target.event_id,
           query: target.text,
-          pages_scanned: pages,
+          pages_scanned: pagesScanned,
           has_more: hasMore,
           query_error: queryError || null,
           candidates_returned: matches.length,
