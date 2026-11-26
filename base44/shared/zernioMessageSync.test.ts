@@ -267,6 +267,41 @@ Deno.test("2. Instagram con texto sincroniza el resumen", async () => {
   expect(state.conversations[0].ultimo_mensaje_direccion === "incoming", "Debe registrar la dirección");
 });
 
+Deno.test("message.received incompleto no se marca PROCESSED ni modifica la conversación", async () => {
+  const incompleto = event({
+    zernio_message_id: "",
+    platform_message_id: "",
+    mensaje_direccion: "",
+    mensaje_enviado_en: "",
+    mensaje_texto_presente: false,
+    mensaje_adjuntos: [],
+  });
+  const { db, state } = mockDb({ events: [incompleto], conversations: [conversation()] });
+  const result: any = await processZernioEvent(db, state.events[0]);
+  expect(result.status === "FAILED" && result.reason === "INCOMPLETE_MESSAGE_PAYLOAD", "El evento incompleto debe quedar en revisión");
+  expect(state.events[0].processing_status === "FAILED", "Nunca debe etiquetarse PROCESSED");
+  expect(state.conversationWrites.length === 0, "No debe modificar el resumen");
+});
+
+Deno.test("conversation.started sin mensaje ni referencia se cierra como no-op", async () => {
+  const { db, state } = mockDb({
+    events: [event({
+      event_type: "conversation.started",
+      zernio_message_id: "",
+      platform_message_id: "",
+      mensaje_direccion: "",
+      mensaje_enviado_en: "",
+      mensaje_texto_presente: false,
+      referral_ad_id: "",
+      referral_ref: "",
+    })],
+    conversations: [],
+  });
+  const result: any = await processZernioEvent(db, state.events[0]);
+  expect(result.status === "PROCESSED" && result.attribution === "NONE", "Evento sin mensaje puede cerrarse como no-op");
+  expect(state.conversationWrites.length === 0, "No debe tocar conversaciones");
+});
+
 Deno.test("3. mensaje sin texto no borra el texto vigente pero actualiza actividad", async () => {
   const { db, state } = mockDb({
     events: [event({ platform_message_id: "wamid.adjunto", mensaje_texto: "", mensaje_texto_presente: false, mensaje_adjuntos: [] })],
