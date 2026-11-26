@@ -578,7 +578,8 @@ export default async function (req) {
       const expectedEventIds = TARGET_MESSAGES.map((item) => item.event_id);
       return json({
         read_only: true,
-        verified: uniqueCandidates.length === 1 &&
+        verified: searches.every((item) => !item.query_error && !item.has_more) &&
+          uniqueCandidates.length === 1 &&
           expectedEventIds.every((eventId) => uniqueCandidates[0].matched_event_ids.includes(eventId)) &&
           uniqueCandidates[0].account_match &&
           uniqueCandidates[0].platform_match &&
