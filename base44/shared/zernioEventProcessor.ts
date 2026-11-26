@@ -18,6 +18,7 @@
 
 import { resolveEventConversation, platformFallbackAllowed, compararMensajeEntrante, normalizarInstante } from "./zernioIdentity.ts";
 import { zonaHorariaTenant } from "./zernioWorkspace.ts";
+import { resolverConversacion } from "./zernioInbox.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
@@ -205,6 +206,106 @@ function conversationScopeMismatch(current, event, strict = false) {
 }
 
 /**
+ * Resuelve y materializa una conversación Instagram cuando el evento contiene
+ * el ID interno y el ID de plataforma, pero el índice local aún no existe.
+ * La consulta remota exige accountId del evento y valida perfil, cuenta, canal e ID.
+ * La clave local continúa siendo el ID de plataforma, que es el que devuelve el Inbox REST.
+ */
+async function materializarConversacionInstagram(db, event, identity, apiKey, zona) {
+  if (!apiKey || !identity?.platformId || !platformFallbackAllowed(event?.canal)) return null;
+
+  try {
+    const workspaces = await db.ZernioWorkspace.filter({
+      tenant_id: event.tenant_id,
+      profile_id: event.profile_id,
+    }, null, 2);
+    if (!Array.isArray(workspaces) || workspaces.length !== 1) return null;
+    const workspace = workspaces[0];
+
+    const resolucion = await resolverConversacion({
+      db,
+      apiKey,
+      workspace,
+      tenantId: event.tenant_id,
+      conversationId: identity.internalId || identity.platformId,
+      platformConversationId: identity.platformId,
+      accountId: event.account_id,
+    });
+    if (resolucion.error) {
+      if (resolucion.error === "CONVERSATION_OUT_OF_SCOPE" ||
+          resolucion.error === "CONVERSATION_ACCOUNT_MISMATCH" ||
+          resolucion.error === "CONVERSATION_CHANNEL_MISMATCH" ||
+          resolucion.error === "REMOTE_CONVERSATION_ID_MISMATCH" ||
+          resolucion.error === "PLATFORM_CONVERSATION_MISMATCH") {
+        return { error: resolucion.error };
+      }
+      return null;
+    }
+
+    const remote = resolucion.conversacion;
+    if (!remote || remote.id !== identity.platformId ||
+        remote.cuenta_id !== event.account_id ||
+        String(remote.canal || "").toLowerCase() !== "instagram") {
+      return { error: "REMOTE_CONVERSATION_SCOPE_MISMATCH" };
+    }
+    const nombreEvento = str(event.mensaje_remitente, 200).toLowerCase();
+    const nombreRemoto = str(remote.contacto_nombre, 200).toLowerCase();
+    if (nombreEvento && nombreRemoto && nombreEvento !== nombreRemoto) {
+      return { error: "CONVERSATION_PARTICIPANT_MISMATCH" };
+    }
+
+    const existentes = await db.ZernioConversacion.filter({
+      tenant_id: event.tenant_id,
+      profile_id: event.profile_id,
+      conversacion_id: identity.platformId,
+    }, null, 2);
+    if (existentes.length > 1) return { error: "AMBIGUOUS_CONVERSATION" };
+    if (existentes.length === 1) return { record: existentes[0] };
+
+    const fecha = regionalNow(zona);
+    const datos = {
+      conversacion_id: identity.platformId,
+      profile_id: event.profile_id,
+      canal: "instagram",
+      cuenta_id: event.account_id,
+      contacto_nombre: remote.contacto_nombre || event.mensaje_remitente || "Contacto",
+      contacto_avatar: remote.contacto_avatar || "",
+      ultimo_mensaje: remote.ultimo_mensaje || "",
+      ultima_actividad: remote.ultima_actividad || "",
+      estado_seguimiento: "Pendiente",
+      asignado_user_id: "",
+      asignado_nombre: "",
+      origen_lead_tipo: "NO_IDENTIFICADO",
+      origen_lead_subtipo: "NO_IDENTIFICADO",
+      origen_lead_confirmado: false,
+      tenant_id: event.tenant_id,
+      empresa_id: event.empresa_id || "",
+      sede_id: event.sede_id || "",
+      creado_por: "zernio_event_resolver",
+      fecha_creacion: fecha,
+      modificado_por: "zernio_event_resolver",
+      fecha_modificacion: fecha,
+    };
+
+    try {
+      await db.ZernioConversacion.create(datos);
+    } catch {
+      // Puede ganar otra entrega concurrente; se relee antes de declarar fallo.
+    }
+    const creadas = await db.ZernioConversacion.filter({
+      tenant_id: event.tenant_id,
+      profile_id: event.profile_id,
+      conversacion_id: identity.platformId,
+    }, null, 2);
+    if (creadas.length !== 1) return { error: creadas.length > 1 ? "AMBIGUOUS_CONVERSATION" : "CONVERSATION_INDEX_CREATE_FAILED" };
+    return { record: creadas[0], created: true };
+  } catch {
+    // Un fallo temporal de Zernio no cambia el contrato de reintento existente.
+    return null;
+  }
+}
+
+/**
  * Sincroniza el resumen de la conversación con el mensaje entrante.
  * Es independiente de la atribución publicitaria: el texto y la actividad se guardan
  * aunque el evento no traiga ninguna referencia de anuncio.
@@ -271,7 +372,8 @@ async function sincronizarResumen(db, event, current, zona) {
  * Procesa un evento ya persistido. Devuelve un resultado técnico sin datos sensibles.
  * `event` es el registro leído de ZernioWebhookEvent.
  */
-export async function processZernioEvent(db, event) {
+export async function processZernioEvent(db, event, options: any = {}) {
+  const apiKey = String(options?.apiKey || "");
   if (!event?.id) return { success: false, status: "NOT_FOUND", httpStatus: 404 };
 
   const zona = await zonaHorariaConfig(db, event.tenant_id);
@@ -411,6 +513,24 @@ export async function processZernioEvent(db, event) {
       }, null, 2);
       if (porPlataforma?.length) {
         matches = porPlataforma;
+        resolution = "PLATFORM";
+      }
+    }
+
+    // Si falta el índice, resolver directamente por ID de plataforma + cuenta del evento.
+    // Solo Instagram admite este fallback; WhatsApp nunca trata el teléfono como ID de hilo.
+    if (!matches?.length && identity.platformId && permitePlataforma && apiKey) {
+      const materializada = await materializarConversacionInstagram(db, event, identity, apiKey, zona);
+      if (materializada?.error) {
+        return await terminalFailure(
+          db, event,
+          materializada.error,
+          "La consulta directa de conversación no superó las validaciones de identidad y alcance.",
+          zona, token, attempts,
+        );
+      }
+      if (materializada?.record) {
+        matches = [materializada.record];
         resolution = "PLATFORM";
       }
     }
