@@ -231,8 +231,10 @@ Deno.test("Gate fail-closed exige evento exacto, standby explícito false y cont
 
 Deno.test("REST conserva IDs interno y de plataforma en campos separados", () => {
   const normalizado = normalizarMensaje({ id: "msg-zernio-1", platformMessageId: "wamid.123", text: "hola" });
-  expect(normalizado.id === "msg-zernio-1" && normalizado.zernioMessageId === "msg-zernio-1", "id REST se conserva como interno Zernio");
-  expect(normalizado.platformMessageId === "wamid.123", "id de plataforma queda separado");
+  expect(normalizado.id === "msg-zernio-1" && normalizado.zernioMessageId === "", "id REST genérico no se clasifica como interno");
+  expect(normalizado.platformMessageId === "wamid.123", "id de plataforma explícito queda separado");
+  const tipado = normalizarMensaje({ id: "rest-id", zernio_message_id: "msg-interno" });
+  expect(tipado.id === "rest-id" && tipado.zernioMessageId === "msg-interno", "solo campo interno explícito se tipa");
   const sinPlataforma = normalizarMensaje({ id: "msg-zernio-2", messageId: "opaque-generic" });
   expect(sinPlataforma.platformMessageId === "", "messageId genérico REST no se tipa");
 });
