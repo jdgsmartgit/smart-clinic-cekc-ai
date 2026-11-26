@@ -443,6 +443,110 @@ export default async function (req) {
       return json({ error: "El perfil de Zernio todavía no está inicializado. Ejecuta initialize." }, 409);
     }
 
+    if (action === "inbox.juliana.verify") {
+      // VERIFY excepcional, solo lectura y con alcance cerrado a los dos eventos autorizados.
+      if (!esAdmin) return json({ error: "Verificación reservada a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      const TARGET_ACCOUNT = "6ae5176567ed98e5d9937913";
+      const TARGET_CONVERSATION = "6b08218d7460e99287963d62";
+      const TARGET_EVENTS = [
+        "6b086d4970b5c922edff243c",
+        "6b086d43b30610439265ae7f",
+      ];
+
+      if (tenantId !== TARGET_TENANT || workspace.profile_id !== TARGET_PROFILE) {
+        return json({ error: "El alcance de esta verificación no corresponde al tenant/perfil CEKC.", code: "SCOPE_MISMATCH" }, 403);
+      }
+
+      const cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      const cuenta = cuentas.find((item) => item.id === TARGET_ACCOUNT && item.platform === "instagram");
+      if (!cuenta) {
+        return json({ read_only: true, verified: false, code: "TARGET_ACCOUNT_NOT_IN_PROFILE", profile_id: workspace.profile_id });
+      }
+
+      const entidadEventos = base44.asServiceRole.entities.ZernioWebhookEvent;
+      const eventos = [];
+      for (const eventId of TARGET_EVENTS) {
+        const filasEvento = await entidadEventos.filter({ tenant_id: TARGET_TENANT, id: eventId }, null, 2);
+        if (!Array.isArray(filasEvento) || filasEvento.length !== 1) {
+          return json({ read_only: true, verified: false, code: "EVENT_NOT_UNIQUE_IN_TENANT", event_id: eventId });
+        }
+        eventos.push(filasEvento[0]);
+      }
+
+      const identidadValida = eventos.every((evento) =>
+        evento.tenant_id === TARGET_TENANT &&
+        evento.profile_id === TARGET_PROFILE &&
+        evento.account_id === TARGET_ACCOUNT &&
+        evento.canal === "instagram" &&
+        evento.event_type === "message.received" &&
+        evento.conversation_id === TARGET_CONVERSATION &&
+        evento.contact_id === "6b08218d7460e99287963d64" &&
+        evento.processing_status === "FAILED" &&
+        evento.last_error_code === "CONVERSATION_NOT_INDEXED" &&
+        String(evento.mensaje_remitente || "") === "Juliana Heredia"
+      );
+      if (!identidadValida) {
+        return json({ read_only: true, verified: false, code: "EVENT_IDENTITY_OR_STATUS_MISMATCH" });
+      }
+
+      const detailPath = `/v1/inbox/conversations/${encodeURIComponent(TARGET_CONVERSATION)}?accountId=${encodeURIComponent(TARGET_ACCOUNT)}`;
+      const detail = await zernioRequest(detailPath, apiKey);
+      const conversation = detail?.conversation || detail?.data?.conversation || detail?.data || detail;
+      const remoteConversationId = String(conversation?._id || conversation?.id || conversation?.conversationId || "");
+      const remoteAccountId = String(conversation?.accountId || conversation?.account_id || conversation?.account?.id || "");
+      const remoteContactId = String(conversation?.contactId || conversation?.contact_id || conversation?.contact?.id || "");
+      const remotePlatformConversationId = String(conversation?.platformConversationId || conversation?.platform_conversation_id || "");
+      const detailIdentityMatches =
+        remoteConversationId === TARGET_CONVERSATION &&
+        remoteAccountId === TARGET_ACCOUNT &&
+        remoteContactId === "6b08218d7460e99287963d64" &&
+        remotePlatformConversationId === "3749178755248762";
+
+      const params = new URLSearchParams({ accountId: TARGET_ACCOUNT, limit: "100", sortOrder: "asc" });
+      const messagesData = await zernioRequest(
+        `/v1/inbox/conversations/${encodeURIComponent(TARGET_CONVERSATION)}/messages?${params.toString()}`,
+        apiKey,
+      );
+      const mensajesRemotos = getRows(messagesData, "messages");
+      const coincidencias = eventos.map((evento) => {
+        const remoto = mensajesRemotos.find((mensaje) =>
+          String(mensaje?.id || mensaje?._id || "") === String(evento.zernio_message_id || "") ||
+          String(mensaje?.platformMessageId || mensaje?.platform_message_id || "") === String(evento.platform_message_id || "")
+        );
+        const textoRemoto = remoto ? String(remoto.text ?? remoto.message ?? "") : null;
+        const fechaRemota = remoto ? String(remoto.sentAt || remoto.createdAt || remoto.timestamp || "") : "";
+        return {
+          event_id: evento.id,
+          zernio_message_id_match: Boolean(remoto && String(remoto?.id || remoto?._id || "") === String(evento.zernio_message_id || "")),
+          platform_message_id_match: Boolean(remoto && String(remoto?.platformMessageId || remoto?.platform_message_id || "") === String(evento.platform_message_id || "")),
+          text_match: Boolean(remoto && textoRemoto === String(evento.mensaje_texto || "")),
+          direction_match: Boolean(remoto && String(remoto.direction || "").toLowerCase() === "incoming"),
+          sent_at_remote: fechaRemota.slice(0, 60),
+          event_sent_at: String(evento.mensaje_enviado_en || "").slice(0, 60),
+        };
+      });
+      const verified = detailIdentityMatches && coincidencias.length === 2 &&
+        coincidencias.every((item) => item.zernio_message_id_match && item.platform_message_id_match && item.text_match && item.direction_match);
+
+      return json({
+        read_only: true,
+        verified,
+        scope: { tenant_id: TARGET_TENANT, profile_id: TARGET_PROFILE, account_id: TARGET_ACCOUNT, conversation_id: TARGET_CONVERSATION },
+        conversation_detail: {
+          found: Boolean(remoteConversationId),
+          internal_id_match: remoteConversationId === TARGET_CONVERSATION,
+          account_match: remoteAccountId === TARGET_ACCOUNT,
+          contact_match: remoteContactId === "6b08218d7460e99287963d64",
+          platform_conversation_match: remotePlatformConversationId === "3749178755248762",
+        },
+        events: coincidencias,
+        messages_page: { returned: mensajesRemotos.length, has_more: Boolean(messagesData?.pagination?.hasMore) },
+        mutations: 0,
+      });
+    }
+
     if (action === "inbox.audit_attribution") {
       if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
       const pendientes = await base44.asServiceRole.entities.ZernioConversacion.filter({
