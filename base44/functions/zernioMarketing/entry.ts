@@ -565,6 +565,7 @@ export default async function (req) {
           pages_scanned: pagesScanned,
           has_more: hasMore,
           query_error: queryError || null,
+          provider_meta: providerMeta,
           candidates_returned: matches.length,
           matches,
         });
