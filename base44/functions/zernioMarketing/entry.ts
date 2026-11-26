@@ -466,9 +466,9 @@ export default async function (req) {
       }
 
       const entidadEventos = base44.asServiceRole.entities.ZernioWebhookEvent;
-      const eventos = [];
+      const eventos: any[] = [];
       for (const eventId of TARGET_EVENTS) {
-        const filasEvento = await entidadEventos.filter({ tenant_id: TARGET_TENANT, id: eventId }, null, 2);
+        const filasEvento = await entidadEventos.filter({ tenant_id: TARGET_TENANT, id: eventId }, undefined, 2);
         if (!Array.isArray(filasEvento) || filasEvento.length !== 1) {
           return json({ read_only: true, verified: false, code: "EVENT_NOT_UNIQUE_IN_TENANT", event_id: eventId });
         }
