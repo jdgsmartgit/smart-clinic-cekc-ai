@@ -127,25 +127,42 @@ async function sincronizarAnuncioDesdeInbox(base44, { tenantId, membership, conv
   if (!adId) return null;
 
   const entidad = base44.asServiceRole.entities.AnuncioMarketing;
-  const encontrados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 1);
+  const encontrados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 100);
+  const prioridad = (registro) => {
+    const estado = String(registro?.estado_asociacion || "PENDIENTE").toUpperCase();
+    if (estado === "CONFIRMADA") return 0;
+    if (estado === "DESCARTADA") return 2;
+    return 1;
+  };
+  const ordenados = [...(encontrados || [])].sort((a, b) =>
+    prioridad(a) - prioridad(b) ||
+    String(a.created_date || a.fecha_creacion || "").localeCompare(String(b.created_date || b.fecha_creacion || "")) ||
+    String(a.id || "").localeCompare(String(b.id || ""))
+  );
+  // Un registro confirmado es el canónico. Los descartados nunca se actualizan.
+  // Si solo existen descartados, se omite la sincronización para no reactivarlos
+  // ni crear duplicados que compitan con el historial descartado.
+  const canonico = ordenados.find((registro) => prioridad(registro) < 2) || null;
+  if (!canonico && ordenados.length) return null;
+
   const fecha = fechaHoraRegional(zonaHoraria);
   const datos = {
     plataforma: ["instagram", "facebook"].includes(conversacion.canal) ? conversacion.canal : "instagram",
-    origen_registro: encontrados?.[0]?.origen_registro || "INBOX",
+    origen_registro: canonico?.origen_registro || "INBOX",
     anuncio_id_externo: adId,
-    nombre: atribucion.meta_ad_title || encontrados?.[0]?.nombre || "Anuncio sin nombre",
-    publicacion_id: atribucion.meta_ad_post_id || encontrados?.[0]?.publicacion_id || "",
-    contenido_url: atribucion.meta_ad_video_url || encontrados?.[0]?.contenido_url || "",
-    campana_id: atribucion.meta_ad_campaign_id || encontrados?.[0]?.campana_id || "",
-    campana_nombre: atribucion.meta_ad_campaign_name || encontrados?.[0]?.campana_nombre || "",
-    conjunto_id: atribucion.meta_ad_adset_id || encontrados?.[0]?.conjunto_id || "",
-    conjunto_nombre: atribucion.meta_ad_adset_name || encontrados?.[0]?.conjunto_nombre || "",
-    cuenta_publicitaria_id: atribucion.meta_ad_account_id || encontrados?.[0]?.cuenta_publicitaria_id || "",
-    cuenta_publicitaria_nombre: atribucion.meta_ad_account_name || encontrados?.[0]?.cuenta_publicitaria_nombre || "",
+    nombre: atribucion.meta_ad_title || canonico?.nombre || "Anuncio sin nombre",
+    publicacion_id: atribucion.meta_ad_post_id || canonico?.publicacion_id || "",
+    contenido_url: atribucion.meta_ad_video_url || canonico?.contenido_url || "",
+    campana_id: atribucion.meta_ad_campaign_id || canonico?.campana_id || "",
+    campana_nombre: atribucion.meta_ad_campaign_name || canonico?.campana_nombre || "",
+    conjunto_id: atribucion.meta_ad_adset_id || canonico?.conjunto_id || "",
+    conjunto_nombre: atribucion.meta_ad_adset_name || canonico?.conjunto_nombre || "",
+    cuenta_publicitaria_id: atribucion.meta_ad_account_id || canonico?.cuenta_publicitaria_id || "",
+    cuenta_publicitaria_nombre: atribucion.meta_ad_account_name || canonico?.cuenta_publicitaria_nombre || "",
     modificado_por: actor,
     fecha_modificacion: fecha,
   };
-  if (encontrados?.[0]) return entidad.update(encontrados[0].id, datos);
+  if (canonico) return entidad.update(canonico.id, datos);
   return entidad.create({
     ...datos,
     estado_asociacion: "PENDIENTE",
