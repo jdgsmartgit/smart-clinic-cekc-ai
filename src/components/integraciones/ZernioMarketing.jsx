@@ -302,8 +302,11 @@ export default function ZernioMarketing({ view = "all" }) {
     setIndexAuditResult(null);
     try {
       const result = await invoke("inbox.auditIndex");
-      if (!result || result.read_only !== true || result.mutations !== 0 || !result.remote || !result.local || !result.reconciliation) {
+      if (!result || result.read_only !== true || result.mutations !== 0) {
         throw new Error(result?.error || result?.code || "La respuesta no cumple el contrato de auditoría de solo lectura.");
+      }
+      if (!result.remote || !result.local || !result.reconciliation) {
+        throw new Error(`Diagnóstico previo a conciliación: ${JSON.stringify(result)}`);
       }
       setIndexAuditResult(result);
       toast.success(result.complete
