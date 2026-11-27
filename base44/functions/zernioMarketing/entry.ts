@@ -497,8 +497,7 @@ export default async function (req) {
       for (const status of ["active", "archived"]) {
         let cursor = "";
         let pages = 0;
-        let hasMore = false;
-        const cursors = new Set();
+        let hasMore = false;        const cursors = new Set();
         let statusError = "";
         let rowsStatus = 0;
 
@@ -997,8 +996,7 @@ export default async function (req) {
       const remotePlatformConversation = String(conversation?.platformConversationId || conversation?.platform_conversation_id || "");
       const remoteContact = String(conversation?.contactId || conversation?.contact_id || conversation?.contact?.id || "");
       const remoteName = String(conversation?.participantName || conversation?.participant_name || conversation?.contact?.name || conversation?.participant?.name || "");
-      const detailChecks = {
-        conversation_id_match: remoteId === TARGET_CONVERSATION,
+      const detailChecks = {        conversation_id_match: remoteId === TARGET_CONVERSATION,
         account_match: remoteAccount === TARGET_ACCOUNT,
         platform_match: remotePlatform === "instagram",
         platform_conversation_match: !remotePlatformConversation || remotePlatformConversation === TARGET_CONVERSATION,
@@ -1497,8 +1495,7 @@ export default async function (req) {
         verified,
         scope: { tenant_id: TARGET_TENANT, profile_id: TARGET_PROFILE, account_id: TARGET_ACCOUNT, conversation_id: TARGET_CONVERSATION },
         conversation_detail: {
-          found: Boolean(remoteConversationId),
-          internal_id_match: remoteConversationId === TARGET_CONVERSATION,
+          found: Boolean(remoteConversationId),          internal_id_match: remoteConversationId === TARGET_CONVERSATION,
           account_match: remoteAccountId === TARGET_ACCOUNT,
           contact_match: remoteContactId === "6b08218d7460e99287963d64",
           platform_conversation_match: remotePlatformConversationId === "3749178755248762",
@@ -1997,8 +1994,7 @@ export default async function (req) {
       const conversacionId = String(body.conversationId || "");
       const tipo = String(body.tipo || "");
       const subtipo = String(body.subtipo || "NO_IDENTIFICADO");
-      const tipos = ["PAGADO", "ORGANICO", "REFERIDO", "DIRECTO", "OTRO", "NO_IDENTIFICADO"];
-      const subtipos = ["ANUNCIO", "HISTORIA", "PUBLICACION", "PERFIL", "MENSAJE_DIRECTO", "WHATSAPP", "LLAMADA", "REFERIDO", "VISITA", "OTRO", "NO_IDENTIFICADO"];
+      const tipos = ["PAGADO", "ORGANICO", "REFERIDO", "DIRECTO", "OTRO", "NO_IDENTIFICADO"];      const subtipos = ["ANUNCIO", "HISTORIA", "PUBLICACION", "PERFIL", "MENSAJE_DIRECTO", "WHATSAPP", "LLAMADA", "REFERIDO", "VISITA", "OTRO", "NO_IDENTIFICADO"];
       if (!tipos.includes(tipo) || !subtipos.includes(subtipo)) return json({ error: "Clasificación de origen no válida." }, 400);
       const entidad = base44.asServiceRole.entities.ZernioConversacion;
       const validacionLead = await asegurarRegistroLead(base44, {
