@@ -133,8 +133,18 @@ export default function CatalogoAnuncios({ invoke }) {
                 <button key={anuncio.id} onClick={() => editar(anuncio)} className="w-full text-left p-3 hover:bg-slate-50 space-y-1">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-sm font-medium text-slate-800">{anuncio.nombre}</span>
-                    <span className={`text-[10px] rounded-full px-2 py-1 ${anuncio.estado_asociacion === "CONFIRMADA" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-                      {anuncio.estado_asociacion === "CONFIRMADA" ? "Asociado" : "Pendiente"}
+                    <span className={`text-[10px] rounded-full px-2 py-1 ${
+                      anuncio.estado_asociacion === "CONFIRMADA"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : anuncio.estado_asociacion === "DESCARTADA"
+                          ? "bg-slate-100 text-slate-600"
+                          : "bg-amber-50 text-amber-700"
+                    }`}>
+                      {anuncio.estado_asociacion === "CONFIRMADA"
+                        ? "Asociado"
+                        : anuncio.estado_asociacion === "DESCARTADA"
+                          ? "Descartado"
+                          : "Pendiente"}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 break-all">ID: {anuncio.anuncio_id_externo || "Sin ID"} · {anuncio.plataforma}</p>
