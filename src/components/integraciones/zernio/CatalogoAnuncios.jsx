@@ -62,6 +62,12 @@ export default function CatalogoAnuncios({ invoke }) {
     }
     return [...grupos.entries()].map(([externalId, items]) => ({
       externalId,
+      canonicalId: [...items].sort((a, b) => {
+        const prioridad = (x) => x.estado_asociacion === "CONFIRMADA" ? 0 : x.estado_asociacion === "PENDIENTE" ? 1 : 2;
+        return prioridad(a) - prioridad(b) ||
+          String(a.fecha_creacion || a.created_date || "").localeCompare(String(b.fecha_creacion || b.created_date || "")) ||
+          String(a.id).localeCompare(String(b.id));
+      }).find((x) => x.estado_asociacion !== "DESCARTADA")?.id || null,
       items: [...items].sort((a, b) => {
         const prioridad = (x) => x.estado_asociacion === "CONFIRMADA" ? 0 : x.estado_asociacion === "PENDIENTE" ? 1 : 2;
         return prioridad(a) - prioridad(b) ||
@@ -160,7 +166,7 @@ export default function CatalogoAnuncios({ invoke }) {
                 {grupo.items.map((anuncio, index) => {
                   const relaciones = relacionesPorAnuncio.get(anuncio.id) || [];
                   const descartado = anuncio.estado_asociacion === "DESCARTADA";
-                  const noCanonico = index > 0;
+                  const noCanonico = anuncio.id !== grupo.canonicalId;
                   const protegido = descartado || noCanonico;
                   return (
                     <button key={anuncio.id} disabled={protegido} onClick={() => editar(anuncio)} className={`w-full text-left p-3 space-y-1 ${protegido ? "cursor-not-allowed opacity-60" : "hover:bg-slate-50"}`}>
