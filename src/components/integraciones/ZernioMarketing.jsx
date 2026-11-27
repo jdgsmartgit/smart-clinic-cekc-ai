@@ -428,10 +428,14 @@ export default function ZernioMarketing({ view = "all" }) {
       {view === "inbox" &&
       <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className={`h-full min-h-0 flex flex-col space-y-0 ${chatMovil ? "pb-0" : "pb-14 lg:pb-0"}`}>
           {view === "inbox" && esAdminMarketing && seccionInbox === "automatizacion" && (
-            <section className="order-last shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
+            <details className="order-last shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-amber-950">
+                Diagnóstico de atribución · Instagram
+                <span className="ml-2 text-xs font-normal text-amber-800">Mostrar / ocultar</span>
+              </summary>
+              <section className="pt-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-amber-950">Diagnóstico de atribución Instagram</p>
                   <p className="text-xs text-amber-800">Consulta de solo lectura sobre conversaciones NO_IDENTIFICADO del tenant activo. No modifica registros ni envía mensajes.</p>
                 </div>
                 <Button size="sm" onClick={ejecutarAuditoriaAtribucion} disabled={auditLoading} className="rounded-lg gap-2">
@@ -550,7 +554,8 @@ export default function ZernioMarketing({ view = "all" }) {
                   </div>
                 )}
               </div>
-            </section>
+              </section>
+            </details>
           )}
           <div className="hidden shrink-0 lg:block">
             <TabsList className="bg-slate-100 items-left justify-left">
