@@ -1474,7 +1474,8 @@ export default async function (req) {
 
     if (action === "probar") {
       const mensaje = texto(body.mensaje);
-      if (!mensaje) return json({ error: "Escribe un mensaje de prueba." }, 400);
+      const conversationIdPrueba = texto(body.conversationId || body.conversation_id);
+      if (!mensaje) return json({ error: "Escribe el mensaje real del Inbox que deseas probar." }, 400);
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const config = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
       const proveedorPrueba = config.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI";
@@ -1502,6 +1503,26 @@ export default async function (req) {
           resultado: { responder: false, respuesta: "", motivo: "Ninguna regla activa coincide con el mensaje; se omite la respuesta." },
         });
       }
+      let seguimientoPrueba = null;
+      let anuncioLocalPrueba = null;
+      if (conversationIdPrueba) {
+        const seguimientosPrueba = await base44.asServiceRole.entities.ZernioConversacion.filter(
+          { tenant_id: tenantId, conversacion_id: conversationIdPrueba }, null, 1,
+        );
+        seguimientoPrueba = seguimientosPrueba?.[0] || null;
+        if (seguimientoPrueba?.anuncio_marketing_id) {
+          const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
+            { tenant_id: tenantId, id: seguimientoPrueba.anuncio_marketing_id }, null, 1,
+          );
+          anuncioLocalPrueba = anuncios?.[0] || null;
+        } else if (texto(seguimientoPrueba?.meta_ad_id)) {
+          const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
+            { tenant_id: tenantId, anuncio_id_externo: texto(seguimientoPrueba.meta_ad_id) }, null, 1,
+          );
+          anuncioLocalPrueba = anuncios?.[0] || null;
+        }
+      }
+      const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba);
       const configPrueba = await resolverConfigSede(base44, config, mensaje);
       const [clinica, conocimiento, agenda] = await Promise.all([
         contextoClinica(base44, configPrueba, regional),
@@ -1509,7 +1530,7 @@ export default async function (req) {
         contextoAgenda(base44, configPrueba, regional, mensaje),
       ]);
       const parametrosModelo = {
-        sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido }),
+        sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
       const salida = respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
@@ -1520,6 +1541,9 @@ export default async function (req) {
         ...parametrosModelo,
       });
       return json({
+        conversation_id: conversationIdPrueba || null,
+        contexto_atribucion_aplicado: Boolean(conversationIdPrueba && seguimientoPrueba),
+        estado_atribucion: seguimientoPrueba ? (seguimientoPrueba.origen_lead_tipo || "NO_IDENTIFICADO") : "SIN_SEGUIMIENTO",
         regla: { id: regla.id, nombre: regla.nombre },
         proveedor_ia: proveedorPrueba,
         modelo_ia: proveedorPrueba === "OpenRouter" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
