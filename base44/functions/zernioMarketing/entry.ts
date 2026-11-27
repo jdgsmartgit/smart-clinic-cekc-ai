@@ -720,6 +720,15 @@ export default async function (req) {
         read_only: true,
         complete,
         mutations: 0,
+        comparator_version: "IG_REMOTE_ID_FALLBACK_2026-11-27_v2",
+        remote_identity_samples: remote
+          .filter((item) => item.platform === "instagram")
+          .slice(0, 10)
+          .map((item) => ({
+            remote_id: item.remote_id,
+            platform_conversation_id: item.platform_conversation_id,
+            match_keys: item.match_keys,
+          })),
         scope: { tenant_id: tenantId, profile_id: workspace.profile_id, account_count: cuentas.length },
         remote: {
           statuses: statusResults,
