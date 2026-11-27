@@ -213,6 +213,26 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
 }
 
+function formatearHoraConversacional(hora) {
+  const coincidencia = String(hora || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!coincidencia) return texto(hora);
+  const horas = Number(coincidencia[1]);
+  const minutos = coincidencia[2];
+  if (horas === 12 && minutos === "00") return "12:00 m.";
+  const sufijo = horas < 12 ? "a. m." : "p. m.";
+  const hora12 = horas % 12 || 12;
+  return `${hora12}:${minutos} ${sufijo}`;
+}
+
+function formatearFechaConversacional(fechaEtiqueta, fechaISO) {
+  const [anio, mes, dia] = String(fechaISO || "").split("-").map(Number);
+  if (!anio || !mes || !dia) return texto(fechaEtiqueta) || texto(fechaISO);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia, 12));
+  const diaSemana = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: "America/Bogota" }).format(fecha);
+  const fechaHumana = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" }).format(fecha);
+  return `${diaSemana} ${fechaHumana}`;
+}
+
 function respuestaDirectaHorario(agenda, mensaje) {
   const consulta = normalizarTexto(mensaje);
   const preguntaHorario = /\b(horario|horarios|abierta|abierto|cerrada|cerrado|abren|atienden|atencion)\b/.test(consulta);
@@ -220,13 +240,17 @@ function respuestaDirectaHorario(agenda, mensaje) {
   if (!preguntaHorario || pideCitas) return null;
 
   const d = agenda?.diagnostico || {};
-  const fecha = texto(d.fecha_dia_semana) || texto(d.fecha);
+  const fecha = formatearFechaConversacional(d.fecha_dia_semana, d.fecha);
   if (d.estado_jornada === "ABIERTO" && d.apertura && d.cierre) {
-    const pausa = d.pausa_inicio && d.pausa_fin ? `, con pausa de ${d.pausa_inicio} a ${d.pausa_fin}` : "";
+    const apertura = formatearHoraConversacional(d.apertura);
+    const cierre = formatearHoraConversacional(d.cierre);
+    const horario = d.pausa_inicio && d.pausa_fin
+      ? `de ${apertura} a ${formatearHoraConversacional(d.pausa_inicio)} y de ${formatearHoraConversacional(d.pausa_fin)} a ${cierre}`
+      : `de ${apertura} a ${cierre}`;
     return {
       responder: true,
-      respuesta: `Sí. La sede estará abierta ${fecha}, de ${d.apertura} a ${d.cierre}${pausa}. ¿Te gustaría consultar disponibilidad de citas para algún servicio?`,
-      motivo: `La jornada oficial de ${d.fecha} está verificada como abierta; se responde directamente con el horario registrado.`,
+      respuesta: `¡Claro! Este ${fecha} nuestra sede atenderá ${horario}. ¿Qué tratamiento te interesa? Con gusto te ayudamos a consultar la disponibilidad de citas.`,
+      motivo: `La jornada oficial de ${d.fecha} está verificada como abierta; se responde con el horario registrado en formato conversacional.`,
     };
   }
   if (d.estado_jornada === "CERRADO") {
