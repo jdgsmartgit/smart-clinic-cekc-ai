@@ -13,6 +13,7 @@ import {
 } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { filtrarServiciosElegibles, obtenerEstadoComercial } from "../../shared/elegibilidadServicio.ts";
+import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -1180,48 +1181,28 @@ export default async function (req) {
       : await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!trustedWorkflow && !user) return json({ error: "Autenticación requerida" }, 401);
 
-    const membresiasPorUserId = user
-      ? await base44.asServiceRole.entities.UsuarioTenant.filter({ user_id: user.id }, undefined, 100)
-      : [];
-    const membresiasPorEmail = user?.email
-      ? await base44.asServiceRole.entities.UsuarioTenant.filter({ email: user.email }, undefined, 100)
-      : [];
-    const todasLasMembresias = [...(membresiasPorUserId || [])];
-    for (const registro of (membresiasPorEmail || [])) {
-      if (!todasLasMembresias.some((item) => item.id === registro.id)) todasLasMembresias.push(registro);
-    }
-    const membresias = todasLasMembresias.filter((item) => item.activo !== false);
-    if (membresias.length > 1) {
-      console.warn("automatizacionBandeja: usuario con múltiples membresías activas", {
-        action, user_id: user.id, email: user.email || "", active_memberships: membresias.length,
-      });
-      return json({ error: "El usuario tiene más de una membresía activa. El acceso se bloqueó por seguridad.", code: "MULTIPLE_ACTIVE_TENANT_MEMBERSHIPS" }, 409);
-    }
-    const membresia = membresias[0] || null;
-    const esSuperAdminPlataforma = trustedWorkflow ||
-      (user?.role === "admin" && (todasLasMembresias || []).length === 0);
-    if (!membresia && !esSuperAdminPlataforma) {
-      console.warn("automatizacionBandeja: membresía no resuelta para la sesión autenticada", {
+    const tenantSolicitado = texto(body.tenantId || body.args?.tenantId || body.input?.tenantId);
+    const contextoTenant = await resolverTenantObjetivo(
+      base44.asServiceRole.entities,
+      user,
+      tenantSolicitado,
+      trustedWorkflow ? expectedWorkflowTenantId : "",
+    );
+    if (contextoTenant.error) {
+      console.warn("automatizacionBandeja: resolución de tenant denegada", {
         action,
-        user_id: user.id,
-        email: user.email || "",
-        platform_role: user.role || "",
-        memberships_by_user_id: (membresiasPorUserId || []).length,
-        memberships_by_email: (membresiasPorEmail || []).length,
-        inactive_memberships: todasLasMembresias.length,
+        user_id: user?.id || "workflow",
+        platform_role: user?.role || "",
+        memberships_by_user_id: contextoTenant.diagnostics.membershipsByUserId,
+        memberships_by_email: contextoTenant.diagnostics.membershipsByEmail,
+        active_memberships: contextoTenant.diagnostics.activeMemberships,
+        code: contextoTenant.error.body.code,
       });
-      return json({
-        error: "El usuario autenticado no tiene una membresía activa asociada a su identidad. Verifica que Testing Agent utilice la cuenta correcta.",
-        code: "TENANT_MEMBERSHIP_NOT_FOUND",
-        diagnostico_sesion: {
-          action,
-          authenticated_email: user.email || "",
-          platform_role: user.role || "",
-          memberships_by_user_id: (membresiasPorUserId || []).length,
-          memberships_by_email: (membresiasPorEmail || []).length,
-        },
-      }, 403);
+      return json(contextoTenant.error.body, contextoTenant.error.status);
     }
+
+    const membresia = contextoTenant.membership;
+    const esSuperAdminPlataforma = contextoTenant.platformAdmin;
     const esAdmin = esSuperAdminPlataforma || ROLES_ADMIN.includes(membresia?.rol);
     const permisos = user ? await permisosDeUsuario(base44, user) : [];
     const puedeBandeja = trustedWorkflow || esAdmin || permisos.includes(PERMISO_MENSAJERIA);
@@ -1234,7 +1215,7 @@ export default async function (req) {
       return json({ error: "Solo un administrador puede modificar la automatización de respuestas." }, 403);
     }
 
-    const tenantId = membresia?.tenant_id || (trustedWorkflow ? expectedWorkflowTenantId : "");
+    const tenantId = contextoTenant.tenantId;
     const regional = await cargarConfigRegional(base44, tenantId);
     const zonaHoraria = regional?.zona_horaria || "America/Bogota";
     const actor = trustedWorkflow
