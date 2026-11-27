@@ -552,7 +552,7 @@ export default async function (req) {
             const matchKeys = platform === "instagram"
               ? [platformId, remoteId]
               : platform === "whatsapp"
-                ? [participantId, phone]
+                ? [platformId, remoteId, participantId, phone]
                 : [];
 
             remote.push({
@@ -719,13 +719,24 @@ export default async function (req) {
         read_only: true,
         complete,
         mutations: 0,
-        comparator_version: "IG_REMOTE_ID_FALLBACK_2026-11-27_v2",
+        comparator_version: "IG_WA_REMOTE_ID_FALLBACK_2026-11-27_v3",
         remote_identity_samples: remote
           .filter((item) => item.platform === "instagram")
           .slice(0, 10)
           .map((item) => ({
+            platform: item.platform,
             remote_id: item.remote_id,
             platform_conversation_id: item.platform_conversation_id,
+            match_keys: item.match_keys,
+          })),
+        whatsapp_identity_samples: remote
+          .filter((item) => item.platform === "whatsapp")
+          .slice(0, 10)
+          .map((item) => ({
+            platform: item.platform,
+            remote_id: item.remote_id,
+            platform_conversation_id: item.platform_conversation_id,
+            participant_id: item.participant_id,
             match_keys: item.match_keys,
           })),
         scope: { tenant_id: tenantId, profile_id: workspace.profile_id, account_count: cuentas.length },
