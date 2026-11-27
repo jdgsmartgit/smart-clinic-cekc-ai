@@ -1901,6 +1901,9 @@ export default async function (req) {
         const rows = await entidad.filter({ id, tenant_id: tenantId }, null, 1);
         existente = rows?.[0] || null;
         if (!existente) return json({ error: "El anuncio no existe en este tenant." }, 404);
+        if (String(existente.estado_asociacion || "").toUpperCase() === "DESCARTADA") {
+          return json({ error: "Este anuncio está descartado y protegido como registro histórico. Edite el registro canónico del mismo ID externo." }, 409);
+        }
       }
       if (adId && adId !== String(existente?.anuncio_id_externo || "")) {
         const duplicados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 100);
