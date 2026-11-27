@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Bot, Loader2, PlayCircle, Power } from "lucide-react";
 import ConfigAutoRespuestaForm from "./ConfigAutoRespuestaForm";
 import PruebaAutoRespuesta from "./PruebaAutoRespuesta";
@@ -14,6 +17,16 @@ const mensajeError = (e) =>
   e?.response?.data?.error || e?.message || "No fue posible completar la operación.";
 
 export default function AutoRespuestaPanel() {
+  const { tenant, usuarioTenant, isSuperAdmin, loading: tenantLoading } = useTenant();
+  const [tenantIdSeleccionado, setTenantIdSeleccionado] = useState("");
+  const tenantId = isSuperAdmin ? tenantIdSeleccionado : (tenant?.id || usuarioTenant?.tenant_id || "");
+  const { data: tenants = [], isLoading: tenantsLoading } = useQuery({
+    queryKey: ["auto_respuesta_tenant_selector"],
+    queryFn: () => base44.entities.Tenant.list("nombre", 200),
+    enabled: isSuperAdmin,
+  });
+  const tenantsActivos = tenants.filter((item) => item.estado === "Activo");
+
   const [config, setConfig] = useState(null);
   const [estado, setEstado] = useState({ notion_conectado: false, ia_configurada: false, ia_prueba_configurada: false, proveedor_prueba: "", modelos: [], tonos: [] });
   const [cargando, setCargando] = useState(true);
@@ -21,9 +34,10 @@ export default function AutoRespuestaPanel() {
   const [procesando, setProcesando] = useState(false);
 
   const invoke = useCallback(async (action, extra = {}) => {
-    const response = await base44.functions.invoke("automatizacionBandeja", { action, ...extra });
+    const scope = tenantId ? { tenantId } : {};
+    const response = await base44.functions.invoke("automatizacionBandeja", { action, ...scope, ...extra });
     return response?.data ?? response;
-  }, []);
+  }, [tenantId]);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -47,8 +61,14 @@ export default function AutoRespuestaPanel() {
   }, [invoke]);
 
   useEffect(() => {
+    if (tenantLoading) return;
+    if (!tenantId) {
+      setConfig(null);
+      setCargando(false);
+      return;
+    }
     cargar();
-  }, [cargar]);
+  }, [cargar, tenantId, tenantLoading]);
 
   const guardar = async (cambios) => {
     setGuardando(true);
@@ -122,6 +142,31 @@ export default function AutoRespuestaPanel() {
         </div>
       </div>
 
+      {isSuperAdmin && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+          <label className="text-sm font-semibold text-slate-800">Tenant de trabajo</label>
+          <Select value={tenantIdSeleccionado} onValueChange={setTenantIdSeleccionado} disabled={tenantsLoading}>
+            <SelectTrigger className="bg-white">
+              <SelectValue placeholder={tenantsLoading ? "Cargando tenants..." : "Selecciona el tenant que deseas administrar"} />
+            </SelectTrigger>
+            <SelectContent>
+              {tenantsActivos.map((item) => (
+                <SelectItem key={item.id} value={item.id}>{item.nombre_clinica}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-slate-500">La selección se valida nuevamente en el backend. No concede acceso por sí sola.</p>
+        </div>
+      )}
+
+      {!tenantId ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          {isSuperAdmin
+            ? "Selecciona un tenant activo para consultar y configurar el agente conversacional."
+            : "No hay un tenant activo resuelto para esta sesión. No se cargarán configuraciones ni se ejecutarán acciones."}
+        </div>
+      ) : (
+      <>
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div>
           <h4 className="text-sm font-semibold text-slate-800">Canales de respuesta automática</h4>
@@ -200,6 +245,8 @@ export default function AutoRespuestaPanel() {
             <HistorialAutoRespuesta invoke={invoke} activa={activa} />
           </TabsContent>
         </Tabs>
+      )}
+      </>
       )}
     </section>
   );
