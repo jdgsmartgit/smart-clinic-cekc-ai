@@ -698,7 +698,7 @@ function requiereHumano(config, mensaje) {
 
 /* ---------------------------- ChatGPT --------------------------- */
 
-function construirContextoAtribucion(seguimiento, anuncioLocal) {
+function construirContextoAtribucion(seguimiento, anuncioLocal, asociacionServicio) {
   if (!seguimiento) return "No existe seguimiento CRM persistido para esta conversación; no asumir origen ni servicio de interés.";
   const campos = [
     ["ID de anuncio recibido de Zernio", seguimiento.meta_ad_id],
@@ -726,6 +726,10 @@ function construirContextoAtribucion(seguimiento, anuncioLocal) {
     lineas.push("- Estado de asociación del anuncio: " + (texto(anuncioLocal.estado_asociacion) || "no informado"));
     if (anuncioLocal.campana_nombre) lineas.push("- Campaña en catálogo local: " + String(anuncioLocal.campana_nombre).slice(0, 300));
     if (anuncioLocal.contenido_url) lineas.push("- URL registrada en catálogo local: " + String(anuncioLocal.contenido_url).slice(0, 700));
+    if (asociacionServicio?.destino_tipo === "SERVICIO") {
+      lineas.push("- Servicio asociado confirmado al anuncio: " + (texto(asociacionServicio.servicio_nombre) || texto(asociacionServicio.servicio_id)));
+      lineas.push("- ID del servicio asociado: " + texto(asociacionServicio.servicio_id));
+    }
   } else if (seguimiento.meta_ad_id) {
     lineas.push("- Registro local del anuncio: no encontrado para este tenant; se conserva la atribución original de Zernio.");
   }
@@ -1123,7 +1127,14 @@ async function procesarTenant(base44, config, contexto) {
         );
         anuncioLocal = anuncios?.[0] || null;
       }
-      const atribucion = construirContextoAtribucion(seguimiento, anuncioLocal);
+      let asociacionServicio = null;
+      if (anuncioLocal?.estado_asociacion === "CONFIRMADA") {
+        const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
+          { tenant_id: tenantId, anuncio_id: anuncioLocal.id, destino_tipo: "SERVICIO" }, null, 1,
+        );
+        asociacionServicio = asociaciones?.[0] || null;
+      }
+      const atribucion = construirContextoAtribucion(seguimiento, anuncioLocal, asociacionServicio);
 
       const configConversacion = await resolverConfigSede(base44, config, ultimo.texto);
       const [clinica, agenda] = await Promise.all([
@@ -1522,7 +1533,14 @@ export default async function (req) {
           anuncioLocalPrueba = anuncios?.[0] || null;
         }
       }
-      const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba);
+      let asociacionServicioPrueba = null;
+      if (anuncioLocalPrueba?.estado_asociacion === "CONFIRMADA") {
+        const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
+          { tenant_id: tenantId, anuncio_id: anuncioLocalPrueba.id, destino_tipo: "SERVICIO" }, null, 1,
+        );
+        asociacionServicioPrueba = asociaciones?.[0] || null;
+      }
+      const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba, asociacionServicioPrueba);
       const configPrueba = await resolverConfigSede(base44, config, mensaje);
       const [clinica, conocimiento, agenda] = await Promise.all([
         contextoClinica(base44, configPrueba, regional),
