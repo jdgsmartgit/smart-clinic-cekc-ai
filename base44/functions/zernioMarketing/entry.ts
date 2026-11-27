@@ -1902,9 +1902,16 @@ export default async function (req) {
         existente = rows?.[0] || null;
         if (!existente) return json({ error: "El anuncio no existe en este tenant." }, 404);
       }
-      if (adId) {
-        const duplicados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 5);
+      if (adId && adId !== String(existente?.anuncio_id_externo || "")) {
+        const duplicados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 100);
         if ((duplicados || []).some((x) => x.id !== id)) return json({ error: "Ya existe un anuncio con ese ID externo." }, 409);
+      }
+      const serviciosIds = [...new Set((Array.isArray(body.servicios_ids) ? body.servicios_ids : []).map(String).filter(Boolean))];
+      const serviciosValidos = serviciosIds.length
+        ? await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: { $in: serviciosIds } }, null, 100)
+        : [];
+      if (serviciosValidos.length !== serviciosIds.length) {
+        return json({ error: "Uno o más servicios seleccionados no pertenecen al tenant o no están disponibles." }, 400);
       }
       const fecha = fechaHoraRegional(zonaHoraria);
       const actor = user.email || user.id;
@@ -1933,16 +1940,9 @@ export default async function (req) {
             fecha_creacion: fecha,
           });
 
-      const serviciosIds = [...new Set((Array.isArray(body.servicios_ids) ? body.servicios_ids : []).map(String).filter(Boolean))];
-      const serviciosValidos = serviciosIds.length
-        ? await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: { $in: serviciosIds } }, null, 100)
-        : [];
-      if (serviciosValidos.length !== serviciosIds.length) return json({ error: "Uno o más servicios seleccionados no pertenecen al tenant o no están disponibles." }, 400);
-
       const promociones = Array.isArray(body.promociones) ? body.promociones : [];
       const asociacionEntidad = base44.asServiceRole.entities.AnuncioMarketingServicio;
       const actuales = await asociacionEntidad.filter({ tenant_id: tenantId, anuncio_id: anuncio.id }, null, 100);
-      for (const relacion of actuales || []) await asociacionEntidad.delete(relacion.id);
       const relacionesNuevas = [
         ...serviciosValidos.map((s) => ({
           anuncio_id: anuncio.id, destino_tipo: "SERVICIO", servicio_id: s.id, servicio_nombre: s.nombre,
@@ -1955,10 +1955,33 @@ export default async function (req) {
           confirmado_por: actor, fecha_confirmacion: fecha,
         })),
       ];
-      for (const relacion of relacionesNuevas) await asociacionEntidad.create(relacion);
+
+      // Se crean primero las relaciones nuevas. Si falla una escritura, se
+      // eliminan las nuevas ya creadas y se conservan intactas las anteriores.
+      const creadas = [];
+      try {
+        for (const relacion of relacionesNuevas) {
+          creadas.push(await asociacionEntidad.create(relacion));
+        }
+      } catch (error) {
+        for (const relacion of creadas) {
+          try { await asociacionEntidad.delete(relacion.id); } catch { /* conserva el error original */ }
+        }
+        throw error;
+      }
+
       const estadoAsociacion = relacionesNuevas.length ? "CONFIRMADA" : "PENDIENTE";
-      const actualizado = await entidad.update(anuncio.id, { estado_asociacion: estadoAsociacion, modificado_por: actor, fecha_modificacion: fecha });
-      return json({ anuncio: actualizado, relaciones: relacionesNuevas }, existente ? 200 : 201);
+      const actualizado = await entidad.update(anuncio.id, {
+        estado_asociacion: estadoAsociacion,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      });
+
+      // Las relaciones previas se retiran únicamente después de crear y
+      // confirmar las nuevas. Si falla el borrado, se informa el error sin
+      // eliminar las asociaciones recién guardadas.
+      for (const relacion of actuales || []) await asociacionEntidad.delete(relacion.id);
+      return json({ anuncio: actualizado, relaciones: creadas }, existente ? 200 : 201);
     }
 
     if (action === "lead.interes.update") {
