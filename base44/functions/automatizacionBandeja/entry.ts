@@ -843,7 +843,7 @@ function completarSesionesEnRespuesta(respuesta, contextoClinica) {
     if (!nombreServicio || !Number.isFinite(cantidadSesiones) || cantidadSesiones < 1) continue;
     if (!normalizarTexto(resultado).includes(normalizarTexto(nombreServicio))) continue;
     const yaIncluyeSesiones = new RegExp("\\b" + cantidadSesiones + "\\s+sesiones\\b", "i").test(resultado);
-    if (!yaIncluyeSesiones) resultado = resultado.replace(/[.!?]?\\s*$/, "") + ` e incluye ${cantidadSesiones} sesiones.`;
+    if (!yaIncluyeSesiones) resultado = resultado.trim().replace(/[.!?]+$/, "") + ` e incluye ${cantidadSesiones} sesiones.`;
     break;
   }
   return resultado;
