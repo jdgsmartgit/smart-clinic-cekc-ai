@@ -454,10 +454,38 @@ export default async function (req) {
         return json({ read_only: true, complete: false, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
       }
 
-      const cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      let cuentas = [];
+      try {
+        cuentas = await cuentasDelPerfil(apiKey, workspace.profile_id);
+      } catch (error) {
+        return json({
+          read_only: true, complete: false, code: "ZERNIO_ACCOUNT_QUERY_FAILED",
+          profile_id: workspace.profile_id,
+          provider_status: Number(error?.status) || null,
+          provider_error: String(error?.message || "ACCOUNT_QUERY_FAILED").slice(0, 180),
+          mutations: 0,
+        });
+      }
       const cuentasMap = new Map(cuentas.map((c) => [c.id, c]));
-      if (!cuentas.length || cuentas.some((c) => c.profile_id !== workspace.profile_id)) {
-        return json({ read_only: true, complete: false, code: "ACCOUNT_SCOPE_INVALID", account_count: cuentas.length, mutations: 0 }, 409);
+      const profileMismatches = cuentas.filter((c) => c.profile_id !== workspace.profile_id);
+      const missingPlatforms = cuentas.filter((c) => !c.platform);
+      const platformCounts = {};
+      for (const account of cuentas) {
+        const platform = String(account.platform || "(vacía)");
+        platformCounts[platform] = (platformCounts[platform] || 0) + 1;
+      }
+      if (!cuentas.length || profileMismatches.length || missingPlatforms.length) {
+        return json({
+          read_only: true, complete: false, code: "ACCOUNT_SCOPE_INVALID",
+          profile_id: workspace.profile_id,
+          account_count: cuentas.length,
+          profile_mismatch_count: profileMismatches.length,
+          profile_mismatch_ids: profileMismatches.map((c) => c.id).slice(0, 20),
+          reported_profile_ids: [...new Set(profileMismatches.map((c) => c.profile_id))].slice(0, 10),
+          missing_platform_count: missingPlatforms.length,
+          platform_counts: platformCounts,
+          mutations: 0,
+        });
       }
 
       const remote = [];
