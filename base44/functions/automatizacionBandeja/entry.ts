@@ -34,6 +34,38 @@ const MAX_NOTION_PROFUNDIDAD = 3;
 
 const texto = (valor) => String(valor ?? "").trim();
 
+async function resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento) {
+  const entidad = base44.asServiceRole.entities.AnuncioMarketing;
+  const adId = texto(seguimiento?.meta_ad_id);
+  if (adId) {
+    const registros = await entidad.filter(
+      { tenant_id: tenantId, anuncio_id_externo: adId },
+      null,
+      100,
+    );
+    const prioridad = (anuncio) => {
+      const estado = texto(anuncio?.estado_asociacion).toUpperCase();
+      return estado === "CONFIRMADA" ? 0 : estado === "DESCARTADA" ? 2 : 1;
+    };
+    const ordenados = [...(registros || [])].sort((a, b) =>
+      prioridad(a) - prioridad(b) ||
+      texto(a.fecha_creacion || a.created_date).localeCompare(texto(b.fecha_creacion || b.created_date)) ||
+      texto(a.id).localeCompare(texto(b.id))
+    );
+    return ordenados.find((anuncio) => prioridad(anuncio) < 2) || null;
+  }
+
+  const anuncioId = texto(seguimiento?.anuncio_marketing_id);
+  if (!anuncioId) return null;
+  const vinculados = await entidad.filter(
+    { tenant_id: tenantId, id: anuncioId },
+    null,
+    1,
+  );
+  const anuncio = vinculados?.[0] || null;
+  return anuncio && texto(anuncio.estado_asociacion).toUpperCase() !== "DESCARTADA" ? anuncio : null;
+}
+
 function normalizarTexto(valor) {
   return String(valor ?? "")
     .normalize("NFD")
@@ -1115,18 +1147,7 @@ async function procesarTenant(base44, config, contexto) {
 
       // Atribución comercial: leer solo el seguimiento del tenant actual. La asociación
       // local del anuncio se consulta de forma acotada y nunca se infiere por coincidencia textual.
-      let anuncioLocal = null;
-      if (seguimiento?.anuncio_marketing_id) {
-        const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
-          { tenant_id: tenantId, id: seguimiento.anuncio_marketing_id }, null, 1,
-        );
-        anuncioLocal = anuncios?.[0] || null;
-      } else if (texto(seguimiento?.meta_ad_id)) {
-        const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
-          { tenant_id: tenantId, anuncio_id_externo: texto(seguimiento.meta_ad_id) }, null, 1,
-        );
-        anuncioLocal = anuncios?.[0] || null;
-      }
+      const anuncioLocal = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento);
       let asociacionServicio = null;
       if (anuncioLocal?.estado_asociacion === "CONFIRMADA") {
         const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
@@ -1521,17 +1542,7 @@ export default async function (req) {
           { tenant_id: tenantId, conversacion_id: conversationIdPrueba }, null, 1,
         );
         seguimientoPrueba = seguimientosPrueba?.[0] || null;
-        if (seguimientoPrueba?.anuncio_marketing_id) {
-          const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
-            { tenant_id: tenantId, id: seguimientoPrueba.anuncio_marketing_id }, null, 1,
-          );
-          anuncioLocalPrueba = anuncios?.[0] || null;
-        } else if (texto(seguimientoPrueba?.meta_ad_id)) {
-          const anuncios = await base44.asServiceRole.entities.AnuncioMarketing.filter(
-            { tenant_id: tenantId, anuncio_id_externo: texto(seguimientoPrueba.meta_ad_id) }, null, 1,
-          );
-          anuncioLocalPrueba = anuncios?.[0] || null;
-        }
+        anuncioLocalPrueba = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimientoPrueba);
       }
       let asociacionServicioPrueba = null;
       if (anuncioLocalPrueba?.estado_asociacion === "CONFIRMADA") {
