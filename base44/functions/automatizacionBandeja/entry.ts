@@ -830,6 +830,25 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
   return bloques.join("\n\n");
 }
 
+function completarSesionesEnRespuesta(respuesta, contextoClinica) {
+  let resultado = texto(respuesta);
+  const contenido = texto(contextoClinica);
+  if (!resultado || !contenido) return resultado;
+  const lineasCatalogo = contenido.split("\n").filter((linea) => linea.startsWith("- "));
+  for (const linea of lineasCatalogo) {
+    const coincidencia = linea.match(/^- (.+?)(?: \([^)]*\))?:.*?\b(\d+)\s+sesiones\b/i);
+    if (!coincidencia) continue;
+    const nombreServicio = texto(coincidencia[1]);
+    const cantidadSesiones = Number(coincidencia[2]);
+    if (!nombreServicio || !Number.isFinite(cantidadSesiones) || cantidadSesiones < 1) continue;
+    if (!normalizarTexto(resultado).includes(normalizarTexto(nombreServicio))) continue;
+    const yaIncluyeSesiones = new RegExp("\\b" + cantidadSesiones + "\\s+sesiones\\b", "i").test(resultado);
+    if (!yaIncluyeSesiones) resultado = resultado.replace(/[.!?]?\\s*$/, "") + ` e incluye ${cantidadSesiones} sesiones.`;
+    break;
+  }
+  return resultado;
+}
+
 function construirEntrada(mensajes, mensaje) {
   const historial = (mensajes || [])
     .filter((item) => item.texto)
@@ -1172,7 +1191,7 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-      const respuesta = texto(salida?.respuesta).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
+      const respuesta = completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
@@ -1571,6 +1590,7 @@ export default async function (req) {
         modelo: config.modelo,
         ...parametrosModelo,
       });
+      const salidaConSesiones = { ...salida, respuesta: completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido) };
       return json({
         conversation_id: conversationIdPrueba || null,
         contexto_atribucion_aplicado: Boolean(conversationIdPrueba && seguimientoPrueba),
@@ -1582,7 +1602,7 @@ export default async function (req) {
         notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
         catalogo: clinica.diagnostico,
         agenda: agenda.diagnostico,
-        resultado: salida,
+        resultado: salidaConSesiones,
       });
     }
 
