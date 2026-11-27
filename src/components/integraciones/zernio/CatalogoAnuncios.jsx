@@ -157,11 +157,13 @@ export default function CatalogoAnuncios({ invoke }) {
                   </div>
                   {grupo.items.length > 1 && <span className="shrink-0 rounded-full bg-amber-100 text-amber-800 px-2 py-1 text-[10px] font-medium">{grupo.items.length} registros duplicados</span>}
                 </div>
-                {grupo.items.map((anuncio) => {
+                {grupo.items.map((anuncio, index) => {
                   const relaciones = relacionesPorAnuncio.get(anuncio.id) || [];
                   const descartado = anuncio.estado_asociacion === "DESCARTADA";
+                  const noCanonico = index > 0;
+                  const protegido = descartado || noCanonico;
                   return (
-                    <button key={anuncio.id} disabled={descartado} onClick={() => editar(anuncio)} className={`w-full text-left p-3 space-y-1 ${descartado ? "cursor-not-allowed opacity-60" : "hover:bg-slate-50"}`}>
+                    <button key={anuncio.id} disabled={protegido} onClick={() => editar(anuncio)} className={`w-full text-left p-3 space-y-1 ${protegido ? "cursor-not-allowed opacity-60" : "hover:bg-slate-50"}`}>
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-sm font-medium text-slate-800">{anuncio.nombre}</span>
                         <span className={`text-[10px] rounded-full px-2 py-1 ${
@@ -170,7 +172,8 @@ export default function CatalogoAnuncios({ invoke }) {
                       </div>
                       <p className="text-[11px] text-slate-500">{anuncio.plataforma} · {anuncio.origen_registro || "Sin origen"} · {anuncio.id}</p>
                       <p className="text-xs text-slate-600">{relaciones.map((r) => r.destino_tipo === "SERVICIO" ? r.servicio_nombre : `Promoción: ${r.promocion_nombre}`).join(" · ") || "Sin servicio o promoción asociado"}</p>
-                      {descartado && <p className="text-[10px] text-slate-400">Registro histórico protegido; no editable</p>}
+                      {descartado && <p className="text-[10px] text-slate-400">Registro descartado protegido; no editable</p>}
+                      {!descartado && noCanonico && <p className="text-[10px] text-slate-400">Duplicado no canónico; edite el primer registro del grupo</p>}
                     </button>
                   );
                 })}
