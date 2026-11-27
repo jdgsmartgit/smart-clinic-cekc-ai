@@ -587,29 +587,36 @@ export default function ZernioMarketing({ view = "all" }) {
           )}
           {seccionInbox === "anuncios" && puedeAnuncios && <CatalogoAnuncios invoke={invoke} />}
           {seccionInbox === "automatizacion" && puedeAutomatizacionIA && (
-            <>
-      {view === "inbox" && esAdminMarketing && (
-        <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-amber-950">Búsqueda de mensajes · Juliana Heredia</p>
-              <p className="text-xs text-amber-800">Busca los dos textos en los mensajes almacenados por Zernio, filtrados por cuenta Instagram CEKC. Solo lectura.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading || julianaDetailLoading} className="bg-white">
-                {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+            <div className="min-h-0 max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:overflow-visible">
+              {view === "inbox" && esAdminMarketing && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <div>
+            <p className="text-sm font-semibold text-amber-950">Herramientas de diagnóstico · Zernio</p>
+            <p className="text-xs text-amber-800">Acciones administrativas de consulta, verificación y recuperación.</p>
+          </div>
+          <details className="rounded-lg border border-amber-200 bg-white/80 p-3">
+            <summary className="cursor-pointer select-none text-sm font-semibold text-amber-950">
+              Mostrar / ocultar herramientas de diagnóstico
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading || julianaDetailLoading} className="w-full justify-start bg-white whitespace-normal text-left">
+                {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />}
                 Buscar conversación
               </Button>
-              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading || julianaRecoveryLoading} className="bg-white">
-                {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading || julianaRecoveryLoading} className="w-full justify-start bg-white whitespace-normal text-left">
+                {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <ShieldAlert className="w-4 h-4 mr-2 shrink-0" />}
                 Verificar detalle e historial
               </Button>
-              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading || julianaRecoveryResult?.success} className="bg-teal-700 text-white hover:bg-teal-800">
-                {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading || julianaRecoveryResult?.success} className="w-full justify-start bg-teal-700 text-white hover:bg-teal-800 whitespace-normal text-left">
+                {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <RefreshCw className="w-4 h-4 mr-2 shrink-0" />}
                 Recuperar dos eventos
               </Button>
+              <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="w-full justify-start bg-white whitespace-normal text-left">
+                {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <ShieldAlert className="w-4 h-4 mr-2 shrink-0" />}
+                {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
+              </Button>
             </div>
-          </div>
+          </details>
           {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
           {julianaVerifyResult && (
             <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
@@ -623,15 +630,9 @@ export default function ZernioMarketing({ view = "all" }) {
             <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaRecoveryResult, null, 2)}</pre>
           )}
           <div className="border-t border-amber-200 pt-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-amber-950">Auditoría global del índice · Zernio ↔ Smart Clinik</p>
-                <p className="text-xs text-amber-800">Consulta todas las páginas activas y archivadas y las compara con el índice local por cuenta y canal. Solo lectura; no modifica conversaciones ni cursores.</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="bg-white">
-                {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
-                {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
-              </Button>
+            <div>
+              <p className="text-sm font-semibold text-amber-950">Auditoría global del índice · Zernio ↔ Smart Clinik</p>
+              <p className="text-xs text-amber-800">Consulta todas las páginas activas y archivadas y las compara con el índice local por cuenta y canal. Solo lectura; no modifica conversaciones ni cursores.</p>
             </div>
             {indexAuditError && <p className="text-xs text-red-700">{indexAuditError}</p>}
             {indexAuditResult && (
@@ -659,7 +660,7 @@ export default function ZernioMarketing({ view = "all" }) {
         </section>
       )}
               <AutoRespuestaPanel />
-            </>
+            </div>
           )}
         </Tabs>
       }
