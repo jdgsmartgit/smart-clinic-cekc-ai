@@ -592,9 +592,9 @@ export default function ZernioMarketing({ view = "all" }) {
           )}
           {seccionInbox === "anuncios" && puedeAnuncios && <CatalogoAnuncios invoke={invoke} />}
           {seccionInbox === "automatizacion" && puedeAutomatizacionIA && (
-            <div className="min-h-0 max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:flex-1 lg:overflow-y-auto">
+            <div className="flex min-h-0 max-h-[calc(100dvh-190px)] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:flex-1 lg:overflow-y-auto">
               {view === "inbox" && esAdminMarketing && (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+        <section className="order-last rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
           <div>
             <p className="text-sm font-semibold text-amber-950">Herramientas de diagnóstico · Zernio</p>
             <p className="text-xs text-amber-800">Acciones administrativas de consulta, verificación y recuperación.</p>
@@ -664,7 +664,9 @@ export default function ZernioMarketing({ view = "all" }) {
           </div>
         </section>
       )}
-              <AutoRespuestaPanel />
+              <div className="order-first">
+                <AutoRespuestaPanel />
+              </div>
             </div>
           )}
         </Tabs>
