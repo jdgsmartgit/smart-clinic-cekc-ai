@@ -249,7 +249,7 @@ function respuestaDirectaHorario(agenda, mensaje) {
       : `de ${apertura} a ${cierre}`;
     return {
       responder: true,
-      respuesta: `¡Claro! Este ${fecha} nuestra sede atenderá ${horario}. ¿Qué tratamiento te interesa? Con gusto te ayudamos a consultar la disponibilidad de citas.`,
+      respuesta: `¡Claro! Este ${fecha} nuestra sede atenderá ${horario} ¿Qué tratamiento te interesa? Con gusto te ayudamos a consultar la disponibilidad de citas.`,
       motivo: `La jornada oficial de ${d.fecha} está verificada como abierta; se responde con el horario registrado en formato conversacional.`,
     };
   }
