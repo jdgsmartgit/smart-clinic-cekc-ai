@@ -359,76 +359,6 @@ export default function ZernioMarketing({ view = "all" }) {
 
   return (
     <div className={view === "inbox" ? "h-full min-h-0 overflow-hidden" : "space-y-6"}>
-      {view === "inbox" && esAdminMarketing && (
-        <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-amber-950">Búsqueda de mensajes · Juliana Heredia</p>
-              <p className="text-xs text-amber-800">Busca los dos textos en los mensajes almacenados por Zernio, filtrados por cuenta Instagram CEKC. Solo lectura.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading || julianaDetailLoading} className="bg-white">
-                {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                Buscar conversación
-              </Button>
-              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading || julianaRecoveryLoading} className="bg-white">
-                {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
-                Verificar detalle e historial
-              </Button>
-              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading || julianaRecoveryResult?.success} className="bg-teal-700 text-white hover:bg-teal-800">
-                {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-                Recuperar dos eventos
-              </Button>
-            </div>
-          </div>
-          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
-          {julianaVerifyResult && (
-            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
-          )}
-          {julianaDetailError && <p className="text-xs text-red-700">{julianaDetailError}</p>}
-          {julianaDetailResult && (
-            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaDetailResult, null, 2)}</pre>
-          )}
-          {julianaRecoveryError && <p className="text-xs text-red-700">{julianaRecoveryError}</p>}
-          {julianaRecoveryResult && (
-            <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaRecoveryResult, null, 2)}</pre>
-          )}
-          <div className="border-t border-amber-200 pt-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-amber-950">Auditoría global del índice · Zernio ↔ Smart Clinik</p>
-                <p className="text-xs text-amber-800">Consulta todas las páginas activas y archivadas y las compara con el índice local por cuenta y canal. Solo lectura; no modifica conversaciones ni cursores.</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="bg-white">
-                {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
-                {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
-              </Button>
-            </div>
-            {indexAuditError && <p className="text-xs text-red-700">{indexAuditError}</p>}
-            {indexAuditResult && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-700">
-                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.remote.returned_total}</b><p>Remotas leídas</p></div>
-                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.local.returned_total}</b><p>Locales leídas</p></div>
-                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.matched}</b><p>Coincidencias</p></div>
-                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.remote_missing_local}</b><p>Remotas sin índice</p></div>
-                </div>
-                <p className="text-xs text-slate-700">
-                  Archivadas: {indexAuditResult.remote.statuses?.find((x) => x.status === "archived")?.conversations_returned ?? "—"} ·
-                  Duplicados remotos: {indexAuditResult.remote.duplicates} ·
-                  Duplicados locales: {indexAuditResult.local.duplicate_keys} ·
-                  Locales ausentes en remoto: {indexAuditResult.reconciliation.local_absent_remote} ·
-                  Identidades remotas no conciliables: {indexAuditResult.remote.unmatchable}
-                </p>
-                <details className="rounded-lg bg-white p-2">
-                  <summary className="cursor-pointer text-xs font-medium">Ver informe técnico completo</summary>
-                  <pre className="mt-2 max-h-72 overflow-auto text-[10px] leading-4 text-slate-700">{JSON.stringify(indexAuditResult, null, 2)}</pre>
-                </details>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
@@ -656,7 +586,81 @@ export default function ZernioMarketing({ view = "all" }) {
             </div>
           )}
           {seccionInbox === "anuncios" && puedeAnuncios && <CatalogoAnuncios invoke={invoke} />}
-          {seccionInbox === "automatizacion" && puedeAutomatizacionIA && <AutoRespuestaPanel /> }
+          {seccionInbox === "automatizacion" && puedeAutomatizacionIA && (
+            <>
+      {view === "inbox" && esAdminMarketing && (
+        <section className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-amber-950">Búsqueda de mensajes · Juliana Heredia</p>
+              <p className="text-xs text-amber-800">Busca los dos textos en los mensajes almacenados por Zernio, filtrados por cuenta Instagram CEKC. Solo lectura.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionJuliana} disabled={julianaVerifyLoading || julianaDetailLoading} className="bg-white">
+                {julianaVerifyLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                Buscar conversación
+              </Button>
+              <Button size="sm" variant="outline" onClick={ejecutarVerificacionDetalleJuliana} disabled={julianaDetailLoading || julianaVerifyLoading || julianaRecoveryLoading} className="bg-white">
+                {julianaDetailLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+                Verificar detalle e historial
+              </Button>
+              <Button size="sm" onClick={ejecutarRecuperacionJuliana} disabled={julianaRecoveryLoading || julianaDetailLoading || julianaVerifyLoading || julianaRecoveryResult?.success} className="bg-teal-700 text-white hover:bg-teal-800">
+                {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                Recuperar dos eventos
+              </Button>
+            </div>
+          </div>
+          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
+          {julianaVerifyResult && (
+            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
+          )}
+          {julianaDetailError && <p className="text-xs text-red-700">{julianaDetailError}</p>}
+          {julianaDetailResult && (
+            <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaDetailResult, null, 2)}</pre>
+          )}
+          {julianaRecoveryError && <p className="text-xs text-red-700">{julianaRecoveryError}</p>}
+          {julianaRecoveryResult && (
+            <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaRecoveryResult, null, 2)}</pre>
+          )}
+          <div className="border-t border-amber-200 pt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-amber-950">Auditoría global del índice · Zernio ↔ Smart Clinik</p>
+                <p className="text-xs text-amber-800">Consulta todas las páginas activas y archivadas y las compara con el índice local por cuenta y canal. Solo lectura; no modifica conversaciones ni cursores.</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="bg-white">
+                {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+                {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
+              </Button>
+            </div>
+            {indexAuditError && <p className="text-xs text-red-700">{indexAuditError}</p>}
+            {indexAuditResult && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-700">
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.remote.returned_total}</b><p>Remotas leídas</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.local.returned_total}</b><p>Locales leídas</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.matched}</b><p>Coincidencias</p></div>
+                  <div className="rounded-lg bg-white p-2"><b>{indexAuditResult.reconciliation.remote_missing_local}</b><p>Remotas sin índice</p></div>
+                </div>
+                <p className="text-xs text-slate-700">
+                  Archivadas: {indexAuditResult.remote.statuses?.find((x) => x.status === "archived")?.conversations_returned ?? "—"} ·
+                  Duplicados remotos: {indexAuditResult.remote.duplicates} ·
+                  Duplicados locales: {indexAuditResult.local.duplicate_keys} ·
+                  Locales ausentes en remoto: {indexAuditResult.reconciliation.local_absent_remote} ·
+                  Identidades remotas no conciliables: {indexAuditResult.remote.unmatchable}
+                </p>
+                <details className="rounded-lg bg-white p-2">
+                  <summary className="cursor-pointer text-xs font-medium">Ver informe técnico completo</summary>
+                  <pre className="mt-2 max-h-72 overflow-auto text-[10px] leading-4 text-slate-700">{JSON.stringify(indexAuditResult, null, 2)}</pre>
+                </details>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+              <AutoRespuestaPanel />
+            </>
+          )}
         </Tabs>
       }
 
