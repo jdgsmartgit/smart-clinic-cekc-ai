@@ -592,7 +592,7 @@ export default function ZernioMarketing({ view = "all" }) {
           )}
           {seccionInbox === "anuncios" && puedeAnuncios && <CatalogoAnuncios invoke={invoke} />}
           {seccionInbox === "automatizacion" && puedeAutomatizacionIA && (
-            <div className="min-h-0 max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:overflow-visible">
+            <div className="min-h-0 max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:flex-1 lg:overflow-y-auto">
               {view === "inbox" && esAdminMarketing && (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
           <div>
