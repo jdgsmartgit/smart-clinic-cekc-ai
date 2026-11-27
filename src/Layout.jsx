@@ -176,8 +176,12 @@ export default function Layout({ children, currentPageName }) {
             {navItems.map((item) => {
               // SuperAdmin de plataforma y administradores del tenant pueden abrir el módulo.
               if (item.soloAdmin && !isAdmin && !puedeAdministrarTenant) return null;
-              // Ocultar items sin permiso (excepto admins que ven todo)
-              if (item.permisoRequerido && !hasPermiso(item.permisoRequerido)) return null;
+              // CRM: mantener el mismo criterio de autorización que ZernioMarketing
+              // y su backend: cualquier rol administrativo activo del tenant puede acceder.
+              const puedeAccederCRM = item.page === "CRM" &&
+                ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"].includes(usuarioTenant?.rol);
+              // Ocultar items sin permiso, salvo los roles administrativos expresamente autorizados.
+              if (item.permisoRequerido && !hasPermiso(item.permisoRequerido) && !puedeAccederCRM) return null;
               const isActive = currentPageName === item.page;
               return (
                 <Link
