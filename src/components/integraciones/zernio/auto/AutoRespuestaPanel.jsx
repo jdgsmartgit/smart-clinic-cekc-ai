@@ -78,7 +78,7 @@ export default function AutoRespuestaPanel() {
   const procesarAhora = async () => {
     setProcesando(true);
     try {
-      const result = await invoke("procesar", { tenantId: config?.tenant_id });
+      const result = await invoke("procesar");
       if (result?.omitido) {
         toast.info(result.omitido);
       } else {
