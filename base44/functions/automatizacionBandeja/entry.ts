@@ -52,7 +52,8 @@ async function resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento) {
       texto(a.fecha_creacion || a.created_date).localeCompare(texto(b.fecha_creacion || b.created_date)) ||
       texto(a.id).localeCompare(texto(b.id))
     );
-    return ordenados.find((anuncio) => prioridad(anuncio) < 2) || null;
+    const canonico = ordenados.find((anuncio) => prioridad(anuncio) < 2) || null;
+    if (canonico) return canonico;
   }
 
   const anuncioId = texto(seguimiento?.anuncio_marketing_id);
