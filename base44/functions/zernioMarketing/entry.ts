@@ -186,9 +186,46 @@ async function asegurarRegistroLead(base44, { tenantId, membership, workspace, c
   const conversacion = resolucion.conversacion;
   await sincronizarResumenConversacion(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
   await guardarAtribucionMeta(base44, { tenantId, membership, workspace, conversacion, actor, zonaHoraria });
+
+  // La sincronización del catálogo debe ocurrir al asegurar el lead; antes esta
+  // función existía, pero no tenía ningún punto de invocación.
+  const anuncioLocal = await sincronizarAnuncioDesdeInbox(base44, {
+    tenantId, membership, conversacion, actor, zonaHoraria,
+  });
+  let asociacionServicio = null;
+  if (anuncioLocal?.estado_asociacion === "CONFIRMADA") {
+    const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
+      { tenant_id: tenantId, anuncio_id: anuncioLocal.id, destino_tipo: "SERVICIO" },
+      null,
+      100,
+    );
+    asociacionServicio = asociaciones?.[0] || null;
+  }
+
   const entidad = base44.asServiceRole.entities.ZernioConversacion;
   const existentes = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversacionId }, null, 1);
-  if (existentes?.[0]) return { conversacion, seguimiento: existentes[0] };
+  const seguimientoExistente = existentes?.[0] || null;
+  const datosAtribucion = {};
+  if (anuncioLocal?.id && seguimientoExistente?.anuncio_marketing_id !== anuncioLocal.id) {
+    datosAtribucion.anuncio_marketing_id = anuncioLocal.id;
+  }
+  // El interés inicial se establece una sola vez desde una asociación confirmada.
+  // Nunca se sobrescribe el interés actual que puede haber editado el asesor.
+  if (asociacionServicio?.servicio_id && !seguimientoExistente?.servicio_interes_inicial_id) {
+    datosAtribucion.servicio_interes_inicial_id = asociacionServicio.servicio_id;
+    datosAtribucion.servicio_interes_inicial_nombre = asociacionServicio.servicio_nombre || "";
+  }
+  if (seguimientoExistente) {
+    const seguimiento = Object.keys(datosAtribucion).length
+      ? await entidad.update(seguimientoExistente.id, {
+          ...datosAtribucion,
+          modificado_por: actor,
+          fecha_modificacion: fechaHoraRegional(zonaHoraria),
+        })
+      : seguimientoExistente;
+    return { conversacion, seguimiento };
+  }
+
   const fecha = fechaHoraRegional(zonaHoraria);
   const seguimiento = await entidad.create({
     conversacion_id: conversacionId,
@@ -205,6 +242,7 @@ async function asegurarRegistroLead(base44, { tenantId, membership, workspace, c
     origen_lead_tipo: "NO_IDENTIFICADO",
     origen_lead_subtipo: "NO_IDENTIFICADO",
     origen_lead_confirmado: false,
+    ...datosAtribucion,
     tenant_id: tenantId,
     empresa_id: membership.empresa_id || "",
     sede_id: membership.sede_id || "",
