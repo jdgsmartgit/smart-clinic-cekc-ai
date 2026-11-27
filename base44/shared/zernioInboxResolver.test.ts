@@ -1,4 +1,13 @@
-import { resolverConversacion } from "./zernioInbox.ts";
+import { extraerProfileIdCuenta, resolverConversacion } from "./zernioInbox.ts";
+
+Deno.test("extrae profileId cuando Zernio lo entrega como objeto", () => {
+  assert(extraerProfileIdCuenta({ profileId: { id: "profile-cekc" } }, "requested") === "profile-cekc", "Debe leer profileId.id");
+  assert(extraerProfileIdCuenta({ profile_id: { _id: "profile-cekc" } }, "requested") === "profile-cekc", "Debe leer profile_id._id");
+  assert(extraerProfileIdCuenta({ profile: { id: "profile-cekc" } }, "requested") === "profile-cekc", "Debe leer profile.id");
+  assert(extraerProfileIdCuenta({ profileId: "profile-cekc" }, "requested") === "profile-cekc", "Debe conservar profileId string");
+  assert(extraerProfileIdCuenta({}, "requested") === "requested", "Debe usar el perfil de la consulta cuando la respuesta omite el campo");
+  assert(extraerProfileIdCuenta({ profileId: { name: "CEKC" } }, "requested") === "", "No debe convertir un objeto sin ID a [object Object]");
+});
 
 const assert = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message);
