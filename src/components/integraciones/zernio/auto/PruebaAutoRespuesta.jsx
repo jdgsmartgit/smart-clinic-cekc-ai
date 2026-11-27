@@ -12,6 +12,7 @@ import { Bot, Check, Copy, Loader2, ShieldAlert } from "lucide-react";
 
 export default function PruebaAutoRespuesta({ invoke }) {
   const [mensaje, setMensaje] = useState("Hola, ¿cuánto cuesta una limpieza facial y qué horarios tienen?");
+  const [conversationId, setConversationId] = useState("");
   const [canal, setCanal] = useState("instagram");
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
@@ -39,7 +40,11 @@ export default function PruebaAutoRespuesta({ invoke }) {
     setError("");
     setResultado(null);
     try {
-      setResultado(await invoke("probar", { mensaje: texto, canal }));
+      setResultado(await invoke("probar", {
+        mensaje: texto,
+        canal,
+        ...(conversationId.trim() ? { conversationId: conversationId.trim() } : {}),
+      }));
     } catch (e) {
       setError(e?.response?.data?.error || e?.message || "No fue posible generar la prueba.");
     } finally {
@@ -56,6 +61,18 @@ export default function PruebaAutoRespuesta({ invoke }) {
       <p className="text-[11px] text-slate-500">
         Simula un mensaje entrante. La prueba no envía nada a la conversación real.
       </p>
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-slate-600">ID de conversación del Inbox (opcional)</label>
+        <input
+          value={conversationId}
+          onChange={(e) => setConversationId(e.target.value)}
+          placeholder="Pega el ID de la conversación real de Zernio"
+          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+        />
+        <p className="text-[10px] text-slate-500">
+          Si lo proporcionas, la prueba recupera la atribución y asociación comercial guardadas en Smart Clinik para esa conversación.
+        </p>
+      </div>
       <div className="space-y-1.5">
         <label className="text-xs font-medium text-slate-600">Canal que se desea simular</label>
         <Select value={canal} onValueChange={setCanal}>
