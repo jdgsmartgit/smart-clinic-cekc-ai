@@ -42,6 +42,23 @@ export async function resolverWorkspaceTenant(db: any, tenantId: string) {
   return { error: "WORKSPACE_AMBIGUOUS", perfiles_activos: activos.length };
 }
 
+export function extraerProfileIdCuenta(fila: any, profileIdSolicitado: string): string {
+  const valor = fila?.profileId ?? fila?.profile_id ?? fila?.profile?.id ?? fila?.profile?._id;
+  if (typeof valor === "string" || typeof valor === "number") {
+    return String(valor).trim();
+  }
+  if (valor && typeof valor === "object") {
+    const idAnidado = valor.id ?? valor._id ?? valor.profileId ?? valor.profile_id;
+    if (typeof idAnidado === "string" || typeof idAnidado === "number") {
+      return String(idAnidado).trim();
+    }
+    // No convertir objetos a texto: "[object Object]" no es una identidad válida.
+    return "";
+  }
+  // La consulta a /v1/accounts ya está acotada al profileId solicitado.
+  return profileIdSolicitado;
+}
+
 export async function cuentasDelPerfil(apiKey: string, profileId: string) {
   const data = await zernioRequest(`/v1/accounts?profileId=${encodeURIComponent(profileId)}`, apiKey);
   return getRows(data, "accounts")
@@ -51,7 +68,7 @@ export async function cuentasDelPerfil(apiKey: string, profileId: string) {
       nombre: fila?.name || fila?.username || fila?.displayName || fila?.handle || "",
       avatar: fila?.avatarUrl || fila?.avatar || fila?.profilePictureUrl || "",
       estado: fila?.status || fila?.estado || "activo",
-      profile_id: String(fila?.profileId || fila?.profile_id || profileId),
+      profile_id: extraerProfileIdCuenta(fila, profileId),
     }))
     .filter((cuenta: any) => cuenta.id);
 }
