@@ -546,8 +546,12 @@ export default async function (req) {
             const platformId = String(item?.platformConversationId || item?.platform_conversation_id || "");
             const participantId = String(item?.participantId || item?.participant_id || item?.contactId || item?.contact_id || "");
             const phone = String(item?.phoneNumber || item?.phone_number || item?.whatsappNumber || item?.whatsapp_number || "");
+            // Instagram: Zernio puede omitir platformConversationId aunque su remoteId
+            // corresponda al ID de conversación que Smart Clinik ya indexó.
+            // Se conservan ambos candidatos; la conciliación solo confirma coincidencia
+            // cuando la clave compuesta cuenta+canal+ID existe en el índice local.
             const matchKeys = platform === "instagram"
-              ? [platformId]
+              ? [platformId, remoteId]
               : platform === "whatsapp"
                 ? [participantId, phone]
                 : [];
