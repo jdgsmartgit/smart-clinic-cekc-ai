@@ -1947,6 +1947,23 @@ export default async function (req) {
         const duplicados = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 100);
         if ((duplicados || []).some((x) => x.id !== id)) return json({ error: "Ya existe un anuncio con ese ID externo." }, 409);
       }
+      if (existente && adId) {
+        const grupo = await entidad.filter({ tenant_id: tenantId, anuncio_id_externo: adId }, null, 100);
+        if ((grupo || []).length > 1) {
+          const prioridad = (x) => {
+            const estado = String(x?.estado_asociacion || "PENDIENTE").toUpperCase();
+            return estado === "CONFIRMADA" ? 0 : estado === "DESCARTADA" ? 2 : 1;
+          };
+          const canonico = [...grupo].sort((a, b) =>
+            prioridad(a) - prioridad(b) ||
+            String(a.fecha_creacion || a.created_date || "").localeCompare(String(b.fecha_creacion || b.created_date || "")) ||
+            String(a.id || "").localeCompare(String(b.id || ""))
+          ).find((x) => prioridad(x) < 2);
+          if (canonico && canonico.id !== existente.id) {
+            return json({ error: "Este registro es un duplicado no canónico. Edite el anuncio principal del grupo." }, 409);
+          }
+        }
+      }
       const serviciosIds = [...new Set((Array.isArray(body.servicios_ids) ? body.servicios_ids : []).map(String).filter(Boolean))];
       const serviciosValidos = serviciosIds.length
         ? await base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId, id: { $in: serviciosIds } }, null, 100)
