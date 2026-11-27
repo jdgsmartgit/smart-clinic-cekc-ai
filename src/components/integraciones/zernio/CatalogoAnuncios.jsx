@@ -53,11 +53,32 @@ export default function CatalogoAnuncios({ invoke }) {
     return mapa;
   }, [datos.relaciones]);
 
-  const visibles = datos.anuncios.filter((a) =>
-  [a.nombre, a.anuncio_id_externo, a.campana_nombre].some((v) =>
-  String(v || "").toLowerCase().includes(busqueda.toLowerCase())
-  )
-  );
+  const gruposAnuncios = useMemo(() => {
+    const grupos = new Map();
+    for (const anuncio of datos.anuncios) {
+      const clave = anuncio.anuncio_id_externo || `SIN_ID:${anuncio.id}`;
+      if (!grupos.has(clave)) grupos.set(clave, []);
+      grupos.get(clave).push(anuncio);
+    }
+    return [...grupos.entries()].map(([externalId, items]) => ({
+      externalId,
+      items: [...items].sort((a, b) => {
+        const prioridad = (x) => x.estado_asociacion === "CONFIRMADA" ? 0 : x.estado_asociacion === "PENDIENTE" ? 1 : 2;
+        return prioridad(a) - prioridad(b) ||
+          String(a.fecha_creacion || a.created_date || "").localeCompare(String(b.fecha_creacion || b.created_date || "")) ||
+          String(a.id).localeCompare(String(b.id));
+      })
+    })).sort((a, b) => String(a.items[0]?.nombre || "").localeCompare(String(b.items[0]?.nombre || "")));
+  }, [datos.anuncios]);
+
+  const gruposVisibles = gruposAnuncios.map((grupo) => ({
+    ...grupo,
+    items: grupo.items.filter((a) =>
+      [a.nombre, a.anuncio_id_externo, a.campana_nombre].some((v) =>
+        String(v || "").toLowerCase().includes(busqueda.toLowerCase())
+      )
+    )
+  })).filter((grupo) => grupo.items.length);
 
   const editar = (anuncio) => {
     const relaciones = relacionesPorAnuncio.get(anuncio.id) || [];
@@ -126,33 +147,35 @@ export default function CatalogoAnuncios({ invoke }) {
           </div>
           <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
             {loading && <p className="p-5 text-sm text-slate-400">Cargando anuncios...</p>}
-            {!loading && visibles.length === 0 && <p className="p-5 text-sm text-slate-400">No hay anuncios registrados. Los anuncios atribuidos que lleguen al Inbox se incorporarán automáticamente.</p>}
-            {visibles.map((anuncio) => {
-              const relaciones = relacionesPorAnuncio.get(anuncio.id) || [];
-              return (
-                <button key={anuncio.id} onClick={() => editar(anuncio)} className="w-full text-left p-3 hover:bg-slate-50 space-y-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-800">{anuncio.nombre}</span>
-                    <span className={`text-[10px] rounded-full px-2 py-1 ${
-                      anuncio.estado_asociacion === "CONFIRMADA"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : anuncio.estado_asociacion === "DESCARTADA"
-                          ? "bg-slate-100 text-slate-600"
-                          : "bg-amber-50 text-amber-700"
-                    }`}>
-                      {anuncio.estado_asociacion === "CONFIRMADA"
-                        ? "Asociado"
-                        : anuncio.estado_asociacion === "DESCARTADA"
-                          ? "Descartado"
-                          : "Pendiente"}
-                    </span>
+            {!loading && gruposVisibles.length === 0 && <p className="p-5 text-sm text-slate-400">No hay anuncios registrados. Los anuncios atribuidos que lleguen al Inbox se incorporarán automáticamente.</p>}
+            {gruposVisibles.map((grupo) => (
+              <div key={grupo.externalId} className="border-b border-slate-100">
+                <div className="px-3 py-2 bg-slate-50 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">ID externo</p>
+                    <p className="text-[11px] text-slate-700 break-all">{grupo.externalId.startsWith("SIN_ID:") ? "Sin ID externo" : grupo.externalId}</p>
                   </div>
-                  <p className="text-[11px] text-slate-500 break-all">ID: {anuncio.anuncio_id_externo || "Sin ID"} · {anuncio.plataforma}</p>
-                  <p className="text-xs text-slate-600">{relaciones.map((r) => r.destino_tipo === "SERVICIO" ? r.servicio_nombre : `Promoción: ${r.promocion_nombre}`).join(" · ") || "Sin servicio o promoción asociado"}</p>
-                  <p className="text-[10px] text-slate-400">Registro: {anuncio.origen_registro === "INBOX" ? "Detectado desde Inbox" : anuncio.origen_registro === "META_ADS" ? "Sincronizado desde Meta Ads" : "Manual"}</p>
-                </button>);
-
-            })}
+                  {grupo.items.length > 1 && <span className="shrink-0 rounded-full bg-amber-100 text-amber-800 px-2 py-1 text-[10px] font-medium">{grupo.items.length} registros duplicados</span>}
+                </div>
+                {grupo.items.map((anuncio) => {
+                  const relaciones = relacionesPorAnuncio.get(anuncio.id) || [];
+                  const descartado = anuncio.estado_asociacion === "DESCARTADA";
+                  return (
+                    <button key={anuncio.id} disabled={descartado} onClick={() => editar(anuncio)} className={`w-full text-left p-3 space-y-1 ${descartado ? "cursor-not-allowed opacity-60" : "hover:bg-slate-50"}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-medium text-slate-800">{anuncio.nombre}</span>
+                        <span className={`text-[10px] rounded-full px-2 py-1 ${
+                          anuncio.estado_asociacion === "CONFIRMADA" ? "bg-emerald-50 text-emerald-700" : descartado ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-700"
+                        }`}>{anuncio.estado_asociacion === "CONFIRMADA" ? "Asociado" : descartado ? "Descartado" : "Pendiente"}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{anuncio.plataforma} · {anuncio.origen_registro || "Sin origen"} · {anuncio.id}</p>
+                      <p className="text-xs text-slate-600">{relaciones.map((r) => r.destino_tipo === "SERVICIO" ? r.servicio_nombre : `Promoción: ${r.promocion_nombre}`).join(" · ") || "Sin servicio o promoción asociado"}</p>
+                      {descartado && <p className="text-[10px] text-slate-400">Registro histórico protegido; no editable</p>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
 
