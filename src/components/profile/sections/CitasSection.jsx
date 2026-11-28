@@ -1,14 +1,15 @@
 import React, { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear,
   eachDayOfInterval, isSameDay, isSameMonth, isToday, addMonths, subMonths,
   addWeeks, subWeeks, addDays, subDays, addYears, subYears, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Calendar, ChevronLeft, ChevronRight, Clock, User, List, CalendarDays } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Clock, User, List, CalendarDays, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import EditCitaForm from "@/components/agenda/EditCitaForm";
 
 const estadoColors = {
   Pendiente:  "bg-yellow-100 text-yellow-700 border-yellow-200",
@@ -17,13 +18,18 @@ const estadoColors = {
   Cancelada:  "bg-red-100 text-red-700 border-red-200",
 };
 
-function CitaCard({ cita }) {
+function CitaCard({ cita, onEdit }) {
   const today = new Date();
   const citaDate = parseISO(cita.fecha);
   const isPast = citaDate < today && !isToday(citaDate);
 
   return (
-    <div className={`p-3 rounded-xl border transition-all ${isPast ? "opacity-70" : ""} ${estadoColors[cita.estado] || "bg-slate-50 border-slate-200"}`}>
+    <button
+      type="button"
+      onClick={() => onEdit?.(cita)}
+      title="Editar cita"
+      className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer hover:shadow-md hover:border-slate-300 ${isPast ? "opacity-70" : ""} ${estadoColors[cita.estado] || "bg-slate-50 border-slate-200"}`}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm truncate">{cita.servicio || "Cita"}</p>
@@ -40,14 +46,17 @@ function CitaCard({ cita }) {
           </div>
           {cita.notas && <p className="text-xs mt-1 opacity-70 truncate">{cita.notas}</p>}
         </div>
-        <Badge className={`text-xs shrink-0 ${estadoColors[cita.estado]}`}>{cita.estado}</Badge>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge className={`text-xs ${estadoColors[cita.estado]}`}>{cita.estado}</Badge>
+          <Pencil className="w-3.5 h-3.5 opacity-40" />
+        </div>
       </div>
-    </div>
+    </button>
   );
 }
 
 // ── Day View ──────────────────────────────────────────────────────────────────
-function DayView({ currentDate, citas }) {
+function DayView({ currentDate, citas, onEdit }) {
   const dayCitas = citas.filter(c => isSameDay(parseISO(c.fecha), currentDate));
   return (
     <div className="space-y-3">
@@ -58,7 +67,7 @@ function DayView({ currentDate, citas }) {
         <p className="text-slate-400 text-sm py-6 text-center">Sin citas este día</p>
       ) : (
         <div className="space-y-2">
-          {dayCitas.sort((a,b) => a.hora?.localeCompare(b.hora)).map(c => <CitaCard key={c.id} cita={c} />)}
+          {dayCitas.sort((a,b) => a.hora?.localeCompare(b.hora)).map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
         </div>
       )}
     </div>
@@ -66,7 +75,7 @@ function DayView({ currentDate, citas }) {
 }
 
 // ── Week View ─────────────────────────────────────────────────────────────────
-function WeekView({ currentDate, citas }) {
+function WeekView({ currentDate, citas, onEdit }) {
   const start = startOfWeek(currentDate, { locale: es, weekStartsOn: 1 });
   const end = endOfWeek(currentDate, { locale: es, weekStartsOn: 1 });
   const days = eachDayOfInterval({ start, end });
@@ -85,9 +94,15 @@ function WeekView({ currentDate, citas }) {
             </p>
             <div className="space-y-0.5">
               {dayCitas.slice(0, 3).map(c => (
-                <div key={c.id} className={`text-xs px-1 py-0.5 rounded truncate border ${estadoColors[c.estado] || "bg-slate-100"}`}>
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onEdit?.(c)}
+                  title="Editar cita"
+                  className={`w-full text-left text-xs px-1 py-0.5 rounded truncate border hover:shadow-sm cursor-pointer ${estadoColors[c.estado] || "bg-slate-100"}`}
+                >
                   {c.hora} {c.servicio}
-                </div>
+                </button>
               ))}
               {dayCitas.length > 3 && <p className="text-xs text-slate-400 text-center">+{dayCitas.length - 3}</p>}
             </div>
@@ -99,7 +114,7 @@ function WeekView({ currentDate, citas }) {
 }
 
 // ── Month View ────────────────────────────────────────────────────────────────
-function MonthView({ currentDate, citas }) {
+function MonthView({ currentDate, citas, onEdit }) {
   const start = startOfMonth(currentDate);
   const end = endOfMonth(currentDate);
   const firstDay = startOfWeek(start, { weekStartsOn: 1 });
@@ -153,7 +168,7 @@ function MonthView({ currentDate, citas }) {
             <p className="text-slate-400 text-sm">Sin citas</p>
           ) : (
             <div className="space-y-2">
-              {selectedDayCitas.sort((a,b) => a.hora?.localeCompare(b.hora)).map(c => <CitaCard key={c.id} cita={c} />)}
+              {selectedDayCitas.sort((a,b) => a.hora?.localeCompare(b.hora)).map(c => <CitaCard key={c.id} cita={c} onEdit={onEdit} />)}
             </div>
           )}
         </div>
@@ -163,7 +178,7 @@ function MonthView({ currentDate, citas }) {
 }
 
 // ── Year View ─────────────────────────────────────────────────────────────────
-function YearView({ currentDate, citas }) {
+function YearView({ currentDate, citas, onEdit }) {
   const [selectedMonth, setSelectedMonth] = useState(null);
 
   const months = Array.from({ length: 12 }, (_, i) => new Date(currentDate.getFullYear(), i, 1));
@@ -212,7 +227,7 @@ function YearView({ currentDate, citas }) {
               {selectedMonthCitas.map(c => (
                 <div key={c.id} className="flex items-start gap-3">
                   <span className="text-xs text-slate-400 w-16 shrink-0 pt-0.5">{format(parseISO(c.fecha), "d MMM", { locale: es })}</span>
-                  <div className="flex-1"><CitaCard cita={c} /></div>
+                  <div className="flex-1"><CitaCard cita={c} onEdit={onEdit} /></div>
                 </div>
               ))}
             </div>
@@ -224,7 +239,7 @@ function YearView({ currentDate, citas }) {
 }
 
 // ── List View ─────────────────────────────────────────────────────────────────
-function ListView({ citas }) {
+function ListView({ citas, onEdit }) {
   const today = new Date();
   const upcoming = citas.filter(c => parseISO(c.fecha) >= today).sort((a,b) => a.fecha?.localeCompare(b.fecha));
   const past = citas.filter(c => parseISO(c.fecha) < today && !isToday(parseISO(c.fecha))).sort((a,b) => b.fecha?.localeCompare(a.fecha));
@@ -244,7 +259,7 @@ function ListView({ citas }) {
                   <p className="text-lg font-bold text-slate-800 leading-none">{format(parseISO(c.fecha), "d")}</p>
                   <p className="text-[10px] text-slate-400 leading-none mt-0.5">{format(parseISO(c.fecha), "yyyy")}</p>
                 </div>
-                <div className="flex-1"><CitaCard cita={c} /></div>
+                <div className="flex-1"><CitaCard cita={c} onEdit={onEdit} /></div>
               </div>
             ))}
           </div>
@@ -261,7 +276,7 @@ function ListView({ citas }) {
                   <p className="text-lg font-bold text-slate-400 leading-none">{format(parseISO(c.fecha), "d")}</p>
                   <p className="text-[10px] text-slate-400 leading-none mt-0.5">{format(parseISO(c.fecha), "yyyy")}</p>
                 </div>
-                <div className="flex-1"><CitaCard cita={c} /></div>
+                <div className="flex-1"><CitaCard cita={c} onEdit={onEdit} /></div>
               </div>
             ))}
           </div>
@@ -275,6 +290,8 @@ function ListView({ citas }) {
 export default function CitasSection({ patientId }) {
   const [viewMode, setViewMode] = useState("month"); // day | week | month | year | list
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [citaEditando, setCitaEditando] = useState(null);
+  const queryClient = useQueryClient();
 
   const { data: citas = [], isLoading } = useQuery({
     queryKey: ["citas-patient", patientId],
@@ -354,14 +371,23 @@ export default function CitasSection({ patientId }) {
           </div>
         ) : (
           <>
-            {viewMode === "day"   && <DayView   currentDate={currentDate} citas={citas} />}
-            {viewMode === "week"  && <WeekView  currentDate={currentDate} citas={citas} />}
-            {viewMode === "month" && <MonthView currentDate={currentDate} citas={citas} />}
-            {viewMode === "year"  && <YearView  currentDate={currentDate} citas={citas} />}
-            {viewMode === "list"  && <ListView  citas={citas} />}
+            {viewMode === "day"   && <DayView   currentDate={currentDate} citas={citas} onEdit={setCitaEditando} />}
+            {viewMode === "week"  && <WeekView  currentDate={currentDate} citas={citas} onEdit={setCitaEditando} />}
+            {viewMode === "month" && <MonthView currentDate={currentDate} citas={citas} onEdit={setCitaEditando} />}
+            {viewMode === "year"  && <YearView  currentDate={currentDate} citas={citas} onEdit={setCitaEditando} />}
+            {viewMode === "list"  && <ListView  citas={citas} onEdit={setCitaEditando} />}
           </>
         )}
       </div>
+
+      <EditCitaForm
+        cita={citaEditando}
+        open={!!citaEditando}
+        onClose={() => {
+          setCitaEditando(null);
+          queryClient.invalidateQueries({ queryKey: ["citas-patient", patientId] });
+        }}
+      />
     </motion.div>
   );
 }
