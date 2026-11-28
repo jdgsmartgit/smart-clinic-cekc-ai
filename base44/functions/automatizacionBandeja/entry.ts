@@ -1250,7 +1250,8 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const salida = respuestaDeterministaCatalogo(clinica, ultimo.texto) || respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
+      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
+      const salida = salidaCatalogo || respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1258,7 +1259,9 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-      const respuesta = completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
+      const respuesta = salidaCatalogo
+        ? texto(salida?.respuesta)
+        : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
@@ -1650,14 +1653,18 @@ export default async function (req) {
         sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salida = respuestaDeterministaCatalogo(clinica, mensaje) || respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
+      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
+      const salida = salidaCatalogo || respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
         proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
         apiKeyOpenAI,
         apiKeyOpenRouter,
         modelo: config.modelo,
         ...parametrosModelo,
       });
-      const salidaConSesiones = { ...salida, respuesta: completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido) };
+      const salidaConSesiones = {
+        ...salida,
+        respuesta: salidaCatalogo ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
+      };
       return json({
         conversation_id: conversationIdPrueba || null,
         contexto_atribucion_aplicado: Boolean(conversationIdPrueba && seguimientoPrueba),
