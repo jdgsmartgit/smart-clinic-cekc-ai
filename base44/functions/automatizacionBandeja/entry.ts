@@ -12,7 +12,7 @@ import {
   fechaHoraRegional,
 } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
-import { filtrarServiciosElegibles, obtenerEstadoComercial } from "../../shared/elegibilidadServicio.ts";
+import { filtrarServiciosElegibles } from "../../shared/elegibilidadServicio.ts";
 import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
@@ -862,7 +862,7 @@ function completarSesionesEnRespuesta(respuesta, contextoClinica) {
   if (!resultado || !contenido) return resultado;
   const lineasCatalogo = contenido.split("\n").filter((linea) => linea.startsWith("- "));
   for (const linea of lineasCatalogo) {
-    const coincidencia = linea.match(/^- (.+?)(?: \([^)]*\))?:.*?\b(\d+)\s+sesiones\b/i);
+    const coincidencia = linea.match(/^- (.+?)(?: \([^)]*\))?:.*?\b(\d+)\s+sesion(?:es)?\b/i);
     if (!coincidencia) continue;
     const nombreServicio = texto(coincidencia[1]);
     const cantidadSesiones = Number(coincidencia[2]);
