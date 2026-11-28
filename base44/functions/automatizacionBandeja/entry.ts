@@ -697,8 +697,23 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
     lineas.push("HORARIOS DE ATENCIÓN: no hay un horario activo y verificable para la sede asignada en los datos estructurados de Smart Clinik. No afirmes ni calcules horarios; indica que el equipo debe confirmar el horario.");
   }
 
+  const respuestaCatalogo = serviciosActivos.length
+    ? serviciosActivos.map((servicio) => {
+        const nombre = texto(servicio?.nombre);
+        const precio = servicio?.tipo_precio === "GRATUITO"
+          ? "valoración gratuita"
+          : `un valor de ${formatearMonto(servicio.precio, regional)}`;
+        const sesiones = Number(servicio?.numero_sesiones);
+        const detalleSesiones = Number.isInteger(sesiones) && sesiones >= 1
+          ? ` e incluye ${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}`
+          : "";
+        return `✨ ${nombre} tiene ${precio}${detalleSesiones}.`;
+      }).join("\\n\\n") + "\\n\\nSi deseas más información o te gustaría profundizar en alguno de estos tratamientos, házmelo saber."
+    : "En este momento no tenemos tratamientos de esta categoría disponibles para cotizar por este canal. Si deseas, el equipo de atención puede orientarte con la información actualizada.";
+
   return {
     contenido: lineas.join("\n\n").slice(0, 8000),
+    respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
       empresa_id: config?.empresa_id || null,
       sede_id: config?.sede_id || null,
@@ -854,6 +869,32 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
     'Devuelve EXCLUSIVAMENTE un JSON válido con este formato: {"responder": true o false, "respuesta": "texto para el contacto", "motivo": "explicación breve de la decisión"}. Usa responder=true cuando puedas aportar al menos una parte verificable de la consulta, aunque otra parte quede pendiente; en ese caso explica la limitación dentro de respuesta. Usa responder=false y respuesta vacía únicamente cuando no haya ninguna parte útil verificable o corresponda escalar a una persona.',
   );
   return bloques.join("\n\n");
+}
+
+function esSolicitudListadoCatalogo(mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  const mencionaCategoria = /\\b(facial(?:es)?|corporal(?:es)?)\\b/.test(consulta);
+  const pideListado = /\\b(que|cuales|cu[aá]les|lista|listado|catalogo|catalogo|tratamientos|servicios|opciones|ofrecen|manejan|tienen|disponibles)\\b/.test(consulta);
+  return mencionaCategoria && pideListado;
+}
+
+function respuestaDeterministaCatalogo(clinica, mensaje) {
+  if (!esSolicitudListadoCatalogo(mensaje)) return null;
+  const respuesta = texto(clinica?.respuesta_catalogo);
+  if (!respuesta) {
+    return {
+      responder: true,
+      respuesta: "No puedo confirmar un listado actualizado de esa categoría en este momento. El equipo de atención puede verificarlo.",
+      motivo: "Consulta de catálogo sin respuesta determinista disponible.",
+    };
+  }
+  return {
+    responder: true,
+    respuesta,
+    motivo: clinica?.diagnostico?.servicios_activos
+      ? "Listado construido directamente desde los servicios elegibles del catálogo Smart Clinik."
+      : "No hay servicios elegibles y cotizables en la categoría solicitada; se devuelve respuesta controlada.",
+  };
 }
 
 function completarSesionesEnRespuesta(respuesta, contextoClinica) {
