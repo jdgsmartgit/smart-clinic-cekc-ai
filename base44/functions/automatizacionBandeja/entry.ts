@@ -708,7 +708,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
           ? ` e incluye ${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}`
           : "";
         return `✨ ${nombre} tiene ${precio}${detalleSesiones}.`;
-      }).join("\\n\\n") + "\\n\\nSi deseas más información o te gustaría profundizar en alguno de estos tratamientos, házmelo saber."
+      }).join("\n\n") + "\n\nSi deseas más información o te gustaría profundizar en alguno de estos tratamientos, házmelo saber."
     : "En este momento no tenemos tratamientos de esta categoría disponibles para cotizar por este canal. Si deseas, el equipo de atención puede orientarte con la información actualizada.";
 
   return {
@@ -873,8 +873,8 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
 
 function esSolicitudListadoCatalogo(mensaje) {
   const consulta = normalizarTexto(mensaje);
-  const mencionaCategoria = /\\b(facial(?:es)?|corporal(?:es)?)\\b/.test(consulta);
-  const pideListado = /\\b(que|cuales|cu[aá]les|lista|listado|catalogo|catalogo|tratamientos|servicios|opciones|ofrecen|manejan|tienen|disponibles)\\b/.test(consulta);
+  const mencionaCategoria = /\b(facial(?:es)?|corporal(?:es)?)\b/.test(consulta);
+  const pideListado = /\b(que|cuales|cu[aá]les|lista|listado|catalogo|tratamientos|servicios|opciones|ofrecen|manejan|tienen|disponibles)\b/.test(consulta);
   return mencionaCategoria && pideListado;
 }
 
