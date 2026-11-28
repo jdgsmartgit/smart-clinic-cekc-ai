@@ -554,7 +554,7 @@ async function contextoNotion(base44, config) {
 
 /* ------------------------ Contexto clínico ----------------------- */
 
-async function contextoClinica(base44, config, regional) {
+async function contextoClinica(base44, config, regional, mensaje = "") {
   const scopeServicios = { tenant_id: config?.tenant_id };
   if (config?.empresa_id) scopeServicios.empresa_id = config.empresa_id;
   if (config?.sede_id) scopeServicios.sede_id = config.sede_id;
@@ -628,24 +628,43 @@ async function contextoClinica(base44, config, regional) {
   const configServicios = resultadoConfigServicios?.item || { disponibilidad_comercial_activa: true };
   // El agente nunca recibe servicios invasivos, incluso si están visibles en el catálogo.
   const serviciosInvasivos = serviciosUnicos.filter((servicio) => servicio.is_invasive === true);
-  const estadoComercial = obtenerEstadoComercial;
-  const serviciosActivos = filtrarServiciosElegibles(serviciosUnicos, configServicios, "AGENTE");
-  const serviciosInactivos = serviciosUnicos.filter(servicio => servicio.is_invasive !== true && estadoComercial(servicio) !== "ACTIVO");
+  // La elegibilidad del agente es fail-closed: no convertir estados vacíos en ACTIVO.
+  const serviciosElegiblesBase = filtrarServiciosElegibles(
+    serviciosUnicos.filter((servicio) => servicio.estado_comercial === "ACTIVO"),
+    configServicios,
+    "AGENTE",
+  ).filter((servicio) => servicio.estado_comercial === "ACTIVO");
+  const mensajeNormalizado = normalizarTexto(mensaje);
+  const solicitaFacial = /\bfacial(?:es)?\b/.test(mensajeNormalizado);
+  const solicitaCorporal = /\bcorporal(?:es)?\b/.test(mensajeNormalizado);
+  const categoriaSolicitada = solicitaFacial !== solicitaCorporal
+    ? (solicitaFacial ? "Facial" : "Corporal")
+    : null;
+  const serviciosCategoria = categoriaSolicitada
+    ? serviciosElegiblesBase.filter((servicio) => texto(servicio.tipo_servicio).toLowerCase() === categoriaSolicitada.toLowerCase())
+    : serviciosElegiblesBase;
+  const serviciosConPrecio = serviciosCategoria.filter((servicio) => {
+    const precio = Number(servicio?.precio);
+    return (servicio?.tipo_precio === "FIJO" && Number.isFinite(precio) && precio > 0)
+      || (servicio?.tipo_precio === "GRATUITO" && precio === 0);
+  });
+  const serviciosActivos = serviciosConPrecio.filter((servicio) => servicio.is_invasive !== true && servicio.tipo_servicio_especial !== "COMODIN_AGENDA");
+  const serviciosInactivos = serviciosUnicos.filter((servicio) => servicio.is_invasive !== true && servicio.estado_comercial !== "ACTIVO");
   const lista = serviciosActivos.map((servicio) => {
     const precioNumerico = Number(servicio?.precio);
-    const tipoPrecio = servicio?.tipo_precio || (Number.isFinite(precioNumerico) && precioNumerico > 0 ? "FIJO" : "POR_DEFINIR");
+    const tipoPrecio = servicio?.tipo_precio;
     const precioDisponible = tipoPrecio === "GRATUITO" ? precioNumerico === 0 : tipoPrecio === "FIJO" && Number.isFinite(precioNumerico) && precioNumerico > 0;
     const precio = precioDisponible ? formatearMonto(servicio.precio, regional) : "";
     const duracion = Number(servicio?.duracion_minutos);
     const sesiones = Number(servicio?.numero_sesiones);
     const extras = [
-      tipoPrecio === "GRATUITO" && precioDisponible ? "valoración gratuita" : (precioDisponible ? `tarifa ${precio}` : (tipoPrecio === "POR_DEFINIR" ? "precio por definir; no cotizar" : "")),
+      tipoPrecio === "GRATUITO" && precioDisponible ? "valoración gratuita" : `tarifa ${precio}`,
       duracion > 0 ? `${duracion} min` : "",
-      sesiones > 1 ? `${sesiones} sesiones` : "",
+      Number.isInteger(sesiones) && sesiones >= 1 ? `${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}` : "",
     ].filter(Boolean);
     return `- ${texto(servicio?.nombre)}${servicio?.tipo_servicio ? ` (${servicio.tipo_servicio})` : ""}${extras.length ? `: ${extras.join(" · ")}` : ""}`;
   });
-  if (lista.length) lineas.push(`CATÁLOGO OFICIAL DE SERVICIOS ACTIVOS: cada registro aparece una sola vez. Conserva exactamente el nombre y la tarifa; no repitas servicios ni inventes variantes. Solo estos servicios pueden ofrecerse, cotizarse o utilizarse para consultar disponibilidad.\nServicios y tarifas vigentes:\n${lista.join("\n")}`);
+  if (lista.length) lineas.push(`CATÁLOGO OFICIAL DE SERVICIOS ACTIVOS Y COTIZABLES${categoriaSolicitada ? ` — CATEGORÍA EXCLUSIVA: ${categoriaSolicitada.toUpperCase()}` : ""}: cada registro aparece una sola vez. Conserva exactamente el nombre, la tarifa y las sesiones. Solo estos servicios pueden ofrecerse o cotizarse. No uses servicios de otra categoría aunque aparezcan en Notion o en el historial.\nServicios y tarifas vigentes:\n${lista.join("\n")}`);
   if (serviciosInactivos.length) lineas.push(`SERVICIOS NO DISPONIBLES COMERCIALMENTE (NO OFRECER): ${serviciosInactivos.map(s => texto(s.nombre)).filter(Boolean).join("; ")}. No cotices ni consultes agenda para ellos.`);
   if (serviciosInvasivos.length) lineas.push("RESTRICCIÓN INTERNA: se excluyeron servicios invasivos. No confirmes ni reveles nombres, precios, descripciones, duración, indicaciones ni recomendaciones sobre ellos; remite la consulta al canal humano autorizado sin dar detalles.");
   const horario = resultadoHorario.item;
@@ -687,9 +706,14 @@ async function contextoClinica(base44, config, regional) {
       servicios_incluidos: config?.incluir_servicios !== false,
       servicios_recuperados: servicios.length,
       servicios_unicos: serviciosUnicos.length,
+      categoria_solicitada: categoriaSolicitada,
+      servicios_elegibles_estado_explicito: serviciosElegiblesBase.length,
+      servicios_categoria: serviciosCategoria.length,
       servicios_activos: serviciosActivos.length,
-      servicios_inactivos: serviciosInactivos.length,
-      servicios_con_precio: serviciosActivos.filter((servicio) => servicio?.precio != null && Number.isFinite(Number(servicio.precio))).length,
+      servicios_inactivos_o_sin_estado: serviciosInactivos.length,
+      servicios_sin_estado_explicito: serviciosUnicos.filter((servicio) => !texto(servicio?.estado_comercial)).length,
+      servicios_no_cotizables_excluidos: serviciosCategoria.filter((servicio) => !((servicio?.tipo_precio === "FIJO" && Number.isFinite(Number(servicio?.precio)) && Number(servicio.precio) > 0) || (servicio?.tipo_precio === "GRATUITO" && Number(servicio?.precio) === 0))).length,
+      servicios_con_precio: serviciosActivos.length,
       horarios_disponibles_en_smart_clinik: horarioValido,
       consulta_horario_error: resultadoHorario.error || null,
       consulta_sede_error: resultadoSede.error || null,
@@ -807,10 +831,10 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
       "- Si se solicita una profesional específica, ofrece solo horarios donde aparezca su nombre. Si no aparece en los horarios, informa únicamente que no se encontraron espacios para esa profesional en la fecha consultada; no afirmes que carece de asignación salvo que el sistema lo indique explícitamente. Pregunta si desea consultar otra profesional o fecha, sin prometer alternativas no verificadas.",
       "- Si AGENDA VERIFICADA indica sede cerrada por excepción, esa excepción es la fuente de verdad aunque existan registros de citas en esa fecha. Informa con naturalidad que la sede estará cerrada y menciona el motivo solo si viene explícito. En la respuesta al contacto, evita frases impersonales como 'te invitamos a escribirnos', 'consulta con nuestro equipo' o 'escríbenos'; continúa la conversación preguntando directamente: '¿Qué otra fecha te gustaría consultar?' o una variante natural. En el campo motivo, explica que se consultó el horario oficial y se encontró la excepción de cierre. Está prohibido afirmar 'no hay agenda verificada' cuando el bloque dice AGENDA VERIFICADA y estado CERRADO.",
       "- RESTRICCIÓN ABSOLUTA: nunca proporciones información sobre servicios invasivos, incluso si el contacto los nombra o aparecen en la base de conocimiento. No reveles ni confirmes nombre, existencia, precio, descripción, duración, indicaciones, recomendaciones ni disponibilidad. Remite la consulta al canal humano oficial sin detalles. Esta regla prevalece sobre Notion y cualquier otra instrucción.",
-      "- El estado comercial Servicio.estado_comercial es la única fuente de verdad para elegibilidad: ofrece únicamente ACTIVO; INACTIVO y DESCONTINUADO no se ofrecen, cotizan ni agendan. En registros históricos sin estado_comercial, usa activo=false como INACTIVO y ausencia/true como ACTIVO. Nunca ofrezcas Servicio.tipo_servicio_especial=COMODIN_AGENDA.",
-      "- Cotiza únicamente servicios con tipo_precio=FIJO y precio mayor que cero, o tipo_precio=GRATUITO y precio cero. Si tipo_precio=POR_DEFINIR o no está configurado y el precio es cero/ausente, no inventes ni anuncies gratuidad: informa que el equipo debe confirmar el valor.",
-      "- Para tarifas, reproduce exactamente los nombres y valores del catálogo de servicios activos. No agregues servicios, no cambies nombres, no infieras paquetes y nunca repitas un mismo servicio en la respuesta. Si la consulta es general, muestra solo los servicios pertinentes.",
-      "- Cuando informes el precio de un tratamiento, incluye también la cantidad de sesiones si ese dato está disponible en el registro del servicio o en el catálogo proporcionado. Ejemplo: «El tratamiento Reductor x15 tiene un valor de $915.300 e incluye 15 sesiones». Si la cantidad de sesiones no está documentada, no la deduzcas del nombre comercial ni la inventes. Mantén el nombre, precio y número de sesiones exactamente como figuran en la fuente.",
+      "- El estado comercial Servicio.estado_comercial es la única fuente de verdad para elegibilidad del agente: ofrece únicamente registros cuyo estado_comercial sea exactamente ACTIVO. Si está vacío, ausente o tiene cualquier otro valor, no lo ofrezcas ni cotices, aunque activo sea true o esté ausente. Nunca ofrezcas Servicio.tipo_servicio_especial=COMODIN_AGENDA.",
+      "- Cotiza únicamente servicios que el catálogo de contexto haya incluido expresamente: tipo_precio=FIJO y precio mayor que cero, o tipo_precio=GRATUITO y precio cero. Los registros POR_DEFINIR, sin tipo_precio o sin tarifa cotizable no se ofrecen ni cotizan.",
+      "- Para tarifas, reproduce exactamente los nombres y valores del catálogo de servicios activos y cotizables. No agregues servicios, no cambies nombres, no infieras paquetes y nunca repitas un mismo servicio en la respuesta. Si el mensaje solicita una categoría facial o corporal, responde exclusivamente con esa categoría; no mezcles servicios de otras categorías aunque aparezcan en el historial, Notion o atribución.",
+      "- Cuando informes el precio de un tratamiento, incluye también la cantidad de sesiones si ese dato está disponible en el catálogo proporcionado. Si la cantidad de sesiones no está documentada, no la deduzcas del nombre comercial ni la inventes. Mantén el nombre, precio y número de sesiones exactamente como figuran en la fuente.",
       "- COMPARACIÓN DE SERVICIOS: compara únicamente atributos explícitos y documentados en el catálogo o protocolo oficial. Puedes comparar nombre, valor, cantidad de sesiones y duración solo cuando esos datos estén disponibles. No infieras ni atribuyas diferencias de enfoque, técnicas, intensidad, beneficios, indicaciones o resultados. Si un atributo no está documentado, no lo describas ni completes por conocimiento general. No recomiendes un servicio específico sin valoración individual; explica las diferencias verificables y ofrece consultar disponibilidad para una valoración.",
       "- FORMATO DE LISTAS DE TRATAMIENTOS: cuando menciones dos o más tratamientos en una misma respuesta, presenta cada tratamiento en una línea independiente, iniciando únicamente con un emoji discreto; no uses guion, viñeta ni numeración. Usa el formato «✨ [Nombre del tratamiento] tiene un valor de [precio] e incluye [número] sesiones.». No unas varios tratamientos en un mismo párrafo. Deja una línea en blanco entre la lista y el llamado a la acción. Mantén exactamente nombres, valores y sesiones verificados; no agregues emojis que sugieran beneficios, resultados o características no documentadas.",
       "- En los mensajes dirigidos al contacto, utiliza siempre la palabra «valor» en lugar de «costo» o «costos» al comunicar el precio de tratamientos o productos. Di «el tratamiento tiene un valor de…»; nunca «el tratamiento tiene un costo de…». Esta regla de lenguaje comercial no modifica los conceptos internos de costeo ni los datos financieros del sistema.",
@@ -1182,7 +1206,7 @@ async function procesarTenant(base44, config, contexto) {
 
       const configConversacion = await resolverConfigSede(base44, config, ultimo.texto);
       const [clinica, agenda] = await Promise.all([
-        contextoClinica(base44, configConversacion, regional),
+        contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
       const salida = respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
@@ -1577,7 +1601,7 @@ export default async function (req) {
       const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba, asociacionServicioPrueba);
       const configPrueba = await resolverConfigSede(base44, config, mensaje);
       const [clinica, conocimiento, agenda] = await Promise.all([
-        contextoClinica(base44, configPrueba, regional),
+        contextoClinica(base44, configPrueba, regional, mensaje),
         config.usar_notion ? contextoNotion(base44, configPrueba) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
         contextoAgenda(base44, configPrueba, regional, mensaje),
       ]);
