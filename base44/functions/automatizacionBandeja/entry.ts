@@ -1250,7 +1250,7 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const salida = respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
+      const salida = respuestaDeterministaCatalogo(clinica, ultimo.texto) || respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1650,7 +1650,7 @@ export default async function (req) {
         sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salida = respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
+      const salida = respuestaDeterministaCatalogo(clinica, mensaje) || respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
         proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
         apiKeyOpenAI,
         apiKeyOpenRouter,
