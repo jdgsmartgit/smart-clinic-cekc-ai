@@ -1636,6 +1636,7 @@ export default async function (req) {
     if (action === "probar") {
       const mensaje = texto(body.mensaje);
       const conversationIdPrueba = texto(body.conversationId || body.conversation_id);
+      const metaAdIdPrueba = texto(body.metaAdId || body.meta_ad_id);
       if (!mensaje) return json({ error: "Escribe el mensaje real del Inbox que deseas probar." }, 400);
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const config = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
@@ -1673,6 +1674,12 @@ export default async function (req) {
         seguimientoPrueba = seguimientosPrueba?.[0] || null;
         anuncioLocalPrueba = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimientoPrueba);
       }
+      // Permite probar una asociación publicitaria confirmada sin depender de una conversación concreta.
+      // La búsqueda del anuncio siempre queda limitada al tenant autorizado.
+      if (!anuncioLocalPrueba && metaAdIdPrueba) {
+        seguimientoPrueba = { ...(seguimientoPrueba || {}), meta_ad_id: metaAdIdPrueba };
+        anuncioLocalPrueba = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimientoPrueba);
+      }
       let asociacionServicioPrueba = null;
       let servicioAnuncioPrueba = null;
       if (anuncioLocalPrueba?.estado_asociacion === "CONFIRMADA") {
@@ -1708,20 +1715,23 @@ export default async function (req) {
       const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional)
         : null;
-      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || await llamarProveedorIA({
-        proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
-        apiKeyOpenAI,
-        apiKeyOpenRouter,
-        modelo: config.modelo,
-        ...parametrosModelo,
-      });
+      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
+        ? { responder: false, respuesta: "", motivo: "El anuncio indicado no tiene una asociación confirmada con un servicio válido para este tenant; se omite la IA para evitar recomendar tratamientos similares." }
+        : await llamarProveedorIA({
+          proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
+          apiKeyOpenAI,
+          apiKeyOpenRouter,
+          modelo: config.modelo,
+          ...parametrosModelo,
+        }));
       const salidaConSesiones = {
         ...salida,
         respuesta: (salidaCatalogo || salidaServicioAnuncio) ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
       };
       return json({
         conversation_id: conversationIdPrueba || null,
-        contexto_atribucion_aplicado: Boolean(conversationIdPrueba && seguimientoPrueba),
+        meta_ad_id: metaAdIdPrueba || seguimientoPrueba?.meta_ad_id || null,
+        contexto_atribucion_aplicado: Boolean(seguimientoPrueba && (conversationIdPrueba || metaAdIdPrueba)),
         servicio_anuncio_prioritario: servicioAnuncioPrueba ? { id: servicioAnuncioPrueba.id, nombre: servicioAnuncioPrueba.nombre } : null,
         estado_atribucion: seguimientoPrueba ? (seguimientoPrueba.origen_lead_tipo || "NO_IDENTIFICADO") : "SIN_SEGUIMIENTO",
         regla: { id: regla.id, nombre: regla.nombre },
