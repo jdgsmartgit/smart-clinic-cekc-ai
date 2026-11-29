@@ -23,10 +23,29 @@ export function evaluarElegibilidadServicio(servicio, configuracion = {}, canal 
   const estado = obtenerEstadoComercial(servicio);
   const canalNormalizado = String(canal || "POS").toUpperCase();
   if (!servicio?.id) motivos.push("SERVICIO_NO_IDENTIFICADO");
-  if (estado !== "ACTIVO") motivos.push(`ESTADO_COMERCIAL_${estado}`);
+  const estadoExplicito = String(servicio?.estado_comercial || "").toUpperCase();
+  if (canalNormalizado === CANALES_ELEGIBILIDAD.AGENTE && estadoExplicito !== "ACTIVO") {
+    motivos.push(["INACTIVO", "DESCONTINUADO"].includes(estadoExplicito)
+      ? `ESTADO_COMERCIAL_${estadoExplicito}`
+      : "ESTADO_COMERCIAL_NO_CONFIGURADO");
+  } else if (estado !== "ACTIVO") {
+    motivos.push(`ESTADO_COMERCIAL_${estado}`);
+  }
   if (servicio?.is_invasive === true) motivos.push("SERVICIO_INVASIVO_RESTRINGIDO");
   if (servicio?.tipo_servicio_especial === "COMODIN_AGENDA") motivos.push("SERVICIO_ESPECIAL_NO_COMERCIAL");
-  if (configuracion?.disponibilidad_comercial_activa === false) motivos.push("DISPONIBILIDAD_COMERCIAL_GLOBAL_DESACTIVADA");
+  if (canalNormalizado === CANALES_ELEGIBILIDAD.AGENTE && configuracion?.disponibilidad_comercial_activa !== true) {
+    motivos.push(configuracion?.disponibilidad_comercial_activa === false
+      ? "DISPONIBILIDAD_COMERCIAL_GLOBAL_DESACTIVADA"
+      : "DISPONIBILIDAD_COMERCIAL_GLOBAL_NO_CONFIRMADA");
+  } else if (configuracion?.disponibilidad_comercial_activa === false) {
+    motivos.push("DISPONIBILIDAD_COMERCIAL_GLOBAL_DESACTIVADA");
+  }
+  if (canalNormalizado === CANALES_ELEGIBILIDAD.AGENTE) {
+    const precio = Number(servicio?.precio);
+    const tarifaCotizable = (servicio?.tipo_precio === "FIJO" && Number.isFinite(precio) && precio > 0)
+      || (servicio?.tipo_precio === "GRATUITO" && precio === 0);
+    if (!tarifaCotizable) motivos.push("TARIFA_NO_COTIZABLE");
+  }
   if (canalNormalizado === CANALES_ELEGIBILIDAD.ONLINE) {
     if (configuracion?.venta_online_activa !== true) motivos.push("VENTA_ONLINE_GLOBAL_DESACTIVADA");
     if (servicio?.disponible_online !== true) motivos.push("SERVICIO_NO_HABILITADO_ONLINE");
