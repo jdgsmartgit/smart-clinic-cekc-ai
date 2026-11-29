@@ -13,6 +13,7 @@ import { Bot, Check, Copy, Loader2, ShieldAlert } from "lucide-react";
 export default function PruebaAutoRespuesta({ invoke }) {
   const [mensaje, setMensaje] = useState("Hola, ¿cuánto cuesta una limpieza facial y qué horarios tienen?");
   const [conversationId, setConversationId] = useState("");
+  const [metaAdId, setMetaAdId] = useState("");
   const [canal, setCanal] = useState("instagram");
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
@@ -44,6 +45,7 @@ export default function PruebaAutoRespuesta({ invoke }) {
         mensaje: texto,
         canal,
         ...(conversationId.trim() ? { conversationId: conversationId.trim() } : {}),
+        ...(metaAdId.trim() ? { metaAdId: metaAdId.trim() } : {}),
       }));
     } catch (e) {
       setError(e?.response?.data?.error || e?.message || "No fue posible generar la prueba.");
@@ -71,6 +73,18 @@ export default function PruebaAutoRespuesta({ invoke }) {
         />
         <p className="text-[10px] text-slate-500">
           Si lo proporcionas, la prueba recupera la atribución y asociación comercial guardadas en Smart Clinik para esa conversación.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-slate-600">ID del anuncio Meta (opcional)</label>
+        <input
+          value={metaAdId}
+          onChange={(e) => setMetaAdId(e.target.value)}
+          placeholder="Ej. 120253417044910019"
+          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+        />
+        <p className="text-[10px] text-slate-500">
+          Permite probar directamente el servicio asociado al anuncio, sin depender de un ID de conversación.
         </p>
       </div>
       <div className="space-y-1.5">
