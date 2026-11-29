@@ -777,6 +777,7 @@ function ServiceDetail({ servicio, onBack }) {
     mutationFn: (data) => base44.entities.SesionServicio.create({ ...data, ...tenantScope }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] });
+      queryClient.invalidateQueries({ queryKey: ["sesiones_servicios_filtros"] });
       setShowSesionForm(false);
       setSesionForm({ numero_sesion: "", nombre_sesion: "", duracion_minutos: "" });
       toast.success("Sesión creada");
@@ -785,7 +786,10 @@ function ServiceDetail({ servicio, onBack }) {
 
   const deleteSesionMutation = useMutation({
     mutationFn: (id) => base44.entities.SesionServicio.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sesiones", servicio.id] });
+      queryClient.invalidateQueries({ queryKey: ["sesiones_servicios_filtros"] });
+    }
   });
 
   const actualizarCostoManualMutation = useMutation({
