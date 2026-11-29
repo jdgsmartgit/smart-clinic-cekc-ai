@@ -162,6 +162,32 @@ export default function PruebaAutoRespuesta({ invoke }) {
           {resultado.resultado?.motivo && (
             <p className="text-[11px] text-slate-500">Motivo: {resultado.resultado.motivo}</p>
           )}
+          {resultado.notion && (
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-2 space-y-1">
+              <p className="text-[11px] font-medium text-slate-700">Trazabilidad de Notion</p>
+              <p className="text-[11px] text-slate-600">
+                {resultado.notion.fuentes_leidas || 0} fuentes generales leídas de {resultado.notion.fuentes_configuradas || 0} configuradas
+                {resultado.notion.truncado ? " · contexto general truncado" : ""}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Ficha del Maestro: {resultado.notion.ficha_servicio?.estado || "SIN_DIAGNÓSTICO"}
+                {resultado.notion.ficha_servicio?.nombre ? ` · ${resultado.notion.ficha_servicio.nombre}` : ""}
+                {resultado.notion.ficha_servicio?.caracteres ? ` · ${resultado.notion.ficha_servicio.caracteres} caracteres` : ""}
+              </p>
+              {resultado.notion.ficha_servicio?.servicio_id && (
+                <p className="text-[10px] text-slate-500">ID Smart Clinik: {resultado.notion.ficha_servicio.servicio_id}</p>
+              )}
+              {resultado.notion.ficha_servicio?.notion_page_id && (
+                <p className="text-[10px] text-slate-500">Página Notion: {resultado.notion.ficha_servicio.notion_page_id}</p>
+              )}
+              {resultado.notion.ficha_servicio?.motivo && (
+                <p className="text-[10px] text-amber-700">{resultado.notion.ficha_servicio.motivo}</p>
+              )}
+              {(resultado.notion.errores || []).map((error, index) => (
+                <p key={index} className="text-[10px] text-amber-700">{error}</p>
+              ))}
+            </div>
+          )}
           {resultado.catalogo && (
             <div className="rounded-md border border-slate-200 bg-slate-50 p-2 space-y-1">
               <p className="text-[11px] font-medium text-slate-700">Diagnóstico del catálogo Smart Clinik</p>
