@@ -625,15 +625,16 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
   const serviciosUnicos = [...new Map(
     servicios.filter((servicio) => texto(servicio?.id)).map((servicio) => [texto(servicio.id), servicio]),
   ).values()];
-  const configServicios = resultadoConfigServicios?.item || { disponibilidad_comercial_activa: true };
-  // El agente nunca recibe servicios invasivos, incluso si están visibles en el catálogo.
+  // Sin configuración global confirmada, el agente no ofrece ni cotiza servicios.
+  const configServicios = resultadoConfigServicios?.item || { disponibilidad_comercial_activa: false };
+  // El motor compartido concentra estado explícito, disponibilidad global, tarifa,
+  // restricción de invasivos y exclusión de comodines para el canal AGENTE.
   const serviciosInvasivos = serviciosUnicos.filter((servicio) => servicio.is_invasive === true);
-  // La elegibilidad del agente es fail-closed: no convertir estados vacíos en ACTIVO.
   const serviciosElegiblesBase = filtrarServiciosElegibles(
-    serviciosUnicos.filter((servicio) => servicio.estado_comercial === "ACTIVO"),
+    serviciosUnicos,
     configServicios,
     "AGENTE",
-  ).filter((servicio) => servicio.estado_comercial === "ACTIVO");
+  );
   const mensajeNormalizado = normalizarTexto(mensaje);
   const solicitaFacial = /\bfacial(?:es)?\b/.test(mensajeNormalizado);
   const solicitaCorporal = /\bcorporal(?:es)?\b/.test(mensajeNormalizado);
