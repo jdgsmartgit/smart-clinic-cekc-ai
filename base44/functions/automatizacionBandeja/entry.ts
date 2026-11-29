@@ -499,12 +499,16 @@ async function tokenNotion(base44) {
   }
 }
 
+const NOTION_MAESTRO_SERVICIOS_ID = "e4d8d521b437421192abbcbdba523639";
+const NOTION_MAESTRO_SERVICIOS_DATA_SOURCE = "8ca4d231-a8e7-4f46-917b-ce67d481b816";
+
 async function contextoNotion(base44, config) {
-  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, MAX_NOTION_FUENTES);
-  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] };
+  const fuentesConfiguradas = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, MAX_NOTION_FUENTES);
+  const fuentes = fuentesConfiguradas.filter((fuente) => idDeNotion(fuente).toLowerCase() !== NOTION_MAESTRO_SERVICIOS_ID);
+  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentesConfiguradas.length, errores: [] };
 
   const token = await tokenNotion(base44);
-  if (!token) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentes.length, errores: ["No hay conexión OAuth disponible con Notion."] };
+  if (!token) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentesConfiguradas.length, errores: ["No hay conexión OAuth disponible con Notion."] };
 
   const partes = [];
   const etiquetas = [];
@@ -551,10 +555,52 @@ async function contextoNotion(base44, config) {
     contenido: contenidoSeguro,
     etiquetas,
     fuentes_leidas: etiquetas.length,
-    fuentes_configuradas: fuentes.length,
+    fuentes_configuradas: fuentesConfiguradas.length,
+    fuentes_contexto_general: fuentes.length,
     errores,
     truncado,
+    maestro_seleccionado_por_ficha: true,
   };
+}
+
+async function contextoNotionServicio(base44, config, servicio) {
+  const servicioId = texto(servicio?.id);
+  if (!servicioId || !config?.tenant_id) {
+    return { contenido: "", estado: "SIN_SERVICIO_IDENTIFICADO", registros: 0, motivo: "No existe un servicio Smart Clinik identificado para correlacionar con el Maestro." };
+  }
+  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto);
+  if (!fuentes.some((fuente) => idDeNotion(fuente).toLowerCase() === NOTION_MAESTRO_SERVICIOS_ID)) {
+    return { contenido: "", estado: "MAESTRO_NO_CONFIGURADO", registros: 0, motivo: "El Maestro oficial no está incluido en notion_fuentes." };
+  }
+  const token = await tokenNotion(base44);
+  if (!token) return { contenido: "", estado: "SIN_CONEXION", registros: 0, motivo: "No hay conexión OAuth disponible con Notion." };
+
+  try {
+    const respuesta = await notionFetch("/data_sources/" + NOTION_MAESTRO_SERVICIOS_DATA_SOURCE + "/query", token, {
+      method: "POST",
+      body: JSON.stringify({ page_size: 2, filter: { property: "ID Smart Clinik", rich_text: { equals: servicioId } } }),
+    });
+    const filas = Array.isArray(respuesta?.results) ? respuesta.results : [];
+    if (filas.length === 0) return { contenido: "", estado: "NO_ENCONTRADO", registros: 0, servicio_id: servicioId, motivo: "No existe una ficha en el Maestro oficial con este ID Smart Clinik." };
+    if (filas.length !== 1) return { contenido: "", estado: "DUPLICADO", registros: filas.length, servicio_id: servicioId, motivo: "El ID Smart Clinik tiene más de una ficha; se bloquea la incorporación ambigua." };
+
+    const fila = filas[0];
+    const propiedades = Object.entries(fila?.properties || {}).map(([nombre, propiedad]) => {
+      const valor = textoPropiedad(propiedad);
+      return valor ? nombre + ": " + valor : "";
+    }).filter(Boolean);
+    const titulo = tituloDePagina(fila);
+    const contenido = [
+      "FICHA INDIVIDUAL DEL MAESTRO OFICIAL DE SERVICIOS CEKC",
+      "ID Smart Clinik coincidente: " + servicioId,
+      titulo ? "Nombre comercial: " + titulo : "",
+      ...propiedades,
+      "Regla de fuente: precio, disponibilidad comercial, sesiones y agenda se contrastan con Smart Clinik.",
+    ].filter(Boolean).join("\n").slice(0, 8000);
+    return { contenido, estado: "ENCONTRADO", registros: 1, servicio_id: servicioId, notion_page_id: fila.id || "", notion_url: fila.url || "", nombre: titulo, caracteres: contenido.length, fuente: "Maestro de servicios CEKC" };
+  } catch (error) {
+    return { contenido: "", estado: "ERROR", registros: 0, servicio_id: servicioId, motivo: "Falló la consulta selectiva del Maestro: " + texto(error?.message).slice(0, 180) };
+  }
 }
 
 /* ------------------------ Contexto clínico ----------------------- */
