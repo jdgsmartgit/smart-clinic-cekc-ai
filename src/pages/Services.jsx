@@ -1028,12 +1028,21 @@ export default function Services() {
   const [filterTipo, setFilterTipo] = useState("Todos");
   const [filterInvasivo, setFilterInvasivo] = useState("Todos");
   const [filterEstado, setFilterEstado] = useState("Todos");
+  const [filterTipoPrecio, setFilterTipoPrecio] = useState("Todos");
+  const [filterSesiones, setFilterSesiones] = useState("Todos");
   const [showFilters, setShowFilters] = useState(false);
 
   const { data: servicios = [], isLoading } = useQuery({
     queryKey: ["servicios", tenantId], enabled: !!tenantId,
     queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "-created_date", 500)
   });
+  const { data: sesionesServicio = [] } = useQuery({
+    queryKey: ["sesiones_servicios_filtros", tenantId],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.SesionServicio.filter({ tenant_id: tenantId }, "servicio_id", 10000),
+  });
+  const serviciosConSesionesConfiguradas = new Set(sesionesServicio.map(s => s.servicio_id));
+
   const { data: configServiciosRows = [] } = useQuery({
     queryKey: ["configuracion_servicios", tenantId], enabled: !!tenantId,
     queryFn: () => base44.entities.ConfiguracionServicios.filter({ tenant_id: tenantId }, "-fecha_modificacion", 1)
@@ -1122,8 +1131,12 @@ export default function Services() {
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
     const estado = s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
     const matchEstado = filterEstado === "Todos" || estado === filterEstado;
+    const tipoPrecio = s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR");
+    const matchTipoPrecio = filterTipoPrecio === "Todos" || tipoPrecio === filterTipoPrecio;
+    const tieneSesionesConfiguradas = serviciosConSesionesConfiguradas.has(s.id);
+    const matchSesiones = filterSesiones === "Todos" || (filterSesiones === "SI" ? tieneSesionesConfiguradas : !tieneSesionesConfiguradas);
     const visiblePorPolitica = puedeVerInvasivos || configServicios.mostrar_invasivos === true || s.is_invasive !== true;
-    return matchSearch && matchTipo && matchInvasivo && matchEstado && visiblePorPolitica;
+    return matchSearch && matchTipo && matchInvasivo && matchEstado && matchTipoPrecio && matchSesiones && visiblePorPolitica;
   });
 
   if (selected) return (
@@ -1254,14 +1267,14 @@ export default function Services() {
           <DialogHeader><DialogTitle>Filtros y herramientas</DialogTitle></DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
-              <Label>Activos</Label>
+              <Label>Activo comercialmente</Label>
               <Select value={filterEstado} onValueChange={setFilterEstado}>
                 <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Todos">Todos los estados</SelectItem>
-                  <SelectItem value="ACTIVO">Activos</SelectItem>
-                  <SelectItem value="INACTIVO">Inactivos</SelectItem>
-                  <SelectItem value="DESCONTINUADO">Descontinuados</SelectItem>
+                  <SelectItem value="ACTIVO">Sí</SelectItem>
+                  <SelectItem value="INACTIVO">No</SelectItem>
+                  <SelectItem value="DESCONTINUADO">Descontinuado</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1272,6 +1285,29 @@ export default function Services() {
                 <SelectContent>
                   <SelectItem value="Todos">Todos los tipos</SelectItem>
                   {tiposServicioActivos.map(t => <SelectItem key={t.codigo} value={t.codigo}>{t.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Tipo de precio</Label>
+              <Select value={filterTipoPrecio} onValueChange={setFilterTipoPrecio}>
+                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Todos los tipos de precio" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos los tipos</SelectItem>
+                  <SelectItem value="FIJO">Precio fijo</SelectItem>
+                  <SelectItem value="GRATUITO">Gratuito</SelectItem>
+                  <SelectItem value="POR_DEFINIR">Por definir</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Sesiones configuradas</Label>
+              <Select value={filterSesiones} onValueChange={setFilterSesiones}>
+                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Todas" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todas</SelectItem>
+                  <SelectItem value="SI">Configuradas</SelectItem>
+                  <SelectItem value="NO">Sin configurar</SelectItem>
                 </SelectContent>
               </Select>
             </div>
