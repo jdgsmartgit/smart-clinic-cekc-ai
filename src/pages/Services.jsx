@@ -1185,11 +1185,12 @@ export default function Services() {
       </div>
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
-        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Editar Servicio" : "Nuevo Servicio"}</DialogTitle>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl h-[90dvh] max-h-[90dvh] flex flex-col overflow-hidden p-0 gap-0">
+          <DialogHeader className="shrink-0 sticky top-0 z-20 bg-white border-b border-slate-100 px-6 py-4">
+            <DialogTitle className="text-lg font-bold truncate">{editingId ? (form.nombre || "Editar Servicio") : "Nuevo Servicio"}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
             <div>
               <Label>Nombre *</Label>
               <Input required value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))} className="mt-1 rounded-xl" placeholder="Ej: Reducción de medidas" />
@@ -1269,14 +1270,17 @@ export default function Services() {
               </div>
               <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3"><div className="pr-3"><Label>Disponible online</Label><p className="text-xs text-slate-500">Preparación para futura integración Wix.</p></div><Switch checked={form.disponible_online === true} onCheckedChange={v => setForm(p => ({ ...p, disponible_online: v }))} /></div>
             </div>
-            <div className="flex flex-wrap justify-between gap-3 pt-2">
-              {editingId && <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configurar sesiones</Button>}
-              <div className="ml-auto flex gap-3">
-               <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
-                {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                {editingId ? "Actualizar" : "Crear Servicio"}
-              </Button>
+            </div>
+            <div className="shrink-0 sticky bottom-0 z-20 border-t border-slate-200 bg-white px-6 py-4 shadow-[0_-8px_20px_rgba(15,23,42,0.04)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {editingId ? <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configuración sesiones</Button> : <span />}
+                <div className="ml-auto flex gap-3">
+                  <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
+                  <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                    {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                    {editingId ? "Actualizar" : "Crear Servicio"}
+                  </Button>
+                </div>
               </div>
             </div>
           </form>
@@ -1403,7 +1407,7 @@ export default function Services() {
             </thead>
             <tbody>
               {serviciosFiltrados.map(s => (
-                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => { if (window.matchMedia("(max-width: 1023px)").matches) openEdit(s); else setSelected(s); }}>
+                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => openEdit(s)}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}><IconoTipoServicio nombre={nombreTipoServicio(s.tipo_servicio)} /></span></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
