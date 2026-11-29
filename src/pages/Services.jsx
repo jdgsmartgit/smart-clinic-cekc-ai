@@ -1112,12 +1112,13 @@ export default function Services() {
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, estado_comercial: s.estado_comercial || "ACTIVO", disponible_online: s.disponible_online === true });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || "POR_DEFINIR", duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, estado_comercial: s.estado_comercial || "ACTIVO", disponible_online: s.disponible_online === true });
     setShowForm(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!["FIJO", "GRATUITO", "POR_DEFINIR"].includes(form.tipo_precio)) { toast.error("Seleccione un tipo de precio válido."); return; }
     if (form.tipo_precio === "FIJO" && !(Number(form.precio) > 0)) { toast.error("Un precio fijo debe ser mayor que cero."); return; }
     if (form.tipo_precio === "GRATUITO" && Number(form.precio || 0) !== 0) { toast.error("Un servicio gratuito debe tener precio cero."); return; }
     saveMutation.mutate({
@@ -1146,7 +1147,7 @@ export default function Services() {
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
     const estado = s.estado_comercial || "";
     const matchEstado = filterEstado === "Todos" || estado === filterEstado;
-    const tipoPrecio = s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR");
+    const tipoPrecio = s.tipo_precio || "POR_DEFINIR";
     const matchTipoPrecio = filterTipoPrecio === "Todos" || tipoPrecio === filterTipoPrecio;
     const tieneSesionesConfiguradas = serviciosConSesionesConfiguradas.has(s.id);
     const matchSesiones = filterSesiones === "Todos" || (filterSesiones === "SI" ? tieneSesionesConfiguradas : !tieneSesionesConfiguradas);
@@ -1416,7 +1417,7 @@ export default function Services() {
                       </SelectContent>
                     </Select>
                   </td>
-                  <td className="py-3 px-4 text-right text-slate-700">{s.tipo_servicio_especial === "COMODIN_AGENDA" ? "Variable en POS" : s.tipo_precio === "GRATUITO" ? "Gratis" : s.tipo_precio === "POR_DEFINIR" ? "Por definir" : s.precio != null ? fmt(s.precio) : "-"}</td>
+                  <td className="py-3 px-4 text-right text-slate-700">{s.tipo_servicio_especial === "COMODIN_AGENDA" ? "Variable en POS" : s.tipo_precio === "GRATUITO" ? "Gratis" : !s.tipo_precio || s.tipo_precio === "POR_DEFINIR" ? "Por definir" : s.precio != null ? fmt(s.precio) : "-"}</td>
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex gap-1 justify-end">
