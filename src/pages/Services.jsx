@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ScanFace, PersonStanding
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
