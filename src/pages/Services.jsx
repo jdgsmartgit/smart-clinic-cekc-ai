@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ScanFace, PersonStanding
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -1118,7 +1118,7 @@ export default function Services() {
       </div>
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? "Editar Servicio" : "Nuevo Servicio"}</DialogTitle>
           </DialogHeader>
@@ -1202,12 +1202,15 @@ export default function Services() {
               </div>
               <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3"><div className="pr-3"><Label>Disponible online</Label><p className="text-xs text-slate-500">Preparación para futura integración Wix.</p></div><Switch checked={form.disponible_online === true} onCheckedChange={v => setForm(p => ({ ...p, disponible_online: v }))} /></div>
             </div>
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex flex-wrap justify-between gap-3 pt-2">
+              {editingId && <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configurar sesiones</Button>}
+              <div className="ml-auto flex gap-3">
                <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
               <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                 {editingId ? "Actualizar" : "Crear Servicio"}
               </Button>
+              </div>
             </div>
           </form>
         </DialogContent>
@@ -1295,12 +1298,13 @@ export default function Services() {
             </div>
           )}
           {serviciosFiltrados.length > 0 && (
-          <table className="w-full">
+          <div className="w-full max-lg:overflow-x-auto overscroll-x-contain">
+          <table className="w-full min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-xs text-slate-500 uppercase">
                 <th className="text-left py-3 px-4">Nombre</th>
                 <th className="text-left py-3 px-4">Tipo</th>
-                <th className="text-center py-3 px-4">Invasivo</th>
+                <th className="text-center py-3 px-4" title="Invasivo">INV</th>
                 <th className="text-center py-3 px-4">Estado comercial</th>
                 <th className="text-right py-3 px-4">Precio</th>
                 <th className="text-right py-3 px-4">Sesiones</th>
@@ -1309,9 +1313,9 @@ export default function Services() {
             </thead>
             <tbody>
               {serviciosFiltrados.map(s => (
-                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => setSelected(s)}>
+                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => { if (window.matchMedia("(max-width: 1023px)").matches) openEdit(s); else setSelected(s); }}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
-                  <td className="py-3 px-4"><Badge className={`text-xs ${TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{nombreTipoServicio(s.tipo_servicio)}</Badge></td>
+                  <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}>{/facial/i.test(nombreTipoServicio(s.tipo_servicio)) ? <ScanFace className="w-4 h-4" /> : /corporal/i.test(nombreTipoServicio(s.tipo_servicio)) ? <PersonStanding className="w-4 h-4" /> : /medic/i.test(nombreTipoServicio(s.tipo_servicio)) ? <Zap className="w-4 h-4" /> : /bienestar/i.test(nombreTipoServicio(s.tipo_servicio)) ? <Package className="w-4 h-4" /> : <Badge className="text-[10px] px-1">{nombreTipoServicio(s.tipo_servicio).slice(0, 3).toUpperCase()}</Badge>}</span></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
                     <Select value={s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
@@ -1335,6 +1339,7 @@ export default function Services() {
               ))}
             </tbody>
           </table>
+          </div>
           )}
         </div>
       )}
