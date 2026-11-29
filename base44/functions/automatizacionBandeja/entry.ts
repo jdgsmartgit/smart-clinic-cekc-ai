@@ -799,17 +799,38 @@ function construirContextoAtribucion(seguimiento, anuncioLocal, asociacionServic
     lineas.push("- Estado de asociación del anuncio: " + (texto(anuncioLocal.estado_asociacion) || "no informado"));
     if (anuncioLocal.campana_nombre) lineas.push("- Campaña en catálogo local: " + String(anuncioLocal.campana_nombre).slice(0, 300));
     if (anuncioLocal.contenido_url) lineas.push("- URL registrada en catálogo local: " + String(anuncioLocal.contenido_url).slice(0, 700));
-    if (asociacionServicio?.destino_tipo === "SERVICIO") {
-      lineas.push("- Servicio asociado confirmado al anuncio: " + (texto(asociacionServicio.servicio_nombre) || texto(asociacionServicio.servicio_id)));
-      lineas.push("- ID del servicio asociado: " + texto(asociacionServicio.servicio_id));
+    if (anuncioLocal.estado_asociacion === "CONFIRMADA" && asociacionServicio?.destino_tipo === "SERVICIO") {
+      lineas.push("- SERVICIO PRIORITARIO POR ANUNCIO CONFIRMADO: " + (texto(asociacionServicio.servicio_nombre) || texto(asociacionServicio.servicio_id)));
+      lineas.push("- ID del servicio prioritario: " + texto(asociacionServicio.servicio_id));
+      lineas.push("- Regla de precedencia: para consultas relacionadas con el tratamiento promocionado, este servicio asociado confirmado prevalece sobre servicio_interes_inicial, servicio_interes_actual histórico y coincidencias semánticas con otros servicios del catálogo. No enumerar alternativas salvo petición explícita de comparación.");
     }
   } else if (seguimiento.meta_ad_id) {
     lineas.push("- Registro local del anuncio: no encontrado para este tenant; se conserva la atribución original de Zernio.");
   }
   if (!lineas.length) return "No hay datos de atribución ni interés comercial disponibles. No inferirlos.";
   lineas.push("- Interpretación: estos campos describen señales técnicas y comerciales; un origen CRM NO_IDENTIFICADO no se convierte automáticamente en PAGADO.");
-  lineas.push("- Si el anuncio no tiene asociación CONFIRMADA, no atribuirle un servicio ni una promoción. El interés actual registrado por el asesor prevalece sobre el interés inicial.");
+  lineas.push("- Si el anuncio no tiene asociación CONFIRMADA, no atribuirle un servicio ni una promoción. Si existe asociación CONFIRMADA a SERVICIO, ese servicio es la referencia comercial prioritaria para preguntas relacionadas con el anuncio; los campos de interés inicial/actual se conservan como historial y no la sustituyen.");
   return lineas.join("\n");
+}
+
+function respuestaDeterministaServicioAnuncio(servicio, mensaje, regional) {
+  const consulta = normalizarTexto(mensaje);
+  if (!servicio || !/(cierre|costilla|costillas|silver)/.test(consulta)) return null;
+  if (servicio.estado_comercial !== "ACTIVO" || servicio.tipo_precio !== "FIJO"
+    || !(Number(servicio.precio) > 0) || servicio.is_invasive === true
+    || servicio.tipo_servicio_especial === "COMODIN_AGENDA") return null;
+  const sesiones = Number(servicio.numero_sesiones);
+  const detalleSesiones = Number.isInteger(sesiones) && sesiones > 0
+    ? ` e incluye ${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}`
+    : "";
+  const kit = /kit de bioseguridad/i.test(texto(servicio.descripcion))
+    ? " Además, incluye el kit de bioseguridad."
+    : "";
+  return {
+    responder: true,
+    respuesta: `¡Hola! 💗 ¡Claro que sí! El tratamiento ${texto(servicio.nombre)} tiene un valor de ${formatearMonto(servicio.precio, regional)}${detalleSesiones}.${kit} Si deseas, puedo ampliarte la información disponible sobre este tratamiento.`,
+    motivo: "Respuesta determinística basada en la asociación confirmada del anuncio y el registro vigente del servicio.",
+  };
 }
 
 function construirSistema({ config, regla, clinica, conocimiento, atribucion }) {
@@ -1238,11 +1259,23 @@ async function procesarTenant(base44, config, contexto) {
       // local del anuncio se consulta de forma acotada y nunca se infiere por coincidencia textual.
       const anuncioLocal = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento);
       let asociacionServicio = null;
+      let servicioAnuncioConfirmado = null;
       if (anuncioLocal?.estado_asociacion === "CONFIRMADA") {
         const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
           { tenant_id: tenantId, anuncio_id: anuncioLocal.id, destino_tipo: "SERVICIO" }, null, 1,
         );
         asociacionServicio = asociaciones?.[0] || null;
+        if (asociacionServicio?.servicio_id) {
+          const serviciosAsociados = await base44.asServiceRole.entities.Servicio.filter(
+            { tenant_id: tenantId, id: asociacionServicio.servicio_id }, null, 1,
+          );
+          const candidato = serviciosAsociados?.[0] || null;
+          if (candidato && candidato.tenant_id === tenantId
+            && (!anuncioLocal.empresa_id || candidato.empresa_id === anuncioLocal.empresa_id)
+            && (!anuncioLocal.sede_id || candidato.sede_id === anuncioLocal.sede_id)) {
+            servicioAnuncioConfirmado = candidato;
+          }
+        }
       }
       const atribucion = construirContextoAtribucion(seguimiento, anuncioLocal, asociacionServicio);
 
@@ -1252,7 +1285,11 @@ async function procesarTenant(base44, config, contexto) {
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
-      const salida = salidaCatalogo || respuestaDirectaHorario(agenda, ultimo.texto) || await llamarProveedorIA({
+      const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
+      const salidaServicioAnuncio = !salidaCatalogo && !salidaHorario
+        ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional)
+        : null;
+      const salida = salidaCatalogo || salidaHorario || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1260,7 +1297,7 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-      const respuesta = salidaCatalogo
+      const respuesta = (salidaCatalogo || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido).slice(0, Math.max(Number(config.longitud_maxima) || 600, 200));
       if (salida?.responder !== true || !respuesta) {
@@ -1637,11 +1674,23 @@ export default async function (req) {
         anuncioLocalPrueba = await resolverAnuncioMarketingCanonico(base44, tenantId, seguimientoPrueba);
       }
       let asociacionServicioPrueba = null;
+      let servicioAnuncioPrueba = null;
       if (anuncioLocalPrueba?.estado_asociacion === "CONFIRMADA") {
         const asociaciones = await base44.asServiceRole.entities.AnuncioMarketingServicio.filter(
           { tenant_id: tenantId, anuncio_id: anuncioLocalPrueba.id, destino_tipo: "SERVICIO" }, null, 1,
         );
         asociacionServicioPrueba = asociaciones?.[0] || null;
+        if (asociacionServicioPrueba?.servicio_id) {
+          const serviciosAsociados = await base44.asServiceRole.entities.Servicio.filter(
+            { tenant_id: tenantId, id: asociacionServicioPrueba.servicio_id }, null, 1,
+          );
+          const candidato = serviciosAsociados?.[0] || null;
+          if (candidato && candidato.tenant_id === tenantId
+            && (!anuncioLocalPrueba.empresa_id || candidato.empresa_id === anuncioLocalPrueba.empresa_id)
+            && (!anuncioLocalPrueba.sede_id || candidato.sede_id === anuncioLocalPrueba.sede_id)) {
+            servicioAnuncioPrueba = candidato;
+          }
+        }
       }
       const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba, asociacionServicioPrueba);
       const configPrueba = await resolverConfigSede(base44, config, mensaje);
@@ -1655,7 +1704,11 @@ export default async function (req) {
         mensaje: construirEntrada([], mensaje),
       };
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
-      const salida = salidaCatalogo || respuestaDirectaHorario(agenda, mensaje) || await llamarProveedorIA({
+      const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
+      const salidaServicioAnuncio = !salidaCatalogo && !salidaHorario
+        ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional)
+        : null;
+      const salida = salidaCatalogo || salidaHorario || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1664,11 +1717,12 @@ export default async function (req) {
       });
       const salidaConSesiones = {
         ...salida,
-        respuesta: salidaCatalogo ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
+        respuesta: (salidaCatalogo || salidaServicioAnuncio) ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
       };
       return json({
         conversation_id: conversationIdPrueba || null,
         contexto_atribucion_aplicado: Boolean(conversationIdPrueba && seguimientoPrueba),
+        servicio_anuncio_prioritario: servicioAnuncioPrueba ? { id: servicioAnuncioPrueba.id, nombre: servicioAnuncioPrueba.nombre } : null,
         estado_atribucion: seguimientoPrueba ? (seguimientoPrueba.origen_lead_tipo || "NO_IDENTIFICADO") : "SIN_SEGUIMIENTO",
         regla: { id: regla.id, nombre: regla.nombre },
         proveedor_ia: proveedorPrueba,
