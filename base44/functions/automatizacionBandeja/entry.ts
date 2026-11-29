@@ -760,6 +760,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
 
   return {
     contenido: lineas.join("\n\n").slice(0, 8000),
+    servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre) })).filter((servicio) => servicio.id && servicio.nombre),
     respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
       empresa_id: config?.empresa_id || null,
@@ -786,6 +787,17 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
 }
 
 /* --------------------------- Reglas ----------------------------- */
+
+function seleccionarServicioParaNotion(servicios, mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  if (!consulta) return null;
+  return (Array.isArray(servicios) ? servicios : [])
+    .filter((servicio) => {
+      const nombre = normalizarTexto(servicio?.nombre);
+      return nombre.length >= 4 && consulta.includes(nombre);
+    })
+    .sort((a, b) => normalizarTexto(b?.nombre).length - normalizarTexto(a?.nombre).length)[0] || null;
+}
 
 function reglaAplicable(reglas, mensaje, canal) {
   const buscado = normalizarTexto(mensaje);
@@ -1330,6 +1342,11 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
+      const servicioParaNotion = servicioAnuncioConfirmado || seleccionarServicioParaNotion(clinica.servicios_para_notion, ultimo.texto);
+      const fichaNotion = configConversacion.usar_notion
+        ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
+        : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
+      const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
       const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
       const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
@@ -1340,7 +1357,7 @@ async function procesarTenant(base44, config, contexto) {
         apiKeyOpenAI,
         apiKeyOpenRouter,
         modelo: config.modelo,
-        sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion }),
+        sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
       const respuesta = (salidaCatalogo || salidaServicioAnuncio)
@@ -1752,8 +1769,13 @@ export default async function (req) {
         config.usar_notion ? contextoNotion(base44, configPrueba) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
         contextoAgenda(base44, configPrueba, regional, mensaje),
       ]);
+      const servicioParaNotionPrueba = servicioAnuncioPrueba || seleccionarServicioParaNotion(clinica.servicios_para_notion, mensaje);
+      const fichaNotionPrueba = configPrueba.usar_notion
+        ? await contextoNotionServicio(base44, configPrueba, servicioParaNotionPrueba)
+        : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
+      const conocimientoPrueba = [conocimiento.contenido, fichaNotionPrueba.contenido].filter(Boolean).join("\n\n");
       const parametrosModelo = {
-        sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion: atribucionPrueba }),
+        sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoPrueba, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
       const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
@@ -1784,7 +1806,22 @@ export default async function (req) {
         proveedor_ia: proveedorPrueba,
         modelo_ia: proveedorPrueba === "OpenRouter" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
         escalado: false,
-        notion: { fuentes_leidas: conocimiento.fuentes_leidas || 0, fuentes_configuradas: conocimiento.fuentes_configuradas || 0, errores: conocimiento.errores || [], truncado: conocimiento.truncado === true },
+        notion: {
+          fuentes_leidas: conocimiento.fuentes_leidas || 0,
+          fuentes_configuradas: conocimiento.fuentes_configuradas || 0,
+          fuentes_contexto_general: conocimiento.fuentes_contexto_general || 0,
+          errores: conocimiento.errores || [],
+          truncado: conocimiento.truncado === true,
+          ficha_servicio: {
+            estado: fichaNotionPrueba.estado,
+            servicio_id: fichaNotionPrueba.servicio_id || servicioParaNotionPrueba?.id || null,
+            nombre: fichaNotionPrueba.nombre || servicioParaNotionPrueba?.nombre || null,
+            registros: fichaNotionPrueba.registros || 0,
+            caracteres: fichaNotionPrueba.caracteres || 0,
+            notion_page_id: fichaNotionPrueba.notion_page_id || null,
+            motivo: fichaNotionPrueba.motivo || null,
+          },
+        },
         catalogo: clinica.diagnostico,
         agenda: agenda.diagnostico,
         resultado: salidaConSesiones,
