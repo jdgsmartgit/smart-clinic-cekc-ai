@@ -182,7 +182,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
     const nombre = normalizarTexto(s?.nombre);
     return nombre.length >= 3 && consulta.includes(nombre);
   };
-  const estadoComercial = (s) => s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
+  const estadoComercial = (s) => String(s?.estado_comercial || "").toUpperCase();
   const serviciosCoincidentes = (servicios || []).filter((s) => estadoComercial(s) === "ACTIVO" && s.tipo_servicio_especial !== "COMODIN_AGENDA" && coincideNombre(s));
   const serviciosInactivosCoincidentes = (servicios || []).filter((s) => estadoComercial(s) !== "ACTIVO" && coincideNombre(s));
   if (!serviciosCoincidentes.length && serviciosInactivosCoincidentes.length) {
