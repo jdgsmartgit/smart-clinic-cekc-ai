@@ -22,6 +22,7 @@ export function evaluarElegibilidadServicio(servicio, configuracion = {}, canal 
   const estado = obtenerEstadoComercial(servicio);
   const canalNormalizado = String(canal || "POS").toUpperCase();
   if (!servicio?.id) motivos.push("SERVICIO_NO_IDENTIFICADO");
+  if (servicio?.archivado === true) motivos.push("SERVICIO_ARCHIVADO");
   const estadoExplicito = String(servicio?.estado_comercial || "").toUpperCase();
   if (canalNormalizado === CANALES_ELEGIBILIDAD.AGENTE && estadoExplicito !== "ACTIVO") {
     motivos.push(["INACTIVO", "DESCONTINUADO"].includes(estadoExplicito)
