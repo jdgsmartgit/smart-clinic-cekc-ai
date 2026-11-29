@@ -1,10 +1,10 @@
-export type EstadoComercialServicio = "ACTIVO" | "INACTIVO" | "DESCONTINUADO";
+export type EstadoComercialServicio = "ACTIVO" | "INACTIVO" | "DESCONTINUADO" | "NO_CONFIGURADO";
 export type CanalElegibilidadServicio = "AGENDA" | "POS" | "COTIZACION" | "AGENTE" | "ONLINE";
 
 export function obtenerEstadoComercial(servicio: any): EstadoComercialServicio {
   const estado = String(servicio?.estado_comercial || "").toUpperCase();
   if (estado === "INACTIVO" || estado === "DESCONTINUADO" || estado === "ACTIVO") return estado;
-  return servicio?.activo === false ? "INACTIVO" : "ACTIVO";
+  return "NO_CONFIGURADO";
 }
 
 export function evaluarElegibilidadServicio(servicio: any, configuracion: any = {}, canal: CanalElegibilidadServicio = "POS") {
