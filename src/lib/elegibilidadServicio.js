@@ -14,8 +14,7 @@ export const CANALES_ELEGIBILIDAD = Object.freeze({
 export function obtenerEstadoComercial(servicio) {
   const estado = String(servicio?.estado_comercial || "").toUpperCase();
   if (["ACTIVO", "INACTIVO", "DESCONTINUADO"].includes(estado)) return estado;
-  // Compatibilidad de lectura para registros históricos sin estado_comercial.
-  return servicio?.activo === false ? "INACTIVO" : "ACTIVO";
+  return "NO_CONFIGURADO";
 }
 
 export function evaluarElegibilidadServicio(servicio, configuracion = {}, canal = "POS") {
