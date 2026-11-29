@@ -75,6 +75,11 @@ function normalizarTexto(valor) {
     .trim();
 }
 
+function normalizarConsultaCategoria(valor) {
+  // Tolera el error frecuente "coporal/coporales" sin ampliar la categoría consultada.
+  return normalizarTexto(valor).replace(/coporales/g, "corporales").replace(/coporal/g, "corporal");
+}
+
 // Config. Regional exclusivamente dentro del tenant autorizado. Sin configuración propia
 // se usan los respaldos documentados; nunca la configuración de otro inquilino.
 async function cargarConfigRegional(base44, tenantId) {
@@ -635,7 +640,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
     configServicios,
     "AGENTE",
   );
-  const mensajeNormalizado = normalizarTexto(mensaje);
+  const mensajeNormalizado = normalizarConsultaCategoria(mensaje);
   const solicitaFacial = /\bfacial(?:es)?\b/.test(mensajeNormalizado);
   const solicitaCorporal = /\bcorporal(?:es)?\b/.test(mensajeNormalizado);
   const categoriaSolicitada = solicitaFacial !== solicitaCorporal
@@ -868,7 +873,7 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
 }
 
 function esSolicitudListadoCatalogo(mensaje) {
-  const consulta = normalizarTexto(mensaje);
+  const consulta = normalizarConsultaCategoria(mensaje);
   const mencionaCategoria = /\b(facial(?:es)?|corporal(?:es)?)\b/.test(consulta);
   const pideListado = /\b(que|cuales|cu[aá]les|lista|listado|catalogo|tratamientos|servicios|opciones|ofrecen|manejan|tienen|disponibles)\b/.test(consulta);
   return mencionaCategoria && pideListado;
