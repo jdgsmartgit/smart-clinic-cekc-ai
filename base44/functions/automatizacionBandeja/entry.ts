@@ -643,12 +643,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
   const serviciosCategoria = categoriaSolicitada
     ? serviciosElegiblesBase.filter((servicio) => texto(servicio.tipo_servicio).toLowerCase() === categoriaSolicitada.toLowerCase())
     : serviciosElegiblesBase;
-  const serviciosConPrecio = serviciosCategoria.filter((servicio) => {
-    const precio = Number(servicio?.precio);
-    return (servicio?.tipo_precio === "FIJO" && Number.isFinite(precio) && precio > 0)
-      || (servicio?.tipo_precio === "GRATUITO" && precio === 0);
-  });
-  const serviciosActivos = serviciosConPrecio.filter((servicio) => servicio.is_invasive !== true && servicio.tipo_servicio_especial !== "COMODIN_AGENDA");
+  const serviciosActivos = serviciosCategoria;
   const serviciosInactivos = serviciosUnicos.filter((servicio) => servicio.is_invasive !== true && servicio.estado_comercial !== "ACTIVO");
   const lista = serviciosActivos.map((servicio) => {
     const precioNumerico = Number(servicio?.precio);
