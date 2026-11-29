@@ -1641,10 +1641,10 @@ export default async function (req) {
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const config = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
       const proveedorPrueba = config.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI";
-      if (proveedorPrueba === "OpenRouter" && !apiKeyOpenRouter) {
+      if (proveedorPrueba === "OpenRouter" && !apiKeyOpenRouter && !metaAdIdPrueba) {
         return json({ error: "La configuración selecciona OpenRouter, pero falta OPENROUTER_API_KEY.", setupRequired: true }, 424);
       }
-      if (proveedorPrueba === "OpenAI" && !apiKeyOpenAI) {
+      if (proveedorPrueba === "OpenAI" && !apiKeyOpenAI && !metaAdIdPrueba) {
         return json({ error: "La configuración selecciona OpenAI, pero falta OPENAI_API_KEY.", setupRequired: true }, 424);
       }
       const reglas = await servicioReglas.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100);
