@@ -151,6 +151,14 @@ export default function PruebaAutoRespuesta({ invoke }) {
           <p className="text-sm text-slate-800 whitespace-pre-wrap">
             {resultado.resultado?.respuesta || "Sin respuesta automática para este mensaje."}
           </p>
+          {resultado.servicio_anuncio_prioritario && (
+            <p className="text-[11px] text-teal-700">
+              Servicio priorizado por anuncio: {resultado.servicio_anuncio_prioritario.nombre}
+            </p>
+          )}
+          {resultado.meta_ad_id && (
+            <p className="text-[10px] text-slate-500">Anuncio Meta probado: {resultado.meta_ad_id}</p>
+          )}
           {resultado.resultado?.motivo && (
             <p className="text-[11px] text-slate-500">Motivo: {resultado.resultado.motivo}</p>
           )}
