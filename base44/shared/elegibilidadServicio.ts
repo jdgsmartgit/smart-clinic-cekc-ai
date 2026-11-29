@@ -10,6 +10,7 @@ export function obtenerEstadoComercial(servicio: any): EstadoComercialServicio {
 export function evaluarElegibilidadServicio(servicio: any, configuracion: any = {}, canal: CanalElegibilidadServicio = "POS") {
   const motivos: string[] = [];
   if (!servicio?.id) motivos.push("SERVICIO_NO_IDENTIFICADO");
+  if (servicio?.archivado === true) motivos.push("SERVICIO_ARCHIVADO");
   const estado = obtenerEstadoComercial(servicio);
   const estadoExplicito = String(servicio?.estado_comercial || "").toUpperCase();
   if (canal === "AGENTE" && estadoExplicito !== "ACTIVO") {
