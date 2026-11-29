@@ -273,10 +273,10 @@ export default function EditCitaForm({ cita, open, onClose }) {
                       })}
                   </>
                 )}
-                {verTodos && (serviciosCatalogo.some(s => (s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")) === "ACTIVO") || serviciosCatalogo.some(s => s.nombre === form.servicio)) && (
+                {verTodos && (serviciosCatalogo.some(s => s.estado_comercial === "ACTIVO") || serviciosCatalogo.some(s => s.nombre === form.servicio)) && (
                   <>
                     <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 border-t mt-1 pt-2">Servicios disponibles para venta</div>
-                    {servicioSeleccionado && (servicioSeleccionado.estado_comercial || (servicioSeleccionado.activo === false ? "INACTIVO" : "ACTIVO")) !== "ACTIVO" && (
+                    {servicioSeleccionado && servicioSeleccionado.estado_comercial !== "ACTIVO" && (
                       <SelectItem value={servicioSeleccionado.id} disabled>{servicioSeleccionado.nombre} · No disponible (cita existente)</SelectItem>
                     )}
                     {[...serviciosElegibles]
