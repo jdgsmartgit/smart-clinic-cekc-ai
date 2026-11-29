@@ -1922,7 +1922,7 @@ export default async function (req) {
       return json({
         anuncios: anuncios || [],
         relaciones: relaciones || [],
-        servicios: (servicios || []).filter((s) => s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false),
+        servicios: (servicios || []).filter((s) => s.estado_comercial === "ACTIVO"),
       });
     }
 
@@ -2287,7 +2287,7 @@ export default async function (req) {
       return json({
         conversations: conversaciones,
         equipo,
-        servicios: (servicios || []).filter((s) => (s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false)),
+        servicios: (servicios || []).filter((s) => (s.estado_comercial === "ACTIVO")),
         canales: [...new Set([...(workspace.plataformas_conectadas || []), ...pagina.map((c) => c.canal).filter(Boolean)])],
         has_more: Boolean(data?.pagination?.hasMore),
         next_cursor: data?.pagination?.nextCursor || "",
@@ -2344,7 +2344,7 @@ export default async function (req) {
       return json({
         conversations: conversaciones,
         equipo,
-        servicios: (servicios || []).filter((s) => (s.estado_comercial ? s.estado_comercial === "ACTIVO" : s.activo !== false)),
+        servicios: (servicios || []).filter((s) => (s.estado_comercial === "ACTIVO")),
         canales: workspace.plataformas_conectadas || [],
         has_more: Array.isArray(paginaIndice) ? false : Boolean(paginaIndice?.has_more),
         next_cursor: Array.isArray(paginaIndice) ? "" : (paginaIndice?.next_cursor || ""),
