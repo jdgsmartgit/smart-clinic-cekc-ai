@@ -51,6 +51,13 @@
       ],
       "default": "ACTIVO"
     },
+    "archivado": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_archivado": {
+      "type": "string"
+    },
     "tipo_servicio_especial": {
       "type": "string",
       "enum": [
