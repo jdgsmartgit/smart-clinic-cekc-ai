@@ -801,11 +801,8 @@ function ServiceDetail({ servicio, onBack }) {
 
   return (
     <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={onBack} className="rounded-xl">
-          <ArrowLeft className="w-5 h-5" />
-        </Button>
-        <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold text-slate-800">{servicio.nombre}</h2>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <Badge className={`text-xs ${TIPO_COLORS[servicio.tipo_servicio] || "bg-slate-100 text-slate-700"}`}>{tipoServicioLabel}</Badge>
@@ -837,6 +834,9 @@ function ServiceDetail({ servicio, onBack }) {
             </div>
           </div>
         </div>
+        <Button variant="ghost" size="icon" onClick={onBack} aria-label="Volver al servicio" title="Volver al servicio" className="rounded-xl shrink-0 -mt-1">
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
       </div>
 
       {costoTotal > 0 && (() => {
