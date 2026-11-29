@@ -1080,7 +1080,7 @@ export default function Services() {
   });
 
   const cambiarEstadoMutation = useMutation({
-    mutationFn: ({ id, estado_comercial }) => base44.entities.Servicio.update(id, { estado_comercial, activo: estado_comercial === "ACTIVO", modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    mutationFn: ({ id, estado_comercial }) => base44.entities.Servicio.update(id, { estado_comercial, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       setSelected(current => current?.id === updated?.id ? { ...current, ...updated } : current);
@@ -1101,7 +1101,7 @@ export default function Services() {
 
   const openEdit = (s) => {
     setEditingId(s.id);
-    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, estado_comercial: s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO"), disponible_online: s.disponible_online === true });
+    setForm({ nombre: s.nombre || "", descripcion: s.descripcion || "", tipo_servicio: s.tipo_servicio || "", precio: s.precio ?? "", tipo_precio: s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR"), duracion_minutos: s.duracion_minutos || "", numero_sesiones: s.numero_sesiones || "", sesiones_regalo: s.sesiones_regalo ?? "", total_costo_servicio_m: s.total_costo_servicio_m ?? "", is_invasive: s.is_invasive || false, estado_comercial: s.estado_comercial || "ACTIVO", disponible_online: s.disponible_online === true });
     setShowForm(true);
   };
 
@@ -1121,7 +1121,6 @@ export default function Services() {
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
       estado_comercial: form.estado_comercial || "ACTIVO",
-      activo: (form.estado_comercial || "ACTIVO") === "ACTIVO",
       disponible_online: form.disponible_online === true,
       ...(editingId ? {} : { tipo_servicio_especial: "NINGUNO" }),
       modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
@@ -1133,7 +1132,7 @@ export default function Services() {
     const matchSearch = !search || s.nombre?.toLowerCase().includes(search.toLowerCase()) || s.descripcion?.toLowerCase().includes(search.toLowerCase());
     const matchTipo = filterTipo === "Todos" || s.tipo_servicio === filterTipo;
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
-    const estado = s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO");
+    const estado = s.estado_comercial || "";
     const matchEstado = filterEstado === "Todos" || estado === filterEstado;
     const tipoPrecio = s.tipo_precio || (Number(s.precio) > 0 ? "FIJO" : "POR_DEFINIR");
     const matchTipoPrecio = filterTipoPrecio === "Todos" || tipoPrecio === filterTipoPrecio;
@@ -1390,7 +1389,7 @@ export default function Services() {
                   <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}><IconoTipoServicio nombre={nombreTipoServicio(s.tipo_servicio)} /></span></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
-                    <Select value={s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
+                    <Select value={s.estado_comercial || "ACTIVO"} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
                       <SelectTrigger className="h-8 w-40 mx-auto text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="ACTIVO">Activo</SelectItem>
