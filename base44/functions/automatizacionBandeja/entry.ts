@@ -763,7 +763,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
 
   return {
     contenido: lineas.join("\n\n").slice(0, 8000),
-    servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre) })).filter((servicio) => servicio.id && servicio.nombre),
+    servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre), tenant_id: texto(servicio?.tenant_id) })).filter((servicio) => servicio.id && servicio.nombre && servicio.tenant_id),
     respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
       empresa_id: config?.empresa_id || null,
