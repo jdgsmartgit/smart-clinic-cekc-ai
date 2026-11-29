@@ -568,6 +568,9 @@ async function contextoNotionServicio(base44, config, servicio) {
   if (!servicioId || !config?.tenant_id) {
     return { contenido: "", estado: "SIN_SERVICIO_IDENTIFICADO", registros: 0, motivo: "No existe un servicio Smart Clinik identificado para correlacionar con el Maestro." };
   }
+  if (texto(servicio?.tenant_id) !== texto(config.tenant_id)) {
+    return { contenido: "", estado: "TENANT_NO_COINCIDE", registros: 0, servicio_id: servicioId, motivo: "El servicio no pertenece al tenant de la configuración; se bloquea la consulta al Maestro." };
+  }
   const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto);
   if (!fuentes.some((fuente) => idDeNotion(fuente).toLowerCase() === NOTION_MAESTRO_SERVICIOS_ID)) {
     return { contenido: "", estado: "MAESTRO_NO_CONFIGURADO", registros: 0, motivo: "El Maestro oficial no está incluido en notion_fuentes." };
