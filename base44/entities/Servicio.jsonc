@@ -42,10 +42,6 @@
       "type": "boolean",
       "default": false
     },
-    "activo": {
-      "type": "boolean",
-      "default": true
-    },
     "estado_comercial": {
       "type": "string",
       "enum": [
