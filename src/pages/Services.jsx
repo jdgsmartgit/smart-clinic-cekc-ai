@@ -46,6 +46,38 @@ const TIPO_COLORS = {
   Otro: "bg-slate-100 text-slate-700"
 };
 
+// Iconografía semántica para categorías de servicio. Las categorías nuevas
+// reciben un icono genérico coherente, nunca abreviaturas del nombre.
+function FemaleBodyIcon({ className }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="12" cy="4.5" r="2.1" /><path d="M9.2 8.1c-1.3.8-2 2.1-2 3.7v2.1l1.7 1.2.7 6.4h5l.7-6.4 1.7-1.2v-2.1c0-1.6-.7-2.9-2-3.7-1.8 1-4 1-5.8 0Z" /><path d="M9.2 8.1c.5 1.2 1.4 1.8 2.8 1.8s2.3-.6 2.8-1.8M9.6 15.1l-2.4 1.8M14.4 15.1l2.4 1.8" /></svg>;
+}
+
+function FemaleFaceIcon({ className }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M5.3 10.8a6.7 6.7 0 0 1 13.4 0v3.1a6.7 6.7 0 0 1-13.4 0v-3.1Z" /><path d="M5.4 12.2c-.8-2.7-.1-5.8 2.1-7.5 2.1-1.7 5.5-2.1 8-.7 2.4 1.3 3.5 3.9 3.1 6.8-1.6-.5-2.8-1.5-3.7-2.9-1.9 2.1-5.1 3.2-9.5 3.2Z" /><path d="M9.2 14h.1M14.7 14h.1M10 17.2c1.2.8 2.8.8 4 0" /></svg>;
+}
+
+function IVBagIcon({ className }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M9 3h6M12 3v2" /><path d="M8 5h8l1 2v9a5 5 0 0 1-10 0V7l1-2Z" /><path d="M8 11h8M12 16v3M12 19v2" /><path d="M10 14h4" /></svg>;
+}
+
+function IconoTipoServicio({ nombre }) {
+  const normalized = (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const className = "w-4 h-4";
+  if (/suer|suero|infusion|hidratacion intravenosa/.test(normalized)) return <IVBagIcon className={className} />;
+  if (/valoracion|evaluacion|diagnost|consulta|anamnesis/.test(normalized)) return <ClipboardCheck className={className} />;
+  if (/facial|rostro|piel|derm/.test(normalized)) return <FemaleFaceIcon className={className} />;
+  if (/corporal|cuerpo|reductor|moldeador|anticelulit/.test(normalized)) return <FemaleBodyIcon className={className} />;
+  if (/medic|clin|salud|terapia/.test(normalized)) return <Stethoscope className={className} />;
+  if (/bienestar|relaj|masaje|spa/.test(normalized)) return <Flower2 className={className} />;
+  if (/fitness|muscul|ejercicio|tonific/.test(normalized)) return <Dumbbell className={className} />;
+  if (/desintox|detox|drenaje|linfatic/.test(normalized)) return <Droplets className={className} />;
+  if (/estetic|belleza|rejuvenec|antiage/.test(normalized)) return <Sparkles className={className} />;
+  if (/laboratorio|prueba|examen|analisis/.test(normalized)) return <FlaskConical className={className} />;
+  if (/agenda|cita|seguimiento|control/.test(normalized)) return <CalendarCheck className={className} />;
+  if (/paquete|kit|producto/.test(normalized)) return <Package className={className} />;
+  return <Shapes className={className} />;
+}
+
 const fmt = (n) => n !== undefined && n !== null && !isNaN(n)
   ? new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n)
   : "-";
@@ -1315,7 +1347,7 @@ export default function Services() {
               {serviciosFiltrados.map(s => (
                 <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => { if (window.matchMedia("(max-width: 1023px)").matches) openEdit(s); else setSelected(s); }}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
-                  <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || TIPO_COLORS[s.tipo_servicio] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}>{/facial/i.test(nombreTipoServicio(s.tipo_servicio)) ? <ScanFace className="w-4 h-4" /> : /corporal/i.test(nombreTipoServicio(s.tipo_servicio)) ? <PersonStanding className="w-4 h-4" /> : /medic/i.test(nombreTipoServicio(s.tipo_servicio)) ? <Zap className="w-4 h-4" /> : /bienestar/i.test(nombreTipoServicio(s.tipo_servicio)) ? <Package className="w-4 h-4" /> : <Badge className="text-[10px] px-1">{nombreTipoServicio(s.tipo_servicio).slice(0, 3).toUpperCase()}</Badge>}</span></td>
+                  <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}><IconoTipoServicio nombre={nombreTipoServicio(s.tipo_servicio)} /></span></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
                     <Select value={s.estado_comercial || (s.activo === false ? "INACTIVO" : "ACTIVO")} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
