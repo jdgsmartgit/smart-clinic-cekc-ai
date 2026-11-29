@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes, Archive, RotateCcw
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -1035,6 +1035,7 @@ export default function Services() {
   const [filterTipoPrecio, setFilterTipoPrecio] = useState("Todos");
   const [filterSesiones, setFilterSesiones] = useState("Todos");
   const [showFilters, setShowFilters] = useState(false);
+  const [vistaServicios, setVistaServicios] = useState("activos");
 
   const { data: servicios = [], isLoading } = useQuery({
     queryKey: ["servicios", tenantId], enabled: !!tenantId,
@@ -1089,12 +1090,22 @@ export default function Services() {
     onError: () => toast.error("No fue posible cambiar el estado del servicio")
   });
 
+  const archivarMutation = useMutation({
+    mutationFn: (id) => base44.entities.Servicio.update(id, { archivado: true, fecha_archivado: fechaHoraRegional(config), modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio archivado"); },
+    onError: () => toast.error("No fue posible archivar el servicio")
+  });
+
+  const restaurarMutation = useMutation({
+    mutationFn: (id) => base44.entities.Servicio.update(id, { archivado: false, fecha_archivado: null, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio restaurado"); },
+    onError: () => toast.error("No fue posible restaurar el servicio")
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Servicio.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["servicios"] });
-      toast.success("Servicio eliminado");
-    }
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio eliminado permanentemente"); },
+    onError: () => toast.error("No fue posible eliminar el servicio")
   });
 
   const resetForm = () => setForm({ nombre: "", descripcion: "", tipo_servicio: "", precio: "", tipo_precio: "POR_DEFINIR", duracion_minutos: "", numero_sesiones: "", sesiones_regalo: "", total_costo_servicio_m: "", is_invasive: false, estado_comercial: "ACTIVO", disponible_online: false });
@@ -1128,7 +1139,8 @@ export default function Services() {
     });
   };
 
-  const serviciosFiltrados = servicios.filter(s => {
+  const serviciosVista = servicios.filter(s => vistaServicios === "archivados" ? s.archivado === true : s.archivado !== true);
+  const serviciosFiltrados = serviciosVista.filter(s => {
     const matchSearch = !search || s.nombre?.toLowerCase().includes(search.toLowerCase()) || s.descripcion?.toLowerCase().includes(search.toLowerCase());
     const matchTipo = filterTipo === "Todos" || s.tipo_servicio === filterTipo;
     const matchInvasivo = filterInvasivo === "Todos" || (filterInvasivo === "Sí" ? s.is_invasive : !s.is_invasive);
@@ -1150,6 +1162,12 @@ export default function Services() {
 
   return (
     <div className="p-6 max-lg:p-3 lg:p-8 max-w-5xl mx-auto space-y-6 max-lg:space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 gap-1">
+          <Button type="button" size="sm" variant={vistaServicios === "activos" ? "default" : "ghost"} onClick={() => { setVistaServicios("activos"); setSelected(null); }} className="rounded-lg">Servicios</Button>
+          <Button type="button" size="sm" variant={vistaServicios === "archivados" ? "default" : "ghost"} onClick={() => { setVistaServicios("archivados"); setSelected(null); }} className="rounded-lg gap-2"><Archive className="w-4 h-4" />Archivados ({servicios.filter(s => s.archivado === true).length})</Button>
+        </div>
+      </div>
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -1159,10 +1177,10 @@ export default function Services() {
         <Button type="button" variant="outline" size="icon" onClick={() => setShowFilters(true)} aria-label="Filtros y herramientas" title="Filtros y herramientas" className={`h-9 w-9 shrink-0 rounded-xl ${(filterEstado !== "Todos" || filterTipo !== "Todos" || filterInvasivo !== "Todos") ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}>
           <SlidersHorizontal className="w-4 h-4" />
         </Button>
-        <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
+        {vistaServicios === "activos" && <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
           <Plus className="w-4 h-4 lg:mr-2" />
           <span className="hidden lg:inline">Nuevo Servicio</span>
-        </Button>
+        </Button>}
       </div>
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
@@ -1354,11 +1372,11 @@ export default function Services() {
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>
-      ) : servicios.length === 0 ? (
+      ) : serviciosVista.length === 0 ? (
         <div className="text-center py-20 text-slate-400">
           <Package className="w-14 h-14 mx-auto mb-3 text-slate-200" />
-          <p className="font-medium">No hay servicios registrados</p>
-          <p className="text-sm mt-1">Crea el primer servicio con el botón de arriba</p>
+          <p className="font-medium">{vistaServicios === "archivados" ? "No hay servicios archivados" : "No hay servicios registrados"}</p>
+          <p className="text-sm mt-1">{vistaServicios === "archivados" ? "Los servicios que archives aparecerán aquí." : "Crea el primer servicio con el botón de arriba"}</p>
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
@@ -1403,7 +1421,14 @@ export default function Services() {
                   <td className="py-3 px-4 text-right">
                     <div className="flex gap-1 justify-end">
                       <button onClick={(e) => { e.stopPropagation(); openEdit(s); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600"><Pencil className="w-4 h-4" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      {vistaServicios === "activos" ? (
+                        <button title="Archivar servicio" aria-label={`Archivar ${s.nombre}`} onClick={(e) => { e.stopPropagation(); if (confirm(`¿Archivar el servicio “${s.nombre}”? Dejará de estar disponible para agenda, cotizaciones y ventas.`)) archivarMutation.mutate(s.id); }} className="p-1.5 hover:bg-amber-50 rounded-lg text-slate-400 hover:text-amber-600"><Archive className="w-4 h-4" /></button>
+                      ) : (
+                        <>
+                          <button title="Restaurar servicio" aria-label={`Restaurar ${s.nombre}`} onClick={(e) => { e.stopPropagation(); restaurarMutation.mutate(s.id); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><RotateCcw className="w-4 h-4" /></button>
+                          <button title="Eliminar permanentemente" aria-label={`Eliminar permanentemente ${s.nombre}`} onClick={(e) => { e.stopPropagation(); if (confirm(`¿Eliminar permanentemente “${s.nombre}”? Esta acción no se puede deshacer.`)) deleteMutation.mutate(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
