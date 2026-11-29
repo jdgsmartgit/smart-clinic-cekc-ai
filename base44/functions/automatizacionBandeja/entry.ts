@@ -1284,12 +1284,12 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
       const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
-      const salidaServicioAnuncio = !salidaCatalogo && !salidaHorario
+      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
+      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional)
         : null;
-      const salida = salidaCatalogo || salidaHorario || salidaServicioAnuncio || await llamarProveedorIA({
+      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1703,12 +1703,12 @@ export default async function (req) {
         sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimiento.contenido, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
       const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
-      const salidaServicioAnuncio = !salidaCatalogo && !salidaHorario
+      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
+      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional)
         : null;
-      const salida = salidaCatalogo || salidaHorario || salidaServicioAnuncio || await llamarProveedorIA({
+      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
         apiKeyOpenAI,
         apiKeyOpenRouter,
