@@ -24,6 +24,7 @@ import Compras from './pages/Compras';
 import FinanciacionExterna from './pages/FinanciacionExterna';
 import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
+import Promociones from './pages/Promociones';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { TenantProvider } from '@/lib/TenantContext.jsx';
 import { RegionalProvider } from '@/lib/RegionalContext';
@@ -111,6 +112,7 @@ const AppRoutes = () => (
     <Route path="/FinanciacionExterna" element={<LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper>} />
     <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
     <Route path="/Formularios" element={<LayoutWrapper currentPageName="Formularios"><Formularios /></LayoutWrapper>} />
+    <Route path="/Promociones" element={<LayoutWrapper currentPageName="Promociones"><Promociones /></LayoutWrapper>} />
     <Route path="/super-admin/dashboard" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminDashboard /></SuperAdminLayout></SuperAdminGuard>} />
     <Route path="/super-admin/clinics" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminClinicsCEKC /></SuperAdminLayout></SuperAdminGuard>} />
     <Route path="/super-admin/subscriptions" element={<SuperAdminGuard><SuperAdminLayout><SuperAdminSubscriptions /></SuperAdminLayout></SuperAdminGuard>} />

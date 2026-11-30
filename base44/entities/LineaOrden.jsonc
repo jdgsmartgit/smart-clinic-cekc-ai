@@ -141,6 +141,105 @@
       "default": false,
       "description": "Indica si el snapshot de costeo ya fue generado para esta l\u00ednea"
     },
+    "promocion_id": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: id de la promoci\u00f3n principal aplicada",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promocion_codigo": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: c\u00f3digo",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promocion_nombre": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: nombre",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_tipo_descuento": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: PORCENTAJE, VALOR_FIJO o PRECIO_FIJO",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_valor_descuento": {
+      "type": "number",
+      "description": "SNAPSHOT PROMOCI\u00d3N: valor configurado (porcentaje, monto o precio promocional)",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_precio_base": {
+      "type": "number",
+      "description": "SNAPSHOT PROMOCI\u00d3N: precio base unitario al momento de la venta",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_descuento_total": {
+      "type": "number",
+      "description": "SNAPSHOT PROMOCI\u00d3N: descuento total de la l\u00ednea",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_precio_final": {
+      "type": "number",
+      "description": "SNAPSHOT PROMOCI\u00d3N: precio final unitario",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_fecha_hora_aplicacion": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: instante UTC (servidor) de la aplicaci\u00f3n",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_version_regla": {
+      "type": "number",
+      "description": "SNAPSHOT PROMOCI\u00d3N: versi\u00f3n de la regla aplicada",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_condiciones_aplicadas": {
+      "type": "string",
+      "description": "SNAPSHOT PROMOCI\u00d3N: JSON con vigencia, canal, motivo de selecci\u00f3n y condiciones comerciales",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "promo_acumuladas": {
+      "type": "array",
+      "description": "SNAPSHOT PROMOCI\u00d3N: promociones acumuladas adicionales",
+      "items": {
+        "type": "object"
+      },
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"

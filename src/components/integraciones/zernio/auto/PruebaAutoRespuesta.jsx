@@ -15,6 +15,7 @@ export default function PruebaAutoRespuesta({ invoke }) {
   const [conversationId, setConversationId] = useState("");
   const [metaAdId, setMetaAdId] = useState("");
   const [canal, setCanal] = useState("instagram");
+  const [instante, setInstante] = useState("");
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState("");
@@ -46,6 +47,7 @@ export default function PruebaAutoRespuesta({ invoke }) {
         canal,
         ...(conversationId.trim() ? { conversationId: conversationId.trim() } : {}),
         ...(metaAdId.trim() ? { metaAdId: metaAdId.trim() } : {}),
+        ...(instante ? { instante_simulado: new Date(instante).toISOString() } : {}),
       }));
     } catch (e) {
       setError(e?.response?.data?.error || e?.message || "No fue posible generar la prueba.");
@@ -85,6 +87,18 @@ export default function PruebaAutoRespuesta({ invoke }) {
         />
         <p className="text-[10px] text-slate-500">
           Permite probar directamente el servicio asociado al anuncio, sin depender de un ID de conversación.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-slate-600">Simular fecha y hora (opcional)</label>
+        <input
+          type="datetime-local"
+          value={instante}
+          onChange={(e) => setInstante(e.target.value)}
+          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+        />
+        <p className="text-[10px] text-slate-500">
+          Solo para pruebas de administradores: verifica el precio antes, durante o después de una promoción. Los envíos reales siempre usan la hora del servidor.
         </p>
       </div>
       <div className="space-y-1.5">
@@ -196,6 +210,14 @@ export default function PruebaAutoRespuesta({ invoke }) {
                   ? `${resultado.catalogo.servicios_recuperados} servicios recuperados · ${resultado.catalogo.servicios_con_precio} con precio registrado`
                   : "La inclusión del catálogo está desactivada en la configuración."}
               </p>
+              {resultado.catalogo.promociones_motor && (
+                <p className="text-[11px] text-slate-600">
+                  Motor de promociones: {resultado.catalogo.promociones_motor.error
+                    ? `no disponible (${resultado.catalogo.promociones_motor.error}); se comunica solo el valor normal`
+                    : `${resultado.catalogo.promociones_motor.con_promocion_vigente} servicio(s) con promoción vigente`}
+                  {resultado.instante_simulado ? ` · instante simulado ${resultado.instante_simulado}` : ""}
+                </p>
+              )}
               {resultado.catalogo.consulta_servicios_error && (
                 <p className="text-[11px] text-red-600">Error al consultar servicios: {resultado.catalogo.consulta_servicios_error}</p>
               )}

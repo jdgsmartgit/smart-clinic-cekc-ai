@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useTenant } from "@/lib/TenantContext";
 import { filtrarServiciosElegibles } from "@/lib/elegibilidadServicio";
+import { invocarPromociones } from "@/lib/promocionesApi";
+import PrecioArticulo from "@/components/promociones/PrecioArticulo";
 
 const TABS = ["Servicios", "Productos", "Membresías", "Tarjetas Regalo"];
 const TAB_COLORS = { Sesiones: "bg-purple-100 text-purple-700", Servicios: "bg-teal-100 text-teal-700", Productos: "bg-blue-100 text-blue-700", "Membresías": "bg-orange-100 text-orange-700", "Tarjetas Regalo": "bg-pink-100 text-pink-700" };
@@ -15,7 +17,7 @@ const fmt = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency:
 export default function ArticulosGrid({ onAdd, onBack }) {
   const [tab, setTab] = useState("Servicios");
   const [search, setSearch] = useState("");
-  const { tenant, usuarioTenant } = useTenant();
+  const { tenant, usuarioTenant, empresa, sede } = useTenant();
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
 
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios", tenantId], queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500), enabled: !!tenantId });
@@ -47,6 +49,23 @@ export default function ArticulosGrid({ onAdd, onBack }) {
   };
 
   const items = getItems();
+
+  // Precios promocionales: los decide el servidor (motor de promociones); aquí solo se muestran.
+  const consultables = items.filter((i) => ["Servicio", "Producto"].includes(i.tipo) && !String(i.id).startsWith("inv_")).slice(0, 100);
+  const { data: preciosPromo } = useQuery({
+    queryKey: ["precios_promocionales", tenantId, empresa?.id, sede?.id, consultables.map((i) => i.id).join(",")],
+    queryFn: async () => {
+      const data = await invocarPromociones("precios", {
+        tenantId, empresa_id: empresa?.id || "", sede_id: sede?.id || "", canal: "POS",
+        lineas: consultables.map((i) => ({ tipo: i.tipo.toUpperCase(), id: i.id, cantidad: 1 })),
+      });
+      const mapa = {};
+      (data.resultados || []).forEach((r) => { if (r.ok && r.tiene_promocion) mapa[`${r.tipo}:${r.id}`] = r; });
+      return mapa;
+    },
+    enabled: !!tenantId && consultables.length > 0,
+    staleTime: 60000,
+  });
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white">
@@ -95,7 +114,7 @@ export default function ArticulosGrid({ onAdd, onBack }) {
                   </p>
                 )}
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-teal-700">{fmt(item.precio)}</span>
+                  <PrecioArticulo precio={item.precio} promo={preciosPromo?.[`${String(item.tipo).toUpperCase()}:${item.id}`]} fmt={fmt} />
                   <div className="w-6 h-6 rounded-lg bg-teal-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                     <Plus className="w-3 h-3" />
                   </div>

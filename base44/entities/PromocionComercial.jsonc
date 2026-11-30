@@ -1,0 +1,238 @@
+{
+  "name": "PromocionComercial",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant propietario"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa (vac\u00edo = todas las empresas del tenant)"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Sede de alcance espec\u00edfico (opcional)"
+    },
+    "codigo_promocion": {
+      "type": "string",
+      "description": "C\u00f3digo \u00fanico por tenant"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "tipo_promocion": {
+      "type": "string",
+      "description": "Campa\u00f1a, temporada, lanzamiento, fidelizaci\u00f3n, otra"
+    },
+    "fecha_inicio": {
+      "type": "string",
+      "description": "YYYY-MM-DD en la zona horaria de la promoci\u00f3n"
+    },
+    "hora_inicio": {
+      "type": "string",
+      "description": "HH:MM[:SS], inclusiva"
+    },
+    "fecha_fin": {
+      "type": "string",
+      "description": "YYYY-MM-DD en la zona horaria de la promoci\u00f3n"
+    },
+    "hora_fin": {
+      "type": "string",
+      "description": "HH:MM[:SS], inclusiva hasta ese instante"
+    },
+    "zona_horaria": {
+      "type": "string",
+      "description": "Zona IANA; por defecto la de Config. Regional del tenant"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "BORRADOR",
+        "PROGRAMADA",
+        "ACTIVA",
+        "PAUSADA",
+        "VENCIDA",
+        "CANCELADA"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "yellow",
+        "gray",
+        "red"
+      ],
+      "default": "BORRADOR"
+    },
+    "activar_automaticamente": {
+      "type": "boolean",
+      "default": true
+    },
+    "finalizar_automaticamente": {
+      "type": "boolean",
+      "default": true
+    },
+    "tipo_aplicacion": {
+      "type": "string",
+      "enum": [
+        "GLOBAL",
+        "CATEGORIA",
+        "SERVICIO",
+        "PRODUCTO",
+        "COMBO"
+      ],
+      "default": "SERVICIO"
+    },
+    "servicios_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "productos_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "categorias_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Nombres de categor\u00eda (tipo de servicio o categor\u00eda de producto)"
+    },
+    "canales_aplicables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "POS, COTIZACION, AGENTE, ONLINE, AGENDA"
+    },
+    "sedes_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "clientes_tipo": {
+      "type": "string",
+      "description": "TODOS o un tipo de cliente espec\u00edfico"
+    },
+    "cantidad_minima": {
+      "type": "number",
+      "minimum": 0
+    },
+    "acumulable": {
+      "type": "boolean",
+      "default": false
+    },
+    "prioridad": {
+      "type": "number",
+      "default": 10
+    },
+    "tipo_descuento": {
+      "type": "string",
+      "enum": [
+        "PORCENTAJE",
+        "VALOR_FIJO",
+        "PRECIO_FIJO"
+      ],
+      "default": "PORCENTAJE"
+    },
+    "valor_descuento": {
+      "type": "number",
+      "minimum": 0
+    },
+    "precio_promocional": {
+      "type": "number",
+      "minimum": 0
+    },
+    "limite_descuento": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Tope del descuento por unidad"
+    },
+    "precio_base_referencia": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Precio normal de referencia al crear la promoci\u00f3n; informativo"
+    },
+    "precio_minimo_permitido": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Piso comercial del precio final por unidad"
+    },
+    "permitir_precio_cero": {
+      "type": "boolean",
+      "default": false
+    },
+    "condiciones_comerciales": {
+      "type": "object",
+      "description": "Condiciones de pago, separadas de la regla de descuento",
+      "properties": {
+        "pago_inicial_porcentaje": {
+          "type": "number"
+        },
+        "saldo_porcentaje": {
+          "type": "number"
+        },
+        "saldo_maximo_sesion": {
+          "type": "number"
+        },
+        "texto": {
+          "type": "string"
+        }
+      }
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    },
+    "motivo_cambio": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "default": 1
+    }
+  },
+  "required": [
+    "tenant_id",
+    "codigo_promocion",
+    "nombre",
+    "tipo_aplicacion",
+    "tipo_descuento",
+    "fecha_inicio",
+    "fecha_fin"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

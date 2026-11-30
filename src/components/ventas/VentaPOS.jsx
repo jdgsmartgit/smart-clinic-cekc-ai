@@ -7,6 +7,8 @@ import { generarSnapshotsCosteoOrden } from "@/lib/snapshotCosteoLineaOrden";
 import { registrarCostosVentaOrden } from "@/lib/transaccionCostoVenta";
 import { validarVentaConsolidadaPersistida } from "@/lib/validacionVentaConsolidada";
 import { filtrarServiciosElegibles } from "@/lib/elegibilidadServicio";
+import { usePromocionesCarrito } from "@/hooks/usePromocionesCarrito";
+import { validarPreciosServidor, registrarSnapshotVenta } from "@/lib/promoPos";
 import { toast } from "sonner";
 import ArticulosGrid from "./ArticulosGrid";
 import CartPanel from "./CartPanel";
@@ -31,6 +33,7 @@ export default function VentaPOS() {
   }, []);
   const [mobileView, setMobileView] = useState("carrito");
   const [items, setItems] = useState([]);
+  usePromocionesCarrito(items, setItems);
   const [cliente, setCliente] = useState(null);
   const [comentario, setComentario] = useState("");
   const [descGlobal, setDescGlobal] = useState(0);
@@ -103,6 +106,10 @@ export default function VentaPOS() {
         const rechazados = lineasServicio.filter(it => !elegibles.has(it.id));
         if (rechazados.length) throw new Error("La venta contiene servicios que ya no son elegibles comercialmente: " + rechazados.map(it => it.nombre).join(", "));
       }
+      // El servidor recalcula promociones y precio base antes de confirmar; el navegador no impone el precio.
+      if (estado === "Completada") {
+        await validarPreciosServidor({ tenantId: tenant?.id || scopeData()?.tenant_id, empresaId: empresa?.id, sedeId: sede?.id, items });
+      }
       // Recalcular consecutivo en tiempo real para evitar duplicados
       const todasOrdenes = await base44.entities.OrdenVenta.list();
       const freshOvNum = getNextOvNum(todasOrdenes);
@@ -130,6 +137,8 @@ export default function VentaPOS() {
           ...scopeData(),
         });
       }
+      // Fotografía histórica de promoción por línea (la escribe el servidor; las ventas pasadas no se recalculan).
+      if (estado === "Completada") await registrarSnapshotVenta({ tenantId: tenant?.id || scopeData()?.tenant_id, ordenId: ov.id });
       return ov;
     }
   });

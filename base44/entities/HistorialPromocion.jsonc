@@ -1,0 +1,85 @@
+{
+  "name": "HistorialPromocion",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "promocion_id": {
+      "type": "string"
+    },
+    "codigo_promocion": {
+      "type": "string"
+    },
+    "accion": {
+      "type": "string",
+      "enum": [
+        "CREADA",
+        "EDITADA",
+        "PUBLICADA",
+        "ACTIVADA",
+        "PAUSADA",
+        "REANUDADA",
+        "CANCELADA",
+        "DUPLICADA"
+      ]
+    },
+    "version": {
+      "type": "number"
+    },
+    "motivo_cambio": {
+      "type": "string"
+    },
+    "con_ventas_asociadas": {
+      "type": "boolean",
+      "default": false
+    },
+    "cambios": {
+      "type": "string",
+      "description": "JSON con campo, valor anterior y valor nuevo"
+    },
+    "realizado_por": {
+      "type": "string"
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "promocion_id",
+    "accion"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

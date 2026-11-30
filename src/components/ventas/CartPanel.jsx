@@ -195,6 +195,7 @@ export default function CartPanel({
                     <p className="font-medium text-slate-800 truncate">{item.nombre}</p>
                   </div>
                   <p className="text-xs text-slate-500">{item.tipo}</p>
+                  {item.promo_aplicada && <p className="text-[11px] text-emerald-700">Promoción: {item.promo_aplicada.nombre}</p>}
                   {item.notas && <p className="text-xs text-slate-400 italic mt-0.5">{item.notas}</p>}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">

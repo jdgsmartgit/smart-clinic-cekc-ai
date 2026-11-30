@@ -19,7 +19,8 @@ import {
   Receipt,
   ShoppingBag,
   MessageCircle,
-  ShieldCheck
+  ShieldCheck,
+  Percent
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
 import ContextoClinica from "@/components/layout/ContextoClinica";
@@ -43,6 +44,7 @@ const navItems = [
   { name: "CRM", icon: MessageCircle, page: "CRM", permisoRequerido: "marketing:mensajeria" },
   { name: "Pacientes", icon: Users, page: "Patients", permisoRequerido: "paciente:ver" },
   { name: "Servicios", icon: Layers, page: "Services", permisoRequerido: "servicios:ver" },
+  { name: "Promociones", icon: Percent, page: "Promociones", soloGestionPromociones: true },
   { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
   { name: "Compras", icon: ShoppingBag, page: "Compras", permisoRequerido: "compras:ver" },
   { name: "Gastos", icon: Receipt, page: "Gastos", permisoRequerido: "gastos:ver" },
@@ -176,6 +178,7 @@ export default function Layout({ children, currentPageName }) {
             {navItems.map((item) => {
               // SuperAdmin de plataforma y administradores del tenant pueden abrir el módulo.
               if (item.soloAdmin && !isAdmin && !puedeAdministrarTenant) return null;
+              if (item.soloGestionPromociones && !isAdmin && !["superadmin", "admin_tenant", "admin_empresa", "admin_sede"].includes(usuarioTenant?.rol)) return null;
               // Ocultar items sin permiso (excepto admins que ven todo)
               if (item.permisoRequerido && !hasPermiso(item.permisoRequerido)) return null;
               const isActive = currentPageName === item.page;

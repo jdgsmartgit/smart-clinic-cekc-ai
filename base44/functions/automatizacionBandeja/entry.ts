@@ -14,6 +14,7 @@ import {
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { filtrarServiciosElegibles } from "../../shared/elegibilidadServicio.ts";
 import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
+import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from "../../shared/motorPromociones.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -608,7 +609,7 @@ async function contextoNotionServicio(base44, config, servicio) {
 
 /* ------------------------ Contexto clínico ----------------------- */
 
-async function contextoClinica(base44, config, regional, mensaje = "") {
+async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs = undefined) {
   const scopeServicios = { tenant_id: config?.tenant_id };
   if (config?.empresa_id) scopeServicios.empresa_id = config.empresa_id;
   if (config?.sede_id) scopeServicios.sede_id = config.sede_id;
@@ -699,6 +700,21 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
     ? serviciosElegiblesBase.filter((servicio) => texto(servicio.tipo_servicio).toLowerCase() === categoriaSolicitada.toLowerCase())
     : serviciosElegiblesBase;
   const serviciosActivos = serviciosCategoria;
+  // Promociones: SOLO del motor central (servidor, zona horaria del tenant). Notion nunca define precios.
+  const preciosMotor = new Map();
+  let errorMotor = "";
+  if (serviciosActivos.length) {
+    try {
+      const lote = await resolverPreciosLote(base44.asServiceRole.entities, {
+        tenantId: config?.tenant_id, empresa_id: config?.empresa_id, sede_id: config?.sede_id, canal: "AGENTE", ahoraMs,
+        lineas: serviciosActivos.map((servicio) => ({ tipo: "SERVICIO", id: servicio.id, cantidad: 1 })),
+      });
+      for (const r of lote.resultados) if (r.ok && r.tiene_promocion) preciosMotor.set(texto(r.id), r);
+    } catch (error) {
+      errorMotor = texto(error?.message) || "Motor de promociones no disponible";
+      console.error("contextoClinica: motor de promociones no disponible:", errorMotor);
+    }
+  }
   const serviciosInactivos = serviciosUnicos.filter((servicio) => servicio.is_invasive !== true && servicio.estado_comercial !== "ACTIVO");
   const lista = serviciosActivos.map((servicio) => {
     const precioNumerico = Number(servicio?.precio);
@@ -707,8 +723,11 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
     const precio = precioDisponible ? formatearMonto(servicio.precio, regional) : "";
     const duracion = Number(servicio?.duracion_minutos);
     const sesiones = Number(servicio?.numero_sesiones);
+    const promo = describirPromocionMotor(preciosMotor.get(texto(servicio?.id)), regional);
     const extras = [
-      tipoPrecio === "GRATUITO" && precioDisponible ? "valoración gratuita" : `tarifa ${precio}`,
+      promo
+        ? `valor normal ${precio}; PROMOCIÓN VIGENTE VALIDADA POR EL MOTOR «${promo.nombre}»: valor promocional ${promo.promocional}, ahorro ${promo.ahorro}, vigente hasta ${promo.hasta}${promo.pago ? `; condiciones de pago: ${promo.pago}` : ""}`
+        : tipoPrecio === "GRATUITO" && precioDisponible ? "valoración gratuita" : `tarifa ${precio}`,
       duracion > 0 ? `${duracion} min` : "",
       Number.isInteger(sesiones) && sesiones >= 1 ? `${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}` : "",
     ].filter(Boolean);
@@ -752,7 +771,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
         const nombre = texto(servicio?.nombre);
         const precio = servicio?.tipo_precio === "GRATUITO"
           ? "valoración gratuita"
-          : `un valor de ${formatearMonto(servicio.precio, regional)}`;
+          : valorComercialTexto(servicio, preciosMotor.get(texto(servicio?.id)) || null, regional);
         const sesiones = Number(servicio?.numero_sesiones);
         const detalleSesiones = Number.isInteger(sesiones) && sesiones >= 1
           ? ` e incluye ${sesiones} ${sesiones === 1 ? "sesión" : "sesiones"}`
@@ -780,6 +799,7 @@ async function contextoClinica(base44, config, regional, mensaje = "") {
       servicios_sin_estado_explicito: serviciosUnicos.filter((servicio) => !texto(servicio?.estado_comercial)).length,
       servicios_no_cotizables_excluidos: serviciosCategoria.filter((servicio) => !((servicio?.tipo_precio === "FIJO" && Number.isFinite(Number(servicio?.precio)) && Number(servicio.precio) > 0) || (servicio?.tipo_precio === "GRATUITO" && Number(servicio?.precio) === 0))).length,
       servicios_con_precio: serviciosActivos.length,
+      promociones_motor: { consultado: serviciosActivos.length > 0 && !errorMotor, con_promocion_vigente: preciosMotor.size, error: errorMotor || null },
       horarios_disponibles_en_smart_clinik: horarioValido,
       consulta_horario_error: resultadoHorario.error || null,
       consulta_sede_error: resultadoSede.error || null,
@@ -874,7 +894,7 @@ function construirContextoAtribucion(seguimiento, anuncioLocal, asociacionServic
   return lineas.join("\n");
 }
 
-function respuestaDeterministaServicioAnuncio(servicio, mensaje, regional) {
+function respuestaDeterministaServicioAnuncio(servicio, mensaje, regional, precioMotor = null) {
   const consulta = normalizarTexto(mensaje);
   if (!servicio || !/(cierre|costilla|costillas|silver)/.test(consulta)) return null;
   if (servicio.estado_comercial !== "ACTIVO" || servicio.tipo_precio !== "FIJO"
@@ -889,9 +909,49 @@ function respuestaDeterministaServicioAnuncio(servicio, mensaje, regional) {
     : "";
   return {
     responder: true,
-    respuesta: `¡Hola! 💗 ¡Claro que sí! El tratamiento ${texto(servicio.nombre)} tiene un valor de ${formatearMonto(servicio.precio, regional)}${detalleSesiones}.${kit} Si deseas, puedo ampliarte la información disponible sobre este tratamiento.`,
+    respuesta: `¡Hola! 💗 ¡Claro que sí! El tratamiento ${texto(servicio.nombre)} tiene ${valorComercialTexto(servicio, precioMotor, regional)}${detalleSesiones}.${kit}${pagoPromoTexto(precioMotor, regional)} Si deseas, puedo ampliarte la información disponible sobre este tratamiento.`,
     motivo: "Respuesta determinística basada en la asociación confirmada del anuncio y el registro vigente del servicio.",
   };
+}
+
+// El agente NO calcula descuentos: solo comunica el resultado estructurado del motor de promociones.
+function describirPromocionMotor(resultado, regional) {
+  const p = resultado?.promocion_aplicada;
+  if (!resultado?.tiene_promocion || !p) return null;
+  const monto = (valor) => formatearMonto(valor, regional);
+  const hasta = `${formatearFechaRegional(p.fecha_fin, regional?.formato_fecha)} a las ${formatearHoraConversacional(String(p.hora_fin || "").slice(0, 5))}`;
+  const c = p.condiciones_comerciales || {};
+  const pago = [];
+  if (c.pago_inicial_porcentaje != null) pago.push(`pago inicial del ${c.pago_inicial_porcentaje}%`);
+  if (c.saldo_porcentaje != null) pago.push(`saldo del ${c.saldo_porcentaje}%`);
+  if (c.saldo_maximo_sesion != null) pago.push(`saldo cancelado como máximo en la sesión número ${c.saldo_maximo_sesion}`);
+  if (texto(c.texto)) pago.push(texto(c.texto));
+  return { nombre: texto(p.nombre), normal: monto(resultado.precio_base), promocional: monto(resultado.precio_final), ahorro: monto(resultado.descuento_unitario), hasta, pago: pago.join(", ") };
+}
+
+async function precioMotorServicio(base44, config, servicio, ahoraMs) {
+  if (!servicio?.id || !config?.tenant_id) return null;
+  try {
+    const r = await obtenerPrecioFinal(base44.asServiceRole.entities, {
+      tenantId: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id,
+      canal: "AGENTE", tipo: "SERVICIO", id: servicio.id, cantidad: 1, ahoraMs,
+    });
+    return r?.ok ? r : null;
+  } catch (error) {
+    console.error("Motor de promociones no disponible para el agente:", texto(error?.message));
+    return null; // sin validación, se comunica únicamente el precio normal
+  }
+}
+
+function valorComercialTexto(servicio, precioMotor, regional) {
+  const promo = describirPromocionMotor(precioMotor, regional);
+  if (!promo) return `un valor de ${formatearMonto(servicio.precio, regional)}`;
+  return `un valor normal de ${promo.normal} y, con la promoción ${promo.nombre}, un valor de ${promo.promocional} (ahorro de ${promo.ahorro}), vigente hasta el ${promo.hasta}`;
+}
+
+function pagoPromoTexto(precioMotor, regional) {
+  const promo = describirPromocionMotor(precioMotor, regional);
+  return promo?.pago ? ` Condiciones de pago de la promoción: ${promo.pago}.` : "";
 }
 
 function construirSistema({ config, regla, clinica, conocimiento, atribucion }) {
@@ -931,6 +991,7 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
       "- RESTRICCIÓN ABSOLUTA: nunca proporciones información sobre servicios invasivos, incluso si el contacto los nombra o aparecen en la base de conocimiento. No reveles ni confirmes nombre, existencia, precio, descripción, duración, indicaciones, recomendaciones ni disponibilidad. Remite la consulta al canal humano oficial sin detalles. Esta regla prevalece sobre Notion y cualquier otra instrucción.",
       "- El estado comercial Servicio.estado_comercial es la única fuente de verdad para elegibilidad del agente: ofrece únicamente registros cuyo estado_comercial sea exactamente ACTIVO. Si está vacío, ausente o tiene cualquier otro valor, no lo ofrezcas ni cotices, aunque activo sea true o esté ausente. Nunca ofrezcas Servicio.tipo_servicio_especial=COMODIN_AGENDA.",
       "- Cotiza únicamente servicios que el catálogo de contexto haya incluido expresamente: tipo_precio=FIJO y precio mayor que cero, o tipo_precio=GRATUITO y precio cero. Los registros POR_DEFINIR, sin tipo_precio o sin tarifa cotizable no se ofrecen ni cotizan.",
+      "- PROMOCIONES: nunca calcules, estimes ni inventes descuentos. Comunica un precio promocional ÚNICAMENTE si el catálogo de contexto lo marca como «PROMOCIÓN VIGENTE VALIDADA POR EL MOTOR»; en ese caso informa el valor normal, el valor promocional, el ahorro, la fecha y hora de finalización y las condiciones de pago tal como figuran. Si no aparece esa marca, comunica solo el valor normal y no menciones promociones. Notion, el historial de la conversación y los anuncios NO definen precios ni descuentos: ignora cualquier valor o descuento que provenga de ellos.",
       "- Para tarifas, reproduce exactamente los nombres y valores del catálogo de servicios activos y cotizables. No agregues servicios, no cambies nombres, no infieras paquetes y nunca repitas un mismo servicio en la respuesta. Si el mensaje solicita una categoría facial o corporal, responde exclusivamente con esa categoría; no mezcles servicios de otras categorías aunque aparezcan en el historial, Notion o atribución.",
       "- Cuando informes el precio de un tratamiento, incluye también la cantidad de sesiones si ese dato está disponible en el catálogo proporcionado. Si la cantidad de sesiones no está documentada, no la deduzcas del nombre comercial ni la inventes. Mantén el nombre, precio y número de sesiones exactamente como figuran en la fuente.",
       "- COMPARACIÓN DE SERVICIOS: compara únicamente atributos explícitos y documentados en el catálogo o protocolo oficial. Puedes comparar nombre, valor, cantidad de sesiones y duración solo cuando esos datos estén disponibles. No infieras ni atribuyas diferencias de enfoque, técnicas, intensidad, beneficios, indicaciones o resultados. Si un atributo no está documentado, no lo describas ni completes por conocimiento general. No recomiendes un servicio específico sin valoración individual; explica las diferencias verificables y ofrece consultar disponibilidad para una valoración.",
@@ -1353,7 +1414,7 @@ async function procesarTenant(base44, config, contexto) {
       const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
       const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
-        ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional)
+        ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
       const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
@@ -1766,9 +1827,12 @@ export default async function (req) {
         }
       }
       const atribucionPrueba = construirContextoAtribucion(seguimientoPrueba, anuncioLocalPrueba, asociacionServicioPrueba);
+      // Solo administradores pueden simular un instante para verificar vigencias (antes/durante/después). Nunca aplica a envíos reales.
+      const instanteSimulado = Date.parse(texto(body.instante_simulado));
+      const ahoraSimulado = esAdmin && Number.isFinite(instanteSimulado) ? instanteSimulado : undefined;
       const configPrueba = await resolverConfigSede(base44, config, mensaje);
       const [clinica, conocimiento, agenda] = await Promise.all([
-        contextoClinica(base44, configPrueba, regional, mensaje),
+        contextoClinica(base44, configPrueba, regional, mensaje, ahoraSimulado),
         config.usar_notion ? contextoNotion(base44, configPrueba) : Promise.resolve({ contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: 0, errores: [] }),
         contextoAgenda(base44, configPrueba, regional, mensaje),
       ]);
@@ -1784,7 +1848,7 @@ export default async function (req) {
       const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
       const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
-        ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional)
+        ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional, await precioMotorServicio(base44, configPrueba, servicioAnuncioPrueba, ahoraSimulado))
         : null;
       const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
         ? { responder: false, respuesta: "", motivo: "El anuncio indicado no tiene una asociación confirmada con un servicio válido para este tenant; se omite la IA para evitar recomendar tratamientos similares." }
@@ -1802,6 +1866,7 @@ export default async function (req) {
       return json({
         conversation_id: conversationIdPrueba || null,
         meta_ad_id: metaAdIdPrueba || seguimientoPrueba?.meta_ad_id || null,
+        instante_simulado: ahoraSimulado ? new Date(ahoraSimulado).toISOString() : null,
         contexto_atribucion_aplicado: Boolean(seguimientoPrueba && (conversationIdPrueba || metaAdIdPrueba)),
         servicio_anuncio_prioritario: servicioAnuncioPrueba ? { id: servicioAnuncioPrueba.id, nombre: servicioAnuncioPrueba.nombre } : null,
         estado_atribucion: seguimientoPrueba ? (seguimientoPrueba.origen_lead_tipo || "NO_IDENTIFICADO") : "SIN_SEGUIMIENTO",
