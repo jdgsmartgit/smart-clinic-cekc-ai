@@ -6,6 +6,7 @@ import SuperAdmin from "../pages/SuperAdmin";
 import { Settings, Save, Bell, Shield, CreditCard, Percent, Pencil, Trash2, Plus, X, Loader2, Package, Undo2, Tag, FileText, Plug, Users, ChevronDown, Lock, Star, Globe, Landmark, Heart, Bookmark, UserCog, Layers, MapPinned, Building2, BriefcaseBusiness, Wallet, HeartHandshake, ShieldCheck, ArrowLeft, ChevronRight, Home } from "lucide-react";
 import GestionPermisosSection from "@/components/configuracion/GestionPermisosSection";
 import FidelizacionSection from "@/components/configuracion/FidelizacionSection";
+import Promociones from "@/pages/Promociones";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
 import ServiciosOperacionSection from "@/components/configuracion/ServiciosOperacionSection";
@@ -65,6 +66,14 @@ const CATEGORIES = [
       { id: "acciones_devolucion", label: "Acciones de devolución", icon: Undo2 },
       { id: "categorias_gasto", label: "Categorías de gasto", icon: Tag },
       { id: "categorias_producto", label: "Categorías de productos", icon: Package },
+    ]
+  },
+  {
+    id: "promo_config",
+    label: "Promo Config",
+    icon: Percent,
+    items: [
+      { id: "promociones", label: "Promociones", icon: Percent },
     ]
   },
   {
@@ -232,10 +241,11 @@ export default function Configuracion() {
         {activeTab === "financiacion_ext" && <FinanciacionExterna />}
         {activeTab === "colaboradores" && <Personal />}
         {activeTab === "formularios_link" && <Formularios />}
+        {activeTab === "promociones" && <Promociones />}
         {activeTab === "datos_clinica" && <ConfiguracionDatosClinica />}
         {activeTab === "super_admin" && <SuperAdmin />}
 
-        {!["financiacion_ext","colaboradores","formularios_link","datos_clinica","super_admin"].includes(activeTab) && (
+        {!["financiacion_ext","colaboradores","formularios_link","promociones","datos_clinica","super_admin"].includes(activeTab) && (
         <div className="max-w-3xl mx-auto p-6 lg:p-8 space-y-6">
           {activeTab === "metodos_pago" && <MetodosPagoSection />}
           {activeTab === "impuestos" && <ImpuestosSection />}
