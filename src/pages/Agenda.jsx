@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, ChevronLeft, ChevronRight, User, UsersRound, CalendarOff, PanelRightOpen, PanelRightClose } from "lucide-react";
 import { useTenant } from "@/lib/TenantContext";
+import { useRegional } from "@/lib/RegionalContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,9 +16,29 @@ import BloqueosDisponibilidad from "../components/agenda/BloqueosDisponibilidad"
 // Semana calendario: domingo es siempre el primer día (0 = domingo en JavaScript).
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
+const MESES_CORTOS_ES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+function formatDdMmmAa(d, config) {
+  const day = String(d.getDate()).padStart(2, "0");
+  let month = "";
+  try {
+    const raw = new Intl.DateTimeFormat(config?.idioma || "es-CO", {
+      month: "short",
+      timeZone: config?.zona_horaria || "America/Bogota"
+    }).format(d);
+    const cleaned = raw.replace(".", "").trim();
+    month = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : MESES_CORTOS_ES[d.getMonth()];
+  } catch (_) {
+    month = MESES_CORTOS_ES[d.getMonth()] || "";
+  }
+  const year = String(d.getFullYear()).slice(-2);
+  return `${day} ${month} ${year}`;
+}
+
 // ── Selector de fecha compacto ────────────────────────────────────────────
 function DateInput({ currentDate, onDateChange, label }) {
   const inputRef = useRef(null);
+  const { config } = useRegional();
 
   const abrirCalendario = () => {
     const input = inputRef.current;
@@ -25,6 +46,9 @@ function DateInput({ currentDate, onDateChange, label }) {
     if (typeof input.showPicker === "function") input.showPicker();else
     input.click();
   };
+
+  const fechaMovil = `${String(currentDate.getDate()).padStart(2, "0")}/${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
+  const fechaTabletPc = formatDdMmmAa(currentDate, config);
 
   return (
     <div className="relative">
@@ -35,8 +59,9 @@ function DateInput({ currentDate, onDateChange, label }) {
         onClick={abrirCalendario}
         title={`Seleccionar fecha · ${label}`}
         aria-label={`Seleccionar fecha. Fecha actual: ${label}`}
-        className="rounded-xl h-8 px-2 text-xs font-semibold tabular-nums">
-        {String(currentDate.getDate()).padStart(2, "0")}/{String(currentDate.getMonth() + 1).padStart(2, "0")}
+        className="rounded-xl h-8 px-2 sm:px-3 text-xs font-semibold tabular-nums">
+        <span className="sm:hidden">{fechaMovil}</span>
+        <span className="hidden sm:inline">{fechaTabletPc}</span>
       </Button>
       <input
         ref={inputRef}
