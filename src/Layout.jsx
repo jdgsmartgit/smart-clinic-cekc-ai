@@ -44,7 +44,6 @@ const navItems = [
   { name: "CRM", icon: MessageCircle, page: "CRM", permisoRequerido: "marketing:mensajeria" },
   { name: "Pacientes", icon: Users, page: "Patients", permisoRequerido: "paciente:ver" },
   { name: "Servicios", icon: Layers, page: "Services", permisoRequerido: "servicios:ver" },
-  { name: "Promociones", icon: Percent, page: "Promociones", soloGestionPromociones: true },
   { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
   { name: "Compras", icon: ShoppingBag, page: "Compras", permisoRequerido: "compras:ver" },
   { name: "Gastos", icon: Receipt, page: "Gastos", permisoRequerido: "gastos:ver" },
