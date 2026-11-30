@@ -1034,6 +1034,7 @@ export default function Services() {
   const [filterEstado, setFilterEstado] = useState("Todos");
   const [filterTipoPrecio, setFilterTipoPrecio] = useState("Todos");
   const [filterSesiones, setFilterSesiones] = useState("Todos");
+  const [sortServicios, setSortServicios] = useState("nombre_asc");
   const [showFilters, setShowFilters] = useState(false);
   const [vistaServicios, setVistaServicios] = useState("activos");
 
@@ -1153,6 +1154,24 @@ export default function Services() {
     const matchSesiones = filterSesiones === "Todos" || (filterSesiones === "SI" ? tieneSesionesConfiguradas : !tieneSesionesConfiguradas);
     const visiblePorPolitica = puedeVerInvasivos || configServicios.mostrar_invasivos === true || s.is_invasive !== true;
     return matchSearch && matchTipo && matchInvasivo && matchEstado && matchTipoPrecio && matchSesiones && visiblePorPolitica;
+  }).sort((a, b) => {
+    const nombreA = String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { sensitivity: "base" });
+    const precioA = Number(a.precio ?? 0);
+    const precioB = Number(b.precio ?? 0);
+    const sesionesA = Number(a.numero_sesiones ?? 0);
+    const sesionesB = Number(b.numero_sesiones ?? 0);
+    const fechaA = new Date(a.fecha_modificacion || a.updated_date || a.created_date || 0).getTime() || 0;
+    const fechaB = new Date(b.fecha_modificacion || b.updated_date || b.created_date || 0).getTime() || 0;
+    switch (sortServicios) {
+      case "nombre_desc": return -nombreA;
+      case "precio_asc": return precioA - precioB || nombreA;
+      case "precio_desc": return precioB - precioA || nombreA;
+      case "sesiones_asc": return sesionesA - sesionesB || nombreA;
+      case "sesiones_desc": return sesionesB - sesionesA || nombreA;
+      case "actualizado_desc": return fechaB - fechaA;
+      case "actualizado_asc": return fechaA - fechaB;
+      default: return nombreA;
+    }
   });
 
   if (selected) return (
@@ -1175,9 +1194,24 @@ export default function Services() {
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar servicios..." className="pl-9 rounded-xl min-w-0" />
           {search && <button onClick={() => setSearch("")} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><X className="w-3.5 h-3.5" /></button>}
         </div>
-        <Button type="button" variant="outline" size="icon" onClick={() => setShowFilters(true)} aria-label="Filtros y herramientas" title="Filtros y herramientas" className={`h-9 w-9 shrink-0 rounded-xl ${(filterEstado !== "Todos" || filterTipo !== "Todos" || filterInvasivo !== "Todos") ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}>
+        <Button type="button" variant="outline" size="icon" onClick={() => setShowFilters(true)} aria-label="Filtros y herramientas" title="Filtros y herramientas" className={`h-9 w-9 shrink-0 rounded-xl ${(filterEstado !== "Todos" || filterTipo !== "Todos" || filterInvasivo !== "Todos" || filterTipoPrecio !== "Todos" || filterSesiones !== "Todos") ? "border-teal-500 bg-teal-50 text-teal-700" : ""}`}>
           <SlidersHorizontal className="w-4 h-4" />
         </Button>
+        <Select value={sortServicios} onValueChange={setSortServicios}>
+          <SelectTrigger className="h-9 w-[170px] rounded-xl text-xs" aria-label="Ordenar servicios">
+            <SelectValue placeholder="Ordenar por" />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="nombre_asc">Nombre A–Z</SelectItem>
+            <SelectItem value="nombre_desc">Nombre Z–A</SelectItem>
+            <SelectItem value="precio_asc">Precio: menor a mayor</SelectItem>
+            <SelectItem value="precio_desc">Precio: mayor a menor</SelectItem>
+            <SelectItem value="sesiones_asc">Sesiones: menor a mayor</SelectItem>
+            <SelectItem value="sesiones_desc">Sesiones: mayor a menor</SelectItem>
+            <SelectItem value="actualizado_desc">Última actualización</SelectItem>
+            <SelectItem value="actualizado_asc">Más antiguos</SelectItem>
+          </SelectContent>
+        </Select>
         {vistaServicios === "activos" && <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
           <Plus className="w-4 h-4 lg:mr-2" />
           <span className="hidden lg:inline">Nuevo Servicio</span>
@@ -1292,6 +1326,18 @@ export default function Services() {
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Filtros y herramientas</DialogTitle></DialogHeader>
           <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+              <span className="text-xs text-slate-600">{serviciosFiltrados.length} de {serviciosVista.length} servicios</span>
+              <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => {
+                setSearch("");
+                setFilterEstado("Todos");
+                setFilterTipo("Todos");
+                setFilterInvasivo("Todos");
+                setFilterTipoPrecio("Todos");
+                setFilterSesiones("Todos");
+                setSortServicios("nombre_asc");
+              }}>Restablecer</Button>
+            </div>
             <div className="space-y-2">
               <Label>Activo comercialmente</Label>
               <Select value={filterEstado} onValueChange={setFilterEstado}>
