@@ -95,7 +95,7 @@ Deno.test("13 acumulables: suman sobre el precio base y respetan límites", () =
   const noAcum = cekc({ id: "n", codigo_promocion: "N", acumulable: false, tipo_descuento: "PORCENTAJE", valor_descuento: 5, prioridad: 1 });
   igual(aplica([a, noAcum], "2026-11-27T15:00:00Z").decision.rechazadas[0].motivo, "NO_ACUMULABLE");
   // limite_descuento recorta el beneficio
-  igual(calcularPrecioPromocional(cekc({ tipo_descuento: "PORCENTAJE", valor_descuento: 50, limite_descuento: 100000 }), 829000).descuento_unitario, 100000);
+  igual((calcularPrecioPromocional(cekc({ tipo_descuento: "PORCENTAJE", valor_descuento: 50, limite_descuento: 100000 }), 829000) as { descuento_unitario: number }).descuento_unitario, 100000);
 });
 Deno.test("14 precio final cero o negativo se bloquea", () => {
   igual(calcularPrecioPromocional(cekc({ tipo_descuento: "VALOR_FIJO", valor_descuento: 900000 }), 829000).motivo, "PRECIO_FINAL_NEGATIVO");
