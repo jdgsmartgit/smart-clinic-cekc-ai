@@ -912,7 +912,7 @@ function respuestaDeterministaServicioAnuncio(servicio, mensaje, regional, preci
     : "";
   return {
     responder: true,
-    respuesta: `¡Hola! 💗 ¡Claro que sí! El tratamiento ${texto(servicio.nombre)} tiene ${valorComercialTexto(servicio, precioMotor, regional)}${detalleSesiones}.${kit}${pagoPromoTexto(precioMotor, regional)} Si deseas, puedo ampliarte la información disponible sobre este tratamiento.`,
+    respuesta: `¡Hola! 💗 ¡Claro que sí! El tratamiento ${texto(servicio.nombre)} tiene ${valorComercialTexto(servicio, precioMotor, regional)}${detalleSesiones}.${kit}${pagoPromoTexto(precioMotor, regional)}`,
     motivo: "Respuesta determinística basada en la asociación confirmada del anuncio y el registro vigente del servicio.",
   };
 }
