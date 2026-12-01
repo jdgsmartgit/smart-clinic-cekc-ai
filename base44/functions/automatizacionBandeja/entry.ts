@@ -1787,7 +1787,17 @@ export default async function (req) {
       const metaAdIdPrueba = texto(body.metaAdId || body.meta_ad_id);
       if (!mensaje) return json({ error: "Escribe el mensaje real del Inbox que deseas probar." }, 400);
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
-      const config = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
+      const configGuardada = registros?.[0] || { tenant_id: tenantId, proveedor_ia: "OPENAI" };
+      const usaBorradorIA = body.proveedor_ia != null || body.modelo != null;
+      if (usaBorradorIA && !esAdmin) return json({ error: "Solo un administrador puede probar una selección de proveedor/modelo sin guardarla." }, 403);
+      const proveedorSolicitado = texto(body.proveedor_ia).toUpperCase();
+      const proveedorBorrador = usaBorradorIA ? proveedorSolicitado : configGuardada.proveedor_ia;
+      if (usaBorradorIA && !["OPENAI", "OPENROUTER"].includes(proveedorBorrador)) return json({ error: "Proveedor de IA no válido para la prueba." }, 400);
+      const modeloBorrador = usaBorradorIA ? texto(body.modelo) : texto(configGuardada.modelo);
+      if (usaBorradorIA && !modeloBorrador) return json({ error: "Selecciona un modelo del proveedor antes de generar la prueba." }, 400);
+      if (proveedorBorrador === "OPENROUTER" && modeloBorrador && !modeloBorrador.includes("/")) return json({ error: "El identificador del modelo OpenRouter debe conservar el formato proveedor/modelo." }, 400);
+      if (proveedorBorrador === "OPENAI" && modeloBorrador.includes("/")) return json({ error: "El identificador seleccionado no corresponde al catálogo de OpenAI." }, 400);
+      const config = { ...configGuardada, proveedor_ia: proveedorBorrador, modelo: modeloBorrador };
       const proveedorPrueba = config.proveedor_ia === "OPENROUTER" ? "OpenRouter" : "OpenAI";
       if (proveedorPrueba === "OpenRouter" && !apiKeyOpenRouter && !metaAdIdPrueba) {
         return json({ error: "La configuración selecciona OpenRouter, pero falta OPENROUTER_API_KEY.", setupRequired: true }, 424);
