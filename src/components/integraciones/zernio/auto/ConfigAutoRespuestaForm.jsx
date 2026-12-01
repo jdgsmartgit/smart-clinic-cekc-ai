@@ -26,12 +26,15 @@ const VACIA = {
   incluir_servicios: true,
 };
 
-export default function ConfigAutoRespuestaForm({ config, estado, guardando, onGuardar, onVerificar }) {
+export default function ConfigAutoRespuestaForm({ config, estado, guardando, onGuardar, onVerificar, onListarModelos }) {
   const [form, setForm] = useState(VACIA);
   const [claves, setClaves] = useState("");
   const [fuentes, setFuentes] = useState("");
   const [verificando, setVerificando] = useState(false);
   const [verificacion, setVerificacion] = useState(null);
+  const [modelos, setModelos] = useState([]);
+  const [cargandoModelos, setCargandoModelos] = useState(false);
+  const [errorModelos, setErrorModelos] = useState("");
 
   useEffect(() => {
     setForm({ ...VACIA, ...(config || {}) });
@@ -41,12 +44,40 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
 
   const set = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
 
-  const guardar = () =>
-    onGuardar({
+  useEffect(() => {
+    let vigente = true;
+    setCargandoModelos(true);
+    setErrorModelos("");
+    onListarModelos(form.proveedor_ia || "OPENAI")
+      .then((resultado) => {
+        if (!vigente) return;
+        const lista = Array.isArray(resultado?.modelos) ? resultado.modelos : [];
+        setModelos(lista);
+        if (lista.length && !lista.some((item) => item.id === form.modelo)) {
+          setForm((prev) => ({ ...prev, modelo: lista[0].id }));
+        }
+        if (!lista.length) setErrorModelos("El proveedor no devolvió modelos compatibles con respuestas JSON.");
+      })
+      .catch((error) => {
+        if (!vigente) return;
+        setModelos([]);
+        setErrorModelos(error?.response?.data?.error || error?.message || "No fue posible cargar los modelos.");
+      })
+      .finally(() => { if (vigente) setCargandoModelos(false); });
+    return () => { vigente = false; };
+  }, [form.proveedor_ia, onListarModelos]);
+
+  const guardar = () => {
+    if (!form.modelo || !modelos.some((item) => item.id === form.modelo)) {
+      setErrorModelos("Selecciona un modelo válido del proveedor antes de guardar.");
+      return;
+    }
+    return onGuardar({
       ...form,
       palabras_escalamiento: claves.split(",").map((item) => item.trim()).filter(Boolean),
       notion_fuentes: fuentes.split("\n").map((item) => item.trim()).filter(Boolean),
     });
+  };
 
   const verificar = async () => {
     const lista = fuentes.split("\n").map((item) => item.trim()).filter(Boolean);
@@ -59,7 +90,6 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
     }
   };
 
-  const modelos = estado?.modelos?.length ? estado.modelos : [form.modelo || "gpt-4o-mini"];
   const tonos = estado?.tonos?.length ? estado.tonos : [form.tono || "Cercano"];
 
   return (
@@ -73,22 +103,25 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
             <SelectItem value="OPENROUTER" disabled={!estado?.ia_openrouter_configurada}>OpenRouter {!estado?.ia_openrouter_configurada ? "(clave no configurada)" : ""}</SelectItem>
           </SelectContent>
         </Select>
-        <p className="text-[11px] text-slate-500">El mismo proveedor y modelo seleccionado se utilizarán en las pruebas manuales y en el workflow. Con OpenRouter se enviará el identificador equivalente del modelo seleccionado.</p>
+        <p className="text-[11px] text-slate-500">El mismo proveedor y modelo seleccionado se utilizarán en las pruebas manuales y en producción. Los modelos se consultan directamente al proveedor.</p>
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label className="text-xs text-slate-600">Modelo de ChatGPT</Label>
-          <Select value={form.modelo} onValueChange={(valor) => set("modelo", valor)}>
+          <Label className="text-xs text-slate-600">Modelo de IA</Label>
+          <Select value={form.modelo || ""} onValueChange={(valor) => set("modelo", valor)} disabled={cargandoModelos || modelos.length === 0}>
             <SelectTrigger className="rounded-xl">
-              <SelectValue />
+              <SelectValue placeholder={cargandoModelos ? "Consultando modelos..." : "Selecciona un modelo"} />
             </SelectTrigger>
             <SelectContent>
               {modelos.map((modelo) => (
-                <SelectItem key={modelo} value={modelo}>{modelo}</SelectItem>
+                <SelectItem key={modelo.id} value={modelo.id}>{modelo.label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {cargandoModelos && <p className="text-[11px] text-slate-500">Consultando el catálogo del proveedor...</p>}
+          {errorModelos && <p className="text-[11px] text-amber-700">{errorModelos}</p>}
+          {!cargandoModelos && modelos.length > 0 && <p className="text-[11px] text-slate-500">{modelos.length} modelos compatibles disponibles.</p>
         </div>
 
         <div className="space-y-1.5">
