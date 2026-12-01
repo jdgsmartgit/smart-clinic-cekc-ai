@@ -220,11 +220,19 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     });
 
     // Recupera eventos que pudieron llegar mientras la pestaña estaba desconectada o en segundo plano.
+    // El sondeo periódico es una vía de respaldo si el WebSocket no conecta o pierde una emisión.
+    const intervaloRespaldo = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void cargar();
+      if (seleccionada && vistaChat) void cargarMensajes(seleccionada);
+    }, 15000);
+
     window.addEventListener("focus", reconciliar);
     document.addEventListener("visibilitychange", reconciliar);
 
     return () => {
       activo = false;
+      window.clearInterval(intervaloRespaldo);
       window.removeEventListener("focus", reconciliar);
       document.removeEventListener("visibilitychange", reconciliar);
       if (typeof unsubscribe === "function") unsubscribe();
