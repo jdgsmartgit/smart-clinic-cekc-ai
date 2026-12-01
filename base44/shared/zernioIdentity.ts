@@ -208,10 +208,17 @@ export function evaluarGateRespuestaAutomatica({
   const unicos = [...new Map(candidatos.map((evento: any) => [evento.id, evento])).values()];
   if (unicos.length !== 1) return { allowed: false, reason: unicos.length ? "MESSAGE_EVENT_AMBIGUOUS" : "MESSAGE_EVENT_NOT_FOUND" };
   const evento = unicos[0];
-  if (evento.metadata_standby_present !== true || evento.metadata_standby !== false) {
-    return { allowed: false, reason: evento.metadata_standby === true ? "STANDBY_TRUE" : "STANDBY_UNKNOWN" };
+  // standby=true es un veto explícito. Si Zernio omite el metadato,
+  // threadControl=app sigue siendo la fuente vigente de quién controla el hilo.
+  if (evento.metadata_standby === true) {
+    return { allowed: false, reason: "STANDBY_TRUE" };
   }
-  return { allowed: true, reason: "EXPLICIT_STANDBY_FALSE_AND_CURRENT_APP_CONTROL" };
+  return {
+    allowed: true,
+    reason: evento.metadata_standby === false
+      ? "EXPLICIT_STANDBY_FALSE_AND_CURRENT_APP_CONTROL"
+      : "STANDBY_UNREPORTED_AND_CURRENT_APP_CONTROL",
+  };
 }
 
 /**
