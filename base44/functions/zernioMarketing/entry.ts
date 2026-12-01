@@ -2491,7 +2491,8 @@ export default async function (req) {
         const params = new URLSearchParams({
           accountId,
           limit: String(Math.min(Math.max(Number(body.limit) || 100, 1), 100)),
-          sortOrder: "asc",
+          // Primero trae la página más reciente; el frontend la invierte para mostrarla cronológicamente.
+          sortOrder: "desc",
         });
         const cursor = String(body.cursor || "");
         if (cursor) params.set("cursor", cursor);
