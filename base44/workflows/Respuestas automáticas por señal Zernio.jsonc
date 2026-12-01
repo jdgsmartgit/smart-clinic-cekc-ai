@@ -1,0 +1,47 @@
+{
+  "name": "Respuestas autom\u00e1ticas por se\u00f1al Zernio",
+  "description": "Procesa cada mensaje entrante de Zernio de forma individual y en tiempo casi real, sin recorrer el inbox ni modificar el cursor global.",
+  "trigger": {
+    "condition": "${ .trigger.data.tipo_evento == \"MENSAJE_RECIBIDO\" and .trigger.data.processing_status == \"PENDING\" }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "ZernioInboxSignal"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "procesar_respuesta_automatica_por_senal",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "secrets": [
+      "AUTO_REPLY_WORKFLOW_TOKEN",
+      "AUTO_REPLY_WORKFLOW_TENANT_ID"
+    ],
+    "do": [
+      {
+        "procesar_senal": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "automatizacionBandeja",
+            "args": {
+              "action": "procesar_senal",
+              "tenantId": "${ .secrets.AUTO_REPLY_WORKFLOW_TENANT_ID }",
+              "signalId": "${ .trigger.entity_id }",
+              "workflow_token": "${ .secrets.AUTO_REPLY_WORKFLOW_TOKEN }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Procesar mensaje entrante",
+            "description": "Procesa solo la conversaci\u00f3n de la se\u00f1al; el backend valida tenant, empresa, evento y control del hilo antes de enviar."
+          }
+        }
+      }
+    ]
+  }
+}
