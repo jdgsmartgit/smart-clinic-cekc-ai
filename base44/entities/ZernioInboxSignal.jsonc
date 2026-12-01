@@ -1,0 +1,105 @@
+{
+  "name": "ZernioInboxSignal",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Tenant propietario de la se\u00f1al."
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa propietaria de la se\u00f1al."
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Sede asociada cuando est\u00e1 disponible."
+    },
+    "evento_id": {
+      "type": "string",
+      "description": "ID del evento webhook procesado; clave de deduplicaci\u00f3n l\u00f3gica."
+    },
+    "conversation_record_id": {
+      "type": "string",
+      "description": "ID interno del registro ZernioConversacion; nunca contiene datos del contacto."
+    },
+    "conversacion_id": {
+      "type": "string",
+      "description": "Identificador de conversaci\u00f3n de Zernio."
+    },
+    "canal": {
+      "type": "string",
+      "enum": [
+        "instagram",
+        "whatsapp"
+      ]
+    },
+    "tipo_evento": {
+      "type": "string",
+      "enum": [
+        "MENSAJE_RECIBIDO",
+        "ATRIBUCION_ACTUALIZADA"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "description": "Fecha ISO UTC del evento de origen."
+    },
+    "processing_status": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "PROCESSING",
+        "PROCESSED",
+        "ERROR",
+        "SKIPPED"
+      ],
+      "default": "PENDING",
+      "description": "Estado del procesamiento comercial de la se\u00f1al."
+    },
+    "processor_token": {
+      "type": "string",
+      "description": "Token de fencing de la reclamaci\u00f3n vigente."
+    },
+    "processing_started_at": {
+      "type": "string",
+      "description": "Inicio ISO UTC de la reclamaci\u00f3n vigente."
+    },
+    "processing_attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "N\u00famero de reclamaciones de procesamiento comercial."
+    },
+    "processed_at": {
+      "type": "string",
+      "description": "Fecha ISO UTC de cierre del procesamiento comercial."
+    },
+    "last_error": {
+      "type": "string",
+      "description": "\u00daltimo error t\u00e9cnico acotado del procesamiento comercial."
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "evento_id",
+    "conversation_record_id",
+    "conversacion_id",
+    "canal",
+    "tipo_evento"
+  ],
+  "rls": {
+    "read": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}"
+        },
+        {
+          "data.empresa_id": "{{user.data.empresa_id}}"
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
