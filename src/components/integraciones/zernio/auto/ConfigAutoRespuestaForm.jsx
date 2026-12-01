@@ -26,7 +26,7 @@ const VACIA = {
   incluir_servicios: true,
 };
 
-export default function ConfigAutoRespuestaForm({ config, estado, guardando, onGuardar, onVerificar, onListarModelos }) {
+export default function ConfigAutoRespuestaForm({ config, estado, guardando, onGuardar, onVerificar, onListarModelos, onDraftChange }) {
   const [form, setForm] = useState(VACIA);
   const [claves, setClaves] = useState("");
   const [fuentes, setFuentes] = useState("");
@@ -41,6 +41,10 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
     setClaves((config?.palabras_escalamiento || []).join(", "));
     setFuentes((config?.notion_fuentes || []).join("\n"));
   }, [config]);
+
+  useEffect(() => {
+    onDraftChange?.(form);
+  }, [form, onDraftChange]);
 
   const set = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
 
@@ -96,7 +100,7 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
     <div className="space-y-4">
       <div className="space-y-1.5">
         <Label className="text-xs text-slate-600">Proveedor de IA para pruebas y ejecución</Label>
-        <Select value={form.proveedor_ia || "OPENAI"} onValueChange={(valor) => set("proveedor_ia", valor)}>
+        <Select value={form.proveedor_ia || "OPENAI"} onValueChange={(valor) => setForm((prev) => ({ ...prev, proveedor_ia: valor, modelo: "" }))}>
           <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="OPENAI" disabled={!estado?.ia_configurada}>OpenAI {!estado?.ia_configurada ? "(clave no configurada)" : ""}</SelectItem>
