@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertCircle, Loader2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useTenant } from "@/lib/TenantContext";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearFechaHora } from "@/utils/fechaRegional";
 import BandejaFiltros from "./BandejaFiltros";
@@ -23,6 +25,7 @@ const ETIQUETA_INDICE = {
 
 export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const { config } = useRegional();
+  const { tenant, empresa } = useTenant();
   const [conversaciones, setConversaciones] = useState([]);
   const [equipo, setEquipo] = useState([]);
   const [canales, setCanales] = useState([]);
@@ -191,6 +194,42 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setCargandoMasMensajes(false);
     }
   };
+
+  // Suscripción realtime: las señales solo contienen IDs y metadatos técnicos.
+  // RLS limita la lectura al tenant y empresa de los claims protegidos del usuario.
+  useEffect(() => {
+    if (!tenant?.id || !empresa?.id) return undefined;
+
+    let activo = true;
+    const reconciliar = () => {
+      if (document.visibilityState !== "visible") return;
+      void cargar();
+      if (seleccionada && vistaChat) void cargarMensajes(seleccionada);
+    };
+
+    const unsubscribe = base44.entities.ZernioInboxSignal.subscribe((event) => {
+      if (!activo || event?.type !== "create") return;
+      const signal = event.data || {};
+      if (signal.tenant_id !== tenant.id || signal.empresa_id !== empresa.id) return;
+
+      void cargar();
+      if (seleccionada?.id && vistaChat &&
+          signal.conversation_record_id === seleccionada.id) {
+        void cargarMensajes(seleccionada);
+      }
+    });
+
+    // Recupera eventos que pudieron llegar mientras la pestaña estaba desconectada o en segundo plano.
+    window.addEventListener("focus", reconciliar);
+    document.addEventListener("visibilitychange", reconciliar);
+
+    return () => {
+      activo = false;
+      window.removeEventListener("focus", reconciliar);
+      document.removeEventListener("visibilitychange", reconciliar);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
+  }, [tenant?.id, empresa?.id, cargar, seleccionada?.id, vistaChat]);
 
   const abrir = (conversacion) => {
     setSeleccionada(conversacion);
