@@ -798,7 +798,10 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
       servicios_inactivos_o_sin_estado: serviciosInactivos.length,
       servicios_sin_estado_explicito: serviciosUnicos.filter((servicio) => !texto(servicio?.estado_comercial)).length,
       servicios_no_cotizables_excluidos: serviciosCategoria.filter((servicio) => !((servicio?.tipo_precio === "FIJO" && Number.isFinite(Number(servicio?.precio)) && Number(servicio.precio) > 0) || (servicio?.tipo_precio === "GRATUITO" && Number(servicio?.precio) === 0))).length,
-      servicios_con_precio: serviciosActivos.length,
+      servicios_con_precio: serviciosUnicos.filter((servicio) =>
+        (servicio?.tipo_precio === "FIJO" && Number.isFinite(Number(servicio?.precio)) && Number(servicio.precio) > 0) ||
+        (servicio?.tipo_precio === "GRATUITO" && Number(servicio?.precio) === 0)
+      ).length,
       promociones_motor: { consultado: serviciosActivos.length > 0 && !errorMotor, con_promocion_vigente: preciosMotor.size, error: errorMotor || null },
       horarios_disponibles_en_smart_clinik: horarioValido,
       consulta_horario_error: resultadoHorario.error || null,
