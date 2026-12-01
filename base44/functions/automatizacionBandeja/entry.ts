@@ -20,7 +20,6 @@ const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
-const MODELOS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"];
 const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
 const MAX_CONVERSACIONES = 25;
 const MAX_REINTENTOS_MENSAJE = 3;
@@ -1099,20 +1098,9 @@ async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
   return interpretarSalidaModelo(data);
 }
 
-const MODELOS_OPENROUTER: Record<string, string> = {
-  "gpt-4o-mini": "openai/gpt-4o-mini",
-  "gpt-4o": "openai/gpt-4o",
-  "gpt-4.1-mini": "openai/gpt-4.1-mini",
-  "gpt-4.1": "openai/gpt-4.1",
-};
-
-function modeloOpenRouter(modelo) {
-  const solicitado = texto(modelo);
-  return MODELOS_OPENROUTER[solicitado] || "openrouter/free";
-}
-
 async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }) {
-  const modeloSolicitado = modeloOpenRouter(modelo);
+  const modeloSolicitado = texto(modelo);
+  if (!modeloSolicitado || !modeloSolicitado.includes("/")) throw new Error("Selecciona un identificador válido de modelo OpenRouter.");
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(45000),
@@ -1254,7 +1242,9 @@ async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, mo
     return llamarOpenRouter({ apiKey: apiKeyOpenRouter, modelo, sistema, mensaje });
   }
   if (!apiKeyOpenAI) throw new Error("El proveedor configurado es OpenAI, pero falta OPENAI_API_KEY.");
-  return llamarChatGPT({ apiKey: apiKeyOpenAI, modelo: MODELOS.includes(modelo) ? modelo : MODELOS[0], sistema, mensaje });
+  const modeloSolicitado = texto(modelo);
+  if (!modeloSolicitado) throw new Error("Selecciona un modelo OpenAI válido.");
+  return llamarChatGPT({ apiKey: apiKeyOpenAI, modelo: modeloSolicitado, sistema, mensaje });
 }
 
 async function procesarTenant(base44, config, contexto) {
@@ -1489,7 +1479,7 @@ async function procesarTenant(base44, config, contexto) {
         body: JSON.stringify({ accountId: conversacion.cuenta_id, message: respuesta }),
       });
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
-      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: proveedor === "OPENROUTER" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
+      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: texto(config.modelo), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
       resumen.enviadas += 1;
     } catch (error) {
       console.error("automatizacionBandeja:", error);
@@ -1612,6 +1602,30 @@ export default async function (req) {
       apiKeyOpenRouter = "";
     }
 
+    if (action === "modelos.listar") {
+      const proveedor = texto(body.proveedor_ia).toUpperCase();
+      if (!["OPENAI", "OPENROUTER"].includes(proveedor)) return json({ error: "Proveedor no válido." }, 400);
+      const apiKey = proveedor === "OPENROUTER" ? apiKeyOpenRouter : apiKeyOpenAI;
+      if (!apiKey) return json({ error: `Falta configurar la clave del proveedor ${proveedor}.`, code: "PROVIDER_KEY_MISSING" }, 424);
+      const endpoint = proveedor === "OPENROUTER" ? "https://openrouter.ai/api/v1/models" : "https://api.openai.com/v1/models";
+      const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20000) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return json({ error: texto(data?.error?.message || data?.message) || `No fue posible consultar modelos ${proveedor} (HTTP ${response.status}).` }, 502);
+      const filas = Array.isArray(data?.data) ? data.data : [];
+      const modelos = proveedor === "OPENROUTER"
+        ? filas.filter((item) => {
+            const modalidad = texto(item?.architecture?.modality).toLowerCase();
+            const parametros = Array.isArray(item?.supported_parameters) ? item.supported_parameters : [];
+            return texto(item?.id).includes("/") && (!modalidad || modalidad.includes("text")) && parametros.includes("response_format");
+          }).map((item) => ({ id: texto(item.id), label: texto(item.name) || texto(item.id) }))
+        : filas.filter((item) => {
+            const id = texto(item?.id).toLowerCase();
+            return /^(gpt-|o1|o3|o4)/.test(id) && !/(embedding|audio|tts|transcribe|realtime|search|moderation)/.test(id);
+          }).map((item) => ({ id: texto(item.id), label: texto(item.id) }));
+      modelos.sort((a, b) => a.label.localeCompare(b.label));
+      return json({ proveedor_ia: proveedor, modelos: modelos.slice(0, 250), total: modelos.length });
+    }
+
     if (action === "config.get") {
       if (!tenantId) return json({ error: "El usuario no tiene una membresía activa con tenant asignado." }, 403);
       const registros = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
@@ -1628,7 +1642,7 @@ export default async function (req) {
         ia_prueba_configurada: Boolean(apiKeyOpenAI || apiKeyOpenRouter),
         proveedor_prueba: proveedorActual === "OPENROUTER" ? "OpenRouter" : "OpenAI",
         zona_horaria: zonaHoraria,
-        modelos: MODELOS,
+        modelos: [],
         tonos: TONOS,
       });
     }
@@ -1649,7 +1663,7 @@ export default async function (req) {
         instagram_activo: datos.instagram_activo !== false,
         whatsapp_activo: datos.whatsapp_activo !== false,
         proveedor_ia: datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI",
-        modelo: MODELOS.includes(datos.modelo) ? datos.modelo : MODELOS[0],
+        modelo: texto(datos.modelo).slice(0, 180),
         tono: TONOS.includes(datos.tono) ? datos.tono : TONOS[0],
         longitud_maxima: Math.min(Math.max(Number(datos.longitud_maxima) || 600, 120), 1200),
         instrucciones: texto(datos.instrucciones).slice(0, 4000),
@@ -1875,7 +1889,7 @@ export default async function (req) {
         estado_atribucion: seguimientoPrueba ? (seguimientoPrueba.origen_lead_tipo || "NO_IDENTIFICADO") : "SIN_SEGUIMIENTO",
         regla: { id: regla.id, nombre: regla.nombre },
         proveedor_ia: proveedorPrueba,
-        modelo_ia: proveedorPrueba === "OpenRouter" ? modeloOpenRouter(config.modelo) : (MODELOS.includes(config.modelo) ? config.modelo : MODELOS[0]),
+        modelo_ia: texto(config.modelo),
         escalado: false,
         notion: {
           fuentes_leidas: conocimiento.fuentes_leidas || 0,
