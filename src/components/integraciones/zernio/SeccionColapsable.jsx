@@ -5,12 +5,12 @@ export default function SeccionColapsable({ icon: Icon, titulo, badge, defaultOp
   const [abierta, setAbierta] = useState(defaultOpen);
 
   return (
-    <section className="rounded-xl border border-sage-200 bg-white overflow-hidden shadow-sm shadow-sage-100/50">
+    <section className={`rounded-xl border border-sage-200 bg-white shadow-sm shadow-sage-100/50 ${abierta ? "overflow-visible" : "overflow-hidden"}`}>
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
         aria-expanded={abierta}
-        className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left hover:bg-sage-50/70 transition-colors"
+        className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-left hover:bg-sage-50/70 transition-colors ${abierta ? "rounded-t-xl" : "rounded-xl"}`}
       >
         {Icon && <Icon className="w-4 h-4 text-sage-500 shrink-0" />}
         <span className="flex-1 text-[13px] font-semibold text-slate-700 truncate">{titulo}</span>

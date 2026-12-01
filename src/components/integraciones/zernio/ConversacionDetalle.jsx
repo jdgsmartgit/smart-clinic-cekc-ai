@@ -183,7 +183,7 @@ export default function ConversacionDetalle({
 
         {panelAbierto ?
         <div className="relative border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
-            <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0">
+            <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0 pb-36">
               <PanelDatosConversacion
               conversacion={conversacion}
               servicios={servicios}
