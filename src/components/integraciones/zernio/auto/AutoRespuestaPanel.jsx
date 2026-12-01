@@ -28,6 +28,7 @@ export default function AutoRespuestaPanel() {
   const tenantsActivos = tenants.filter((item) => item.estado === "Activo");
 
   const [config, setConfig] = useState(null);
+  const [configBorrador, setConfigBorrador] = useState(null);
   const [estado, setEstado] = useState({ notion_conectado: false, ia_configurada: false, ia_prueba_configurada: false, proveedor_prueba: "", modelos: [], tonos: [] });
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -46,6 +47,7 @@ export default function AutoRespuestaPanel() {
     try {
       const result = await invoke("config.get");
       setConfig(result.config || null);
+      setConfigBorrador(result.config || null);
       setEstado({
         notion_conectado: Boolean(result.notion_conectado),
         ia_configurada: Boolean(result.ia_configurada),
@@ -229,7 +231,7 @@ export default function AutoRespuestaPanel() {
           </TabsList>
 
           <TabsContent value="configuracion" className="mt-4 space-y-5">
-            <PruebaAutoRespuesta invoke={invoke} />
+            <PruebaAutoRespuesta invoke={invoke} configPrueba={configBorrador || config} />
             <ConfigAutoRespuestaForm
               config={config}
               estado={estado}
@@ -237,6 +239,7 @@ export default function AutoRespuestaPanel() {
               onGuardar={guardar}
               onVerificar={(fuentes) => invoke("notion.verificar", { fuentes })}
               onListarModelos={listarModelos}
+              onDraftChange={setConfigBorrador}
             />
           </TabsContent>
 
