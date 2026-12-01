@@ -113,11 +113,34 @@ export async function resolverConversacion({
     await db.ZernioConversacion.filter(
       { tenant_id: tenantId, profile_id: workspace.profile_id, conversacion_id: conversationId },
       null,
-      2,
+      50,
     ),
   );
-  if (indexadas.length > 1) return { error: "AMBIGUOUS_CONVERSATION" };
-  const cuentaIndexada = String(indexadas[0]?.cuenta_id || "");
+
+  // Los duplicados históricos no deben impedir leer el hilo si todos representan
+  // exactamente la misma identidad Zernio. Si discrepan en cuenta/canal/perfil,
+  // se conserva el rechazo para no cruzar conversaciones entre cuentas.
+  const identidades = new Set(indexadas.map((registro: any) => [
+    String(registro?.tenant_id || ""),
+    String(registro?.profile_id || ""),
+    String(registro?.conversacion_id || ""),
+    String(registro?.cuenta_id || ""),
+    String(registro?.canal || "").toLowerCase(),
+  ].join("|")));
+  if (identidades.size > 1) return { error: "AMBIGUOUS_CONVERSATION" };
+
+  // Selecciona el registro con evidencia de último mensaje más completa; el ID
+  // de plataforma y su timestamp tienen prioridad sobre updated_date aislado.
+  const puntajeIndice = (registro: any) =>
+    (String(registro?.ultimo_mensaje_id || "").trim() ? 4 : 0) +
+    (Number.isFinite(Date.parse(String(registro?.ultimo_mensaje_enviado_en || ""))) ? 2 : 0) +
+    (String(registro?.ultimo_mensaje_direccion || "").trim() ? 1 : 0);
+  const indiceCanonico = [...indexadas].sort((a: any, b: any) =>
+    puntajeIndice(b) - puntajeIndice(a) ||
+    String(b?.updated_date || "").localeCompare(String(a?.updated_date || "")) ||
+    String(a?.id || "").localeCompare(String(b?.id || ""))
+  )[0] || null;
+  const cuentaIndexada = String(indiceCanonico?.cuenta_id || "");
 
   if (cuentaIndexada) {
     if (!idsCuentas.has(cuentaIndexada)) return { error: "CONVERSATION_OUT_OF_SCOPE" };
