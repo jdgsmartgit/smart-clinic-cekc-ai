@@ -39,6 +39,8 @@ export default function AutoRespuestaPanel() {
     return response?.data ?? response;
   }, [tenantId]);
 
+  const listarModelos = useCallback((proveedor) => invoke("modelos.listar", { proveedor_ia: proveedor }), [invoke]);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
@@ -234,6 +236,7 @@ export default function AutoRespuestaPanel() {
               guardando={guardando}
               onGuardar={guardar}
               onVerificar={(fuentes) => invoke("notion.verificar", { fuentes })}
+              onListarModelos={listarModelos}
             />
           </TabsContent>
 
