@@ -1652,6 +1652,10 @@ export default async function (req) {
       const datos = body.config || {};
       const existentes = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const proveedorSeleccionado = datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
+      const modeloSeleccionado = texto(datos.modelo);
+      if (datos.activa === true && !modeloSeleccionado) return json({ error: "Selecciona un modelo de IA antes de activar la automatización." }, 400);
+      if (modeloSeleccionado && proveedorSeleccionado === "OPENROUTER" && !modeloSeleccionado.includes("/")) return json({ error: "El modelo OpenRouter debe conservar su identificador completo proveedor/modelo." }, 400);
+      if (modeloSeleccionado && proveedorSeleccionado === "OPENAI" && modeloSeleccionado.includes("/")) return json({ error: "El modelo seleccionado no corresponde al catálogo de OpenAI." }, 400);
       if (datos.activa === true && (proveedorSeleccionado === "OPENROUTER" ? !apiKeyOpenRouter : !apiKeyOpenAI)) {
         return json({ error: `No se puede activar: falta la clave del proveedor ${proveedorSeleccionado}.` }, 424);
       }
