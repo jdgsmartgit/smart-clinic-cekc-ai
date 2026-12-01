@@ -1943,6 +1943,119 @@ export default async function (req) {
       });
     }
 
+    if (["procesar_senal", "recuperar_senales"].includes(action)) {
+      const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
+      if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
+      const configuraciones = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
+      const config = configuraciones?.[0];
+      if (!config) return json({ omitido: "La automatización no está configurada." });
+      if (config.activa !== true) return json({ omitido: "La automatización está pausada." });
+      const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
+      if (proveedor === "OPENROUTER" && !apiKeyOpenRouter) return json({ error: "Falta OPENROUTER_API_KEY." }, 424);
+      if (proveedor === "OPENAI" && !apiKeyOpenAI) return json({ error: "Falta OPENAI_API_KEY." }, 424);
+
+      const procesarSenal = async (signalId, permitirRecuperacion = false) => {
+        const senales = await base44.asServiceRole.entities.ZernioInboxSignal.filter(
+          { id: signalId, tenant_id: tenantId, empresa_id: config.empresa_id }, null, 1,
+        );
+        const senal = senales?.[0];
+        if (!senal) return { signal_id: signalId, estado: "NO_ENCONTRADA" };
+        if (senal.tipo_evento !== "MENSAJE_RECIBIDO") return { signal_id: signalId, estado: "IGNORADA", motivo: "La señal no corresponde a un mensaje entrante." };
+
+        const tokenProcesador = crypto.randomUUID();
+        const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const claimQuery = permitirRecuperacion
+          ? { id: signalId, tenant_id: tenantId, empresa_id: config.empresa_id, $or: [
+              { processing_status: "PENDING" },
+              { processing_status: "ERROR", processing_attempts: { $lt: 5 } },
+              { processing_status: "PROCESSING", processing_started_at: { $lt: staleBefore } },
+            ] }
+          : { id: signalId, tenant_id: tenantId, empresa_id: config.empresa_id, processing_status: "PENDING" };
+        const reclamo = await base44.asServiceRole.entities.ZernioInboxSignal.updateMany(claimQuery, {
+          $set: { processing_status: "PROCESSING", processor_token: tokenProcesador, processing_started_at: new Date().toISOString(), last_error: "" },
+          $inc: { processing_attempts: 1 },
+        });
+        if (Number(reclamo?.updated || 0) !== 1) return { signal_id: signalId, estado: "YA_RECLAMADA_O_PROCESADA" };
+
+        const cerrarSenal = async (estado, detalle = "") => {
+          await base44.asServiceRole.entities.ZernioInboxSignal.updateMany(
+            { id: signalId, tenant_id: tenantId, processor_token: tokenProcesador, processing_status: "PROCESSING" },
+            { $set: { processing_status: estado, processor_token: "", processed_at: new Date().toISOString(), last_error: texto(detalle).slice(0, 500) } },
+          );
+        };
+
+        try {
+          const eventos = await base44.asServiceRole.entities.ZernioWebhookEvent.filter(
+            { id: senal.evento_id, tenant_id: tenantId, empresa_id: config.empresa_id }, null, 1,
+          );
+          const evento = eventos?.[0];
+          if (!evento || evento.processing_status !== "PROCESSED" || evento.mensaje_direccion !== "incoming"
+            || evento.conversation_id !== senal.conversacion_id || evento.canal !== senal.canal) {
+            await cerrarSenal("SKIPPED", "El evento de origen no supera la validación de identidad, estado o dirección.");
+            return { signal_id: signalId, estado: "SKIPPED", motivo: "Evento de origen no validado." };
+          }
+
+          const conversacionesCRM = await base44.asServiceRole.entities.ZernioConversacion.filter(
+            { id: senal.conversation_record_id, tenant_id: tenantId, empresa_id: config.empresa_id, conversacion_id: senal.conversacion_id }, null, 1,
+          );
+          const conversacionCRM = conversacionesCRM?.[0];
+          if (!conversacionCRM || conversacionCRM.cuenta_id !== evento.account_id || conversacionCRM.canal !== senal.canal) {
+            await cerrarSenal("SKIPPED", "El registro CRM de conversación no coincide con el evento y la cuenta de origen.");
+            return { signal_id: signalId, estado: "SKIPPED", motivo: "Identidad de conversación no validada." };
+          }
+
+          const forcedConversation = {
+            id: conversacionCRM.conversacion_id,
+            canal: String(conversacionCRM.canal || "").toLowerCase(),
+            cuenta_id: conversacionCRM.cuenta_id,
+            cuenta_nombre: "",
+            contacto_nombre: conversacionCRM.contacto_nombre || "Contacto",
+            contacto_avatar: conversacionCRM.contacto_avatar || "",
+            ultimo_mensaje: conversacionCRM.ultimo_mensaje || "",
+            ultima_actividad: conversacionCRM.ultima_actividad || "",
+            es_grupo: false,
+            no_leidos: null,
+            atribucion_meta: null,
+            asignado_user_id: conversacionCRM.asignado_user_id || "",
+          };
+          const resumen = await procesarTenant(base44, config, {
+            apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria,
+            actor: "Sistema · Respuestas automáticas por evento", inicio: Date.now(),
+            forcedConversation, triggerEvent: evento,
+          });
+          if (resumen.errores > 0) {
+            await cerrarSenal("ERROR", resumen.detalle || "El motor comercial reportó uno o más errores.");
+            return { signal_id: signalId, estado: "ERROR", resumen };
+          }
+          await cerrarSenal("PROCESSED", resumen.detalle || "Procesamiento individual completado.");
+          return { signal_id: signalId, estado: "PROCESSED", resumen };
+        } catch (error) {
+          await cerrarSenal("ERROR", error?.message || "Error procesando la señal.").catch(() => null);
+          console.error("automatizacionBandeja procesar_senal:", error);
+          return { signal_id: signalId, estado: "ERROR", error: texto(error?.message || "Error de procesamiento").slice(0, 300) };
+        }
+      };
+
+      if (action === "procesar_senal") {
+        const signalId = texto(body.signalId || body.signal_id || body.args?.signalId || body.input?.signalId);
+        if (!signalId) return json({ error: "Falta signalId." }, 400);
+        return json(await procesarSenal(signalId, false));
+      }
+
+      const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const pendientes = await base44.asServiceRole.entities.ZernioInboxSignal.filter({
+        tenant_id: tenantId, empresa_id: config.empresa_id, tipo_evento: "MENSAJE_RECIBIDO",
+        $or: [
+          { processing_status: "PENDING" },
+          { processing_status: "ERROR", processing_attempts: { $lt: 5 } },
+          { processing_status: "PROCESSING", processing_started_at: { $lt: staleBefore } },
+        ],
+      }, "created_date", 30);
+      const resultados = [];
+      for (const pendiente of pendientes || []) resultados.push(await procesarSenal(pendiente.id, true));
+      return json({ ok: true, revisadas: resultados.length, resultados });
+    }
+
     if (action === "procesar") {
       const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
       if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
