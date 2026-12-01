@@ -34,7 +34,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 }
 
 export default function ConversacionDetalle({
-  conversacion, equipo = [], mensajes = [], cargandoMensajes, enviando, onEnviar, onSeguimiento,
+  conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
   hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes
 }) {
@@ -159,7 +159,8 @@ export default function ConversacionDetalle({
           </div>
           <div ref={listaMensajesRef} className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
-            {!cargandoMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
+            {!cargandoMensajes && errorMensajes && <p role="alert" className="text-xs text-rose-600 text-center py-6">{errorMensajes}</p>}
+            {!cargandoMensajes && !errorMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
             {hayMasMensajes &&
               <div className="flex justify-center">
                 <button
