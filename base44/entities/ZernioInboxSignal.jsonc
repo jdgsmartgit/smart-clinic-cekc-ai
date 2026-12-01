@@ -91,7 +91,7 @@
     "read": {
       "$and": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "data.empresa_id": "{{user.data.empresa_id}}"
