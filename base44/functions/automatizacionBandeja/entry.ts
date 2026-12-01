@@ -1248,7 +1248,7 @@ async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, mo
 }
 
 async function procesarTenant(base44, config, contexto) {
-  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false, conversationId = "" } = contexto;
+  const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false, conversationId = "", forcedConversation = null, triggerEvent = null } = contexto;
   const tenantId = config.tenant_id;
   const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, previsualizadas: 0, conversaciones_revisadas: 0, cobertura_truncada: false, dry_run: dryRun, detalle: "" };
   const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
@@ -1266,11 +1266,14 @@ async function procesarTenant(base44, config, contexto) {
   const [reglas, conocimiento, loteInbox] = await Promise.all([
     base44.asServiceRole.entities.ReglaAutoRespuesta.filter({ tenant_id: tenantId, activa: true }, "-prioridad", 100),
     config.usar_notion ? contextoNotion(base44, config) : Promise.resolve({ conectado: false, contenido: "", etiquetas: [] }),
-    listarConversacionesPerfil(workspace.profile_id, apiKeyZernio, config.inbox_cursor || ""),
+    forcedConversation
+      ? Promise.resolve({ conversaciones: [forcedConversation], siguienteCursor: "", hayMas: false })
+      : listarConversacionesPerfil(workspace.profile_id, apiKeyZernio, config.inbox_cursor || ""),
   ]);
   resumen.cobertura_truncada = loteInbox.hayMas;
-  const conversaciones = loteInbox.conversaciones
-    .map(normalizarConversacion)
+  const conversaciones = (forcedConversation
+    ? loteInbox.conversaciones
+    : loteInbox.conversaciones.map(normalizarConversacion))
     .filter((conversacion) => conversacion.id && conversacion.cuenta_id && !conversacion.es_grupo)
     .filter((conversacion) => !conversationId || conversacion.id === conversationId)
     .slice(0, MAX_CONVERSACIONES);
@@ -1340,6 +1343,19 @@ async function procesarTenant(base44, config, contexto) {
       const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
       ultimo = mensajes[mensajes.length - 1];
       if (!ultimo || ultimo.propio || !texto(ultimo.texto)) { resumen.omitidas += 1; continue; }
+      if (triggerEvent) {
+        const coincideEvento = Boolean(
+          (triggerEvent.zernio_message_id && (ultimo.zernioMessageId === triggerEvent.zernio_message_id || ultimo.id === triggerEvent.zernio_message_id)) ||
+          (triggerEvent.platform_message_id && ultimo.platformMessageId === triggerEvent.platform_message_id) ||
+          (triggerEvent.message_id_source === "ZERNIO" && triggerEvent.message_id && ultimo.id === triggerEvent.message_id) ||
+          (triggerEvent.message_id_source === "PLATFORM" && triggerEvent.message_id && ultimo.platformMessageId === triggerEvent.message_id)
+        );
+        if (!coincideEvento) {
+          resumen.omitidas += 1;
+          resumen.detalle = "La señal ya no corresponde al último mensaje entrante vigente; no se envió respuesta.";
+          continue;
+        }
+      }
 
       const registros = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
         { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id }, null, 5,
@@ -1491,7 +1507,7 @@ async function procesarTenant(base44, config, contexto) {
     }
   }
 
-  if (!dryRun) {
+  if (!dryRun && !forcedConversation) {
     await base44.asServiceRole.entities.ConfiguracionAutoRespuesta.update(config.id, {
       inbox_cursor: loteInbox.siguienteCursor,
       modificado_por: actor,
@@ -1518,8 +1534,8 @@ export default async function (req) {
     const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
     const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || Deno.env.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
     const tokenValid = tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
-    const trustedWorkflow = action === "procesar" && tokenValid;
-    if (action === "procesar") {
+    const trustedWorkflow = ["procesar", "procesar_senal", "recuperar_senales"].includes(action) && tokenValid;
+    if (["procesar", "procesar_senal", "recuperar_senales"].includes(action)) {
       console.warn("automatizacionBandeja workflow auth diagnostic", {
         action_present: Boolean(action),
         supplied_token_present: Boolean(suppliedWorkflowToken),
