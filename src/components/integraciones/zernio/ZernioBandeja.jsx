@@ -45,6 +45,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [hayMasMensajes, setHayMasMensajes] = useState(false);
   const [cursorMensajes, setCursorMensajes] = useState("");
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
+  const [errorMensajes, setErrorMensajes] = useState("");
   const [cargandoMasMensajes, setCargandoMasMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
@@ -176,6 +177,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setCursorMensajes("");
     }
     append ? setCargandoMasMensajes(true) : setCargandoMensajes(true);
+    setErrorMensajes("");
     try {
       const result = await invoke("inbox.messages", {
         conversationId: conversacion.id,
@@ -191,7 +193,9 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setHayMasMensajes(Boolean(result.has_more));
       setCursorMensajes(result.next_cursor || "");
     } catch (e) {
-      toast.error(mensajeError(e));
+      const detalle = mensajeError(e);
+      setErrorMensajes(detalle);
+      toast.error(detalle);
     } finally {
       setCargandoMensajes(false);
       setCargandoMasMensajes(false);
@@ -426,6 +430,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               equipo={equipo}
               mensajes={mensajes}
               cargandoMensajes={cargandoMensajes}
+              errorMensajes={errorMensajes}
               enviando={enviando}
               onEnviar={enviar}
               onSeguimiento={actualizarSeguimiento}
