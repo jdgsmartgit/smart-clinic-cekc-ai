@@ -1,0 +1,53 @@
+{
+  "name": "Recuperar se\u00f1ales de respuestas autom\u00e1ticas",
+  "description": "Cada cinco minutos recupera se\u00f1ales pendientes, errores reintentables y reclamaciones estancadas del procesamiento comercial.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Bogota",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "recuperar_senales_respuesta_automatica",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "secrets": [
+      "AUTO_REPLY_WORKFLOW_TOKEN",
+      "AUTO_REPLY_WORKFLOW_TENANT_ID"
+    ],
+    "do": [
+      {
+        "recuperar_senales": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "automatizacionBandeja",
+            "args": {
+              "action": "recuperar_senales",
+              "tenantId": "${ .secrets.AUTO_REPLY_WORKFLOW_TENANT_ID }",
+              "workflow_token": "${ .secrets.AUTO_REPLY_WORKFLOW_TOKEN }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Recuperar se\u00f1ales pendientes",
+            "description": "Reintenta se\u00f1ales pendientes, fallidas recuperables o reclamaciones estancadas, con fencing token."
+          }
+        }
+      }
+    ]
+  }
+}
