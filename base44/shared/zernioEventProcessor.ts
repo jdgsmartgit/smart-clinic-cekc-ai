@@ -641,6 +641,12 @@ export async function processZernioEvent(db, event, options: any = {}) {
             canal,
             tipo_evento: tipoSenal,
             occurred_at: str(event.mensaje_enviado_en || event.event_timestamp || event.received_at, 64),
+            processing_status: "PENDING",
+            processor_token: "",
+            processing_started_at: "",
+            processing_attempts: 0,
+            processed_at: "",
+            last_error: "",
           });
         }
       } catch (signalError) {
