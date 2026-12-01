@@ -90,6 +90,7 @@ export default function HistorialAutoRespuesta({ invoke, activa }) {
 
             <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
               {registro.regla_nombre && <span>Regla: {registro.regla_nombre}</span>}
+              {registro.proveedor_ia && <span>Proveedor: {registro.proveedor_ia}</span>}
               {registro.modelo && <span>Modelo: {registro.modelo}</span>}
               {registro.motivo && <span>Motivo: {registro.motivo}</span>}
             </div>
