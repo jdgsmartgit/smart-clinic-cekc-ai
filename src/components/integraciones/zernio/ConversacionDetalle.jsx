@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,33 @@ export default function ConversacionDetalle({
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
+  const listaMensajesRef = useRef(null);
+  const preservarScrollRef = useRef(false);
+  const alturaScrollAnteriorRef = useRef(0);
   const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
+
+  useLayoutEffect(() => {
+    const contenedor = listaMensajesRef.current;
+    if (!contenedor) return;
+
+    if (preservarScrollRef.current) {
+      contenedor.scrollTop += contenedor.scrollHeight - alturaScrollAnteriorRef.current;
+      preservarScrollRef.current = false;
+      return;
+    }
+
+    // Al abrir o recibir mensajes, deja visible el último mensaje de la conversación.
+    contenedor.scrollTop = contenedor.scrollHeight;
+  }, [mensajes]);
+
+  const cargarMensajesAnteriores = () => {
+    const contenedor = listaMensajesRef.current;
+    if (contenedor) {
+      alturaScrollAnteriorRef.current = contenedor.scrollHeight;
+      preservarScrollRef.current = true;
+    }
+    onCargarMasMensajes?.();
+  };
   const { nombre: canal, Icon, burbuja: burbujaEnviado } = canalInfo(conversacion.canal);
 
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
@@ -131,14 +157,14 @@ export default function ConversacionDetalle({
               </div>
             </div>
           </div>
-          <div className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
+          <div ref={listaMensajesRef} className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
             {!cargandoMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
             {hayMasMensajes &&
               <div className="flex justify-center">
                 <button
                   type="button"
-                  onClick={onCargarMasMensajes}
+                  onClick={cargarMensajesAnteriores}
                   disabled={cargandoMasMensajes}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:text-slate-400">
                   {cargandoMasMensajes && <Loader2 className="w-3 h-3 animate-spin" />} Cargar mensajes anteriores
