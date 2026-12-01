@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import { Bot, Check, Copy, Loader2, ShieldAlert } from "lucide-react";
 
-export default function PruebaAutoRespuesta({ invoke }) {
+export default function PruebaAutoRespuesta({ invoke, configPrueba }) {
   const [mensaje, setMensaje] = useState("Hola, ¿cuánto cuesta una limpieza facial y qué horarios tienen?");
   const [conversationId, setConversationId] = useState("");
   const [metaAdId, setMetaAdId] = useState("");
@@ -45,6 +45,8 @@ export default function PruebaAutoRespuesta({ invoke }) {
       setResultado(await invoke("probar", {
         mensaje: texto,
         canal,
+        ...(configPrueba?.proveedor_ia ? { proveedor_ia: configPrueba.proveedor_ia } : {}),
+        ...(configPrueba?.modelo ? { modelo: configPrueba.modelo } : {}),
         ...(conversationId.trim() ? { conversationId: conversationId.trim() } : {}),
         ...(metaAdId.trim() ? { metaAdId: metaAdId.trim() } : {}),
         ...(instante ? { instante_simulado: new Date(instante).toISOString() } : {}),
