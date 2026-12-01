@@ -623,7 +623,7 @@ export async function processZernioEvent(db, event, options: any = {}) {
 
     // Señal liviana para la bandeja realtime. Se emite solo después del cierre confirmado
     // y nunca incluye texto, teléfono, nombre ni adjuntos del contacto.
-    const tipoSenal = resumen.aplicado
+    const tipoSenal = tieneContenido
       ? "MENSAJE_RECIBIDO"
       : ((event.referral_ad_id || event.referral_ref) ? "ATRIBUCION_ACTUALIZADA" : "");
     const empresaSignal = str(current.empresa_id || event.empresa_id, 128);
