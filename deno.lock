@@ -5,8 +5,8 @@
     "npm:@base44/sdk@0.8.25": "0.8.25",
     "npm:@base44/sdk@0.8.40": "0.8.40",
     "npm:@base44/sdk@0.8.54": "0.8.54",
-    "npm:@base44/sdk@~0.8.63": "0.8.63",
-    "npm:@base44/vite-plugin@^1.0.55": "1.0.55",
+    "npm:@base44/sdk@~0.8.64": "0.8.64",
+    "npm:@base44/vite-plugin@^1.0.56": "1.0.56",
     "npm:@eslint/js@^9.19.0": "9.39.5",
     "npm:@hello-pangea/dnd@17": "17.0.0_react@18.3.1_react-dom@18.3.1_@types+react@18.3.31",
     "npm:@hookform/resolvers@^4.1.2": "4.1.3_react-hook-form@7.91.0_@types+react@18.3.31_react@18.3.1",
@@ -266,8 +266,8 @@
         "uuid"
       ]
     },
-    "@base44/sdk@0.8.63": {
-      "integrity": "sha512-+R+AX1Y52Pjpr62agkJbtLuJhBedrg/gHiqtoy53zL3drwbgXDjbRSAcNI5VuAPkOVBpH7x0mEMNHkCJUF9vzw==",
+    "@base44/sdk@0.8.64": {
+      "integrity": "sha512-XJ8uUpshSaVjrpov9S4k9QLXtQ4re69qv2tEDrYVY+4BlTqinyBjha5GYa80XB6EzvgK7dTEB/L1Rn8g17r79Q==",
       "dependencies": [
         "axios",
         "partysocket",
@@ -275,8 +275,8 @@
         "uuid"
       ]
     },
-    "@base44/vite-plugin@1.0.55": {
-      "integrity": "sha512-RPCQ05mPL5jq50hF/SMFUzMrKDuGu2C+sNs6olmROkSTD01xaxHzH9/um0NFx+e5ypJC+MwxI/Cp2CXn+CHUvw==",
+    "@base44/vite-plugin@1.0.56": {
+      "integrity": "sha512-QZeAMJV/c3DJW9QaiPlwPNMZjLh96iJDPk7jF2P25epDpIVT5xx/mQWN/9sCuXm6U7/KiiuktmVZOnNcqI0cfg==",
       "dependencies": [
         "@babel/generator",
         "@babel/parser",
@@ -4954,8 +4954,8 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@base44/sdk@~0.8.63",
-        "npm:@base44/vite-plugin@^1.0.55",
+        "npm:@base44/sdk@~0.8.64",
+        "npm:@base44/vite-plugin@^1.0.56",
         "npm:@eslint/js@^9.19.0",
         "npm:@hello-pangea/dnd@17",
         "npm:@hookform/resolvers@^4.1.2",
