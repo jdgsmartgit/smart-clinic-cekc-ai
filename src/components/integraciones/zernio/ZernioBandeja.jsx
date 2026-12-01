@@ -181,9 +181,12 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         conversationId: conversacion.id,
         cursor: append ? cursorActual : "",
       });
-      const nuevos = result.messages || [];
+      // Zernio entrega la página más reciente primero (desc); la UI mantiene orden cronológico.
+      const nuevos = [...(result.messages || [])].reverse();
       setMensajes((prev) =>
-        append ? [...prev, ...nuevos.filter((n) => !prev.some((p) => p.id === n.id))] : nuevos
+        append
+          ? [...nuevos.filter((n) => !prev.some((p) => p.id === n.id)), ...prev]
+          : nuevos
       );
       setHayMasMensajes(Boolean(result.has_more));
       setCursorMensajes(result.next_cursor || "");
