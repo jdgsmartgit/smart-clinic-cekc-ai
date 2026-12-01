@@ -45,7 +45,7 @@
     "modelo": {
       "type": "string",
       "default": "gpt-4o-mini",
-      "description": "Modelo de ChatGPT usado para redactar las respuestas"
+      "description": "Identificador exacto del modelo seleccionado en el proveedor de IA"
     },
     "tono": {
       "type": "string",
