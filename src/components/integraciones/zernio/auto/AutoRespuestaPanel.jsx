@@ -126,7 +126,7 @@ export default function AutoRespuestaPanel() {
             <Bot className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-800">Respuestas automáticas con ChatGPT</h3>
+            <h3 className="font-semibold text-slate-800">Respuestas automáticas con IA</h3>
             <p className="text-sm text-slate-500 mt-1">
               Responde la bandeja según reglas, usando los datos de la clínica y la base de conocimiento de Notion.
             </p>
