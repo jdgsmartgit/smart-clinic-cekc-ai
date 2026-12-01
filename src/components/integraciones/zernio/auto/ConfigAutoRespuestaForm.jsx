@@ -121,7 +121,7 @@ export default function ConfigAutoRespuestaForm({ config, estado, guardando, onG
           </Select>
           {cargandoModelos && <p className="text-[11px] text-slate-500">Consultando el catálogo del proveedor...</p>}
           {errorModelos && <p className="text-[11px] text-amber-700">{errorModelos}</p>}
-          {!cargandoModelos && modelos.length > 0 && <p className="text-[11px] text-slate-500">{modelos.length} modelos compatibles disponibles.</p>
+          {!cargandoModelos && modelos.length > 0 && <p className="text-[11px] text-slate-500">{modelos.length} modelos compatibles disponibles.</p>}
         </div>
 
         <div className="space-y-1.5">
