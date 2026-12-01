@@ -204,7 +204,7 @@ Deno.test("ordena mensajes por instante y desempata por id de forma determinista
   expect(compararMensajeEntrante({ id: "wamid.c", sentAt: "2026-11-24T20:00:00.000Z" }, vigente) === "POSTERIOR", "empate resuelto por id (mayor)");
 });
 
-Deno.test("Gate fail-closed exige evento exacto, standby explícito false y control actual app", () => {
+Deno.test("Gate exige evento exacto y control actual app; standby true es veto y ausencia no bloquea", () => {
   const base = {
     id: "evt-1", tenant_id: TENANT, conversation_id: CONV_WA, account_id: CUENTA_WA,
     canal: "whatsapp", event_type: "message.received", mensaje_direccion: "incoming",
@@ -217,8 +217,9 @@ Deno.test("Gate fail-closed exige evento exacto, standby explícito false y cont
   });
   expect(evaluar([base]).allowed, "evidencia explícita y control actual app permite");
   expect(!evaluar([{ ...base, metadata_standby: true }]).allowed, "standby true bloquea");
-  expect(!evaluar([{ ...base, metadata_standby_present: false }]).allowed, "standby ausente bloquea");
-  expect(!evaluar([{ ...base, metadata_standby_present: undefined }]).allowed, "standby desconocido bloquea");
+  expect(evaluar([{ ...base, metadata_standby_present: false, metadata_standby: undefined }]).allowed, "standby ausente permite con control app");
+  expect(evaluar([{ ...base, metadata_standby_present: undefined, metadata_standby: undefined }]).allowed, "standby desconocido permite con control app");
+  expect(evaluar([{ ...base, metadata_standby_present: false, metadata_standby: null }]).allowed, "standby null permite con control app");
   expect(!evaluar([]).allowed, "evento inexistente bloquea");
   expect(!evaluar([{ ...base, zernio_message_id: "otro-id" }]).allowed, "ID interno inconsistente bloquea");
   expect(!evaluar([{ ...base, zernio_message_id: "", platform_message_id: "wamid.123" }]).allowed, "no se cruza ID plataforma con ID interno");
