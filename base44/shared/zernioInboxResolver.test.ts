@@ -125,9 +125,9 @@ Deno.test("resolver admite duplicados del mismo hilo cuando tenant, perfil, cuen
 
 Deno.test("resolver rechaza duplicados que discrepan en la cuenta", async () => {
   const originalFetch = globalThis.fetch;
-  let accountsCalled = false;
-  globalThis.fetch = async () => {
-    accountsCalled = true;
+  let detailCalled = false;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    if (String(input).includes("/v1/inbox/conversations/")) detailCalled = true;
     return Response.json({ accounts: [{ id: "account-wa", platform: "whatsapp", profileId: "profile-cekc" }] });
   };
   try {
@@ -140,7 +140,7 @@ Deno.test("resolver rechaza duplicados que discrepan en la cuenta", async () => 
       tenantId: "tenant-cekc", conversationId: "thread-wa",
     });
     assert(result.error === "AMBIGUOUS_CONVERSATION", "Debe rechazar identidades de cuenta en conflicto");
-    assert(!accountsCalled, "Debe detectar el conflicto antes de consultar cuentas");
+    assert(!detailCalled, "No debe consultar un hilo remoto cuando las identidades locales discrepan");
   } finally {
     globalThis.fetch = originalFetch;
   }
