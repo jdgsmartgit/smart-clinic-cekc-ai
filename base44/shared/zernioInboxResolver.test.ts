@@ -90,6 +90,62 @@ Deno.test("resolver rechaza detalle remoto cuya cuenta no coincide con el evento
   }
 });
 
+Deno.test("resolver admite duplicados del mismo hilo cuando tenant, perfil, cuenta y canal coinciden", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/v1/accounts?")) {
+      return Response.json({ accounts: [{ id: "account-wa", platform: "whatsapp", profileId: "profile-cekc" }] });
+    }
+    if (url.includes("/v1/inbox/conversations/thread-wa?")) {
+      return Response.json({ conversation: {
+        id: "thread-wa", accountId: "account-wa", platform: "whatsapp",
+        participantName: "John D", lastMessage: "Mensaje más reciente",
+      } });
+    }
+    throw new Error("Unexpected URL " + url);
+  };
+
+  try {
+    const db = { ZernioConversacion: { filter: async () => [
+      { id: "old", tenant_id: "tenant-cekc", profile_id: "profile-cekc", conversacion_id: "thread-wa", cuenta_id: "account-wa", canal: "whatsapp", ultimo_mensaje_id: "wamid.latest", ultimo_mensaje_enviado_en: "2026-12-01T23:23:58.000Z", ultimo_mensaje_direccion: "incoming" },
+      { id: "duplicate", tenant_id: "tenant-cekc", profile_id: "profile-cekc", conversacion_id: "thread-wa", cuenta_id: "account-wa", canal: "whatsapp", ultimo_mensaje: "Mensaje reciente" },
+    ] } };
+    const result = await resolverConversacion({
+      db, apiKey: "test-key", workspace: { profile_id: "profile-cekc" },
+      tenantId: "tenant-cekc", conversationId: "thread-wa",
+    });
+    assert(!result.error, "Los duplicados con identidad coincidente no deben bloquear el hilo: " + result.error);
+    assert(result.cuentaId === "account-wa", "Debe conservar la cuenta validada");
+    assert(result.conversacion.id === "thread-wa", "Debe devolver el hilo validado de Zernio");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("resolver rechaza duplicados que discrepan en la cuenta", async () => {
+  const originalFetch = globalThis.fetch;
+  let accountsCalled = false;
+  globalThis.fetch = async () => {
+    accountsCalled = true;
+    return Response.json({ accounts: [{ id: "account-wa", platform: "whatsapp", profileId: "profile-cekc" }] });
+  };
+  try {
+    const db = { ZernioConversacion: { filter: async () => [
+      { tenant_id: "tenant-cekc", profile_id: "profile-cekc", conversacion_id: "thread-wa", cuenta_id: "account-wa", canal: "whatsapp" },
+      { tenant_id: "tenant-cekc", profile_id: "profile-cekc", conversacion_id: "thread-wa", cuenta_id: "another-account", canal: "whatsapp" },
+    ] } };
+    const result = await resolverConversacion({
+      db, apiKey: "test-key", workspace: { profile_id: "profile-cekc" },
+      tenantId: "tenant-cekc", conversationId: "thread-wa",
+    });
+    assert(result.error === "AMBIGUOUS_CONVERSATION", "Debe rechazar identidades de cuenta en conflicto");
+    assert(!accountsCalled, "Debe detectar el conflicto antes de consultar cuentas");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 Deno.test("resolver nunca usa fallback por ID de plataforma para WhatsApp", async () => {
   const originalFetch = globalThis.fetch;
   let detailCalled = false;
