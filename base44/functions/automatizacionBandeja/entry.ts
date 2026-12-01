@@ -1344,15 +1344,46 @@ async function procesarTenant(base44, config, contexto) {
       ultimo = mensajes[mensajes.length - 1];
       if (!ultimo || ultimo.propio || !texto(ultimo.texto)) { resumen.omitidas += 1; continue; }
       if (triggerEvent) {
-        const coincideEvento = Boolean(
+        const coincideEventoREST = Boolean(
           (triggerEvent.zernio_message_id && (ultimo.zernioMessageId === triggerEvent.zernio_message_id || ultimo.id === triggerEvent.zernio_message_id)) ||
           (triggerEvent.platform_message_id && ultimo.platformMessageId === triggerEvent.platform_message_id) ||
           (triggerEvent.message_id_source === "ZERNIO" && triggerEvent.message_id && ultimo.id === triggerEvent.message_id) ||
           (triggerEvent.message_id_source === "PLATFORM" && triggerEvent.message_id && ultimo.platformMessageId === triggerEvent.message_id)
         );
-        if (!coincideEvento) {
+        const crmTimestamp = Date.parse(forcedConversation?.ultimo_mensaje_enviado_en || "");
+        const eventoTimestamp = Date.parse(triggerEvent.mensaje_enviado_en || "");
+        const restTimestamp = Date.parse(ultimo.fecha || "");
+        const coincideResumenCRM = Boolean(
+          !coincideEventoREST &&
+          triggerEvent.mensaje_direccion === "incoming" &&
+          triggerEvent.mensaje_texto_presente === true &&
+          texto(triggerEvent.platform_message_id) &&
+          texto(forcedConversation?.ultimo_mensaje_id) === texto(triggerEvent.platform_message_id) &&
+          Number.isFinite(crmTimestamp) &&
+          Number.isFinite(eventoTimestamp) &&
+          crmTimestamp === eventoTimestamp &&
+          Number.isFinite(restTimestamp) &&
+          restTimestamp <= eventoTimestamp &&
+          texto(forcedConversation?.ultimo_mensaje) === texto(triggerEvent.mensaje_texto)
+        );
+        if (coincideResumenCRM) {
+          // REST puede tardar en reflejar el mensaje del webhook. El resumen CRM
+          // solo lo sustituye si ID, texto y timestamp coinciden exactamente y
+          // REST no muestra actividad posterior.
+          ultimo = {
+            ...ultimo,
+            id: triggerEvent.platform_message_id,
+            platformMessageId: triggerEvent.platform_message_id,
+            zernioMessageId: texto(triggerEvent.zernio_message_id),
+            texto: triggerEvent.mensaje_texto,
+            propio: false,
+            fecha: triggerEvent.mensaje_enviado_en,
+          };
+          mensajes[mensajes.length - 1] = ultimo;
+        }
+        if (!coincideEventoREST && !coincideResumenCRM) {
           resumen.omitidas += 1;
-          resumen.detalle = "La señal ya no corresponde al último mensaje entrante vigente; no se envió respuesta.";
+          resumen.detalle = "La señal no coincide con el último mensaje confirmado en REST ni con el resumen CRM; no se envió respuesta.";
           continue;
         }
       }
@@ -2012,6 +2043,8 @@ export default async function (req) {
             contacto_nombre: conversacionCRM.contacto_nombre || "Contacto",
             contacto_avatar: conversacionCRM.contacto_avatar || "",
             ultimo_mensaje: conversacionCRM.ultimo_mensaje || "",
+            ultimo_mensaje_id: conversacionCRM.ultimo_mensaje_id || "",
+            ultimo_mensaje_enviado_en: conversacionCRM.ultimo_mensaje_enviado_en || "",
             ultima_actividad: conversacionCRM.ultima_actividad || "",
             es_grupo: false,
             no_leidos: null,
@@ -2026,6 +2059,10 @@ export default async function (req) {
           if (resumen.errores > 0) {
             await cerrarSenal("ERROR", resumen.detalle || "El motor comercial reportó uno o más errores.");
             return { signal_id: signalId, estado: "ERROR", resumen };
+          }
+          if (resumen.enviadas === 0 && resumen.omitidas > 0) {
+            await cerrarSenal("SKIPPED", resumen.detalle || "La señal fue evaluada, pero no generó un envío automático.");
+            return { signal_id: signalId, estado: "SKIPPED", resumen };
           }
           await cerrarSenal("PROCESSED", resumen.detalle || "Procesamiento individual completado.");
           return { signal_id: signalId, estado: "PROCESSED", resumen };
