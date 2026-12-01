@@ -621,6 +621,34 @@ export async function processZernioEvent(db, event, options: any = {}) {
     // Si el cierre no aplica, otra reclamación tomó el evento y no se declara procesado.
     if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
 
+    // Señal liviana para la bandeja realtime. Se emite solo después del cierre confirmado
+    // y nunca incluye texto, teléfono, nombre ni adjuntos del contacto.
+    const tipoSenal = resumen.aplicado
+      ? "MENSAJE_RECIBIDO"
+      : ((event.referral_ad_id || event.referral_ref) ? "ATRIBUCION_ACTUALIZADA" : "");
+    const empresaSignal = str(current.empresa_id || event.empresa_id, 128);
+    if (tipoSenal && empresaSignal) {
+      try {
+        const existentes = await db.ZernioInboxSignal.filter({ evento_id: event.id }, null, 1);
+        if (!existentes?.length) {
+          await db.ZernioInboxSignal.create({
+            tenant_id: str(event.tenant_id, 128),
+            empresa_id: empresaSignal,
+            sede_id: str(current.sede_id || event.sede_id, 128),
+            evento_id: str(event.id, 128),
+            conversation_record_id: str(current.id, 128),
+            conversacion_id: str(current.conversacion_id, 200),
+            canal,
+            tipo_evento: tipoSenal,
+            occurred_at: str(event.mensaje_enviado_en || event.event_timestamp || event.received_at, 64),
+          });
+        }
+      } catch (signalError) {
+        // La señal no revierte un procesamiento ya confirmado; la bandeja puede reconciliar al recuperar foco.
+        console.error("zernio inbox signal:", signalError?.message || signalError);
+      }
+    }
+
     return {
       success: true,
       status: "PROCESSED",
