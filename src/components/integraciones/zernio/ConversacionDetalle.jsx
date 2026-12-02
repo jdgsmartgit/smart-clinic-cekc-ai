@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, CheckCircle2, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, UserRound, GitBranch, ChevronLeft, ChevronRight } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 
@@ -25,9 +25,24 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
             <Paperclip className="w-3 h-3" /> Adjunto
           </a>
         )}
-        <p className={`text-[10px] ${mensaje.propio ? "text-white/70" : "text-slate-400"}`}>
-          {formatearHora(mensaje.fecha, config)}
-        </p>
+        <div className={`flex items-center justify-end gap-1 text-[10px] ${mensaje.propio ? "text-white/70" : "text-slate-400"}`}>
+          <span>{formatearHora(mensaje.fecha, config)}</span>
+          {mensaje.propio && mensaje.estado_envio === "PENDING" && (
+            <Clock className="w-3 h-3" aria-label="Mensaje pendiente" title="Pendiente de confirmación" />
+          )}
+          {mensaje.propio && mensaje.estado_envio === "SENT" && (
+            <Check className="w-3 h-3" aria-label="Mensaje enviado" title="Enviado" />
+          )}
+          {mensaje.propio && mensaje.estado_envio === "DELIVERED" && (
+            <CheckCheck className="w-3.5 h-3.5" aria-label="Mensaje entregado" title="Entregado" />
+          )}
+          {mensaje.propio && mensaje.estado_envio === "READ" && (
+            <CheckCheck className="w-3.5 h-3.5 text-sky-300" aria-label="Mensaje leído" title="Leído" />
+          )}
+          {mensaje.propio && ["FAILED", "UNKNOWN"].includes(mensaje.estado_envio) && (
+            <AlertCircle className="w-3 h-3 text-rose-300" aria-label="Error de envío" title={mensaje.error_envio || "Error de envío"} />
+          )}
+        </div>
       </div>
     </div>);
 
