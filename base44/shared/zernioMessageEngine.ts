@@ -284,7 +284,7 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   if (type === "message.failed" && ["DELIVERED", "READ", "DELETED"].includes(current)) {
     return { matched: true, unchanged: true, status: current, recordId: record.id };
   }
-  if (type === "message.sent" && (priority[current] || 0) > 1) {
+  if (type === "message.sent" && !["PENDING", "UNKNOWN"].includes(current)) {
     return { matched: true, unchanged: true, status: current, recordId: record.id };
   }
   if (type === "message.delivered" && ["READ", "DELETED"].includes(current)) {
@@ -292,7 +292,7 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   }
 
   const at = String(event?.mensaje_enviado_en || event?.event_timestamp || event?.received_at || new Date().toISOString());
-  const patch = {
+  const patch: Record<string, unknown> = {
     status: nextStatus,
     last_event_type: type,
     last_event_at: at,
@@ -305,7 +305,7 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   if (nextStatus === "FAILED") {
     patch.failed_at = at;
     patch.error_code = String(event?.last_error_code || "MESSAGE_FAILED").slice(0, 100);
-    patch.last_error = String(event?.processing_note || "Zernio reportó un fallo de entrega.").slice(0, 500);
+    patch.last_error = String(event?.mensaje_error_proveedor || event?.processing_note || "Zernio reportó un fallo de entrega.").slice(0, 500);
   }
   const updated = await entity.update(record.id, patch);
   return { matched: true, status: nextStatus, recordId: updated?.id || record.id };
