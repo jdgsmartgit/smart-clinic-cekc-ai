@@ -19,13 +19,14 @@
 import { resolveEventConversation, platformFallbackAllowed, compararMensajeEntrante, normalizarInstante } from "./zernioIdentity.ts";
 import { zonaHorariaTenant } from "./zernioWorkspace.ts";
 import { resolverConversacion } from "./zernioInbox.ts";
+import { aplicarEstadoMensajeSaliente } from "./zernioMessageEngine.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
 export const INDEX_WAIT_MS = 5 * 60_000;
 export const STALE_PROCESSING_MS = 10 * 60_000;
 export const MAX_SYNC_RETRIES = 3;
-export const SUPPORTED_CHANNELS = ["instagram", "whatsapp"];
+export const SUPPORTED_CHANNELS = ["instagram", "facebook", "whatsapp"];
 
 const nowIso = () => new Date().toISOString();
 const str = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
@@ -500,7 +501,45 @@ export async function processZernioEvent(db, event, options: any = {}) {
   }
 
   try {
-    const esMensajeRecibido = String(event.event_type || "") === "message.received";
+    const eventType = String(event.event_type || "").toLowerCase();
+    const lifecycleEvents = new Set([
+      "message.sent",
+      "message.delivered",
+      "message.read",
+      "message.failed",
+      "message.deleted",
+    ]);
+
+    if (lifecycleEvents.has(eventType)) {
+      const lifecycle = await aplicarEstadoMensajeSaliente(db, event);
+      const cerrado = await finalize(db, event.id, {
+        processing_status: "PROCESSED",
+        processing_note: lifecycle.matched
+          ? `Evento ${eventType} aplicado al mensaje saliente local (${lifecycle.status || "sin cambio"}).`
+          : `Evento ${eventType} persistido; no se encontró una salida local correlacionable (${lifecycle.reason || "sin coincidencia"}).`,
+        processed_at: nowIso(),
+        next_attempt_at: "",
+        processor_token: "",
+        last_error_code: "",
+      }, ["PROCESSING"], zona, token);
+      if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+      return { success: true, status: "PROCESSED", lifecycle: lifecycle.status || "NO_MATCH" };
+    }
+
+    if (eventType === "reaction.received") {
+      const cerrado = await finalize(db, event.id, {
+        processing_status: "PROCESSED",
+        processing_note: "Reacción recibida y metadatos conservados para representación en la bandeja.",
+        processed_at: nowIso(),
+        next_attempt_at: "",
+        processor_token: "",
+        last_error_code: "",
+      }, ["PROCESSING"], zona, token);
+      if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+      return { success: true, status: "PROCESSED", interaction: "REACTION" };
+    }
+
+    const esMensajeRecibido = eventType === "message.received";
     const tieneMensajeCompleto = Boolean(
       (str(event.zernio_message_id) || str(event.platform_message_id)) &&
       String(event.mensaje_direccion || "").toLowerCase() === "incoming" &&
