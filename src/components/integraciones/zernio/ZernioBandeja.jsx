@@ -50,6 +50,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
   const [vistaChat, setVistaChat] = useState(false);
+  const claveEnvioPendiente = useRef({ conversationId: "", message: "", key: "" });
 
   const terminoBusqueda = normalizarTexto(busqueda);
   const buscando = terminoBusqueda.length >= 2;
@@ -262,7 +263,21 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     if (!seleccionada) return false;
     setEnviando(true);
     try {
-      await invoke("inbox.send", { conversationId: seleccionada.id, message: texto });
+      const pendiente = claveEnvioPendiente.current;
+      if (pendiente.conversationId !== seleccionada.id || pendiente.message !== texto || !pendiente.key) {
+        const randomId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        claveEnvioPendiente.current = {
+          conversationId: seleccionada.id,
+          message: texto,
+          key: `human-${randomId}`,
+        };
+      }
+      await invoke("inbox.send", {
+        conversationId: seleccionada.id,
+        message: texto,
+        idempotencyKey: claveEnvioPendiente.current.key,
+      });
+      claveEnvioPendiente.current = { conversationId: "", message: "", key: "" };
       await cargarMensajes(seleccionada);
       toast.success("Mensaje enviado.");
       return true;
