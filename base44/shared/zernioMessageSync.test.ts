@@ -257,6 +257,17 @@ Deno.test("Gate exige evento exacto y control actual app; standby true es veto y
   expect(!evaluar([base], { threadControl: undefined }).allowed, "control ausente bloquea");
   expect(!evaluar([base], { threadControl: "other" }).allowed, "control de otro agente bloquea");
   expect(!evaluar([base, { ...base, id: "evt-2" }]).allowed, "eventos ambiguos bloquean");
+  const eventoInstagram = {
+    ...base, id: "evt-ig", canal: "instagram", conversation_id: "zernio-internal-conversation",
+    platform_conversation_id: "instagram-platform-conversation", account_id: "ig-account",
+    zernio_message_id: "ig-zernio-message", platform_message_id: "ig-platform-message",
+  };
+  const gateInstagram = evaluarGateRespuestaAutomatica({
+    eventos: [eventoInstagram], tenantId: TENANT, conversationId: "instagram-platform-conversation",
+    accountId: "ig-account", canal: "instagram", zernioMessageId: "ig-zernio-message",
+    platformMessageId: "", threadControl: "app",
+  });
+  expect(gateInstagram.allowed, "Instagram correlaciona el ID externo de conversación con platform_conversation_id");
 });
 
 Deno.test("REST conserva IDs interno y de plataforma en campos separados", () => {
