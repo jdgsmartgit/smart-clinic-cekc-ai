@@ -42,7 +42,7 @@ export default function ServiciosOperacionSection() {
   });
 
   const controls = [
-    { field: "mostrar_invasivos", title: "Mostrar servicios invasivos", description: "Controla su visibilidad en el catálogo para usuarios no administradores. No habilita su venta ni modifica su clasificación.", icon: ShieldAlert },
+    { field: "mostrar_invasivos", title: "Mostrar y habilitar servicios invasivos", description: "Al activarlo, los servicios invasivos se muestran y pueden venderse en canales internos (Agenda, POS y cotizaciones). Al desactivarlo, no se muestran a usuarios no administradores y no pueden venderse. No modifica su clasificación.", icon: ShieldAlert },
     { field: "disponibilidad_comercial_activa", title: "Disponibilidad comercial general", description: "Habilita o bloquea la oferta comercial de servicios en los canales internos y el agente.", icon: ShoppingBag },
     { field: "venta_online_activa", title: "Disponibilidad para venta online", description: "Prepara la exposición de servicios para canales online. No conecta ni publica productos en Wix.", icon: Globe },
   ];
