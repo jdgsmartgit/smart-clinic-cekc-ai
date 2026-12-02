@@ -176,10 +176,18 @@ export default function AutoRespuestaPanel() {
           <h4 className="text-sm font-semibold text-slate-800">Canales de respuesta automática</h4>
           <p className="text-xs text-slate-500 mt-1">Cada canal funciona de forma independiente, pero ambos dependen del interruptor general.</p>
         </div>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div><p className="text-sm font-semibold text-slate-800">Modo de prueba: solo John Diaz</p><p className="text-xs text-slate-600">Restringe las respuestas de Instagram a su conversación exacta. Los demás contactos quedan bloqueados.</p></div>
+            <Switch checked={config?.instagram_solo_john_diaz === true} onCheckedChange={(valor) => guardar({ instagram_solo_john_diaz: valor })} disabled={cargando || guardando || !activa} />
+          </div>
+          <p className="text-[11px] text-slate-500">Cuenta CEKC · Conversación autorizada: 6230521990316763 · Validación en backend por tenant, cuenta e ID de conversación.</p>
+        </div>
         <div className="flex items-center justify-between gap-3">
           <div><p className="text-sm font-medium text-slate-700">Instagram</p><p className="text-xs text-slate-500">Permitir respuestas automáticas en Instagram</p></div>
           <Switch checked={config?.instagram_activo !== false} onCheckedChange={(valor) => guardar({ instagram_activo: valor })} disabled={cargando || guardando || !activa} />
         </div>
+        {config?.instagram_solo_john_diaz === true && <p className="text-xs font-medium text-amber-800">Protección activa: aunque Instagram esté habilitado, solo se responderá a John Diaz.</p>}
         <div className="flex items-center justify-between gap-3">
           <div><p className="text-sm font-medium text-slate-700">WhatsApp</p><p className="text-xs text-slate-500">Permitir respuestas automáticas en WhatsApp</p></div>
           <Switch checked={config?.whatsapp_activo !== false} onCheckedChange={(valor) => guardar({ whatsapp_activo: valor })} disabled={cargando || guardando || !activa} />
