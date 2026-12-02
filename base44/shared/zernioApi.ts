@@ -113,7 +113,9 @@ export function normalizarConversacion(fila) {
   const conteoNoLeidos = fila?.unreadCount ?? fila?.unread_count ?? fila?.unreadMessagesCount;
   return {
     id: String(fila?.id || fila?._id || fila?.conversationId || ""),
-    canal: String(fila?.platform || "").toLowerCase(),
+    canal: ["messenger", "facebook_messenger", "fb_messenger"].includes(String(fila?.platform || "").toLowerCase())
+      ? "facebook"
+      : String(fila?.platform || "").toLowerCase(),
     cuenta_id: String(fila?.accountId || ""),
     cuenta_nombre: fila?.accountUsername || "",
     contacto_nombre: String(fila?.participantName || fila?.whatsappUsername || fila?.participantId || "Contacto"),
@@ -142,7 +144,6 @@ export function normalizarMensaje(mensaje) {
     propio: mensaje?.direction === "outgoing",
     autor: mensaje?.senderName || "",
     fecha: mensaje?.createdAt || mensaje?.sentAt || "",
-    metadata: mensaje?.metadata && typeof mensaje.metadata === "object" ? mensaje.metadata : {},
     interaccion: {
       interactiveType: mensaje?.metadata?.interactiveType || mensaje?.metadata?.interactive?.type || "",
       interactiveId: mensaje?.metadata?.interactiveId || mensaje?.metadata?.interactive?.id || "",
