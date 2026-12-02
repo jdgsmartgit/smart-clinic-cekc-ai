@@ -5,8 +5,18 @@ import { extractConversationIdentity, extraerMensajeEntrante } from "../../share
 import { resolverWorkspacePorCuenta, zonaHorariaTenant } from "../../shared/zernioWorkspace.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const HANDLED_EVENTS = new Set(["message.received", "referral.received", "conversation.started"]);
-const SUPPORTED_CHANNELS = new Set(["instagram", "whatsapp"]);
+const HANDLED_EVENTS = new Set([
+  "message.received",
+  "message.sent",
+  "message.delivered",
+  "message.read",
+  "message.failed",
+  "message.deleted",
+  "reaction.received",
+  "referral.received",
+  "conversation.started",
+]);
+const SUPPORTED_CHANNELS = new Set(["instagram", "facebook", "whatsapp"]);
 
 function json(data: Record<string, unknown>, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -188,6 +198,10 @@ export default async function (req: Request): Promise<Response> {
       mensaje_enviado_en: entrante.sentAt,
       mensaje_remitente: entrante.sender,
       mensaje_adjuntos: entrante.attachments,
+      mensaje_interaccion_json: JSON.stringify(entrante.interaction || {}),
+      reaction_emoji: entrante.reactionEmoji || "",
+      reaction_action: entrante.reactionAction || "",
+      mensaje_error_proveedor: entrante.providerError || "",
       ...(entrante.standby === null ? {} : { metadata_standby: entrante.standby }),
       metadata_standby_present: entrante.standby !== null,
       resumen_sincronizado: false,
@@ -195,7 +209,7 @@ export default async function (req: Request): Promise<Response> {
       referral_ref: ref,
       referral_source: source,
       referral_type: referralType,
-      event_timestamp: str(payload?.timestamp, 80),
+      event_timestamp: str(payload?.timestamp || message?.sentAt || message?.createdAt, 80),
       received_at: now,
       processing_status: "RECEIVED",
       processing_note: adId || ref
