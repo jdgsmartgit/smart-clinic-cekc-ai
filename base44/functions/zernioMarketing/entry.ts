@@ -2563,8 +2563,33 @@ export default async function (req) {
           `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
           apiKey,
         );
+        const mensajesNormalizados = getRows(data, "messages").map(normalizarMensaje);
+        // Enriquece únicamente con estados locales P0, dentro del tenant, perfil,
+        // cuenta y conversación ya autorizados. No se infiere lectura desde el proveedor.
+        const salidasLocales = await base44.asServiceRole.entities.ZernioMensajeSalida.filter({
+          tenant_id: tenantId,
+          profile_id: workspace.profile_id,
+          account_id: accountId,
+          conversation_id: conversationId,
+        }, "-fecha_creacion", 100);
+        const mensajesConEstado = mensajesNormalizados.map((mensaje) => {
+          if (!mensaje.propio) return mensaje;
+          const salida = (salidasLocales || []).find((registro) =>
+            (mensaje.zernioMessageId && registro.zernio_message_id === mensaje.zernioMessageId) ||
+            (mensaje.id && registro.zernio_message_id === mensaje.id) ||
+            (mensaje.platformMessageId && registro.platform_message_id === mensaje.platformMessageId)
+          );
+          return salida ? {
+            ...mensaje,
+            estado_envio: String(salida.status || ""),
+            enviado_en: salida.sent_at || "",
+            entregado_en: salida.delivered_at || "",
+            leido_en: salida.read_at || "",
+            error_envio: salida.last_error || "",
+          } : mensaje;
+        });
         return json({
-          messages: getRows(data, "messages").map(normalizarMensaje),
+          messages: mensajesConEstado,
           has_more: Boolean(data?.pagination?.hasMore),
           next_cursor: data?.pagination?.nextCursor || "",
           conversation: resolucion.raw,
