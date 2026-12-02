@@ -97,12 +97,13 @@ function errorHttp(error) {
 }
 
 /** Comprueba la última entrada del cliente usando IDs de conversación tipados. */
-export async function consultarVentanaAtencion(db, { tenantId, conversationId, accountId, channel }) {
+export async function consultarVentanaAtencion(db, { tenantId, profileId, conversationId, accountId, channel }) {
   const entity = db?.ZernioWebhookEvent;
   if (!entity?.filter) return { state: "UNKNOWN", lastInboundAt: "" };
 
   const scope = {
     tenant_id: tenantId,
+    profile_id: profileId,
     account_id: accountId,
     canal: channel,
     event_type: "message.received",
@@ -205,7 +206,7 @@ export async function sendZernioMessage({
   // nuevo necesita validar la ventana de atención.
   const window = record
     ? { state: String(record.business_window_state || "UNKNOWN"), lastInboundAt: String(record.last_inbound_at || "") }
-    : await consultarVentanaAtencion(db, { tenantId, conversationId, accountId, channel });
+    : await consultarVentanaAtencion(db, { tenantId, profileId, conversationId, accountId, channel });
   if (window.state === "CLOSED" && payload?.type !== "template") {
     const error = new Error("La ventana de atención de 24 horas está cerrada. Se requiere una plantilla aprobada por Meta.");
     error.code = "BUSINESS_WINDOW_CLOSED";
