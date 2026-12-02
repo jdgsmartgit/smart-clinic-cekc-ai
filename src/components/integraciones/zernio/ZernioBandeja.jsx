@@ -42,6 +42,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [error, setError] = useState("");
   const [seleccionada, setSeleccionada] = useState(null);
   const [mensajes, setMensajes] = useState([]);
+  const conversacionMensajesRef = useRef("");
   const [hayMasMensajes, setHayMasMensajes] = useState(false);
   const [cursorMensajes, setCursorMensajes] = useState("");
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
@@ -172,7 +173,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   };
 
   const cargarMensajes = async (conversacion, { append = false, cursorActual = "" } = {}) => {
-    if (!append) {
+    if (!append && conversacionMensajesRef.current !== conversacion.id) {
+      // Solo limpia al cambiar de conversación. Las reconciliaciones de estado conservan
+      // el contenido y la posición de lectura del chat abierto.
+      conversacionMensajesRef.current = conversacion.id;
       setMensajes([]);
       setHayMasMensajes(false);
       setCursorMensajes("");
