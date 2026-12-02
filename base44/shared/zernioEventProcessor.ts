@@ -206,6 +206,57 @@ function conversationScopeMismatch(current, event, strict = false) {
 }
 
 /**
+ * Resuelve duplicados técnicos solo cuando todas las filas representan exactamente
+ * la misma conversación dentro del mismo tenant, perfil, cuenta y canal.
+ * No combina ni elimina filas. Prefiere la fila que ya contiene el mensaje del evento;
+ * si no existe, elige la fila con mayor integridad y actualización más reciente.
+ * Asignaciones humanas contradictorias mantienen el caso en estado ambiguo.
+ */
+export function seleccionarConversacionCanonica(candidatos, event) {
+  const filas = Array.isArray(candidatos) ? candidatos.filter(Boolean) : [];
+  if (!filas.length) return { record: null, error: "" };
+  if (filas.length === 1) return { record: filas[0], error: "" };
+
+  const mismaIdentidad = filas.every((fila) =>
+    str(fila.tenant_id) === str(event.tenant_id) &&
+    str(fila.profile_id) === str(event.profile_id) &&
+    str(fila.conversacion_id) === str(filas[0].conversacion_id) &&
+    str(fila.cuenta_id) === str(event.account_id) &&
+    str(fila.canal).toLowerCase() === str(event.canal).toLowerCase()
+  );
+  if (!mismaIdentidad) return { record: null, error: "AMBIGUOUS_CONVERSATION" };
+
+  const asignaciones = [...new Set(filas.map((fila) => str(fila.asignado_user_id)).filter(Boolean))];
+  if (asignaciones.length > 1) return { record: null, error: "AMBIGUOUS_CONVERSATION_ASSIGNMENT" };
+
+  const idsMensaje = new Set([
+    str(event.platform_message_id),
+    str(event.zernio_message_id),
+    str(event.message_id),
+  ].filter(Boolean));
+  const timestampEvento = normalizarInstante(event.mensaje_enviado_en || event.event_timestamp);
+  const puntaje = (fila) => {
+    let score = 0;
+    const idMensaje = str(fila.ultimo_mensaje_id);
+    if (idMensaje && idsMensaje.has(idMensaje)) score += 10000;
+    const fechaMensaje = normalizarInstante(fila.ultimo_mensaje_enviado_en);
+    if (fechaMensaje && timestampEvento && fechaMensaje === timestampEvento) score += 5000;
+    if (idMensaje) score += 100;
+    if (fechaMensaje) score += 50;
+    if (str(fila.asignado_user_id)) score += 25;
+    if (str(fila.ultimo_mensaje)) score += 10;
+    if (str(fila.meta_ad_id)) score += 5;
+    const updated = Date.parse(fila.updated_date || fila.created_date || "") || 0;
+    return { score, updated };
+  };
+  const ordenadas = [...filas].sort((a, b) => {
+    const pa = puntaje(a), pb = puntaje(b);
+    return pb.score - pa.score || pb.updated - pa.updated || str(a.id).localeCompare(str(b.id));
+  });
+  return { record: ordenadas[0], error: "", duplicateCount: filas.length };
+}
+
+/**
  * Resuelve y materializa una conversación Instagram cuando el evento contiene
  * el ID interno y el ID de plataforma, pero el índice local aún no existe.
  * La consulta remota exige accountId del evento y valida perfil, cuenta, canal e ID.
@@ -254,9 +305,14 @@ async function materializarConversacionInstagram(db, event, identity, apiKey, zo
       tenant_id: event.tenant_id,
       profile_id: event.profile_id,
       conversacion_id: identity.platformId,
-    }, null, 2);
-    if (existentes.length > 1) return { error: "AMBIGUOUS_CONVERSATION" };
-    if (existentes.length === 1) return { record: existentes[0] };
+      cuenta_id: event.account_id,
+      canal: "instagram",
+    }, "-updated_date", 50);
+    if (existentes.length) {
+      const seleccion = seleccionarConversacionCanonica(existentes, event);
+      if (seleccion.error) return { error: seleccion.error };
+      if (seleccion.record) return { record: seleccion.record };
+    }
 
     const fecha = regionalNow(zona);
     const datos = {
@@ -508,11 +564,28 @@ export async function processZernioEvent(db, event, options: any = {}) {
         tenant_id: event.tenant_id,
         profile_id: event.profile_id,
         conversacion_id: identity.platformId,
-      }, null, 2);
+        cuenta_id: event.account_id,
+        canal,
+      }, "-updated_date", 50);
       if (porPlataforma?.length) {
         matches = porPlataforma;
         resolution = "PLATFORM";
       }
+    }
+
+    // Duplicados idénticos dentro del mismo ámbito se resuelven sin cruzar cuentas
+    // ni tenants. Si hay asignaciones humanas contradictorias, el evento se rechaza.
+    if (matches?.length > 1) {
+      const seleccion = seleccionarConversacionCanonica(matches, event);
+      if (seleccion.error) {
+        return await terminalFailure(
+          db, event,
+          seleccion.error,
+          "Hay registros duplicados con identidad o asignación incompatible; requiere conciliación manual.",
+          zona, token, attempts,
+        );
+      }
+      matches = seleccion.record ? [seleccion.record] : [];
     }
 
     // Si falta el índice, resolver directamente por ID de plataforma + cuenta del evento.
