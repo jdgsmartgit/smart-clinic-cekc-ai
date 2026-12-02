@@ -157,3 +157,62 @@ Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async 
   const read = await aplicarEstadoMensajeSaliente(db, { ...base, event_type: "message.read" });
   expect(read.status === "READ" && record.status === "READ", "Debe marcar READ");
 });
+
+Deno.test("P0: la ventana de atención identifica IDs internos y de plataforma", async () => {
+  const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const old = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  const db: any = {
+    ZernioWebhookEvent: {
+      filter: async (query: any) => {
+        if (query.conversation_id === "wa-internal") {
+          return [{ mensaje_enviado_en: recent }];
+        }
+        if (query.platform_conversation_id === "ig-platform") {
+          return [{ mensaje_enviado_en: old }];
+        }
+        return [];
+      },
+    },
+  };
+  const wa = await consultarVentanaAtencion(db, {
+    tenantId: "tenant-1", conversationId: "wa-internal", accountId: "account-1", channel: "whatsapp",
+  });
+  const ig = await consultarVentanaAtencion(db, {
+    tenantId: "tenant-1", conversationId: "ig-platform", accountId: "account-2", channel: "instagram",
+  });
+  expect(wa.state === "OPEN", "Debe reconocer una entrada reciente por ID interno");
+  expect(ig.state === "CLOSED", "Debe reconocer una ventana vencida por ID de plataforma");
+});
+
+Deno.test("P0: el motor bloquea un texto cuando la ventana de 24 horas está cerrada", async () => {
+  const records: any[] = [];
+  const old = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  const db: any = {
+    ZernioMensajeSalida: {
+      filter: async () => [],
+      create: async (data: any) => { records.push(data); return { ...data, id: "out-closed" }; },
+      update: async () => ({}),
+    },
+    ZernioWebhookEvent: {
+      filter: async (query: any) => query.conversation_id === "conv-closed"
+        ? [{ mensaje_enviado_en: old }]
+        : [],
+    },
+  };
+  let blocked = false;
+  try {
+    await sendZernioMessage({
+      db,
+      apiKey: "test-key",
+      tenant: { tenant_id: "tenant-1" },
+      conversation: { id: "conv-closed", account_id: "account-1", canal: "whatsapp" },
+      actor: { id: "user-1" },
+      payload: { type: "text", text: "Hola" },
+      idempotencyKey: "closed-window-001",
+    });
+  } catch (error: any) {
+    blocked = error?.code === "BUSINESS_WINDOW_CLOSED" && error?.status === 409;
+  }
+  expect(blocked, "Debe bloquear el texto y exigir una plantilla aprobada");
+  expect(records.length === 0, "No debe registrar ni enviar el mensaje bloqueado");
+});
