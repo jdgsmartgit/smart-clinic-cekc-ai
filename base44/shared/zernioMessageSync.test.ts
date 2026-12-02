@@ -221,9 +221,13 @@ Deno.test("Resuelve threadControl desde listado por id, cuenta y plataforma exac
   const duplicados = resolverThreadControlDesdeListado({ data: [fila, fila] }, identidad);
   expect(!duplicados.threadControl && duplicados.reason === "THREAD_CONTROL_AMBIGUOUS", "Duplicados bloquean");
   const ausente = resolverThreadControlDesdeListado({ data: [{ id: CONV_WA, accountId: CUENTA_WA, platform: "whatsapp" }] }, identidad);
-  expect(!ausente.threadControl && ausente.reason === "THREAD_CONTROL_ABSENT_OR_INVALID", "Campo ausente nunca se interpreta como app");
+  expect(ausente.threadControl === "app" && ausente.reason === "THREAD_CONTROL_NOT_APPLICABLE_NO_META_AGENT", "Campo omitido por Zernio no bloquea cuentas sin Meta Business Agent");
   const otroAgente = resolverThreadControlDesdeListado({ data: [{ ...fila, threadControl: "other" }] }, identidad);
   expect(otroAgente.threadControl === "other", "Conserva control de otro agente para que el gate lo bloquee");
+  const agenteIA = resolverThreadControlDesdeListado({ data: [{ ...fila, threadControl: "ai_agent" }] }, identidad);
+  expect(agenteIA.threadControl === "ai_agent", "Conserva control ai_agent para que el gate lo bloquee");
+  const valorInvalido = resolverThreadControlDesdeListado({ data: [{ ...fila, threadControl: "unknown" }] }, identidad);
+  expect(!valorInvalido.threadControl && valorInvalido.reason === "THREAD_CONTROL_INVALID_VALUE", "Un valor desconocido sigue bloqueado");
   const respuestaInvalida = resolverThreadControlDesdeListado({ error: "fallo" }, identidad);
   expect(!respuestaInvalida.threadControl, "Respuesta sin data bloquea");
 });
