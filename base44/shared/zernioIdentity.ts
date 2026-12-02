@@ -186,6 +186,22 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
  * Autoriza respuestas automáticas solo con evidencia explícita y vigente.
  * metadata.standby es histórico: por sí solo nunca demuestra quién controla hoy el hilo.
  */
+export function coincideIdentidadSenalEvento(senal: any, evento: any): boolean {
+  if (!senal || !evento) return false;
+  const canal = str(senal.canal).toLowerCase();
+  const canalEvento = str(evento.canal).toLowerCase();
+  if (!canal || canal !== canalEvento) return false;
+  if (str(evento.mensaje_direccion).toLowerCase() !== "incoming") return false;
+  const conversacion = canal === "instagram"
+    ? str(evento.platform_conversation_id)
+    : str(evento.conversation_id);
+  return Boolean(conversacion && conversacion === str(senal.conversacion_id));
+}
+
+/**
+ * Gate de autorización para respuesta automática: requiere control actual app,
+ * evento exacto y único, identidad completa y ausencia de veto standby explícito.
+ */
 export function evaluarGateRespuestaAutomatica({
   eventos, tenantId, conversationId, accountId, canal,
   zernioMessageId, platformMessageId, threadControl,
