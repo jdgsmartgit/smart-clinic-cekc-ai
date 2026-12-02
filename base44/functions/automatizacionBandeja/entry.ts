@@ -1250,7 +1250,7 @@ async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, mo
 async function procesarTenant(base44, config, contexto) {
   const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false, conversationId = "", forcedConversation = null, triggerEvent = null } = contexto;
   const tenantId = config.tenant_id;
-  const resumen = { tenant_id: tenantId, enviadas: 0, omitidas: 0, errores: 0, previsualizadas: 0, conversaciones_revisadas: 0, cobertura_truncada: false, dry_run: dryRun, detalle: "" };
+  const resumen = { tenant_id: tenantId, enviadas: 0, ya_enviadas: 0, omitidas: 0, errores: 0, previsualizadas: 0, conversaciones_revisadas: 0, cobertura_truncada: false, dry_run: dryRun, detalle: "" };
   const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
 
   const workspaces = await base44.asServiceRole.entities.ZernioWorkspace.filter({ tenant_id: tenantId }, null, 1);
@@ -1392,7 +1392,16 @@ async function procesarTenant(base44, config, contexto) {
         { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id }, null, 5,
       );
       registroPrevio = registros?.[0] || null;
-      if (registroPrevio?.estado === "ENVIADA" || registroPrevio?.estado === "OMITIDA") continue;
+      if (registroPrevio?.estado === "ENVIADA") {
+        resumen.ya_enviadas += 1;
+        resumen.detalle = "La respuesta de este mensaje ya estaba registrada como enviada; se evitó un segundo envío.";
+        continue;
+      }
+      if (registroPrevio?.estado === "OMITIDA") {
+        resumen.omitidas += 1;
+        resumen.detalle = "El mensaje ya tenía una decisión terminal de omisión; no se repitió el procesamiento.";
+        continue;
+      }
       if (registroPrevio?.estado === "ERROR") {
         const ultimoIntento = Date.parse(registroPrevio.ultimo_intento || registroPrevio.updated_date || "");
         const intentos = Number(registroPrevio.intentos) || 1;
@@ -2020,8 +2029,11 @@ export default async function (req) {
             { id: senal.evento_id, tenant_id: tenantId, empresa_id: config.empresa_id }, null, 1,
           );
           const evento = eventos?.[0];
+          const conversacionEvento = String(senal.canal || "").toLowerCase() === "instagram"
+            ? evento?.platform_conversation_id
+            : evento?.conversation_id;
           if (!evento || evento.processing_status !== "PROCESSED" || evento.mensaje_direccion !== "incoming"
-            || evento.conversation_id !== senal.conversacion_id || evento.canal !== senal.canal) {
+            || conversacionEvento !== senal.conversacion_id || String(evento.canal || "").toLowerCase() !== String(senal.canal || "").toLowerCase()) {
             await cerrarSenal("SKIPPED", "El evento de origen no supera la validación de identidad, estado o dirección.");
             return { signal_id: signalId, estado: "SKIPPED", motivo: "Evento de origen no validado." };
           }
@@ -2060,11 +2072,11 @@ export default async function (req) {
             await cerrarSenal("ERROR", resumen.detalle || "El motor comercial reportó uno o más errores.");
             return { signal_id: signalId, estado: "ERROR", resumen };
           }
-          if (resumen.enviadas === 0 && resumen.omitidas > 0) {
-            await cerrarSenal("SKIPPED", resumen.detalle || "La señal fue evaluada, pero no generó un envío automático.");
+          if (resumen.enviadas === 0 && resumen.ya_enviadas === 0) {
+            await cerrarSenal("SKIPPED", resumen.detalle || "No se confirmó un envío ni existía una respuesta previa enviada.");
             return { signal_id: signalId, estado: "SKIPPED", resumen };
           }
-          await cerrarSenal("PROCESSED", resumen.detalle || "Procesamiento individual completado.");
+          await cerrarSenal("PROCESSED", resumen.detalle || "Procesamiento individual completado o respuesta previa confirmada.");
           return { signal_id: signalId, estado: "PROCESSED", resumen };
         } catch (error) {
           await cerrarSenal("ERROR", error?.message || "Error procesando la señal.").catch(() => null);
