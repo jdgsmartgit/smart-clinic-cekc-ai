@@ -112,7 +112,10 @@ export default async function (req: Request): Promise<Response> {
     const accountId = str(account?.accountId || account?.id || payload?.accountId, 200);
     // El perfil solo se toma de un campo declarado del contrato. Nunca de profiles[0].
     const profileFromPayload = str(account?.profileId || payload?.profileId, 200);
-    const platform = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
+    const platformRaw = str(message?.platform || conversation?.platform || account?.platform, 40).toLowerCase();
+    const platform = ["messenger", "facebook_messenger", "fb_messenger"].includes(platformRaw)
+      ? "facebook"
+      : platformRaw;
 
     if (!accountId) return json({ error: "Webhook event is missing account context." }, 422);
 
