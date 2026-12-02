@@ -199,6 +199,49 @@ export function coincideIdentidadSenalEvento(senal: any, evento: any): boolean {
 }
 
 /**
+ * Extrae el control vigente desde GET /v1/inbox/conversations.
+ * Solo acepta una coincidencia exacta por id, accountId y plataforma.
+ * Nunca infiere control "app" cuando falta el registro o el campo.
+ */
+export function resolverThreadControlDesdeListado(respuesta: any, identidad: any): {
+  threadControl: string;
+  reason: string;
+} {
+  const filas = Array.isArray(respuesta?.data)
+    ? respuesta.data
+    : Array.isArray(respuesta)
+      ? respuesta
+      : [];
+  const conversationId = str(identidad?.conversationId);
+  const accountId = str(identidad?.accountId);
+  const platform = str(identidad?.platform).toLowerCase();
+
+  if (!conversationId || !accountId || !platform) {
+    return { threadControl: "", reason: "THREAD_IDENTITY_INCOMPLETE" };
+  }
+
+  const coincidencias = filas.filter((fila: any) =>
+    str(fila?.id) === conversationId &&
+    str(fila?.accountId) === accountId &&
+    str(fila?.platform).toLowerCase() === platform
+  );
+
+  if (coincidencias.length !== 1) {
+    return {
+      threadControl: "",
+      reason: coincidencias.length > 1 ? "THREAD_CONTROL_AMBIGUOUS" : "THREAD_CONTROL_NOT_FOUND",
+    };
+  }
+
+  const control = str(coincidencias[0]?.threadControl).toLowerCase();
+  if (!["app", "ai_agent", "other"].includes(control)) {
+    return { threadControl: "", reason: "THREAD_CONTROL_ABSENT_OR_INVALID" };
+  }
+
+  return { threadControl: control, reason: "THREAD_CONTROL_CONFIRMED" };
+}
+
+/**
  * Gate de autorización para respuesta automática: requiere control actual app,
  * evento exacto y único, identidad completa y ausencia de veto standby explícito.
  */
