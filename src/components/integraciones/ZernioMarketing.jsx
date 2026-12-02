@@ -200,7 +200,10 @@ export default function ZernioMarketing({ view = "all" }) {
     setWebhookAuditLoading(true);
     setWebhookAuditError("");
     try {
-      const result = await invoke("inbox.audit_webhooks", { accountId: "6ae5176567ed98e5d9937913" });
+      const result = await invoke("inbox.audit_webhooks", {
+        accountId: "6afcc752f863b15e49527e3d",
+        platform: "whatsapp",
+      });
       if (!result?.read_only || !result?.summary) throw new Error(result?.error || "Respuesta de auditoría de webhooks inválida.");
       setWebhookAuditResult(result);
       toast.success("Auditoría de webhooks finalizada.");
@@ -517,13 +520,14 @@ export default function ZernioMarketing({ view = "all" }) {
                     {webhookAuditError && <p className="text-xs text-red-700">{webhookAuditError}</p>}
                     {webhookAuditResult?.summary && (
                       <div className="rounded-lg bg-white p-2 space-y-2">
-                        <p className="font-semibold">Webhooks: {webhookAuditResult.summary.settings_consulted} configurados · {webhookAuditResult.summary.active_webhooks} activos · {webhookAuditResult.summary.referral_subscriptions} suscritos a referral.received · {webhookAuditResult.summary.message_subscriptions} suscritos a message.received</p>
-                        <p>Registros referral recibidos: {webhookAuditResult.summary.referral_logs_returned} · asociados a Instagram CEKC: {webhookAuditResult.summary.instagram_account_logs} · no asociados/filtrados: {webhookAuditResult.summary.logs_filtered_or_unmatched}. Retención consultada: {webhookAuditResult.retention_days} días.</p>
+                        <p className="font-semibold">Auditoría {webhookAuditResult.platform}: {webhookAuditResult.summary.settings_consulted} webhooks configurados · {webhookAuditResult.summary.active_relevant_webhooks} activos y aplicables a la cuenta</p>
+                        <p>Suscripciones de ciclo de vida: enviado {webhookAuditResult.summary.lifecycle_subscriptions.message_sent ? "Sí" : "No"} · entregado {webhookAuditResult.summary.lifecycle_subscriptions.message_delivered ? "Sí" : "No"} · leído {webhookAuditResult.summary.lifecycle_subscriptions.message_read ? "Sí" : "No"} · fallido {webhookAuditResult.summary.lifecycle_subscriptions.message_failed ? "Sí" : "No"}.</p>
+                        <p>Logs por evento: {Object.entries(webhookAuditResult.summary.account_platform_logs_by_event || {}).map(([event, count]) => `${event}: ${count}`).join(" · ") || "Sin registros"} · no asociados/filtrados: {webhookAuditResult.summary.logs_filtered_or_unmatched}. Retención consultada: {webhookAuditResult.retention_days} días.</p>
                         {(webhookAuditResult.settings || []).map((item) => (
-                          <p key={item.webhook_id}>{item.name || item.webhook_id} · {item.is_active ? "Activo" : "Inactivo"} · referral.received: {item.subscribes_referral_received ? "Sí" : "No"} · message.received: {item.subscribes_message_received ? "Sí" : "No"} · fallos: {item.failure_count} · último evento: {item.last_fired_at || "—"}</p>
+                          <p key={item.webhook_id}>{item.name || item.webhook_id} · {item.is_active ? "Activo" : "Inactivo"} · suscripciones: {(item.subscribed_events || []).join(", ") || "ninguna de mensajería"} · cuenta incluida: {item.includes_cekc_account ? "Sí" : item.account_scope_unrestricted ? "Sin restricción explícita" : "No"} · fallos: {item.failure_count} · último evento: {item.last_fired_at || "—"}</p>
                         ))}
                         {(webhookAuditResult.logs || []).map((item, idx) => (
-                          <p key={item.event_id || idx} className="border-t border-slate-100 pt-1">Evento {item.timestamp || "sin fecha"} · {item.status || "sin estado"} · {item.platform || "plataforma no informada"} · ad_id: {item.referral.has_ad_id ? "sí" : "no"} · ref: {item.referral.has_ref ? "sí" : "no"} · source: {item.referral.source || "—"} · type: {item.referral.type || "—"}</p>
+                          <p key={item.event_id || idx} className="border-t border-slate-100 pt-1">Evento {item.event || item.queried_event || "no identificado"} · {item.timestamp || "sin fecha"} · HTTP/estado: {item.status_code || item.status || "sin dato"} · {item.platform || "plataforma no informada"} · webhook: {item.webhook_id || "—"}</p>
                         ))}
                       </div>
                     )}
