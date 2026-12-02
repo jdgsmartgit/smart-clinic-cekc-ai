@@ -1,4 +1,4 @@
-import { processZernioEvent, MAX_SYNC_RETRIES } from "./zernioEventProcessor.ts";
+import { processZernioEvent, MAX_SYNC_RETRIES, seleccionarConversacionCanonica } from "./zernioEventProcessor.ts";
 import {
   extraerMensajeEntrante,
   evaluarGateRespuestaAutomatica,
@@ -629,4 +629,43 @@ Deno.test("Índice: solo se declara completo cuando no hay cursor y el último e
     sync_ultima_corrida: new Date().toISOString(),
   };
   expect(estadoIndice(workspace) === "COMPLETO", "Sin cursor y con estado completo vigente se certifica el índice");
+});
+
+Deno.test("Duplicados CRM: selecciona el registro con el ID exacto del mensaje entrante", () => {
+  const base = {
+    tenant_id: TENANT, profile_id: PROFILE, conversacion_id: CONV_WA,
+    cuenta_id: CUENTA_WA, canal: "whatsapp", asignado_user_id: "",
+  };
+  const antiguo = { ...base, id: "crm-antiguo", ultimo_mensaje_id: "", updated_date: "2026-12-01T23:48:00.000Z" };
+  const vigente = { ...base, id: "crm-vigente", ultimo_mensaje_id: "wamid.exacto", ultimo_mensaje_enviado_en: "2026-12-01T23:23:58.000Z" };
+  const resultado = seleccionarConversacionCanonica([antiguo, vigente], event({
+    conversation_id: CONV_WA, platform_message_id: "wamid.exacto",
+    mensaje_enviado_en: "2026-12-01T23:23:58.000Z",
+  }));
+  expect(resultado.record?.id === "crm-vigente", "Debe priorizar el registro que confirma ID y timestamp del evento");
+  expect(resultado.duplicateCount === 2, "Debe identificar la cantidad de duplicados evaluados");
+});
+
+Deno.test("Duplicados CRM: no selecciona si hay asignaciones humanas incompatibles", () => {
+  const base = {
+    tenant_id: TENANT, profile_id: PROFILE, conversacion_id: CONV_WA,
+    cuenta_id: CUENTA_WA, canal: "whatsapp",
+  };
+  const resultado = seleccionarConversacionCanonica([
+    { ...base, id: "crm-a", asignado_user_id: "asesora-1" },
+    { ...base, id: "crm-b", asignado_user_id: "asesora-2" },
+  ], event({ conversation_id: CONV_WA }));
+  expect(resultado.error === "AMBIGUOUS_CONVERSATION_ASSIGNMENT", "No debe decidir entre asignaciones humanas distintas");
+});
+
+Deno.test("Duplicados CRM: rechaza candidatos fuera de la misma cuenta", () => {
+  const base = {
+    tenant_id: TENANT, profile_id: PROFILE, conversacion_id: CONV_WA,
+    canal: "whatsapp", asignado_user_id: "",
+  };
+  const resultado = seleccionarConversacionCanonica([
+    { ...base, id: "crm-a", cuenta_id: CUENTA_WA },
+    { ...base, id: "crm-b", cuenta_id: "otra-cuenta" },
+  ], event({ conversation_id: CONV_WA }));
+  expect(resultado.error === "AMBIGUOUS_CONVERSATION", "No debe cruzar cuentas");
 });
