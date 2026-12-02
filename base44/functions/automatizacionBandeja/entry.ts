@@ -1237,7 +1237,14 @@ async function claveIdempotencia(tenantId, conversacionId, mensajeId) {
 }
 
 function extraerIdMensaje(data) {
-  return texto(data?.message?.id || data?.messageId || data?.id || data?.data?.message?.id || data?.data?.id);
+  return texto(
+    data?.data?.messageId ||
+    data?.data?.message?.id ||
+    data?.message?.id ||
+    data?.messageId ||
+    data?.id ||
+    data?.data?.id,
+  );
 }
 
 async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }) {
