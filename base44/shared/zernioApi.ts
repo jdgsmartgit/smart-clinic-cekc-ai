@@ -142,9 +142,29 @@ export function normalizarMensaje(mensaje) {
     propio: mensaje?.direction === "outgoing",
     autor: mensaje?.senderName || "",
     fecha: mensaje?.createdAt || mensaje?.sentAt || "",
+    metadata: mensaje?.metadata && typeof mensaje.metadata === "object" ? mensaje.metadata : {},
+    interaccion: {
+      interactiveType: mensaje?.metadata?.interactiveType || mensaje?.metadata?.interactive?.type || "",
+      interactiveId: mensaje?.metadata?.interactiveId || mensaje?.metadata?.interactive?.id || "",
+      quickReplyPayload: mensaje?.metadata?.quickReplyPayload || "",
+      postbackPayload: mensaje?.metadata?.postbackPayload || "",
+      flowResponseData: mensaje?.metadata?.flowResponseData || mensaje?.metadata?.flowResponseJson || null,
+      contacts: mensaje?.metadata?.contacts || null,
+      location: mensaje?.metadata?.location || null,
+      order: mensaje?.metadata?.order || null,
+    },
     adjuntos: (Array.isArray(mensaje?.attachments) ? mensaje.attachments : [])
-      .map((a) => ({ url: a?.url || a?.previewUrl || "", tipo: a?.type || "file" }))
-      .filter((a) => /^https:\/\//i.test(a.url)),
+      .map((a) => ({
+        url: a?.url || a?.previewUrl || "",
+        refreshUrl: a?.refreshUrl || "",
+        tipo: a?.type || "file",
+        mimeType: a?.mimeType || "",
+        nombre: a?.name || a?.filename || "",
+        mediaId: a?.mediaId || "",
+        caption: a?.caption || "",
+        size: Number(a?.size || a?.fileSize || 0) || 0,
+      }))
+      .filter((a) => /^https:\/\//i.test(a.url) || /^https:\/\//i.test(a.refreshUrl) || a.mediaId),
   };
 }
 
