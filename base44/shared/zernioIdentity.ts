@@ -233,9 +233,17 @@ export function resolverThreadControlDesdeListado(respuesta: any, identidad: any
     };
   }
 
-  const control = str(coincidencias[0]?.threadControl).toLowerCase();
+  const valorControl = coincidencias[0]?.threadControl;
+  // Zernio solo expone threadControl cuando la cuenta usa Meta Business Agent.
+  // En cuentas sin esa función el campo se omite: la ausencia no significa handoff.
+  // metadata.standby=true sigue siendo veto explícito en el gate del evento.
+  if (valorControl === undefined || valorControl === null || valorControl === "") {
+    return { threadControl: "app", reason: "THREAD_CONTROL_NOT_APPLICABLE_NO_META_AGENT" };
+  }
+
+  const control = str(valorControl).toLowerCase();
   if (!["app", "ai_agent", "other"].includes(control)) {
-    return { threadControl: "", reason: "THREAD_CONTROL_ABSENT_OR_INVALID" };
+    return { threadControl: "", reason: "THREAD_CONTROL_INVALID_VALUE" };
   }
 
   return { threadControl: control, reason: "THREAD_CONTROL_CONFIRMED" };
