@@ -496,7 +496,9 @@ export async function processZernioEvent(db, event, options: any = {}) {
         tenant_id: event.tenant_id,
         profile_id: event.profile_id,
         conversacion_id: identity.internalId,
-      }, null, 2)
+        cuenta_id: event.account_id,
+        canal,
+      }, "-updated_date", 50)
       : [];
     let resolution = "INTERNAL";
 
