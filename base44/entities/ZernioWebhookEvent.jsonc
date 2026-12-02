@@ -106,6 +106,30 @@
           "nombre": {
             "type": "string"
           },
+          "mime_type": {
+            "type": "string"
+          },
+          "media_id": {
+            "type": "string"
+          },
+          "refresh_url": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
           "url_temporal": {
             "type": "string",
             "description": "Enlace HTTPS entregado por el proveedor. Caduca y NO es un archivo permanente."
@@ -116,6 +140,19 @@
         }
       },
       "description": "Descriptores de adjuntos recibidos. Los enlaces se guardan marcados como temporales; la descarga y el almacenamiento privado se resuelven en una fase independiente."
+    },
+    "mensaje_interaccion_json": {
+      "type": "string",
+      "description": "JSON acotado de respuestas interactivas, Flow, contactos, ubicaciones, pedidos y reacciones. No almacena el payload webhook completo."
+    },
+    "reaction_emoji": {
+      "type": "string"
+    },
+    "reaction_action": {
+      "type": "string"
+    },
+    "mensaje_error_proveedor": {
+      "type": "string"
     },
     "metadata_standby": {
       "type": "boolean",
