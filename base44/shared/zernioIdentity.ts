@@ -266,7 +266,7 @@ export function evaluarGateRespuestaAutomatica({
     const idPlatformMatch = Boolean(str(platformMessageId) && evento?.platform_message_id === platformMessageId);
     return (idZernioMatch || idPlatformMatch) &&
       evento?.tenant_id === tenantId &&
-      evento?.conversation_id === conversationId &&
+      (evento?.conversation_id === conversationId || evento?.platform_conversation_id === conversationId) &&
       evento?.account_id === accountId &&
       String(evento?.canal || "").toLowerCase() === String(canal || "").toLowerCase() &&
       evento?.event_type === "message.received" &&
