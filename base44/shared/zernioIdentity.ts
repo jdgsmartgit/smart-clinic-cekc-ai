@@ -183,8 +183,8 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
 }
 
 /**
- * Autoriza respuestas automáticas solo con evidencia explícita y vigente.
- * metadata.standby es histórico: por sí solo nunca demuestra quién controla hoy el hilo.
+ * Correlaciona señal CRM con evento usando el ID que el CRM almacena por canal.
+ * Instagram usa el ID de conversación de plataforma; WhatsApp usa el ID interno de Zernio.
  */
 export function coincideIdentidadSenalEvento(senal: any, evento: any): boolean {
   if (!senal || !evento) return false;
