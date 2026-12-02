@@ -58,6 +58,7 @@ export default function ConversacionDetalle({
   const listaMensajesRef = useRef(null);
   const preservarScrollRef = useRef(false);
   const alturaScrollAnteriorRef = useRef(0);
+  const idsMensajesPreviosRef = useRef([]);
   const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
 
   useLayoutEffect(() => {
@@ -67,10 +68,19 @@ export default function ConversacionDetalle({
     if (preservarScrollRef.current) {
       contenedor.scrollTop += contenedor.scrollHeight - alturaScrollAnteriorRef.current;
       preservarScrollRef.current = false;
+      idsMensajesPreviosRef.current = mensajes.map((mensaje) => mensaje.id);
       return;
     }
 
-    // Al abrir o recibir mensajes, deja visible el último mensaje de la conversación.
+    const idsActuales = mensajes.map((mensaje) => mensaje.id);
+    const soloCambioMetadatos =
+      idsMensajesPreviosRef.current.length === idsActuales.length &&
+      idsActuales.every((id, index) => id === idsMensajesPreviosRef.current[index]);
+    idsMensajesPreviosRef.current = idsActuales;
+
+    // Actualizar checks/estados no debe desplazar el chat. Solo se baja al último
+    // mensaje cuando realmente cambia el conjunto u orden de mensajes.
+    if (soloCambioMetadatos) return;
     contenedor.scrollTop = contenedor.scrollHeight;
   }, [mensajes]);
 
