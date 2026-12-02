@@ -38,6 +38,13 @@ const MAX_NOTION_PROFUNDIDAD = 3;
 
 const texto = (valor) => String(valor ?? "").trim();
 
+// Modo de prueba restringido: únicamente la conversación de John Diaz en la cuenta IG CEKC.
+const INSTAGRAM_TEST_ALLOWLIST = {
+  tenantId: "69cfb3cd04d115e0f255f6a2",
+  accountId: "6ae5176567ed98e5d9937913",
+  conversationId: "6230521990316763",
+};
+
 async function resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento) {
   const entidad = base44.asServiceRole.entities.AnuncioMarketing;
   const adId = texto(seguimiento?.meta_ad_id);
@@ -1292,6 +1299,15 @@ async function procesarTenant(base44, config, contexto) {
   for (const conversacion of conversaciones) {
     if (Date.now() - inicio > PRESUPUESTO_MS) break;
     const canalConversacion = String(conversacion.canal || "").toLowerCase();
+    if (canalConversacion === "instagram" && config.instagram_solo_john_diaz === true) {
+      const conversacionPermitida = tenantId === INSTAGRAM_TEST_ALLOWLIST.tenantId
+        && conversacion.cuenta_id === INSTAGRAM_TEST_ALLOWLIST.accountId
+        && conversacion.id === INSTAGRAM_TEST_ALLOWLIST.conversationId;
+      if (!conversacionPermitida) {
+        resumen.omitidas += 1;
+        continue;
+      }
+    }
     const canalHabilitado = canalConversacion === "instagram"
       ? config.instagram_activo !== false
       : canalConversacion === "whatsapp"
@@ -1736,6 +1752,7 @@ export default async function (req) {
         sede_id: membresia?.sede_id || "",
         activa: datos.activa === true,
         instagram_activo: datos.instagram_activo !== false,
+        instagram_solo_john_diaz: datos.instagram_solo_john_diaz === true,
         whatsapp_activo: datos.whatsapp_activo !== false,
         proveedor_ia: datos.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI",
         modelo: texto(datos.modelo).slice(0, 180),
