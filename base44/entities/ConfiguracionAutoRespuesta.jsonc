@@ -24,6 +24,11 @@
       "default": true,
       "description": "Habilita respuestas autom\u00e1ticas por Instagram, sujeto al interruptor global"
     },
+    "instagram_solo_john_diaz": {
+      "type": "boolean",
+      "default": false,
+      "description": "Modo de prueba: restringe Instagram a la conversaci\u00f3n exacta autorizada de John Diaz en la cuenta CEKC"
+    },
     "whatsapp_activo": {
       "type": "boolean",
       "default": true,
