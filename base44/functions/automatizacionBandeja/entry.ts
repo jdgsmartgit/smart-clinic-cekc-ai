@@ -19,6 +19,7 @@ import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../..
 import { filtrarServiciosElegibles } from "../../shared/elegibilidadServicio.ts";
 import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from "../../shared/motorPromociones.ts";
+import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2025-09-03";
@@ -1569,13 +1570,33 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
-      const resultadoEnvio = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}/messages`, apiKeyZernio, {
-        method: "POST",
-        headers: { "Idempotency-Key": clave },
-        body: JSON.stringify({ accountId: conversacion.cuenta_id, message: respuesta }),
+      const resultadoEnvio = await sendZernioMessage({
+        db: base44.asServiceRole.entities,
+        apiKey: apiKeyZernio,
+        tenant: {
+          tenant_id: tenantId,
+          empresa_id: config.empresa_id || "",
+          sede_id: config.sede_id || "",
+        },
+        conversation: {
+          id: conversacion.id,
+          account_id: conversacion.cuenta_id,
+          canal: canalConversacion,
+        },
+        actor: { id: actor, label: "Agente IA" },
+        origin: "AI",
+        payload: { type: "text", text: respuesta },
+        idempotencyKey: clave,
       });
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
-      await registrar({ estado: "ENVIADA", respuesta, motivo: texto(salida?.motivo), fuentes, modelo: texto(config.modelo), mensaje_salida_id: extraerIdMensaje(resultadoEnvio) });
+      await registrar({
+        estado: "ENVIADA",
+        respuesta,
+        motivo: texto(salida?.motivo),
+        fuentes,
+        modelo: texto(config.modelo),
+        mensaje_salida_id: resultadoEnvio.record?.id || "",
+      });
       resumen.enviadas += 1;
     } catch (error) {
       console.error("automatizacionBandeja:", error);
