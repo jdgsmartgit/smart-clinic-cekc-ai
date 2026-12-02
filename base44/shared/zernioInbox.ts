@@ -303,11 +303,40 @@ export async function sincronizarIndice({
         nextCursor = cursorPagina;
         break;
       }
-      const mapa = new Map(existentes.map((registro: any) => [registro.conversacion_id, registro]));
+      const ordenarRegistros = (registros: any[]) => [...registros].sort((a, b) => {
+        const score = (r: any) =>
+          (String(r?.ultimo_mensaje_id || "").trim() ? 4 : 0) +
+          (Number.isFinite(Date.parse(String(r?.ultimo_mensaje_enviado_en || ""))) ? 2 : 0) +
+          (String(r?.ultimo_mensaje_direccion || "").trim() ? 1 : 0);
+        return score(b) - score(a) ||
+          String(b?.updated_date || "").localeCompare(String(a?.updated_date || "")) ||
+          String(a?.id || "").localeCompare(String(b?.id || ""));
+      });
+      const mapa = new Map<string, any>();
+      for (const registro of existentes) {
+        const previo = mapa.get(registro.conversacion_id);
+        if (!previo || ordenarRegistros([previo, registro])[0] === registro) {
+          mapa.set(registro.conversacion_id, registro);
+        }
+      }
 
       for (const conversacion of nuevas) {
         procesadas++;
-        const actual: any = mapa.get(conversacion.id);
+        let actual: any = mapa.get(conversacion.id);
+        // Respaldo por clave exacta: algunas consultas masivas $in pueden no
+        // devolver el índice existente en lotes grandes o ante consistencia eventual.
+        // Antes de crear, confirmar siempre que no exista ya la conversación.
+        if (!actual) {
+          const exactas = filas(await db.ZernioConversacion.filter({
+            tenant_id: tenantId,
+            profile_id: workspace.profile_id,
+            conversacion_id: conversacion.id,
+          }, null, 50));
+          if (exactas.length) {
+            actual = ordenarRegistros(exactas)[0];
+            mapa.set(conversacion.id, actual);
+          }
+        }
         const atribucion = conversacion.atribucion_meta;
         const tieneAtribucion = Boolean(
           atribucion?.meta_ad_id || atribucion?.meta_ad_title || atribucion?.meta_ad_post_id,
