@@ -109,8 +109,8 @@ export async function consultarVentanaAtencion(db, { tenantId, conversationId, a
     mensaje_direccion: "incoming",
   };
   const [byInternalId, byPlatformId] = await Promise.all([
-    entity.filter({ ...scope, conversation_id: conversationId }, "-created_date", 1),
-    entity.filter({ ...scope, platform_conversation_id: conversationId }, "-created_date", 1),
+    entity.filter({ ...scope, conversation_id: conversationId }, "-mensaje_enviado_en", 1),
+    entity.filter({ ...scope, platform_conversation_id: conversationId }, "-mensaje_enviado_en", 1),
   ]);
   const candidates = [...(byInternalId || []), ...(byPlatformId || [])];
   const latest = candidates.sort((a, b) =>
