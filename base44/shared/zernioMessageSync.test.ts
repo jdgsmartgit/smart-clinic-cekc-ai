@@ -2,6 +2,7 @@ import { processZernioEvent, MAX_SYNC_RETRIES, seleccionarConversacionCanonica }
 import {
   extraerMensajeEntrante,
   evaluarGateRespuestaAutomatica,
+  coincideIdentidadSenalEvento,
   compararMensajeEntrante,
   normalizarInstante,
 } from "./zernioIdentity.ts";
@@ -668,4 +669,24 @@ Deno.test("Duplicados CRM: rechaza candidatos fuera de la misma cuenta", () => {
     { ...base, id: "crm-b", cuenta_id: "otra-cuenta" },
   ], event({ conversation_id: CONV_WA }));
   expect(resultado.error === "AMBIGUOUS_CONVERSATION", "No debe cruzar cuentas");
+});
+
+Deno.test("Señal CRM: Instagram correlaciona por ID de conversación de plataforma", () => {
+  const senal = { canal: "instagram", conversacion_id: "ig-platform-1" };
+  const evento = { canal: "instagram", platform_conversation_id: "ig-platform-1", conversation_id: "zernio-internal-1", mensaje_direccion: "incoming" };
+  expect(coincideIdentidadSenalEvento(senal, evento), "Debe usar el ID de plataforma que guarda el CRM para Instagram");
+});
+
+Deno.test("Señal CRM: WhatsApp correlaciona por ID interno y no por teléfono", () => {
+  const senal = { canal: "whatsapp", conversacion_id: "zernio-internal-wa" };
+  const evento = { canal: "whatsapp", conversation_id: "zernio-internal-wa", platform_conversation_id: "573001234567", mensaje_direccion: "incoming" };
+  expect(coincideIdentidadSenalEvento(senal, evento), "Debe usar el ID interno de Zernio para WhatsApp");
+  expect(!coincideIdentidadSenalEvento(senal, { ...evento, conversation_id: "573001234567" }), "Nunca debe usar el teléfono como ID de conversación");
+});
+
+Deno.test("Señal CRM: rechaza dirección saliente o canal distinto", () => {
+  const senal = { canal: "instagram", conversacion_id: "ig-platform-1" };
+  const evento = { canal: "instagram", platform_conversation_id: "ig-platform-1", mensaje_direccion: "outgoing" };
+  expect(!coincideIdentidadSenalEvento(senal, evento), "No debe procesar mensajes salientes");
+  expect(!coincideIdentidadSenalEvento(senal, { ...evento, canal: "whatsapp", mensaje_direccion: "incoming" }), "No debe cruzar canales");
 });
