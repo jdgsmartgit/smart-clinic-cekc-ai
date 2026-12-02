@@ -1500,14 +1500,18 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-      // Límites del proveedor: Instagram admite 1.000 caracteres y otros canales
-      // hasta 2.000 en Zernio. Se deja margen para evitar rechazos por validación.
+      // El límite configurado en Automatización IA gobierna la longitud real.
+      // Se respeta además el máximo del canal/proveedor: Instagram 950 y otros 1900.
       // Aplicar el límite final a TODAS las rutas, incluidas las deterministas.
-      const limiteCaracteres = conversacion.canal === "instagram" ? 950 : 1900;
-      const respuesta = ((salidaCatalogo || salidaServicioAnuncio)
+      const limiteCanal = conversacion.canal === "instagram" ? 950 : 1900;
+      const limiteConfigurado = Number(config?.longitud_maxima) || 600;
+      const limiteCaracteres = Math.min(Math.max(limiteConfigurado, 120), limiteCanal);
+      const respuestaOriginal = (salidaCatalogo || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
-        : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido))
-        .slice(0, limiteCaracteres);
+        : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
+      const respuesta = respuestaOriginal.length <= limiteCaracteres
+        ? respuestaOriginal
+        : respuestaOriginal.slice(0, limiteCaracteres).replace(/\\s+\\S*$/, "").trimEnd();
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
