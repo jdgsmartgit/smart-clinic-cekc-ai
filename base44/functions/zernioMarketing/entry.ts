@@ -1851,7 +1851,6 @@ export default async function (req) {
       }));
       const relevantLogs = logs.filter((item) => {
         const logAccountId = String(item?.accountId || item?.account?.id || item?.data?.account?.id || "");
-        const platform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
         const logPlatform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
         return logAccountId === accountId && (!logPlatform || logPlatform === platform);
       }).map((item) => ({
