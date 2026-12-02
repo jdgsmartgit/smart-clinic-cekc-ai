@@ -523,6 +523,57 @@ export async function processZernioEvent(db, event, options: any = {}) {
         last_error_code: "",
       }, ["PROCESSING"], zona, token);
       if (!cerrado) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+
+      // Notifica al CRM Inbox después de persistir el nuevo estado. La señal no contiene
+      // contenido del mensaje y se deduplica por event_id.
+      if (lifecycle.matched && event.empresa_id && event.conversation_id) {
+        try {
+          const identity = resolveEventConversation(event);
+          let conversaciones = identity.internalId
+            ? await db.ZernioConversacion.filter({
+              tenant_id: event.tenant_id,
+              profile_id: event.profile_id,
+              conversacion_id: identity.internalId,
+              cuenta_id: event.account_id,
+              canal,
+            }, "-updated_date", 5)
+            : [];
+          if (!conversaciones?.length && identity.platformId && platformFallbackAllowed(canal)) {
+            conversaciones = await db.ZernioConversacion.filter({
+              tenant_id: event.tenant_id,
+              profile_id: event.profile_id,
+              conversacion_id: identity.platformId,
+              cuenta_id: event.account_id,
+              canal,
+            }, "-updated_date", 5);
+          }
+          const conversacionLocal = conversaciones?.[0];
+          if (conversacionLocal?.id) {
+            const existentes = await db.ZernioInboxSignal.filter({ evento_id: event.id }, null, 1);
+            if (!existentes?.length) {
+              await db.ZernioInboxSignal.create({
+                tenant_id: str(event.tenant_id, 128),
+                empresa_id: str(event.empresa_id, 128),
+                sede_id: str(conversacionLocal.sede_id || event.sede_id, 128),
+                evento_id: str(event.id, 128),
+                conversation_record_id: str(conversacionLocal.id, 128),
+                conversacion_id: str(conversacionLocal.conversacion_id, 200),
+                canal,
+                tipo_evento: "ESTADO_MENSAJE_ACTUALIZADO",
+                occurred_at: str(event.event_timestamp || event.received_at || nowIso(), 64),
+                processing_status: "PENDING",
+                processor_token: "",
+                processing_started_at: "",
+                processing_attempts: 0,
+                processed_at: "",
+                last_error: "",
+              });
+            }
+          }
+        } catch (signalError) {
+          console.error("zernio lifecycle inbox signal:", signalError?.message || signalError);
+        }
+      }
       return { success: true, status: "PROCESSED", lifecycle: lifecycle.status || "NO_MATCH" };
     }
 
