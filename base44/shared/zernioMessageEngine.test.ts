@@ -1,0 +1,158 @@
+import {
+  aplicarEstadoMensajeSaliente,
+  obtenerCapacidadesCanal,
+  sendZernioMessage,
+  validarPayloadMensaje,
+} from "./zernioMessageEngine.ts";
+import { extraerMensajeEntrante } from "./zernioIdentity.ts";
+import { normalizarMensaje } from "./zernioApi.ts";
+
+function expect(condition: unknown, message: string) {
+  if (!condition) throw new Error(message);
+}
+
+Deno.test("P0: la matriz de capacidades reconoce WhatsApp, Instagram y Facebook Messenger", () => {
+  expect(Boolean(obtenerCapacidadesCanal("whatsapp")?.location), "WhatsApp debe admitir ubicación");
+  expect(obtenerCapacidadesCanal("instagram")?.quickRepliesMax === 13, "Instagram debe declarar el límite de quick replies");
+  expect(obtenerCapacidadesCanal("facebook")?.reactions === true, "Facebook debe declarar reacciones");
+  expect(obtenerCapacidadesCanal("unknown") === null, "Canal desconocido debe rechazarse");
+});
+
+Deno.test("P0: el validador admite texto y rechaza tipos aún no implementados", () => {
+  expect(validarPayloadMensaje({ canal: "whatsapp", payload: { type: "text", text: " Hola " } }).valid, "Texto válido debe pasar");
+  const empty = validarPayloadMensaje({ canal: "instagram", payload: { type: "text", text: " " } });
+  expect(!empty.valid && empty.code === "EMPTY_MESSAGE", "Texto vacío debe rechazarse");
+  const media = validarPayloadMensaje({ canal: "instagram", payload: { type: "image", url: "https://example.com/a.jpg" } });
+  expect(!media.valid && media.code === "MESSAGE_TYPE_NOT_IMPLEMENTED", "Media soportada aún no debe enviarse antes de P1");
+  const contact = validarPayloadMensaje({ canal: "instagram", payload: { type: "contact" } });
+  expect(!contact.valid && contact.code === "MESSAGE_TYPE_NOT_SUPPORTED", "Contacto no soportado en Instagram debe rechazarse");
+});
+
+Deno.test("P0: normalización conserva metadatos interactivos y propiedades de adjuntos", () => {
+  const incoming = extraerMensajeEntrante({
+    timestamp: "2026-12-02T10:00:00.000Z",
+    message: {
+      id: "z-msg-1",
+      platformMessageId: "wamid-1",
+      direction: "incoming",
+      metadata: {
+        interactiveType: "nfm_reply",
+        nfmReplyName: "form_reply",
+        flowResponseData: { first_name: "Ana", consent: true },
+        contacts: [{ name: { formatted_name: "Ana" }, phones: [{ phone: "+573001234567" }] }],
+        location: { latitude: 4.6, longitude: -74.1, name: "Sede" },
+        order: { currency: "COP", total_amount: 50000 },
+      },
+      attachments: [{
+        type: "image",
+        mimeType: "image/jpeg",
+        name: "foto.jpg",
+        mediaId: "media-1",
+        refreshUrl: "https://zernio.example/refresh",
+        url: "https://zernio.example/media",
+        size: 1234,
+        width: 640,
+        height: 480,
+      }],
+    },
+  });
+  expect(incoming.interaction.interactiveType === "nfm_reply", "Debe conservar tipo de interacción");
+  expect(incoming.interaction.nfmReplyName === "form_reply", "Debe conservar nombre del Flow");
+  expect((incoming.interaction.location as any)?.latitude === 4.6, "Debe conservar ubicación estructurada");
+  expect(incoming.attachments[0]?.mime_type === "image/jpeg", "Debe conservar MIME");
+  expect(incoming.attachments[0]?.refresh_url.startsWith("https://"), "Debe conservar URL de refresco");
+  const message = normalizarMensaje({
+    id: "rest-1",
+    direction: "incoming",
+    metadata: { interactiveType: "button_reply", quickReplyPayload: "BOOK" },
+    attachments: [{ type: "image", mimeType: "image/jpeg", refreshUrl: "https://zernio.example/refresh" }],
+  });
+  expect(message.interaccion.interactiveType === "button_reply", "La lectura REST debe conservar interacción");
+  expect(message.adjuntos[0]?.mimeType === "image/jpeg", "La lectura REST debe conservar metadatos del adjunto");
+});
+
+Deno.test("P0: el envío central registra idempotencia y evita un segundo POST", async () => {
+  const records: any[] = [];
+  let nextId = 0;
+  let postCount = 0;
+  const entity = {
+    filter: async (query: any) => records.filter((row) =>
+      row.tenant_id === query.tenant_id && row.idempotency_key === query.idempotency_key
+    ),
+    create: async (data: any) => {
+      const row = { ...data, id: `out-${++nextId}` };
+      records.push(row);
+      return row;
+    },
+    update: async (id: string, patch: any) => {
+      const row = records.find((item) => item.id === id);
+      Object.assign(row, patch);
+      return row;
+    },
+  };
+  const db: any = { ZernioMensajeSalida: entity };
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (_input: any, init: any) => {
+    postCount++;
+    expect(init.headers["Idempotency-Key"] === "test-key-001", "Debe enviar Idempotency-Key a Zernio");
+    return new Response(JSON.stringify({
+      data: { message: { id: "zernio-msg-1", platformMessageId: "wamid-1" } },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const args = {
+      db,
+      apiKey: "test-key",
+      tenant: { tenant_id: "tenant-1", empresa_id: "empresa-1", sede_id: "sede-1" },
+      conversation: { id: "conv-1", account_id: "account-1", canal: "whatsapp" },
+      actor: { id: "user-1", label: "Asesora" },
+      origin: "HUMAN",
+      payload: { type: "text", text: "Hola" },
+      idempotencyKey: "test-key-001",
+    };
+    const first = await sendZernioMessage(args);
+    expect(first.success && first.record.status === "SENT", "Primer envío debe quedar SENT");
+    expect(first.record.zernio_message_id === "zernio-msg-1", "Debe persistir el ID interno de Zernio");
+    const second = await sendZernioMessage(args);
+    expect(second.duplicate === true, "Segundo envío con misma clave debe ser idempotente");
+    expect(postCount === 1, "No debe ejecutar un segundo POST");
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+});
+
+Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async () => {
+  const record: any = {
+    id: "out-1",
+    tenant_id: "tenant-1",
+    account_id: "account-1",
+    conversation_id: "conv-1",
+    zernio_message_id: "z-msg-1",
+    status: "SENT",
+  };
+  const db: any = {
+    ZernioMensajeSalida: {
+      filter: async (query: any) => {
+        const matches = record.tenant_id === query.tenant_id &&
+          record.account_id === query.account_id &&
+          record.conversation_id === query.conversation_id &&
+          record.zernio_message_id === query.zernio_message_id;
+        return matches ? [record] : [];
+      },
+      update: async (_id: string, patch: any) => Object.assign(record, patch),
+    },
+  };
+  const base = {
+    tenant_id: "tenant-1",
+    account_id: "account-1",
+    conversation_id: "conv-1",
+    zernio_message_id: "z-msg-1",
+  };
+  const delivered = await aplicarEstadoMensajeSaliente(db, { ...base, event_type: "message.delivered" });
+  expect(delivered.status === "DELIVERED" && record.status === "DELIVERED", "Debe marcar DELIVERED");
+  const failedLate = await aplicarEstadoMensajeSaliente(db, { ...base, event_type: "message.failed" });
+  expect(failedLate.unchanged === true && record.status === "DELIVERED", "Un fallo tardío no debe degradar DELIVERED");
+  const read = await aplicarEstadoMensajeSaliente(db, { ...base, event_type: "message.read" });
+  expect(read.status === "READ" && record.status === "READ", "Debe marcar READ");
+});
