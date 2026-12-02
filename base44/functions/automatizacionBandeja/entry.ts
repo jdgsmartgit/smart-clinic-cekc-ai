@@ -1577,6 +1577,7 @@ async function procesarTenant(base44, config, contexto) {
           tenant_id: tenantId,
           empresa_id: config.empresa_id || "",
           sede_id: config.sede_id || "",
+          profile_id: workspace.profile_id,
         },
         conversation: {
           id: conversacion.id,
