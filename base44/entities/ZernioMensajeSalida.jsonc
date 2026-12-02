@@ -77,6 +77,18 @@
       ],
       "default": "PENDING"
     },
+    "business_window_state": {
+      "type": "string",
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "UNKNOWN"
+      ],
+      "default": "UNKNOWN"
+    },
+    "last_inbound_at": {
+      "type": "string"
+    },
     "zernio_message_id": {
       "type": "string"
     },
