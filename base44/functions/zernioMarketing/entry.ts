@@ -17,6 +17,7 @@ import {
   sincronizarIndice,
 } from "../../shared/zernioInbox.ts";
 import { processZernioEvent } from "../../shared/zernioEventProcessor.ts";
+import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 
 const ALLOWED_ROLES = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -2574,11 +2575,31 @@ export default async function (req) {
       const message = String(body.message || "").trim();
       if (!message) return json({ error: "El mensaje no puede estar vacío." }, 400);
       if (message.length > 6000) return json({ error: "El mensaje supera el límite de 6.000 caracteres." }, 400);
-      const data = await zernioRequest(`/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, apiKey, {
-        method: "POST",
-        body: JSON.stringify({ accountId, message }),
+      const resultadoEnvio = await sendZernioMessage({
+        db: base44.asServiceRole.entities,
+        apiKey,
+        tenant: {
+          tenant_id: tenantId,
+          empresa_id: membership.empresa_id || "",
+          sede_id: membership.sede_id || "",
+          profile_id: workspace.profile_id,
+        },
+        conversation: {
+          id: conversationId,
+          account_id: accountId,
+          canal: resolucion.conversacion.canal,
+        },
+        actor: { id: user.id, label: user.email || user.full_name || user.id },
+        origin: "HUMAN",
+        payload: { type: "text", text: message },
+        idempotencyKey: String(body.idempotencyKey || ""),
       });
-      return json({ data });
+      return json({
+        data: resultadoEnvio.data,
+        messageRecordId: resultadoEnvio.record?.id || "",
+        duplicate: Boolean(resultadoEnvio.duplicate),
+        idempotencyKey: resultadoEnvio.idempotencyKey,
+      });
     }
 
     return json({ error: "Acción no reconocida." }, 400);
