@@ -30,7 +30,8 @@
       "type": "string",
       "enum": [
         "instagram",
-        "whatsapp"
+        "whatsapp",
+        "facebook"
       ]
     },
     "tipo_evento": {
