@@ -3,6 +3,7 @@ import {
   extraerMensajeEntrante,
   evaluarGateRespuestaAutomatica,
   coincideIdentidadSenalEvento,
+  resolverThreadControlDesdeListado,
   compararMensajeEntrante,
   normalizarInstante,
 } from "./zernioIdentity.ts";
@@ -203,6 +204,28 @@ Deno.test("ordena mensajes por instante y desempata por id de forma determinista
   expect(compararMensajeEntrante({ id: "wamid.c", sentAt: "2026-11-24T20:01:00.000Z" }, vigente) === "POSTERIOR", "más nuevo");
   expect(compararMensajeEntrante({ id: "wamid.a", sentAt: "2026-11-24T20:00:00.000Z" }, vigente) === "ANTERIOR", "empate resuelto por id");
   expect(compararMensajeEntrante({ id: "wamid.c", sentAt: "2026-11-24T20:00:00.000Z" }, vigente) === "POSTERIOR", "empate resuelto por id (mayor)");
+});
+
+Deno.test("Resuelve threadControl desde listado por id, cuenta y plataforma exactos", () => {
+  const identidad = { conversationId: CONV_WA, accountId: CUENTA_WA, platform: "whatsapp" };
+  const fila = { id: CONV_WA, accountId: CUENTA_WA, platform: "whatsapp", threadControl: "app" };
+  const resultado = resolverThreadControlDesdeListado({ data: [fila] }, identidad);
+  expect(resultado.threadControl === "app" && resultado.reason === "THREAD_CONTROL_CONFIRMED", "Lee app desde data del listado");
+
+  const otroCanal = resolverThreadControlDesdeListado({ data: [{ ...fila, platform: "instagram" }] }, identidad);
+  expect(!otroCanal.threadControl && otroCanal.reason === "THREAD_CONTROL_NOT_FOUND", "No acepta plataforma distinta");
+  const otraCuenta = resolverThreadControlDesdeListado({ data: [{ ...fila, accountId: CUENTA_IG }] }, identidad);
+  expect(!otraCuenta.threadControl, "No acepta cuenta distinta");
+  const otroId = resolverThreadControlDesdeListado({ data: [{ ...fila, id: "otra-conversacion" }] }, identidad);
+  expect(!otroId.threadControl, "No acepta conversación distinta");
+  const duplicados = resolverThreadControlDesdeListado({ data: [fila, fila] }, identidad);
+  expect(!duplicados.threadControl && duplicados.reason === "THREAD_CONTROL_AMBIGUOUS", "Duplicados bloquean");
+  const ausente = resolverThreadControlDesdeListado({ data: [{ id: CONV_WA, accountId: CUENTA_WA, platform: "whatsapp" }] }, identidad);
+  expect(!ausente.threadControl && ausente.reason === "THREAD_CONTROL_ABSENT_OR_INVALID", "Campo ausente nunca se interpreta como app");
+  const otroAgente = resolverThreadControlDesdeListado({ data: [{ ...fila, threadControl: "other" }] }, identidad);
+  expect(otroAgente.threadControl === "other", "Conserva control de otro agente para que el gate lo bloquee");
+  const respuestaInvalida = resolverThreadControlDesdeListado({ error: "fallo" }, identidad);
+  expect(!respuestaInvalida.threadControl, "Respuesta sin data bloquea");
 });
 
 Deno.test("Gate exige evento exacto y control actual app; standby true es veto y ausencia no bloquea", () => {
