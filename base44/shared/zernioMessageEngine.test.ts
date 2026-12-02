@@ -105,7 +105,7 @@ Deno.test("P0: el envío central registra idempotencia y evita un segundo POST",
     const args = {
       db,
       apiKey: "test-key",
-      tenant: { tenant_id: "tenant-1", empresa_id: "empresa-1", sede_id: "sede-1" },
+      tenant: { tenant_id: "tenant-1", profile_id: "profile-1", empresa_id: "empresa-1", sede_id: "sede-1" },
       conversation: { id: "conv-1", account_id: "account-1", canal: "whatsapp" },
       actor: { id: "user-1", label: "Asesora" },
       origin: "HUMAN",
@@ -127,6 +127,7 @@ Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async 
   const record: any = {
     id: "out-1",
     tenant_id: "tenant-1",
+    profile_id: "profile-1",
     account_id: "account-1",
     conversation_id: "conv-1",
     zernio_message_id: "z-msg-1",
@@ -146,6 +147,7 @@ Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async 
   };
   const base = {
     tenant_id: "tenant-1",
+    profile_id: "profile-1",
     account_id: "account-1",
     conversation_id: "conv-1",
     zernio_message_id: "z-msg-1",
@@ -204,7 +206,7 @@ Deno.test("P0: el motor bloquea un texto cuando la ventana de 24 horas está cer
     await sendZernioMessage({
       db,
       apiKey: "test-key",
-      tenant: { tenant_id: "tenant-1" },
+      tenant: { tenant_id: "tenant-1", profile_id: "profile-1" },
       conversation: { id: "conv-closed", account_id: "account-1", canal: "whatsapp" },
       actor: { id: "user-1" },
       payload: { type: "text", text: "Hola" },
