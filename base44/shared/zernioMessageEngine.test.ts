@@ -177,10 +177,10 @@ Deno.test("P0: la ventana de atención identifica IDs internos y de plataforma",
     },
   };
   const wa = await consultarVentanaAtencion(db, {
-    tenantId: "tenant-1", conversationId: "wa-internal", accountId: "account-1", channel: "whatsapp",
+    tenantId: "tenant-1", profileId: "profile-1", conversationId: "wa-internal", accountId: "account-1", channel: "whatsapp",
   });
   const ig = await consultarVentanaAtencion(db, {
-    tenantId: "tenant-1", conversationId: "ig-platform", accountId: "account-2", channel: "instagram",
+    tenantId: "tenant-1", profileId: "profile-2", conversationId: "ig-platform", accountId: "account-2", channel: "instagram",
   });
   expect(wa.state === "OPEN", "Debe reconocer una entrada reciente por ID interno");
   expect(ig.state === "CLOSED", "Debe reconocer una ventana vencida por ID de plataforma");
