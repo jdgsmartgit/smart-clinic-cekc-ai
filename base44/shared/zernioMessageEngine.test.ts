@@ -1,5 +1,6 @@
 import {
   aplicarEstadoMensajeSaliente,
+  consultarVentanaAtencion,
   obtenerCapacidadesCanal,
   sendZernioMessage,
   validarPayloadMensaje,
