@@ -138,6 +138,7 @@
   },
   "required": [
     "tenant_id",
+    "profile_id",
     "account_id",
     "conversation_id",
     "canal",
