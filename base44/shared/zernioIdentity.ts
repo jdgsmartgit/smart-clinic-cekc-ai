@@ -100,8 +100,16 @@ export type OrdenMensaje = "POSTERIOR" | "IGUAL" | "ANTERIOR";
 export interface AdjuntoEntrante {
   tipo: string;
   nombre: string;
+  mime_type: string;
+  media_id: string;
   /** Enlace entregado por el proveedor: caduca y nunca se trata como archivo permanente. */
   url_temporal: string;
+  refresh_url: string;
+  caption: string;
+  size_bytes: number;
+  width: number;
+  height: number;
+  duration_seconds: number;
   es_temporal: boolean;
 }
 
@@ -117,6 +125,11 @@ export interface MensajeEntrante {
   sentAt: string;
   sender: string;
   attachments: AdjuntoEntrante[];
+  /** Metadatos interactivos acotados; nunca conserva el payload webhook completo. */
+  interaction: Record<string, unknown>;
+  reactionEmoji: string;
+  reactionAction: string;
+  providerError: string;
   /** null cuando el proveedor no informó metadata.standby. */
   standby: boolean | null;
 }
@@ -160,14 +173,46 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
   const attachments: AdjuntoEntrante[] = (Array.isArray(message?.attachments) ? message.attachments : [])
     .map((adjunto: any) => {
       const url = String(adjunto?.url || adjunto?.previewUrl || adjunto?.mediaUrl || "");
+      const refreshUrl = String(adjunto?.refreshUrl || adjunto?.refresh_url || "");
       return {
-        tipo: str(adjunto?.type || adjunto?.mimeType || "file", 60),
+        tipo: str(adjunto?.type || "file", 60),
         nombre: str(adjunto?.name || adjunto?.filename || "", 200),
+        mime_type: str(adjunto?.mimeType || adjunto?.mime_type || "", 120),
+        media_id: str(adjunto?.mediaId || adjunto?.media_id || "", 200),
         url_temporal: /^https:\/\//i.test(url) ? url.slice(0, 2000) : "",
+        refresh_url: /^https:\/\//i.test(refreshUrl) ? refreshUrl.slice(0, 2000) : "",
+        caption: str(adjunto?.caption || "", 1000),
+        size_bytes: Number(adjunto?.size || adjunto?.fileSize || 0) || 0,
+        width: Number(adjunto?.width || 0) || 0,
+        height: Number(adjunto?.height || 0) || 0,
+        duration_seconds: Number(adjunto?.duration || adjunto?.durationSeconds || 0) || 0,
         es_temporal: true,
       };
     })
-    .filter((adjunto: AdjuntoEntrante) => adjunto.url_temporal);
+    .filter((adjunto: AdjuntoEntrante) => adjunto.url_temporal || adjunto.refresh_url || adjunto.media_id);
+
+  const interactive = metadata?.interactive && typeof metadata.interactive === "object" ? metadata.interactive : {};
+  const flowResponse = metadata?.flowResponseData || metadata?.flowResponseJson || metadata?.flow_response || null;
+  const contacts = metadata?.contacts || message?.contacts || null;
+  const location = metadata?.location || message?.location || null;
+  const order = metadata?.order || message?.order || null;
+  const reaction = payload?.reaction || message?.reaction || metadata?.reaction || {};
+  const interaction = {
+    interactiveType: str(metadata?.interactiveType || metadata?.interactive_type || interactive?.type, 80),
+    interactiveId: str(metadata?.interactiveId || metadata?.interactive_id || interactive?.id, 200),
+    quickReplyPayload: str(metadata?.quickReplyPayload || metadata?.quick_reply_payload, 1000),
+    postbackPayload: str(metadata?.postbackPayload || metadata?.postback_payload, 1000),
+    nfmReplyName: str(metadata?.nfmReplyName || metadata?.nfm_reply_name, 120),
+    flowResponse: flowResponse && typeof flowResponse === "object" ? flowResponse : null,
+    contacts: Array.isArray(contacts) ? contacts.slice(0, 10) : null,
+    location: location && typeof location === "object" ? location : null,
+    order: order && typeof order === "object" ? order : null,
+    contactsOrigin: str(metadata?.contactsOrigin || metadata?.contacts_origin, 80),
+  };
+  const interactionJson = JSON.stringify(interaction);
+  const boundedInteraction = interactionJson.length <= 12000
+    ? interaction
+    : { ...interaction, flowResponse: null, contacts: null, order: null };
 
   return {
     zernioMessageId: str(message?.id, 200),
@@ -175,9 +220,13 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
     text: textProvided ? str(textPlano ?? textAlterno ?? "", 2000) : "",
     textProvided,
     direction: str(message?.direction, 20).toLowerCase(),
-    sentAt: normalizarInstante(message?.sentAt || message?.createdAt || message?.timestamp),
+    sentAt: normalizarInstante(message?.sentAt || message?.createdAt || message?.timestamp || payload?.timestamp),
     sender,
     attachments,
+    interaction: boundedInteraction,
+    reactionEmoji: str(reaction?.emoji || reaction?.reaction || "", 40),
+    reactionAction: str(reaction?.action || reaction?.type || "", 40),
+    providerError: str(message?.error?.message || message?.error || payload?.error?.message || "", 500),
     standby: typeof metadata?.standby === "boolean" ? metadata.standby : null,
   };
 }
