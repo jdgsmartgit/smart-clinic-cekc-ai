@@ -524,10 +524,6 @@ export default function ZernioMarketing({ view = "all" }) {
                         {pageAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                         {pageAuditLoading ? "Consultando páginas..." : "Consultar páginas siguientes"}
                       </Button>
-                      <Button size="sm" variant="outline" onClick={ejecutarAuditoriaWebhooks} disabled={webhookAuditLoading} className="rounded-lg gap-2">
-                        {webhookAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4" />}
-                        {webhookAuditLoading ? "Revisando webhooks..." : "Auditar webhooks"}
-                      </Button>
                     </div>
                     {pageAuditError && <p className="text-xs text-red-700">{pageAuditError}</p>}
                     {pageAuditResult?.summary && (
