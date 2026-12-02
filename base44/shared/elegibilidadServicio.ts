@@ -20,7 +20,12 @@ export function evaluarElegibilidadServicio(servicio: any, configuracion: any = 
   } else if (estado !== "ACTIVO") {
     motivos.push(`ESTADO_COMERCIAL_${estado}`);
   }
-  if (servicio?.is_invasive === true) motivos.push("SERVICIO_INVASIVO_RESTRINGIDO");
+  if (servicio?.is_invasive === true) {
+    const canalRestringido = canal === "AGENTE" || canal === "ONLINE";
+    if (canalRestringido || configuracion?.mostrar_invasivos !== true) {
+      motivos.push(canalRestringido ? "SERVICIO_INVASIVO_NO_DISPONIBLE_EN_CANAL" : "SERVICIO_INVASIVO_RESTRINGIDO");
+    }
+  }
   if (servicio?.tipo_servicio_especial === "COMODIN_AGENDA") motivos.push("SERVICIO_ESPECIAL_NO_COMERCIAL");
   if (canal === "AGENTE" && configuracion?.disponibilidad_comercial_activa !== true) {
     motivos.push(configuracion?.disponibilidad_comercial_activa === false
