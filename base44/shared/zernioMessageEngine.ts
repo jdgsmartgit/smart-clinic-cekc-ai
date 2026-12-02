@@ -1,0 +1,312 @@
+import { zernioRequest } from "./zernioApi.ts";
+
+/**
+ * Contrato central de capacidades. Los límites aquí son límites de la app;
+ * la plataforma/proveedor sigue siendo la autoridad final al aceptar cada envío.
+ */
+export const ZERNIO_CHANNEL_CAPABILITIES = Object.freeze({
+  whatsapp: {
+    text: true,
+    media: ["image", "video", "audio", "document"],
+    interactive: ["reply_buttons", "list", "cta_url", "flow", "catalog"],
+    location: true,
+    contact: true,
+    reactions: true,
+    businessWindowHours: 24,
+    templatesOutsideWindow: true,
+    limits: { image: 5 * 1024 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 },
+  },
+  instagram: {
+    text: true,
+    media: ["image", "video", "audio", "pdf"],
+    interactive: ["quick_replies", "buttons", "carousel"],
+    quickRepliesMax: 13,
+    buttonsMax: 3,
+    carouselMax: 10,
+    location: false,
+    contact: false,
+    reactions: true,
+    businessWindowHours: 24,
+    templatesOutsideWindow: false,
+    limits: { image: 8 * 1024 * 1024, video: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, pdf: 25 * 1024 * 1024 },
+  },
+  facebook: {
+    text: true,
+    media: ["image", "video", "audio", "file"],
+    interactive: ["quick_replies", "buttons", "carousel"],
+    quickRepliesMax: 13,
+    buttonsMax: 3,
+    carouselMax: 10,
+    location: false,
+    contact: false,
+    reactions: true,
+    businessWindowHours: 24,
+    templatesOutsideWindow: false,
+    limits: { image: 25 * 1024 * 1024, video: 25 * 1024 * 1024, audio: 25 * 1024 * 1024, file: 25 * 1024 * 1024 },
+  },
+});
+
+export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text"]);
+
+export function obtenerCapacidadesCanal(canal) {
+  return ZERNIO_CHANNEL_CAPABILITIES[String(canal || "").toLowerCase()] || null;
+}
+
+export function validarPayloadMensaje({ canal, payload }) {
+  const channel = String(canal || "").toLowerCase();
+  const capabilities = obtenerCapacidadesCanal(channel);
+  if (!capabilities) {
+    return { valid: false, code: "CHANNEL_NOT_SUPPORTED", error: "Canal no habilitado para mensajería." };
+  }
+
+  const type = String(payload?.type || "text").toLowerCase();
+  if (!TIPOS_MENSAJE_IMPLEMENTADOS.includes(type)) {
+    const supported = type === "location" ? capabilities.location
+      : type === "contact" ? capabilities.contact
+        : type === "reaction" ? capabilities.reactions
+          : capabilities.media.includes(type) || capabilities.interactive.includes(type);
+    return {
+      valid: false,
+      code: supported ? "MESSAGE_TYPE_NOT_IMPLEMENTED" : "MESSAGE_TYPE_NOT_SUPPORTED",
+      error: supported
+        ? "El tipo de mensaje está definido en las capacidades del canal, pero todavía no está habilitado en el motor de envío."
+        : `El canal ${channel} no admite el tipo de mensaje ${type}.`,
+    };
+  }
+
+  const text = String(payload?.text ?? "").trim();
+  if (!text) return { valid: false, code: "EMPTY_MESSAGE", error: "El mensaje no puede estar vacío." };
+  if (text.length > 6000) {
+    return { valid: false, code: "MESSAGE_TOO_LONG", error: "El mensaje supera el límite de 6.000 caracteres." };
+  }
+
+  return { valid: true, type, text, capabilities };
+}
+
+function extraerIdsMensaje(data) {
+  const message = data?.data?.message || data?.message || {};
+  return {
+    zernioMessageId: String(message?.id || data?.data?.messageId || data?.messageId || data?.data?.id || data?.id || ""),
+    platformMessageId: String(message?.platformMessageId || message?.platform_message_id || data?.platformMessageId || ""),
+  };
+}
+
+function errorHttp(error) {
+  const status = Number(error?.status) || 0;
+  return status >= 400 && status < 500 ? "FAILED" : "UNKNOWN";
+}
+
+/**
+ * Único punto de envío para agentes humanos e IA.
+ * La función que llama debe haber autenticado al actor y resuelto la conversación
+ * dentro del tenant, workspace y cuenta correspondientes.
+ */
+export async function sendZernioMessage({
+  db,
+  apiKey,
+  tenant,
+  conversation,
+  actor = {},
+  origin = "HUMAN",
+  payload,
+  idempotencyKey,
+}) {
+  const tenantId = String(tenant?.tenant_id || tenant?.id || "");
+  const conversationId = String(conversation?.id || conversation?.conversation_id || "");
+  const accountId = String(conversation?.account_id || conversation?.cuenta_id || "");
+  const channel = String(conversation?.canal || conversation?.platform || "").toLowerCase();
+
+  if (!tenantId || !conversationId || !accountId) {
+    const error = new Error("Falta el contexto autorizado del tenant, conversación o cuenta.");
+    error.code = "MESSAGE_CONTEXT_INCOMPLETE";
+    error.status = 422;
+    throw error;
+  }
+  if (!apiKey) {
+    const error = new Error("La integración Zernio no tiene una clave API configurada.");
+    error.code = "ZERNIO_API_KEY_MISSING";
+    error.status = 503;
+    throw error;
+  }
+
+  const validacion = validarPayloadMensaje({ canal: channel, payload });
+  if (!validacion.valid) {
+    const error = new Error(validacion.error);
+    error.code = validacion.code;
+    error.status = 400;
+    throw error;
+  }
+
+  const key = String(idempotencyKey || crypto.randomUUID()).trim();
+  if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(key)) {
+    const error = new Error("La clave de idempotencia no tiene un formato válido.");
+    error.code = "INVALID_IDEMPOTENCY_KEY";
+    error.status = 400;
+    throw error;
+  }
+
+  const normalizedPayload = { type: "text", text: validacion.text };
+  const payloadJson = JSON.stringify(normalizedPayload);
+  const entity = db.ZernioMensajeSalida;
+  const existentes = await entity.filter({ tenant_id: tenantId, idempotency_key: key }, null, 5);
+  let record = (existentes || []).find((item) =>
+    item.conversation_id === conversationId &&
+    item.account_id === accountId &&
+    item.canal === channel
+  ) || null;
+
+  if ((existentes || []).length && !record) {
+    const error = new Error("La clave de idempotencia ya fue utilizada en otro contexto.");
+    error.code = "IDEMPOTENCY_SCOPE_MISMATCH";
+    error.status = 409;
+    throw error;
+  }
+  if (record && record.payload_json !== payloadJson) {
+    const error = new Error("La clave de idempotencia ya está asociada a un contenido diferente.");
+    error.code = "IDEMPOTENCY_PAYLOAD_MISMATCH";
+    error.status = 409;
+    throw error;
+  }
+  if (record && ["SENT", "DELIVERED", "READ"].includes(record.status)) {
+    return { success: true, duplicate: true, record, data: null, idempotencyKey: key };
+  }
+
+  const now = new Date().toISOString();
+  if (!record) {
+    record = await entity.create({
+      tenant_id: tenantId,
+      empresa_id: String(tenant?.empresa_id || ""),
+      sede_id: String(tenant?.sede_id || ""),
+      profile_id: String(tenant?.profile_id || ""),
+      account_id: accountId,
+      conversation_id: conversationId,
+      canal: channel,
+      idempotency_key: key,
+      payload_type: "text",
+      payload_json: payloadJson,
+      message_text: validacion.text,
+      origin: origin === "AI" ? "AI" : origin === "SYSTEM" ? "SYSTEM" : "HUMAN",
+      actor_id: String(actor?.id || ""),
+      actor_label: String(actor?.label || ""),
+      status: "PENDING",
+      attempt_count: 0,
+      last_error: "",
+      creado_por: String(actor?.id || actor?.label || origin),
+      fecha_creacion: now,
+    });
+  }
+
+  try {
+    await entity.update(record.id, {
+      status: "PENDING",
+      attempt_count: (Number(record.attempt_count) || 0) + 1,
+      last_error: "",
+      modificado_por: String(actor?.id || actor?.label || origin),
+      fecha_modificacion: new Date().toISOString(),
+    });
+
+    const data = await zernioRequest(
+      `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
+      apiKey,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body: JSON.stringify({ accountId, message: validacion.text }),
+      },
+    );
+    const ids = extraerIdsMensaje(data);
+    let updatedRecord = record;
+    try {
+      updatedRecord = await entity.update(record.id, {
+        status: "SENT",
+        zernio_message_id: ids.zernioMessageId,
+        platform_message_id: ids.platformMessageId,
+        sent_at: new Date().toISOString(),
+        last_error: "",
+        modificado_por: String(actor?.id || actor?.label || origin),
+        fecha_modificacion: new Date().toISOString(),
+      });
+    } catch (persistError) {
+      // Zernio ya aceptó el envío. Se conserva el registro PENDING para reconciliar
+      // por webhook; nunca se devuelve un falso error que invite a enviar otro mensaje.
+      console.error("zernioMessageEngine: envío aceptado, fallo al guardar confirmación", persistError?.message || persistError);
+    }
+    return { success: true, duplicate: false, record: updatedRecord, data, idempotencyKey: key };
+  } catch (error) {
+    const status = errorHttp(error);
+    await entity.update(record.id, {
+      status,
+      last_error: String(error?.message || "Error de envío").slice(0, 500),
+      error_code: String(error?.code || error?.status || "ZERNIO_SEND_ERROR").slice(0, 100),
+      modificado_por: String(actor?.id || actor?.label || origin),
+      fecha_modificacion: new Date().toISOString(),
+    }).catch((persistError) => console.error("zernioMessageEngine: no se pudo guardar el error", persistError?.message || persistError));
+    throw error;
+  }
+}
+
+/** Aplica eventos de ciclo de vida a una salida local sin permitir regresiones de estado. */
+export async function aplicarEstadoMensajeSaliente(db, event) {
+  const type = String(event?.event_type || "").toLowerCase();
+  const statusByEvent = {
+    "message.sent": "SENT",
+    "message.delivered": "DELIVERED",
+    "message.read": "READ",
+    "message.failed": "FAILED",
+    "message.deleted": "DELETED",
+  };
+  const nextStatus = statusByEvent[type];
+  if (!nextStatus) return { matched: false, ignored: true, reason: "EVENT_NOT_LIFECYCLE" };
+
+  const zernioId = String(event?.zernio_message_id || "");
+  const platformId = String(event?.platform_message_id || "");
+  const scope = {
+    tenant_id: String(event?.tenant_id || ""),
+    account_id: String(event?.account_id || ""),
+    conversation_id: String(event?.conversation_id || ""),
+  };
+  if (!scope.tenant_id || !scope.account_id || !scope.conversation_id || (!zernioId && !platformId)) {
+    return { matched: false, reason: "LIFECYCLE_IDENTITY_INCOMPLETE" };
+  }
+
+  const entity = db.ZernioMensajeSalida;
+  const candidates = zernioId
+    ? await entity.filter({ ...scope, zernio_message_id: zernioId }, null, 5)
+    : [];
+  const byPlatform = !candidates?.length && platformId
+    ? await entity.filter({ ...scope, platform_message_id: platformId }, null, 5)
+    : [];
+  const record = (candidates?.length ? candidates : byPlatform)?.[0] || null;
+  if (!record) return { matched: false, reason: "LOCAL_OUTBOUND_NOT_FOUND" };
+
+  const current = String(record.status || "PENDING");
+  const priority = { PENDING: 0, UNKNOWN: 0, SENT: 1, FAILED: 1, DELIVERED: 2, READ: 3, DELETED: 4 };
+  if (type === "message.failed" && ["DELIVERED", "READ", "DELETED"].includes(current)) {
+    return { matched: true, unchanged: true, status: current, recordId: record.id };
+  }
+  if (type === "message.sent" && (priority[current] || 0) > 1) {
+    return { matched: true, unchanged: true, status: current, recordId: record.id };
+  }
+  if (type === "message.delivered" && ["READ", "DELETED"].includes(current)) {
+    return { matched: true, unchanged: true, status: current, recordId: record.id };
+  }
+
+  const at = String(event?.mensaje_enviado_en || event?.event_timestamp || event?.received_at || new Date().toISOString());
+  const patch = {
+    status: nextStatus,
+    last_event_type: type,
+    last_event_at: at,
+    modificado_por: "zernio_webhook",
+    fecha_modificacion: new Date().toISOString(),
+  };
+  if (nextStatus === "SENT") patch.sent_at = record.sent_at || at;
+  if (nextStatus === "DELIVERED") patch.delivered_at = at;
+  if (nextStatus === "READ") patch.read_at = at;
+  if (nextStatus === "FAILED") {
+    patch.failed_at = at;
+    patch.error_code = String(event?.last_error_code || "MESSAGE_FAILED").slice(0, 100);
+    patch.last_error = String(event?.processing_note || "Zernio reportó un fallo de entrega.").slice(0, 500);
+  }
+  const updated = await entity.update(record.id, patch);
+  return { matched: true, status: nextStatus, recordId: updated?.id || record.id };
+}
