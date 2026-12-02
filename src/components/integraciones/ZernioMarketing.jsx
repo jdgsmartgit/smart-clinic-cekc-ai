@@ -216,6 +216,31 @@ export default function ZernioMarketing({ view = "all" }) {
     }
   };
 
+  const panelAuditoriaWebhooks = esAdminMarketing ? (
+    <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-amber-950">Auditoría de webhooks · WhatsApp</p>
+          <p className="text-xs text-amber-800">Consulta suscripciones y registros de message.sent, message.delivered, message.read y message.failed. Solo lectura.</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={ejecutarAuditoriaWebhooks} disabled={webhookAuditLoading} className="rounded-lg gap-2 bg-white">
+          {webhookAuditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4" />}
+          {webhookAuditLoading ? "Revisando webhooks..." : "Auditar webhooks"}
+        </Button>
+      </div>
+      {webhookAuditError && <p className="text-xs text-red-700">{webhookAuditError}</p>}
+      {webhookAuditResult?.summary && (
+        <div className="rounded-lg bg-white p-3 space-y-2 text-xs text-slate-700">
+          <p className="font-semibold">Resultado {webhookAuditResult.platform} · {webhookAuditResult.summary.settings_consulted} webhooks configurados · {webhookAuditResult.summary.active_relevant_webhooks} activos y aplicables</p>
+          <p>Suscripciones: enviado {webhookAuditResult.summary.lifecycle_subscriptions?.message_sent ? "Sí" : "No"} · entregado {webhookAuditResult.summary.lifecycle_subscriptions?.message_delivered ? "Sí" : "No"} · leído {webhookAuditResult.summary.lifecycle_subscriptions?.message_read ? "Sí" : "No"} · fallido {webhookAuditResult.summary.lifecycle_subscriptions?.message_failed ? "Sí" : "No"}.</p>
+          <p>Logs por evento: {Object.entries(webhookAuditResult.summary.account_platform_logs_by_event || {}).map(([event, count]) => `${event}: ${count}`).join(" · ") || "Sin registros"} · sin asociar/filtrados: {webhookAuditResult.summary.logs_filtered_or_unmatched}.</p>
+          {(webhookAuditResult.settings || []).map((item) => <p key={item.webhook_id}>{item.name || item.webhook_id} · {item.is_active ? "Activo" : "Inactivo"} · eventos: {(item.subscribed_events || []).join(", ") || "ninguno"} · cuenta incluida: {item.includes_cekc_account ? "Sí" : item.account_scope_unrestricted ? "Sin restricción explícita" : "No"} · fallos: {item.failure_count} · último evento: {item.last_fired_at || "—"}</p>)}
+          {(webhookAuditResult.logs || []).map((item, idx) => <p key={item.event_id || idx} className="border-t border-slate-100 pt-1">Evento {item.event || item.queried_event || "no identificado"} · {item.timestamp || "sin fecha"} · HTTP/estado: {item.status_code || item.status || "sin dato"} · {item.platform || "plataforma no informada"} · webhook: {item.webhook_id || "—"}</p>)}
+        </div>
+      )}
+    </section>
+  ) : null;
+
   const refresh = useCallback(async (initialize = false) => {
     setLoading(true);
     setError("");
@@ -392,6 +417,7 @@ export default function ZernioMarketing({ view = "all" }) {
 
       {view !== "inbox" && esAdminMarketing && workspace &&
       <>
+          {view === "channels" && panelAuditoriaWebhooks}
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             <div className="min-w-0">
@@ -598,7 +624,9 @@ export default function ZernioMarketing({ view = "all" }) {
           {seccionInbox === "automatizacion" && puedeAutomatizacionIA && (
             <div className="flex min-h-0 max-h-[calc(100dvh-190px)] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:flex-1 lg:overflow-y-auto">
               {view === "inbox" && esAdminMarketing && (
-        <section className="order-last rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+        <>
+          {panelAuditoriaWebhooks}
+          <section className="order-last rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
           <div>
             <p className="text-sm font-semibold text-amber-950">Herramientas de diagnóstico · Zernio</p>
             <p className="text-xs text-amber-800">Acciones administrativas de consulta, verificación y recuperación.</p>
@@ -666,7 +694,8 @@ export default function ZernioMarketing({ view = "all" }) {
               </div>
             )}
           </div>
-        </section>
+          </section>
+        </>
       )}
               <div className="order-first">
                 <AutoRespuestaPanel />
