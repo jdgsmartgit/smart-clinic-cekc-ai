@@ -1,7 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { tokenMatches } from "../../shared/zernioEventProcessor.ts";
-import { evaluarGateRespuestaAutomatica } from "../../shared/zernioIdentity.ts";
+import { evaluarGateRespuestaAutomatica, coincideIdentidadSenalEvento } from "../../shared/zernioIdentity.ts";
 import {
   json,
   zernioRequest,
@@ -2029,11 +2029,7 @@ export default async function (req) {
             { id: senal.evento_id, tenant_id: tenantId, empresa_id: config.empresa_id }, null, 1,
           );
           const evento = eventos?.[0];
-          const conversacionEvento = String(senal.canal || "").toLowerCase() === "instagram"
-            ? evento?.platform_conversation_id
-            : evento?.conversation_id;
-          if (!evento || evento.processing_status !== "PROCESSED" || evento.mensaje_direccion !== "incoming"
-            || conversacionEvento !== senal.conversacion_id || String(evento.canal || "").toLowerCase() !== String(senal.canal || "").toLowerCase()) {
+          if (!evento || evento.processing_status !== "PROCESSED" || !coincideIdentidadSenalEvento(senal, evento)) {
             await cerrarSenal("SKIPPED", "El evento de origen no supera la validación de identidad, estado o dirección.");
             return { signal_id: signalId, estado: "SKIPPED", motivo: "Evento de origen no validado." };
           }
