@@ -141,11 +141,12 @@ export async function sendZernioMessage({
   idempotencyKey,
 }) {
   const tenantId = String(tenant?.tenant_id || tenant?.id || "");
+  const profileId = String(tenant?.profile_id || tenant?.profileId || "");
   const conversationId = String(conversation?.id || conversation?.conversation_id || "");
   const accountId = String(conversation?.account_id || conversation?.cuenta_id || "");
   const channel = String(conversation?.canal || conversation?.platform || "").toLowerCase();
 
-  if (!tenantId || !conversationId || !accountId) {
+  if (!tenantId || !profileId || !conversationId || !accountId) {
     const error = new Error("Falta el contexto autorizado del tenant, conversación o cuenta.");
     error.code = "MESSAGE_CONTEXT_INCOMPLETE";
     error.status = 422;
@@ -218,7 +219,7 @@ export async function sendZernioMessage({
       tenant_id: tenantId,
       empresa_id: String(tenant?.empresa_id || ""),
       sede_id: String(tenant?.sede_id || ""),
-      profile_id: String(tenant?.profile_id || ""),
+      profile_id: profileId,
       account_id: accountId,
       conversation_id: conversationId,
       canal: channel,
@@ -305,10 +306,11 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   const platformId = String(event?.platform_message_id || "");
   const scope = {
     tenant_id: String(event?.tenant_id || ""),
+    profile_id: String(event?.profile_id || ""),
     account_id: String(event?.account_id || ""),
     conversation_id: String(event?.conversation_id || ""),
   };
-  if (!scope.tenant_id || !scope.account_id || !scope.conversation_id || (!zernioId && !platformId)) {
+  if (!scope.tenant_id || !scope.profile_id || !scope.account_id || !scope.conversation_id || (!zernioId && !platformId)) {
     return { matched: false, reason: "LIFECYCLE_IDENTITY_INCOMPLETE" };
   }
 
