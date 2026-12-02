@@ -96,6 +96,35 @@ function errorHttp(error) {
   return status >= 400 && status < 500 ? "FAILED" : "UNKNOWN";
 }
 
+/** Comprueba la última entrada del cliente usando IDs de conversación tipados. */
+export async function consultarVentanaAtencion(db, { tenantId, conversationId, accountId, channel }) {
+  const entity = db?.ZernioWebhookEvent;
+  if (!entity?.filter) return { state: "UNKNOWN", lastInboundAt: "" };
+
+  const scope = {
+    tenant_id: tenantId,
+    account_id: accountId,
+    canal: channel,
+    event_type: "message.received",
+    mensaje_direccion: "incoming",
+  };
+  const [byInternalId, byPlatformId] = await Promise.all([
+    entity.filter({ ...scope, conversation_id: conversationId }, "-created_date", 1),
+    entity.filter({ ...scope, platform_conversation_id: conversationId }, "-created_date", 1),
+  ]);
+  const candidates = [...(byInternalId || []), ...(byPlatformId || [])];
+  const latest = candidates.sort((a, b) =>
+    (Date.parse(b?.mensaje_enviado_en || "") || 0) - (Date.parse(a?.mensaje_enviado_en || "") || 0)
+  )[0];
+  const lastInboundAt = String(latest?.mensaje_enviado_en || "");
+  const timestamp = Date.parse(lastInboundAt);
+  if (!Number.isFinite(timestamp)) return { state: "UNKNOWN", lastInboundAt: "" };
+
+  const hours = Number(obtenerCapacidadesCanal(channel)?.businessWindowHours) || 24;
+  const state = Date.now() - timestamp <= hours * 60 * 60 * 1000 ? "OPEN" : "CLOSED";
+  return { state, lastInboundAt };
+}
+
 /**
  * Único punto de envío para agentes humanos e IA.
  * La función que llama debe haber autenticado al actor y resuelto la conversación
@@ -168,7 +197,19 @@ export async function sendZernioMessage({
     throw error;
   }
   if (record && ["SENT", "DELIVERED", "READ"].includes(record.status)) {
-    return { success: true, duplicate: true, record, data: null, idempotencyKey: key };
+    return { success: true, duplicate: true, record, data: null, idempotencyKey: key, windowState: record.business_window_state || "UNKNOWN" };
+  }
+
+  // Un reintento con la misma clave continúa la operación original; solo un envío
+  // nuevo necesita validar la ventana de atención.
+  const window = record
+    ? { state: String(record.business_window_state || "UNKNOWN"), lastInboundAt: String(record.last_inbound_at || "") }
+    : await consultarVentanaAtencion(db, { tenantId, conversationId, accountId, channel });
+  if (window.state === "CLOSED" && payload?.type !== "template") {
+    const error = new Error("La ventana de atención de 24 horas está cerrada. Se requiere una plantilla aprobada por Meta.");
+    error.code = "BUSINESS_WINDOW_CLOSED";
+    error.status = 409;
+    throw error;
   }
 
   const now = new Date().toISOString();
@@ -189,6 +230,8 @@ export async function sendZernioMessage({
       actor_id: String(actor?.id || ""),
       actor_label: String(actor?.label || ""),
       status: "PENDING",
+      business_window_state: window.state,
+      last_inbound_at: window.lastInboundAt,
       attempt_count: 0,
       last_error: "",
       creado_por: String(actor?.id || actor?.label || origin),
@@ -231,7 +274,7 @@ export async function sendZernioMessage({
       // por webhook; nunca se devuelve un falso error que invite a enviar otro mensaje.
       console.error("zernioMessageEngine: envío aceptado, fallo al guardar confirmación", persistError?.message || persistError);
     }
-    return { success: true, duplicate: false, record: updatedRecord, data, idempotencyKey: key };
+    return { success: true, duplicate: false, record: updatedRecord, data, idempotencyKey: key, windowState: window.state };
   } catch (error) {
     const status = errorHttp(error);
     await entity.update(record.id, {
