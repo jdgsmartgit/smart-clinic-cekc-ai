@@ -280,7 +280,6 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   if (!record) return { matched: false, reason: "LOCAL_OUTBOUND_NOT_FOUND" };
 
   const current = String(record.status || "PENDING");
-  const priority = { PENDING: 0, UNKNOWN: 0, SENT: 1, FAILED: 1, DELIVERED: 2, READ: 3, DELETED: 4 };
   if (type === "message.failed" && ["DELIVERED", "READ", "DELETED"].includes(current)) {
     return { matched: true, unchanged: true, status: current, recordId: record.id };
   }
