@@ -37,7 +37,8 @@
       "type": "string",
       "enum": [
         "MENSAJE_RECIBIDO",
-        "ATRIBUCION_ACTUALIZADA"
+        "ATRIBUCION_ACTUALIZADA",
+        "ESTADO_MENSAJE_ACTUALIZADO"
       ]
     },
     "occurred_at": {
