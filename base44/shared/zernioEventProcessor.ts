@@ -212,7 +212,7 @@ function conversationScopeMismatch(current, event, strict = false) {
  * si no existe, elige la fila con mayor integridad y actualización más reciente.
  * Asignaciones humanas contradictorias mantienen el caso en estado ambiguo.
  */
-export function seleccionarConversacionCanonica(candidatos, event) {
+export function seleccionarConversacionCanonica(candidatos: any[], event: any) {
   const filas = Array.isArray(candidatos) ? candidatos.filter(Boolean) : [];
   if (!filas.length) return { record: null, error: "" };
   if (filas.length === 1) return { record: filas[0], error: "" };
@@ -235,7 +235,7 @@ export function seleccionarConversacionCanonica(candidatos, event) {
     str(event.message_id),
   ].filter(Boolean));
   const timestampEvento = normalizarInstante(event.mensaje_enviado_en || event.event_timestamp);
-  const puntaje = (fila) => {
+  const puntaje = (fila: any) => {
     let score = 0;
     const idMensaje = str(fila.ultimo_mensaje_id);
     if (idMensaje && idsMensaje.has(idMensaje)) score += 10000;
