@@ -647,6 +647,23 @@ Deno.test("Duplicados CRM: selecciona el registro con el ID exacto del mensaje e
   expect(resultado.duplicateCount === 2, "Debe identificar la cantidad de duplicados evaluados");
 });
 
+Deno.test("Integración: evento webhook con duplicados exactos actualiza solo el CRM canónico", async () => {
+  const base = {
+    tenant_id: TENANT, profile_id: PROFILE, conversacion_id: CONV_WA,
+    cuenta_id: CUENTA_WA, canal: "whatsapp", asignado_user_id: "",
+  };
+  const sinMensaje = conversation({ ...base, id: "crm-sin-mensaje", ultimo_mensaje_id: "", ultimo_mensaje_enviado_en: "", ultima_actividad: "2026-12-01T23:48:00.000Z" });
+  const conMensaje = conversation({ ...base, id: "crm-con-mensaje", ultimo_mensaje_id: "wamid.evento", ultimo_mensaje_enviado_en: "2026-12-01T23:23:58.000Z" });
+  const { db, state } = mockDb({
+    events: [event({ conversation_id: CONV_WA, platform_message_id: "wamid.evento", mensaje_enviado_en: "2026-12-01T23:23:58.000Z" })],
+    conversations: [sinMensaje, conMensaje],
+  });
+  const result: any = await processZernioEvent(db, state.events[0]);
+  expect(result.status === "PROCESSED", "Debe procesar la conversación duplicada cuando la identidad es exacta");
+  expect(state.conversations.find((fila: any) => fila.id === "crm-sin-mensaje")?.ultimo_mensaje_id === "", "No debe escribir sobre el duplicado no canónico");
+  expect(state.conversations.find((fila: any) => fila.id === "crm-con-mensaje")?.ultimo_mensaje_id === "wamid.evento", "Debe conservar el registro canónico confirmado");
+});
+
 Deno.test("Duplicados CRM: no selecciona si hay asignaciones humanas incompatibles", () => {
   const base = {
     tenant_id: TENANT, profile_id: PROFILE, conversacion_id: CONV_WA,
