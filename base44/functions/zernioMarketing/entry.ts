@@ -1806,19 +1806,40 @@ export default async function (req) {
     if (action === "inbox.audit_webhooks") {
       if (!esAdmin) return json({ error: "Auditoría reservada a administradores." }, 403);
       const accountId = String(body.accountId || "").trim();
-      if (!accountId) return json({ error: "Falta accountId de Instagram." }, 400);
-      const [settingsData, logsData] = await Promise.all([
+      const platform = String(body.platform || "whatsapp").trim().toLowerCase();
+      if (!accountId) return json({ error: "Falta accountId de la cuenta que se va a auditar." }, 400);
+      if (!["whatsapp", "instagram", "facebook"].includes(platform)) {
+        return json({ error: "Canal no admitido para esta auditoría." }, 400);
+      }
+      const eventTypes = ["message.received", "message.sent", "message.delivered", "message.read", "message.failed"];
+      const [settingsData, ...logsResponses] = await Promise.all([
         zernioRequest("/v1/webhooks/settings", apiKey),
-        zernioRequest("/v1/webhooks/logs?limit=100&skip=0&event=referral.received", apiKey),
+        ...eventTypes.map((event) =>
+          zernioRequest(`/v1/webhooks/logs?limit=100&skip=0&event=${encodeURIComponent(event)}`, apiKey)
+        ),
       ]);
       const settings = getRows(settingsData, "webhooks");
-      const logs = getRows(logsData, "logs");
+      const logsByEvent = logsResponses.flatMap((data, index) =>
+        getRows(data, "logs").map((item) => ({ ...item, __queried_event: eventTypes[index] }))
+      );
+      const logs = [...new Map(logsByEvent.map((item) => [
+        String(item?.eventId || item?.event_id || item?._id || item?.id ||
+          [item?.__queried_event, item?.createdAt || item?.timestamp, item?.webhookId].join("|")),
+        item,
+      ])).values()];
       const relevantSettings = settings.map((item) => ({
         webhook_id: String(item?._id || item?.id || "").slice(0, 120),
         name: String(item?.name || "").slice(0, 100),
         is_active: Boolean(item?.isActive),
+        subscribed_events: (Array.isArray(item?.events) ? item.events : []).filter((event) =>
+          ["message.received", "message.sent", "message.delivered", "message.read", "message.failed"].includes(event)
+        ),
         subscribes_referral_received: Array.isArray(item?.events) && item.events.includes("referral.received"),
         subscribes_message_received: Array.isArray(item?.events) && item.events.includes("message.received"),
+        subscribes_message_sent: Array.isArray(item?.events) && item.events.includes("message.sent"),
+        subscribes_message_delivered: Array.isArray(item?.events) && item.events.includes("message.delivered"),
+        subscribes_message_read: Array.isArray(item?.events) && item.events.includes("message.read"),
+        subscribes_message_failed: Array.isArray(item?.events) && item.events.includes("message.failed"),
         failure_count: Number(item?.failureCount || 0),
         last_fired_at: String(item?.lastFiredAt || "").slice(0, 50),
         has_profile_scope: Array.isArray(item?.profileIds) && item.profileIds.length > 0,
@@ -1826,13 +1847,16 @@ export default async function (req) {
         has_account_scope: Array.isArray(item?.accountIds) && item.accountIds.length > 0,
         account_scope_count: Array.isArray(item?.accountIds) ? item.accountIds.length : 0,
         includes_cekc_account: Array.isArray(item?.accountIds) && item.accountIds.includes(accountId),
+        account_scope_unrestricted: !Array.isArray(item?.accountIds) || item.accountIds.length === 0,
       }));
       const relevantLogs = logs.filter((item) => {
         const logAccountId = String(item?.accountId || item?.account?.id || item?.data?.account?.id || "");
         const platform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
-        return logAccountId === accountId && (!platform || platform === "instagram");
+        const logPlatform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
+        return logAccountId === accountId && (!logPlatform || logPlatform === platform);
       }).map((item) => ({
-        event: String(item?.event || item?.eventType || "referral.received").slice(0, 80),
+        event: String(item?.event || item?.eventType || item?.__queried_event || "").slice(0, 80),
+        queried_event: String(item?.__queried_event || "").slice(0, 80),
         status: String(item?.status || "").slice(0, 40),
         status_code: Number(item?.statusCode || item?.status_code || 0) || null,
         timestamp: String(item?.createdAt || item?.timestamp || item?.created_at || "").slice(0, 50),
@@ -1848,12 +1872,34 @@ export default async function (req) {
             type: String(referral.type || "").slice(0, 80), keys: Object.keys(referral).slice(0, 20) };
         })(),
       }));
-      return json({ read_only: true, retention_days: 30,
+      const relevantSubscriptions = relevantSettings.filter((item) =>
+        item.is_active && (item.includes_cekc_account || item.account_scope_unrestricted)
+      );
+      const eventSubscription = (event) => relevantSubscriptions.some((item) =>
+        item.subscribed_events.includes(event)
+      );
+      const logCounts = Object.fromEntries(
+        ["message.received", "message.sent", "message.delivered", "message.read", "message.failed"].map((event) => [
+          event, relevantLogs.filter((item) => item.event === event || item.queried_event === event).length,
+        ])
+      );
+      return json({ read_only: true, platform, account_id: accountId, retention_days: 30,
         summary: { settings_consulted: settings.length,
-          active_webhooks: relevantSettings.filter((x) => x.is_active).length,
-          referral_subscriptions: relevantSettings.filter((x) => x.subscribes_referral_received).length,
-          message_subscriptions: relevantSettings.filter((x) => x.subscribes_message_received).length,
-          referral_logs_returned: logs.length, instagram_account_logs: relevantLogs.length,
+          active_relevant_webhooks: relevantSubscriptions.length,
+          account_scope_matches: relevantSubscriptions.filter((x) => x.includes_cekc_account).length,
+          lifecycle_subscriptions: {
+            message_sent: eventSubscription("message.sent"),
+            message_delivered: eventSubscription("message.delivered"),
+            message_read: eventSubscription("message.read"),
+            message_failed: eventSubscription("message.failed"),
+          },
+          logs_returned_by_event: Object.fromEntries(
+            ["message.received", "message.sent", "message.delivered", "message.read", "message.failed"].map((event, index) => [
+              event, getRows(logsResponses[index], "logs").length,
+            ])
+          ),
+          account_platform_logs: relevantLogs.length,
+          account_platform_logs_by_event: logCounts,
           logs_filtered_or_unmatched: logs.length - relevantLogs.length },
         settings: relevantSettings, logs: relevantLogs });
     }
