@@ -1500,12 +1500,14 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
-      // Zernio limita message[text] a 2.000 caracteres. Aplicar el límite
-      // al resultado final de TODAS las rutas, incluidas las respuestas deterministas.
+      // Límites del proveedor: Instagram admite 1.000 caracteres y otros canales
+      // hasta 2.000 en Zernio. Se deja margen para evitar rechazos por validación.
+      // Aplicar el límite final a TODAS las rutas, incluidas las deterministas.
+      const limiteCaracteres = conversacion.canal === "instagram" ? 950 : 1900;
       const respuesta = ((salidaCatalogo || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido))
-        .slice(0, 1900);
+        .slice(0, limiteCaracteres);
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
