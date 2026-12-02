@@ -1511,7 +1511,7 @@ async function procesarTenant(base44, config, contexto) {
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
       const respuesta = respuestaOriginal.length <= limiteCaracteres
         ? respuestaOriginal
-        : respuestaOriginal.slice(0, limiteCaracteres).replace(/\\s+\\S*$/, "").trimEnd();
+        : respuestaOriginal.slice(0, limiteCaracteres).replace(/\s+\S*$/, "").trimEnd();
       if (salida?.responder !== true || !respuesta) {
         await registrar({ estado: "OMITIDA", motivo: texto(salida?.motivo) || "El asistente no tiene una respuesta segura.", intentos: 0 });
         resumen.omitidas += 1;
