@@ -1,7 +1,11 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { tokenMatches } from "../../shared/zernioEventProcessor.ts";
-import { evaluarGateRespuestaAutomatica, coincideIdentidadSenalEvento } from "../../shared/zernioIdentity.ts";
+import {
+  evaluarGateRespuestaAutomatica,
+  coincideIdentidadSenalEvento,
+  resolverThreadControlDesdeListado,
+} from "../../shared/zernioIdentity.ts";
 import {
   json,
   zernioRequest,
@@ -1482,12 +1486,12 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
-      // Gate final fail-closed: correlaciona el evento por IDs tipados y consulta el
-      // control ACTUAL del hilo en Zernio inmediatamente antes de cualquier POST.
-      // metadata.standby es histórico y nunca sustituye threadControl.
+      // Gate final fail-closed: correlaciona el evento por IDs tipados y consulta
+      // threadControl en el endpoint de listado, que es donde Zernio documenta el campo.
+      // La consulta se limita a la cuenta y exige coincidencia exacta de id/cuenta/plataforma.
       const zernioMessageId = texto(ultimo.zernioMessageId);
       const platformMessageId = texto(ultimo.platformMessageId);
-      const [eventosZernio, eventosPlataforma, detalleControl] = await Promise.all([
+      const [eventosZernio, eventosPlataforma, listadoControl] = await Promise.all([
         zernioMessageId
           ? base44.asServiceRole.entities.ZernioWebhookEvent.filter(
             { tenant_id: tenantId, zernio_message_id: zernioMessageId }, null, 5,
@@ -1499,11 +1503,15 @@ async function procesarTenant(base44, config, contexto) {
           )
           : Promise.resolve([]),
         zernioRequest(
-          `/v1/inbox/conversations/${encodeURIComponent(conversacion.id)}?accountId=${encodeURIComponent(conversacion.cuenta_id)}`,
+          `/v1/inbox/conversations?accountId=${encodeURIComponent(conversacion.cuenta_id)}&limit=100`,
           apiKeyZernio,
         ),
       ]);
-      const detalleConversacion = detalleControl?.conversation || detalleControl?.data?.conversation || detalleControl?.data || detalleControl;
+      const controlActual = resolverThreadControlDesdeListado(listadoControl, {
+        conversationId: conversacion.id,
+        accountId: conversacion.cuenta_id,
+        platform: conversacion.canal,
+      });
       const gate = evaluarGateRespuestaAutomatica({
         eventos: [...(eventosZernio || []), ...(eventosPlataforma || [])],
         tenantId,
@@ -1512,12 +1520,12 @@ async function procesarTenant(base44, config, contexto) {
         canal: conversacion.canal,
         zernioMessageId,
         platformMessageId,
-        threadControl: detalleConversacion?.threadControl,
+        threadControl: controlActual.threadControl,
       });
       if (!gate.allowed) {
         await registrar({
           estado: "OMITIDA",
-          motivo: `Fail-closed: no existe evidencia suficiente de control automático vigente (${gate.reason}).`,
+          motivo: `Fail-closed: no existe evidencia suficiente de control automático vigente (${controlActual.reason}; ${gate.reason}).`,
           intentos: 0,
         });
         resumen.omitidas += 1;
