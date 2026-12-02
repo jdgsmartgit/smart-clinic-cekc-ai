@@ -39,6 +39,67 @@ function normalizarCuenta(fila) {
 
 // Proyección de seguimiento desde el índice local. Nunca crea registros: si la
 // conversación no está indexada se devuelven valores por defecto en memoria.
+// Agrupa filas históricas repetidas de una misma conversación sin mezclar
+// tenants, perfiles, cuentas ni canales. Conserva seguimiento y atribución del
+// registro más completo y el resumen del mensaje cronológicamente más reciente.
+function deduplicarIndiceConversaciones(registros = []) {
+  const grupos = new Map();
+  const clave = (r) => [
+    String(r?.tenant_id || ""),
+    String(r?.profile_id || ""),
+    String(r?.cuenta_id || ""),
+    String(r?.canal || "").toLowerCase(),
+    String(r?.conversacion_id || ""),
+  ].join("|");
+  const puntaje = (r) =>
+    (r?.ultimo_mensaje_id ? 8 : 0) +
+    (Number.isFinite(Date.parse(String(r?.ultimo_mensaje_enviado_en || ""))) ? 4 : 0) +
+    (r?.ultimo_mensaje_direccion ? 2 : 0) +
+    (r?.meta_ad_id || r?.meta_ad_title || r?.meta_ad_post_id ? 2 : 0) +
+    (r?.asignado_user_id ? 1 : 0) +
+    (r?.servicio_interes_actual_id ? 1 : 0);
+  const instante = (r) => {
+    const t = Date.parse(String(r?.ultimo_mensaje_enviado_en || r?.ultima_actividad || ""));
+    return Number.isFinite(t) ? t : 0;
+  };
+
+  for (const fila of registros || []) {
+    const k = clave(fila);
+    if (!fila?.conversacion_id) continue;
+    const anterior = grupos.get(k);
+    if (!anterior) {
+      grupos.set(k, fila);
+      continue;
+    }
+    const [completo, reciente] = puntaje(fila) > puntaje(anterior)
+      ? [fila, anterior]
+      : [anterior, fila];
+    grupos.set(k, {
+      ...reciente,
+      ...completo,
+      ultimo_mensaje: instante(fila) > instante(anterior)
+        ? (fila.ultimo_mensaje || anterior.ultimo_mensaje || "")
+        : (anterior.ultimo_mensaje || fila.ultimo_mensaje || ""),
+      ultima_actividad: instante(fila) > instante(anterior)
+        ? (fila.ultima_actividad || fila.ultimo_mensaje_enviado_en || anterior.ultima_actividad || "")
+        : (anterior.ultima_actividad || anterior.ultimo_mensaje_enviado_en || fila.ultima_actividad || ""),
+      ultimo_mensaje_id: instante(fila) > instante(anterior)
+        ? (fila.ultimo_mensaje_id || anterior.ultimo_mensaje_id || "")
+        : (anterior.ultimo_mensaje_id || fila.ultimo_mensaje_id || ""),
+      ultimo_mensaje_enviado_en: instante(fila) > instante(anterior)
+        ? (fila.ultimo_mensaje_enviado_en || anterior.ultimo_mensaje_enviado_en || "")
+        : (anterior.ultimo_mensaje_enviado_en || fila.ultimo_mensaje_enviado_en || ""),
+      ultimo_mensaje_direccion: instante(fila) > instante(anterior)
+        ? (fila.ultimo_mensaje_direccion || anterior.ultimo_mensaje_direccion || "")
+        : (anterior.ultimo_mensaje_direccion || fila.ultimo_mensaje_direccion || ""),
+      updated_date: instante(fila) > instante(anterior)
+        ? (fila.updated_date || anterior.updated_date)
+        : (anterior.updated_date || fila.updated_date),
+    });
+  }
+  return [...grupos.values()];
+}
+
 function seguimientoDesdeIndice(registro, base) {
   const atribucionIndexada = registro && (registro.meta_ad_id || registro.meta_ad_title || registro.meta_ad_post_id)
     ? {
@@ -2267,7 +2328,7 @@ export default async function (req) {
       const [indice, equipo, servicios] = await Promise.all([
         ids.length
           ? base44.asServiceRole.entities.ZernioConversacion.filter(
-            { tenant_id: tenantId, conversacion_id: { $in: ids } },
+            { tenant_id: tenantId, profile_id: workspace.profile_id, conversacion_id: { $in: ids } },
             null,
             ids.length,
           )
@@ -2275,7 +2336,7 @@ export default async function (req) {
         cargarEquipo(base44, tenantId),
         base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
       ]);
-      const mapa = new Map((indice || []).map((registro) => [registro.conversacion_id, registro]));
+      const mapa = new Map(deduplicarIndiceConversaciones(indice || []).map((registro) => [registro.conversacion_id, registro]));
       const conversaciones = filtrarConversaciones(
         pagina.map((conversacion) => ({
           ...conversacion,
@@ -2325,7 +2386,8 @@ export default async function (req) {
         cargarEquipo(base44, tenantId),
         base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
       ]);
-      const filasIndice = Array.isArray(paginaIndice) ? paginaIndice : (paginaIndice?.items || []);
+      const filasIndiceRaw = Array.isArray(paginaIndice) ? paginaIndice : (paginaIndice?.items || []);
+      const filasIndice = deduplicarIndiceConversaciones(filasIndiceRaw);
 
       const conversaciones = filasIndice.map((registro) => ({
         id: registro.conversacion_id,
