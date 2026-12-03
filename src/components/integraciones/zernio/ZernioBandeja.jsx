@@ -285,7 +285,11 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       const signal = event?.data || {};
       const signalTenantId = String(signal.tenant_id || "");
       const signalEmpresaId = String(signal.empresa_id || "");
-      const signalConversationId = String(signal.conversation_record_id || "");
+      // inbox.list expone seleccionada.id como conversacion_id de Zernio,
+      // mientras conversation_record_id es el ID del registro local Base44.
+      // La señal incluye ambos; la comparación del hilo debe usar el ID de Zernio.
+      const signalConversationId = String(signal.conversacion_id || "");
+      const signalConversationRecordId = String(signal.conversation_record_id || "");
 
       if (signalTenantId !== String(tenant.id) || signalEmpresaId !== String(empresa.id)) {
         console.debug("[CRM Inbox Realtime] Señal descartada por scope", {
@@ -299,7 +303,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       console.debug("[CRM Inbox Realtime] Señal recibida", {
         eventId: event?.id || "",
         tipoEvento: signal.tipo_evento || "",
-        conversationRecordId: signalConversationId,
+        conversationId: signalConversationId,
+        conversationRecordId: signalConversationRecordId,
         conversacionActiva: seleccionadaRef.current?.id || "",
       });
 
@@ -320,7 +325,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
           eventType: event.type,
           eventId: event.id || "",
           signalType: signal.tipo_evento,
-          conversationRecordId: signalConversationId,
+          conversationId: signalConversationId,
+          conversationRecordId: signalConversationRecordId,
           selectedConversationId: conversacionActiva.id,
           visibilityState: document.visibilityState,
         });
