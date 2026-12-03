@@ -54,6 +54,9 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [vistaChat, setVistaChat] = useState(false);
   const envioEnCursoRef = useRef(false);
   const claveEnvioPendiente = useRef({ conversationId: "", message: "", key: "" });
+  const seleccionadaRef = useRef(null);
+  const cargarRef = useRef(null);
+  const cargarMensajesRef = useRef(null);
 
   const terminoBusqueda = normalizarTexto(busqueda);
   const buscando = terminoBusqueda.length >= 2;
@@ -239,6 +242,11 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     }
   };
 
+  // Mantiene referencias actuales sin recrear la suscripción por cambios de render.
+  seleccionadaRef.current = seleccionada;
+  cargarRef.current = cargar;
+  cargarMensajesRef.current = cargarMensajes;
+
   // Suscripción realtime: las señales solo contienen IDs y metadatos técnicos.
   // RLS limita la lectura al tenant y empresa de los claims protegidos del usuario.
   useEffect(() => {
@@ -249,7 +257,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       if (document.visibilityState !== "visible") return;
       // Al recuperar el foco solo se sincroniza la lista; no se reemplazan
       // los mensajes ni se altera la posición de lectura del chat abierto.
-      void cargar();
+      void cargarRef.current?.();
     };
 
     console.debug("[CRM Inbox Realtime] Suscripción iniciada", {
@@ -267,7 +275,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         empresaId: event?.data?.empresa_id || "",
         tipoEvento: event?.data?.tipo_evento || "",
         conversationRecordId: event?.data?.conversation_record_id || "",
-        conversacionActiva: seleccionada?.id || "",
+        conversacionActiva: seleccionadaRef.current?.id || "",
       });
       // Base44 puede notificar creación o actualización de la señal.
       // El estado comercial de la señal (PENDING/PROCESSED) no condiciona
@@ -292,16 +300,17 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         eventId: event?.id || "",
         tipoEvento: signal.tipo_evento || "",
         conversationRecordId: signalConversationId,
-        conversacionActiva: seleccionada?.id || "",
+        conversacionActiva: seleccionadaRef.current?.id || "",
       });
 
       const esActualizacionDelHilo = [
         "MENSAJE_RECIBIDO",
         "ESTADO_MENSAJE_ACTUALIZADO",
       ].includes(String(signal.tipo_evento || ""));
+      const conversacionActiva = seleccionadaRef.current;
       const perteneceAlHiloActivo =
-        seleccionada?.id &&
-        signalConversationId === String(seleccionada.id);
+        conversacionActiva?.id &&
+        signalConversationId === String(conversacionActiva.id);
 
       if (esActualizacionDelHilo && perteneceAlHiloActivo) {
         // Mensajes entrantes y cambios de lifecycle deben reconciliar el hilo abierto.
@@ -312,13 +321,13 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
           eventId: event.id || "",
           signalType: signal.tipo_evento,
           conversationRecordId: signalConversationId,
-          selectedConversationId: seleccionada.id,
+          selectedConversationId: conversacionActiva.id,
           visibilityState: document.visibilityState,
         });
-        void cargarMensajes(seleccionada);
+        void cargarMensajesRef.current?.(conversacionActiva);
       } else if (signal.tipo_evento !== "ESTADO_MENSAJE_ACTUALIZADO") {
         // Las conversaciones no abiertas actualizan únicamente el índice/lista.
-        void cargar();
+        void cargarRef.current?.();
       }
     });
 
@@ -334,7 +343,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       document.removeEventListener("visibilitychange", reconciliar);
       if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, [tenant?.id, empresa?.id, cargar, seleccionada?.id, vistaChat]);
+  }, [tenant?.id, empresa?.id]);
 
   const abrir = (conversacion) => {
     setSeleccionada(conversacion);
