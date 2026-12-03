@@ -2647,8 +2647,11 @@ export default async function (req) {
           if (!mensaje.propio) return mensaje;
           const salida = (salidasLocales || []).find((registro) =>
             (mensaje.zernioMessageId && registro.zernio_message_id === mensaje.zernioMessageId) ||
-            (mensaje.id && registro.zernio_message_id === mensaje.id) ||
-            (mensaje.platformMessageId && [registro.platform_message_id, registro.zernio_message_id].includes(mensaje.platformMessageId))
+            (mensaje.platformMessageId && [registro.platform_message_id, registro.zernio_message_id].includes(mensaje.platformMessageId)) ||
+            // En el endpoint REST de mensajes, "id" puede ser el ID de plataforma (WAMID)
+            // aunque el ID interno de Zernio venga en un campo separado o no venga expuesto.
+            // Comparar contra ambos IDs locales evita perder el estado ya correlacionado.
+            (mensaje.id && [registro.zernio_message_id, registro.platform_message_id].includes(mensaje.id))
           );
           return salida ? {
             ...mensaje,
