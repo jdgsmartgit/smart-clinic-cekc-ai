@@ -2733,8 +2733,19 @@ export default async function (req) {
       }
 
       const message = String(body.message || "").trim();
-      if (!message) return json({ error: "El mensaje no puede estar vacío." }, 400);
+      const attachmentUrl = String(body.attachmentUrl || "").trim();
+      const attachmentType = String(body.attachmentType || "").toLowerCase();
+      const attachmentName = String(body.attachmentName || "").trim().slice(0, 180);
+      const sizeBytes = Number(body.sizeBytes || 0);
+      if (!message && !attachmentUrl) return json({ error: "Escribe un mensaje o adjunta un archivo." }, 400);
       if (message.length > 6000) return json({ error: "El mensaje supera el límite de 6.000 caracteres." }, 400);
+      if (attachmentUrl && !/^https:\/\//i.test(attachmentUrl)) {
+        return json({ error: "La URL del adjunto debe usar HTTPS." }, 400);
+      }
+      if (attachmentUrl && !["image", "file"].includes(attachmentType)) {
+        return json({ error: "Tipo de adjunto no admitido." }, 400);
+      }
+      const tipoPayload = attachmentUrl ? (attachmentType === "image" ? "image" : "file") : "text";
       const resultadoEnvio = await sendZernioMessage({
         db: base44.asServiceRole.entities,
         apiKey,
@@ -2751,7 +2762,15 @@ export default async function (req) {
         },
         actor: { id: user.id, label: user.email || user.full_name || user.id },
         origin: "HUMAN",
-        payload: { type: "text", text: message },
+        payload: {
+          type: tipoPayload,
+          text: message,
+          ...(attachmentUrl ? {
+            attachmentUrl,
+            attachmentName,
+            sizeBytes,
+          } : {}),
+        },
         idempotencyKey: String(body.idempotencyKey || ""),
       });
       return json({
