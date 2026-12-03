@@ -123,6 +123,26 @@ Deno.test("P0: el envío central registra idempotencia y evita un segundo POST",
   }
 });
 
+Deno.test("P0: una respuesta REST con WAMID genérico se guarda como ID de plataforma", async () => {
+  const records: any[] = [];
+  const entity = {
+    filter: async () => [],
+    create: async (data: any) => { const row = { ...data, id: "out-wamid" }; records.push(row); return row; },
+    update: async (_id: string, patch: any) => { Object.assign(records[0], patch); return records[0]; },
+  };
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ data: { id: "wamid.platform-only" } }), { status: 200 });
+  try {
+    await sendZernioMessage({
+      db: { ZernioMensajeSalida: entity }, apiKey: "test-key",
+      tenant: { tenant_id: "tenant-1", profile_id: "profile-1" },
+      conversation: { id: "conv-1", account_id: "account-1", canal: "whatsapp" },
+      payload: { type: "text", text: "Hola" }, idempotencyKey: "wamid-test-001",
+    });
+    expect(records[0].zernio_message_id === "", "No debe tipar un WAMID como ID interno de Zernio");
+    expect(records[0].platform_message_id === "wamid.platform-only", "Debe guardar el WAMID en platform_message_id");
+  } finally { globalThis.fetch = fetchOriginal; }
+});
 Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async () => {
   const record: any = {
     id: "out-1",
