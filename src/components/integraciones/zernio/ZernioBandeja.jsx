@@ -259,8 +259,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         signalConversationId === String(seleccionada.id)
       ) {
         // No recargar la bandeja ni cambiar la conversación seleccionada.
-        // Solo vuelve a consultar los mensajes y fusiona la respuesta por ID,
-        // conservando scroll, texto en el composer y el resto del estado del chat.
+        // Solo vuelve a consultar los mensajes; no cambia la conversación,
+        // el texto del composer ni fuerza una recarga completa de la vista.
         console.debug("[CRM Inbox Realtime] Reconciliando estados de la conversación activa", {
           eventType: event.type,
           eventId: event.id || "",
