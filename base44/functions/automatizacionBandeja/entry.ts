@@ -583,11 +583,18 @@ function preguntaPorInclusiones(mensaje) {
 
 function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
   if (!preguntaPorInclusiones(mensaje)) return null;
-  if (!servicio || !fichaNotion || fichaNotion.estado !== "ENCONTRADO" || !texto(fichaNotion.incluye)) {
+  if (!servicio) {
     return {
-      responder: false,
-      respuesta: "",
-      motivo: "La pregunta solicita inclusiones, pero no se pudo verificar la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC.",
+      responder: true,
+      respuesta: "Tenemos varias opciones de Cierre de Costillas. ¿Te refieres al plan de 1 sesión, Start de 4 sesiones, Silver de 10 sesiones o Premium de 15 sesiones? Así te compartimos exactamente lo que incluye cada plan.",
+      motivo: "La pregunta solicita inclusiones, pero el historial no identifica un plan único; se pide aclaración en lugar de omitir la respuesta.",
+    };
+  }
+  if (!fichaNotion || fichaNotion.estado !== "ENCONTRADO" || !texto(fichaNotion.incluye)) {
+    return {
+      responder: true,
+      respuesta: "Quiero confirmarte las inclusiones exactas de ese plan en nuestro Maestro de Servicios. Permítenos verificar la ficha para darte la información correcta.",
+      motivo: "No se pudo verificar la propiedad Incluye de la ficha exacta; se responde con una aclaración transparente, sin inventar componentes.",
     };
   }
   const nombre = texto(fichaNotion.nombre || servicio.nombre);
@@ -830,7 +837,16 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
 
   return {
     contenido: lineas.join("\n\n").slice(0, 8000),
-    servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre), tenant_id: texto(servicio?.tenant_id) })).filter((servicio) => servicio.id && servicio.nombre && servicio.tenant_id),
+    servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre), tenant_id: texto(servicio?.tenant_id), numero_sesiones: Number(servicio?.numero_sesiones) || 0 })).filter((servicio) => servicio.id && servicio.nombre && servicio.tenant_id),
+    opciones_cierre_costilla: serviciosActivos
+      .filter((servicio) => /cierre de costillas?/i.test(texto(servicio?.nombre)))
+      .map((servicio) => ({
+        id: texto(servicio.id),
+        nombre: texto(servicio.nombre),
+        sesiones: Number(servicio.numero_sesiones) || 0,
+        precio: valorComercialTexto(servicio, preciosMotor.get(texto(servicio.id)) || null, regional),
+      }))
+      .sort((a, b) => a.sesiones - b.sesiones),
     respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
       empresa_id: config?.empresa_id || null,
@@ -863,14 +879,21 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
 /* --------------------------- Reglas ----------------------------- */
 
 function seleccionarServicioParaNotion(servicios, mensaje) {
-  const consulta = normalizarTexto(mensaje).replace(/\\bcostillas\\b/g, "costilla");
+  const consulta = normalizarTexto(mensaje).replace(/costillas/g, "costilla");
   if (!consulta) return null;
-  return (Array.isArray(servicios) ? servicios : [])
+  const disponibles = Array.isArray(servicios) ? servicios : [];
+  const directo = disponibles
     .filter((servicio) => {
-      const nombre = normalizarTexto(servicio?.nombre).replace(/\\bcostillas\\b/g, "costilla");
+      const nombre = normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla");
       return nombre.length >= 4 && consulta.includes(nombre);
     })
-    .sort((a, b) => normalizarTexto(b?.nombre).length - normalizarTexto(a?.nombre).length)[0] || null;
+    .sort((a, b) => normalizarTexto(b?.nombre).length - normalizarTexto(a?.nombre).length)[0];
+  if (directo) return directo;
+  if (/cierre de costilla/.test(consulta)) {
+    const sesiones = consulta.match(/\b(1|4|5|10|15)\s*sesiones?\b/);
+    if (sesiones) return disponibles.find((servicio) => Number(servicio.numero_sesiones) === Number(sesiones[1])) || null;
+  }
+  return null;
 }
 
 // Resuelve el tratamiento referido por una pregunta contextual a partir del historial,
@@ -882,9 +905,11 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
   const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8).reverse();
   const ahora = Date.now();
   for (const item of historial) {
-    if (!item || item.propio || !texto(item.texto)) continue;
+    if (!item || !texto(item.texto)) continue;
     const fecha = Date.parse(item.fecha || "");
     if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) break;
+    // Se inspeccionan mensajes entrantes Y salientes: la respuesta previa del agente
+    // puede contener el nombre canónico que el contacto luego referencia como "ese".
     const servicio = seleccionarServicioParaNotion(servicios, item.texto);
     if (servicio) return servicio;
   }
@@ -1129,6 +1154,27 @@ function esSolicitudListadoCatalogo(mensaje) {
   const mencionaCategoria = /\b(facial(?:es)?|corporal(?:es)?)\b/.test(consulta);
   const pideListado = /\b(que|cuales|cu[aá]les|lista|listado|catalogo|tratamientos|servicios|opciones|ofrecen|manejan|tienen|disponibles)\b/.test(consulta);
   return mencionaCategoria && pideListado;
+}
+
+function esSolicitudOpcionesCierreCostilla(mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  if (!/cierre de costillas?/.test(consulta)) return false;
+  return !/\b(start|silver|premium|sesion|sesiones|x\s*4|x\s*10|x\s*15|4 sesiones|10 sesiones|15 sesiones|una sesion|1 sesion)\b/.test(consulta);
+}
+
+function respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) {
+  if (!esSolicitudOpcionesCierreCostilla(mensaje)) return null;
+  const opciones = Array.isArray(clinica?.opciones_cierre_costilla) ? clinica.opciones_cierre_costilla : [];
+  if (!opciones.length) {
+    return { responder: true, respuesta: "En este momento no puedo confirmar las opciones activas de Cierre de Costillas. El equipo puede verificar el catálogo actualizado.", motivo: "No hay opciones elegibles disponibles en Smart Clinik." };
+  }
+  const salto = String.fromCharCode(10);
+  const detalle = opciones.map((opcion) => `• ${opcion.nombre}: ${opcion.precio} e incluye ${opcion.sesiones} ${opcion.sesiones === 1 ? "sesión" : "sesiones"}.`).join(salto);
+  return {
+    responder: true,
+    respuesta: "¡Claro! Tenemos estas opciones de Cierre de Costillas:" + salto + salto + detalle + salto + salto + "¿Cuál de estos planes te gustaría conocer mejor?",
+    motivo: "Opciones de Cierre de Costillas construidas desde servicios elegibles y cotizables de Smart Clinik.",
+  };
 }
 
 function respuestaDeterministaCatalogo(clinica, mensaje) {
@@ -1594,14 +1640,15 @@ async function procesarTenant(base44, config, contexto) {
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
       const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
-      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
-      const salidaIncluye = !salidaHorario && !salidaCatalogo
+      const salidaOpcionesCierre = !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
+      const salidaCatalogo = !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
+      const salidaIncluye = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
         ? respuestaDeterministaIncluye(fichaNotion, ultimo.texto, servicioParaNotion)
         : null;
-      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo && !salidaIncluye
+      const salidaServicioAnuncio = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
-      const salida = salidaHorario || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
+      const salida = salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1615,7 +1662,7 @@ async function procesarTenant(base44, config, contexto) {
       const limiteCanal = conversacion.canal === "instagram" ? 950 : 1900;
       const limiteConfigurado = Number(config?.longitud_maxima) || 600;
       const limiteCaracteres = Math.min(Math.max(limiteConfigurado, 120), limiteCanal);
-      const respuestaOriginal = (salidaCatalogo || salidaIncluye || salidaServicioAnuncio)
+      const respuestaOriginal = (salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
       const respuesta = respuestaOriginal.length <= limiteCaracteres
@@ -2104,11 +2151,15 @@ export default async function (req) {
         mensaje: construirEntrada([], mensaje),
       };
       const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
-      const salidaCatalogo = respuestaDeterministaCatalogo(clinica, mensaje);
-      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
+      const salidaOpcionesCierre = !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) : null;
+      const salidaCatalogo = !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, mensaje) : null;
+      const salidaIncluye = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
+        ? respuestaDeterministaIncluye(fichaNotionPrueba, mensaje, servicioParaNotionPrueba)
+        : null;
+      const salidaServicioAnuncio = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional, await precioMotorServicio(base44, configPrueba, servicioAnuncioPrueba, ahoraSimulado))
         : null;
-      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
+      const salida = salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
         ? { responder: false, respuesta: "", motivo: "El anuncio indicado no tiene una asociación confirmada con un servicio válido para este tenant; se omite la IA para evitar recomendar tratamientos similares." }
         : await llamarProveedorIA({
           proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
@@ -2119,7 +2170,7 @@ export default async function (req) {
         }));
       const salidaConSesiones = {
         ...salida,
-        respuesta: (salidaCatalogo || salidaServicioAnuncio) ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
+        respuesta: (salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio) ? texto(salida?.respuesta) : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido),
       };
       return json({
         conversation_id: conversationIdPrueba || null,
