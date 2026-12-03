@@ -575,6 +575,40 @@ async function contextoNotion(base44, config) {
   };
 }
 
+function preguntaPorInclusiones(mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  return /\b(que incluye|que contiene|que trae|incluye|contenido|componentes|tecnicas|aparatologia|que aparatos|que equipos)\b/.test(consulta)
+    || /\b(incluye|contiene|trae)\b/.test(consulta);
+}
+
+function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
+  if (!preguntaPorInclusiones(mensaje)) return null;
+  if (!servicio || !fichaNotion || fichaNotion.estado !== "ENCONTRADO" || !texto(fichaNotion.incluye)) {
+    return {
+      responder: false,
+      respuesta: "",
+      motivo: "La pregunta solicita inclusiones, pero no se pudo verificar la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC.",
+    };
+  }
+  const nombre = texto(fichaNotion.nombre || servicio.nombre);
+  const items = texto(fichaNotion.incluye)
+    .split(/\n|<br\s*\/?\s*>|;|\r/g)
+    .map((item) => item.replace(/^\s*[•*\-]+\s*/, "").trim())
+    .filter(Boolean);
+  if (!items.length) {
+    return {
+      responder: false,
+      respuesta: "",
+      motivo: "La ficha exacta del Maestro no tiene inclusiones legibles; se evita inventar componentes.",
+    };
+  }
+  return {
+    responder: true,
+    respuesta: `¡Claro! 💗 El plan ${nombre} incluye:\n${items.map((item) => `• ${item}`).join("\n")}`,
+    motivo: "Respuesta determinística construida exclusivamente con la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC.",
+  };
+}
+
 async function contextoNotionServicio(base44, config, servicio) {
   const servicioId = texto(servicio?.id);
   if (!servicioId || !config?.tenant_id) {
@@ -605,6 +639,9 @@ async function contextoNotionServicio(base44, config, servicio) {
       return valor ? nombre + ": " + valor : "";
     }).filter(Boolean);
     const titulo = tituloDePagina(fila);
+    const incluye = textoPropiedad(fila?.properties?.Incluye);
+    const estado = textoPropiedad(fila?.properties?.Estado);
+    const estadoConocimiento = textoPropiedad(fila?.properties?.["Estado de conocimiento"]);
     const contenido = [
       "FICHA INDIVIDUAL DEL MAESTRO OFICIAL DE SERVICIOS CEKC",
       "ID Smart Clinik coincidente: " + servicioId,
@@ -612,7 +649,7 @@ async function contextoNotionServicio(base44, config, servicio) {
       ...propiedades,
       "Regla de fuente: precio, disponibilidad comercial, sesiones y agenda se contrastan con Smart Clinik.",
     ].filter(Boolean).join("\n").slice(0, 8000);
-    return { contenido, estado: "ENCONTRADO", registros: 1, servicio_id: servicioId, notion_page_id: fila.id || "", notion_url: fila.url || "", nombre: titulo, caracteres: contenido.length, fuente: "Maestro de servicios CEKC" };
+    return { contenido, estado: "ENCONTRADO", registros: 1, servicio_id: servicioId, notion_page_id: fila.id || "", notion_url: fila.url || "", nombre: titulo, incluye, estado_maestro: estado, estado_conocimiento: estadoConocimiento, caracteres: contenido.length, fuente: "Maestro de servicios CEKC" };
   } catch (error) {
     return { contenido: "", estado: "ERROR", registros: 0, servicio_id: servicioId, motivo: "Falló la consulta selectiva del Maestro: " + texto(error?.message).slice(0, 180) };
   }
@@ -1540,10 +1577,13 @@ async function procesarTenant(base44, config, contexto) {
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
       const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
       const salidaCatalogo = respuestaDeterministaCatalogo(clinica, ultimo.texto);
-      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo
+      const salidaIncluye = !salidaHorario && !salidaCatalogo
+        ? respuestaDeterministaIncluye(fichaNotion, ultimo.texto, servicioParaNotion)
+        : null;
+      const salidaServicioAnuncio = !salidaHorario && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
-      const salida = salidaHorario || salidaCatalogo || salidaServicioAnuncio || await llamarProveedorIA({
+      const salida = salidaHorario || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -1557,7 +1597,7 @@ async function procesarTenant(base44, config, contexto) {
       const limiteCanal = conversacion.canal === "instagram" ? 950 : 1900;
       const limiteConfigurado = Number(config?.longitud_maxima) || 600;
       const limiteCaracteres = Math.min(Math.max(limiteConfigurado, 120), limiteCanal);
-      const respuestaOriginal = (salidaCatalogo || salidaServicioAnuncio)
+      const respuestaOriginal = (salidaCatalogo || salidaIncluye || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
       const respuesta = respuestaOriginal.length <= limiteCaracteres
