@@ -19,12 +19,18 @@ Deno.test("P0: la matriz de capacidades reconoce WhatsApp, Instagram y Facebook 
   expect(obtenerCapacidadesCanal("unknown") === null, "Canal desconocido debe rechazarse");
 });
 
-Deno.test("P0: el validador admite texto y rechaza tipos aún no implementados", () => {
+Deno.test("P1: el validador admite texto, imagen y PDF solo para WhatsApp", () => {
   expect(validarPayloadMensaje({ canal: "whatsapp", payload: { type: "text", text: " Hola " } }).valid, "Texto válido debe pasar");
   const empty = validarPayloadMensaje({ canal: "instagram", payload: { type: "text", text: " " } });
   expect(!empty.valid && empty.code === "EMPTY_MESSAGE", "Texto vacío debe rechazarse");
-  const media = validarPayloadMensaje({ canal: "instagram", payload: { type: "image", url: "https://example.com/a.jpg" } });
-  expect(!media.valid && media.code === "MESSAGE_TYPE_NOT_IMPLEMENTED", "Media soportada aún no debe enviarse antes de P1");
+  const image = validarPayloadMensaje({ canal: "whatsapp", payload: { type: "image", attachmentUrl: "https://files.example.com/a.jpg", sizeBytes: 1024 } });
+  expect(image.valid && image.type === "image" && image.attachmentType === "image", "Imagen WhatsApp válida debe pasar");
+  const pdf = validarPayloadMensaje({ canal: "whatsapp", payload: { type: "file", attachmentUrl: "https://files.example.com/a.pdf", attachmentName: "a.pdf", sizeBytes: 1024 } });
+  expect(pdf.valid && pdf.attachmentType === "file", "PDF WhatsApp válido debe pasar");
+  const instagramMedia = validarPayloadMensaje({ canal: "instagram", payload: { type: "image", attachmentUrl: "https://files.example.com/a.jpg" } });
+  expect(!instagramMedia.valid && instagramMedia.code === "MEDIA_CHANNEL_NOT_ENABLED", "Multimedia debe permanecer deshabilitada en Instagram en esta fase");
+  const noPdf = validarPayloadMensaje({ canal: "whatsapp", payload: { type: "file", attachmentUrl: "https://files.example.com/a.docx", attachmentName: "a.docx" } });
+  expect(!noPdf.valid && noPdf.code === "UNSUPPORTED_DOCUMENT", "Solo PDF debe admitirse en documentos en esta fase");
   const contact = validarPayloadMensaje({ canal: "instagram", payload: { type: "contact" } });
   expect(!contact.valid && contact.code === "MESSAGE_TYPE_NOT_SUPPORTED", "Contacto no soportado en Instagram debe rechazarse");
 });
