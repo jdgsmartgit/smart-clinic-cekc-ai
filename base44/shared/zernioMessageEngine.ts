@@ -46,7 +46,7 @@ export const ZERNIO_CHANNEL_CAPABILITIES = Object.freeze({
   },
 });
 
-export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text"]);
+export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text", "image", "file"]);
 
 export function obtenerCapacidadesCanal(canal) {
   return ZERNIO_CHANNEL_CAPABILITIES[String(canal || "").toLowerCase()] || null;
@@ -75,12 +75,32 @@ export function validarPayloadMensaje({ canal, payload }) {
   }
 
   const text = String(payload?.text ?? "").trim();
-  if (!text) return { valid: false, code: "EMPTY_MESSAGE", error: "El mensaje no puede estar vacío." };
   if (text.length > 6000) {
     return { valid: false, code: "MESSAGE_TOO_LONG", error: "El mensaje supera el límite de 6.000 caracteres." };
   }
+  if (type === "text") {
+    if (!text) return { valid: false, code: "EMPTY_MESSAGE", error: "El mensaje no puede estar vacío." };
+    return { valid: true, type, text, capabilities };
+  }
 
-  return { valid: true, type, text, capabilities };
+  if (channel !== "whatsapp") {
+    return { valid: false, code: "MEDIA_CHANNEL_NOT_ENABLED", error: "El envío de archivos está habilitado inicialmente solo para WhatsApp." };
+  }
+  const attachmentUrl = String(payload?.attachmentUrl || payload?.url || "").trim();
+  if (!/^https:\/\//i.test(attachmentUrl)) {
+    return { valid: false, code: "INVALID_ATTACHMENT_URL", error: "El archivo no tiene una URL HTTPS válida." };
+  }
+  const attachmentType = type === "image" ? "image" : "file";
+  const attachmentName = String(payload?.attachmentName || "").trim().slice(0, 180);
+  if (attachmentType === "file" && !/\.pdf$/i.test(attachmentName)) {
+    return { valid: false, code: "UNSUPPORTED_DOCUMENT", error: "En esta primera versión solo se admiten documentos PDF." };
+  }
+  const maxBytes = attachmentType === "image" ? capabilities.limits.image : capabilities.limits.document;
+  const sizeBytes = Number(payload?.sizeBytes || 0);
+  if (sizeBytes > maxBytes) {
+    return { valid: false, code: "ATTACHMENT_TOO_LARGE", error: "El archivo supera el tamaño máximo permitido para WhatsApp." };
+  }
+  return { valid: true, type, text, attachmentUrl, attachmentType, attachmentName, sizeBytes, capabilities };
 }
 
 function extraerIdsMensaje(data) {
@@ -193,7 +213,16 @@ export async function sendZernioMessage({
     throw error;
   }
 
-  const normalizedPayload = { type: "text", text: validacion.text };
+  const normalizedPayload = validacion.type === "text"
+    ? { type: "text", text: validacion.text }
+    : {
+        type: validacion.type,
+        text: validacion.text,
+        attachmentUrl: validacion.attachmentUrl,
+        attachmentType: validacion.attachmentType,
+        attachmentName: validacion.attachmentName,
+        sizeBytes: validacion.sizeBytes,
+      };
   const payloadJson = JSON.stringify(normalizedPayload);
   const entity = db.ZernioMensajeSalida;
   const existentes = await entity.filter({ tenant_id: tenantId, idempotency_key: key }, null, 5);
@@ -242,7 +271,7 @@ export async function sendZernioMessage({
       conversation_id: conversationId,
       canal: channel,
       idempotency_key: key,
-      payload_type: "text",
+      payload_type: validacion.type,
       payload_json: payloadJson,
       message_text: validacion.text,
       origin: origin === "AI" ? "AI" : origin === "SYSTEM" ? "SYSTEM" : "HUMAN",
@@ -273,7 +302,15 @@ export async function sendZernioMessage({
       {
         method: "POST",
         headers: { "Idempotency-Key": key },
-        body: JSON.stringify({ accountId, message: validacion.text }),
+        body: JSON.stringify({
+          accountId,
+          ...(validacion.text ? { message: validacion.text } : {}),
+          ...(validacion.attachmentUrl ? {
+            attachmentUrl: validacion.attachmentUrl,
+            attachmentType: validacion.attachmentType,
+            ...(validacion.attachmentName ? { attachmentName: validacion.attachmentName } : {}),
+          } : {}),
+        }),
       },
     );
     const ids = extraerIdsMensaje(data);
