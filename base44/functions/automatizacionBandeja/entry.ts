@@ -863,14 +863,32 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
 /* --------------------------- Reglas ----------------------------- */
 
 function seleccionarServicioParaNotion(servicios, mensaje) {
-  const consulta = normalizarTexto(mensaje);
+  const consulta = normalizarTexto(mensaje).replace(/\\bcostillas\\b/g, "costilla");
   if (!consulta) return null;
   return (Array.isArray(servicios) ? servicios : [])
     .filter((servicio) => {
-      const nombre = normalizarTexto(servicio?.nombre);
+      const nombre = normalizarTexto(servicio?.nombre).replace(/\\bcostillas\\b/g, "costilla");
       return nombre.length >= 4 && consulta.includes(nombre);
     })
     .sort((a, b) => normalizarTexto(b?.nombre).length - normalizarTexto(a?.nombre).length)[0] || null;
+}
+
+// Resuelve el tratamiento referido por una pregunta contextual a partir del historial,
+// sin asumir que el nombre vuelva a aparecer en el mensaje actual.
+function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) {
+  const directo = seleccionarServicioParaNotion(servicios, mensaje);
+  if (directo) return directo;
+  if (!esPreguntaSeguimientoContextual(mensaje)) return null;
+  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8).reverse();
+  const ahora = Date.now();
+  for (const item of historial) {
+    if (!item || item.propio || !texto(item.texto)) continue;
+    const fecha = Date.parse(item.fecha || "");
+    if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) break;
+    const servicio = seleccionarServicioParaNotion(servicios, item.texto);
+    if (servicio) return servicio;
+  }
+  return null;
 }
 
 function reglaAplicable(reglas, mensaje, canal) {
@@ -1570,7 +1588,7 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const servicioParaNotion = servicioAnuncioConfirmado || seleccionarServicioParaNotion(clinica.servicios_para_notion, ultimo.texto);
+      const servicioParaNotion = servicioAnuncioConfirmado || seleccionarServicioParaNotionConContexto(clinica.servicios_para_notion, mensajes, ultimo.texto);
       const fichaNotion = configConversacion.usar_notion
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
