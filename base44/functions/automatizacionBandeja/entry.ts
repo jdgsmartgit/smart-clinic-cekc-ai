@@ -882,13 +882,12 @@ function seleccionarServicioParaNotion(servicios, mensaje) {
   const consulta = normalizarTexto(mensaje).replace(/costillas/g, "costilla");
   if (!consulta) return null;
   const disponibles = Array.isArray(servicios) ? servicios : [];
-  const directo = disponibles
-    .filter((servicio) => {
-      const nombre = normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla");
-      return nombre.length >= 4 && consulta.includes(nombre);
-    })
-    .sort((a, b) => normalizarTexto(b?.nombre).length - normalizarTexto(a?.nombre).length)[0];
-  if (directo) return directo;
+  const coincidencias = disponibles.filter((servicio) => {
+    const nombre = normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla");
+    return nombre.length >= 4 && consulta.includes(nombre);
+  });
+  if (coincidencias.length === 1) return coincidencias[0];
+  if (coincidencias.length > 1) return null;
   if (/cierre de costilla/.test(consulta)) {
     const sesiones = consulta.match(/\b(1|4|5|10|15)\s*sesiones?\b/);
     if (sesiones) return disponibles.find((servicio) => Number(servicio.numero_sesiones) === Number(sesiones[1])) || null;
@@ -1159,7 +1158,9 @@ function esSolicitudListadoCatalogo(mensaje) {
 function esSolicitudOpcionesCierreCostilla(mensaje) {
   const consulta = normalizarTexto(mensaje);
   if (!/cierre de costillas?/.test(consulta)) return false;
-  return !/\b(start|silver|premium|sesion|sesiones|x\s*4|x\s*10|x\s*15|4 sesiones|10 sesiones|15 sesiones|una sesion|1 sesion)\b/.test(consulta);
+  const planEspecifico = /\b(start|silver|premium)\b/.test(consulta)
+    || /\b(x\s*\d+|\d+\s*sesiones?|una sesion|1 sesion)\b/.test(consulta);
+  return !planEspecifico;
 }
 
 function respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) {
