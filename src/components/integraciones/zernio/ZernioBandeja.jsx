@@ -384,28 +384,44 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     onVistaChatChange?.(false);
   };
 
-  const enviar = async (texto) => {
+  const enviar = async (contenido) => {
     if (!seleccionada || envioEnCursoRef.current) return false;
+    const texto = typeof contenido === "string" ? contenido : String(contenido?.texto || "");
+    const archivo = typeof contenido === "object" ? contenido?.archivo || null : null;
+    if (!texto.trim() && !archivo) return false;
     envioEnCursoRef.current = true;
     setEnviando(true);
     try {
-      const pendiente = claveEnvioPendiente.current;
-      if (pendiente.conversationId !== seleccionada.id || pendiente.message !== texto || !pendiente.key) {
-        const randomId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        claveEnvioPendiente.current = {
-          conversationId: seleccionada.id,
-          message: texto,
-          key: `human-${randomId}`,
-        };
+      const firma = texto.trim() + "|" + (archivo ? archivo.name + ":" + archivo.size + ":" + archivo.lastModified : "");
+      let pendiente = claveEnvioPendiente.current;
+      if (pendiente.conversationId !== seleccionada.id || pendiente.message !== firma || !pendiente.key) {
+        const randomId = window.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2);
+        pendiente = { conversationId: seleccionada.id, message: firma, key: "human-" + randomId, attachmentUrl: "" };
+        claveEnvioPendiente.current = pendiente;
+      }
+      let attachmentUrl = pendiente.attachmentUrl || "";
+      let attachmentType = "";
+      if (archivo) {
+        if (!attachmentUrl) {
+          const uploaded = await base44.integrations.Core.UploadPrivateFile({ file: archivo });
+          const fileUri = String(uploaded?.file_uri || "");
+          if (!fileUri) throw new Error("Base44 no devolvió la referencia privada del archivo.");
+          const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 3600 });
+          attachmentUrl = String(signed?.signed_url || "");
+          if (!attachmentUrl) throw new Error("No fue posible generar el enlace temporal del archivo.");
+          pendiente.attachmentUrl = attachmentUrl;
+        }
+        attachmentType = archivo.type.startsWith("image/") ? "image" : "file";
       }
       await invoke("inbox.send", {
         conversationId: seleccionada.id,
         message: texto,
-        idempotencyKey: claveEnvioPendiente.current.key,
+        ...(archivo ? { attachmentUrl, attachmentType, attachmentName: archivo.name, sizeBytes: archivo.size } : {}),
+        idempotencyKey: pendiente.key,
       });
-      claveEnvioPendiente.current = { conversationId: "", message: "", key: "" };
+      claveEnvioPendiente.current = { conversationId: "", message: "", key: "", attachmentUrl: "" };
       await cargarMensajes(seleccionada);
-      toast.success("Mensaje enviado.");
+      toast.success(archivo ? "Adjunto enviado." : "Mensaje enviado.");
       return true;
     } catch (e) {
       toast.error(mensajeError(e));
