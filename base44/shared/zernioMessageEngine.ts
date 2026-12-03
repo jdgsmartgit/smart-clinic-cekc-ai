@@ -85,9 +85,26 @@ export function validarPayloadMensaje({ canal, payload }) {
 
 function extraerIdsMensaje(data) {
   const message = data?.data?.message || data?.message || {};
+  const explicitZernioId = String(
+    message?.zernioMessageId || message?.zernio_message_id ||
+    data?.data?.zernioMessageId || data?.data?.zernio_message_id ||
+    data?.zernioMessageId || data?.zernio_message_id || "",
+  ).trim();
+  const explicitPlatformId = String(
+    message?.platformMessageId || message?.platform_message_id ||
+    data?.data?.platformMessageId || data?.data?.platform_message_id ||
+    data?.platformMessageId || data?.platform_message_id || "",
+  ).trim();
+  // Algunas respuestas REST de WhatsApp exponen el WAMID como identificador genérico.
+  // Ese valor nunca debe guardarse como ID interno de Zernio.
+  const genericId = String(
+    message?.id || data?.data?.messageId || data?.messageId ||
+    data?.data?.id || data?.id || "",
+  ).trim();
+  const genericIsWhatsAppPlatformId = /^wamid\./i.test(genericId);
   return {
-    zernioMessageId: String(message?.id || data?.data?.messageId || data?.messageId || data?.data?.id || data?.id || ""),
-    platformMessageId: String(message?.platformMessageId || message?.platform_message_id || data?.platformMessageId || ""),
+    zernioMessageId: explicitZernioId || (!genericIsWhatsAppPlatformId ? genericId : ""),
+    platformMessageId: explicitPlatformId || (genericIsWhatsAppPlatformId ? genericId : ""),
   };
 }
 
