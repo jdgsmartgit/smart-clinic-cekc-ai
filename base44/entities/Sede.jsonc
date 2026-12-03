@@ -39,6 +39,14 @@
       "default": false,
       "description": "Indica si es la sede principal"
     },
+    "latitud": {
+      "type": "number",
+      "description": "Latitud decimal para enviar el pin nativo de ubicaci\u00f3n por WhatsApp."
+    },
+    "longitud": {
+      "type": "number",
+      "description": "Longitud decimal para enviar el pin nativo de ubicaci\u00f3n por WhatsApp."
+    },
     "creado_por": {
       "type": "string"
     },
@@ -61,7 +69,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
