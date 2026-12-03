@@ -180,6 +180,34 @@ Deno.test("P0: los eventos de entrega actualizan estado sin regresiones", async 
   expect(read.status === "READ" && record.status === "READ", "Debe marcar READ");
 });
 
+Deno.test("P0: lifecycle correlaciona registros antiguos con WAMID en zernio_message_id y corrige los IDs", async () => {
+  const record: any = {
+    id: "out-legacy", tenant_id: "tenant-1", profile_id: "profile-1", account_id: "account-1",
+    conversation_id: "conv-1", zernio_message_id: "wamid.LEGACY", platform_message_id: "", status: "SENT",
+  };
+  const db: any = {
+    ZernioMensajeSalida: {
+      filter: async (q: any) => {
+        const ok = record.tenant_id === q.tenant_id && record.account_id === q.account_id &&
+          record.conversation_id === q.conversation_id &&
+          (q.zernio_message_id === undefined || record.zernio_message_id === q.zernio_message_id) &&
+          (q.platform_message_id === undefined || record.platform_message_id === q.platform_message_id);
+        return ok ? [record] : [];
+      },
+      update: async (_id: string, patch: any) => Object.assign(record, patch),
+    },
+  };
+  const ev = {
+    tenant_id: "tenant-1", profile_id: "profile-1", account_id: "account-1", conversation_id: "conv-1",
+    zernio_message_id: "z-internal-1", platform_message_id: "wamid.LEGACY",
+  };
+  const r = await aplicarEstadoMensajeSaliente(db, { ...ev, event_type: "message.read" });
+  expect(r.matched === true && record.status === "READ", "Debe marcar READ en el registro antiguo");
+  expect(record.zernio_message_id === "z-internal-1" && record.platform_message_id === "wamid.LEGACY", "Debe separar los IDs");
+  const otra = await aplicarEstadoMensajeSaliente(db, { ...ev, conversation_id: "otra", event_type: "message.read" });
+  expect(otra.matched === false, "No debe correlacionar en otra conversación");
+});
+
 Deno.test("P0: la ventana de atención identifica IDs internos y de plataforma", async () => {
   const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const old = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();

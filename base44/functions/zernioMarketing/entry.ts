@@ -2648,7 +2648,7 @@ export default async function (req) {
           const salida = (salidasLocales || []).find((registro) =>
             (mensaje.zernioMessageId && registro.zernio_message_id === mensaje.zernioMessageId) ||
             (mensaje.id && registro.zernio_message_id === mensaje.id) ||
-            (mensaje.platformMessageId && registro.platform_message_id === mensaje.platformMessageId)
+            (mensaje.platformMessageId && [registro.platform_message_id, registro.zernio_message_id].includes(mensaje.platformMessageId))
           );
           return salida ? {
             ...mensaje,

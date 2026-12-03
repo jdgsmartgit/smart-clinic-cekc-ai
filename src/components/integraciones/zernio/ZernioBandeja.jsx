@@ -51,6 +51,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
   const [vistaChat, setVistaChat] = useState(false);
+  const envioEnCursoRef = useRef(false);
   const claveEnvioPendiente = useRef({ conversationId: "", message: "", key: "" });
 
   const terminoBusqueda = normalizarTexto(busqueda);
@@ -264,7 +265,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   };
 
   const enviar = async (texto) => {
-    if (!seleccionada) return false;
+    if (!seleccionada || envioEnCursoRef.current) return false;
+    envioEnCursoRef.current = true;
     setEnviando(true);
     try {
       const pendiente = claveEnvioPendiente.current;
@@ -289,6 +291,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       toast.error(mensajeError(e));
       return false;
     } finally {
+      envioEnCursoRef.current = false;
       setEnviando(false);
     }
   };

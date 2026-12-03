@@ -333,28 +333,46 @@ export async function aplicarEstadoMensajeSaliente(db, event) {
   }
 
   const entity = db.ZernioMensajeSalida;
-  const candidates = zernioId
-    ? await entity.filter({ ...scope, zernio_message_id: zernioId }, null, 5)
-    : [];
-  const byPlatform = !candidates?.length && platformId
-    ? await entity.filter({ ...scope, platform_message_id: platformId }, null, 5)
-    : [];
-  const record = (candidates?.length ? candidates : byPlatform)?.[0] || null;
+  // Orden de correlación, siempre dentro del mismo tenant/perfil/cuenta/conversación:
+  // 1) ID interno de Zernio, 2) ID de plataforma, 3) registros antiguos donde el WAMID
+  //    se guardó por error en zernio_message_id (solo valores wamid.* coincidentes exactos).
+  let record = null;
+  if (zernioId) {
+    record = (await entity.filter({ ...scope, zernio_message_id: zernioId }, null, 5))?.[0] || null;
+  }
+  if (!record && platformId) {
+    record = (await entity.filter({ ...scope, platform_message_id: platformId }, null, 5))?.[0] || null;
+  }
+  if (!record && /^wamid\./i.test(platformId)) {
+    record = (await entity.filter({ ...scope, zernio_message_id: platformId }, null, 5))?.[0] || null;
+  }
   if (!record) return { matched: false, reason: "LOCAL_OUTBOUND_NOT_FOUND" };
 
+  // Con identidad ya verificada, completa/corrige los dos identificadores sin pisar valores válidos.
+  const idPatch: Record<string, unknown> = {};
+  const storedZ = String(record.zernio_message_id || "");
+  const storedP = String(record.platform_message_id || "");
+  if (/^wamid\./i.test(storedZ) && storedZ === platformId) {
+    idPatch.zernio_message_id = zernioId && !/^wamid\./i.test(zernioId) ? zernioId : "";
+    if (!storedP) idPatch.platform_message_id = platformId;
+  } else {
+    if (!storedZ && zernioId) idPatch.zernio_message_id = zernioId;
+    if (!storedP && platformId) idPatch.platform_message_id = platformId;
+  }
+
   const current = String(record.status || "PENDING");
-  if (type === "message.failed" && ["DELIVERED", "READ", "DELETED"].includes(current)) {
-    return { matched: true, unchanged: true, status: current, recordId: record.id };
-  }
-  if (type === "message.sent" && !["PENDING", "UNKNOWN"].includes(current)) {
-    return { matched: true, unchanged: true, status: current, recordId: record.id };
-  }
-  if (type === "message.delivered" && ["READ", "DELETED"].includes(current)) {
+  const sinCambio =
+    (type === "message.failed" && ["DELIVERED", "READ", "DELETED"].includes(current)) ||
+    (type === "message.sent" && !["PENDING", "UNKNOWN"].includes(current)) ||
+    (type === "message.delivered" && ["READ", "DELETED"].includes(current));
+  if (sinCambio) {
+    if (Object.keys(idPatch).length) await entity.update(record.id, idPatch);
     return { matched: true, unchanged: true, status: current, recordId: record.id };
   }
 
   const at = String(event?.mensaje_enviado_en || event?.event_timestamp || event?.received_at || new Date().toISOString());
   const patch: Record<string, unknown> = {
+    ...idPatch,
     status: nextStatus,
     last_event_type: type,
     last_event_at: at,
