@@ -110,6 +110,11 @@ export default function VentaPOS() {
       if (estado === "Completada") {
         await validarPreciosServidor({ tenantId: tenant?.id || scopeData()?.tenant_id, empresaId: empresa?.id, sedeId: sede?.id, items });
       }
+      // Reintento seguro: reutilizar la orden ya completada creada en esta sesión.
+      if (ordenCreada?.id && ordenCreada.estado === "Completada") {
+        const existentes = await base44.entities.OrdenVenta.filter({ id: ordenCreada.id }, undefined, 1);
+        if (existentes?.[0]) return existentes[0];
+      }
       // Recalcular consecutivo en tiempo real para evitar duplicados
       const todasOrdenes = await base44.entities.OrdenVenta.list();
       const freshOvNum = getNextOvNum(todasOrdenes);
@@ -145,6 +150,13 @@ export default function VentaPOS() {
 
   const guardarFactura = useMutation({
     mutationFn: async ({ ov, pagos }) => {
+      // Reintento seguro: reutilizar la factura ya creada para esta orden.
+      const facturasDeOrden = await base44.entities.Factura.filter({ orden_id: ov.id }, undefined, 10);
+      const facturaExistente = (facturasDeOrden || []).find(f => f.estado_factura === "Facturada");
+      if (facturaExistente) {
+        const pagosExistentes = await base44.entities.TransaccionPago.filter({ factura_id: facturaExistente.id }, undefined, 500);
+        return { factura: facturaExistente, pagoIds: (pagosExistentes || []).map(p => p.id), pagosYaRegistrados: true };
+      }
       // Recalcular consecutivo en tiempo real para evitar duplicados
       const todasFacturas = await base44.entities.Factura.list();
       const freshFacNum = getNextFacNum(todasFacturas);
@@ -226,23 +238,38 @@ export default function VentaPOS() {
   const handleCompletarVenta = async (pagos) => {
     const ov = await guardarOrden.mutateAsync("Completada");
     setOrdenCreada(ov);
-    const { factura: fac, pagoIds } = await guardarFactura.mutateAsync({ ov, pagos });
+    const { factura: fac, pagoIds, pagosYaRegistrados } = await guardarFactura.mutateAsync({ ov, pagos });
+    setOrdenCreada(ov);
     setFacturaCreada(fac);
-    // Planes de tratamiento: independiente del costeo, idempotente por factura+línea
-    await crearPlanesDesdeFactura(fac);
+
+    // Los documentos principales ya están persistidos. Las tareas derivadas se notifican
+    // por separado y no deben impedir que el usuario llegue al resumen de la factura.
+    const erroresSecundarios = [];
+    const planes = await crearPlanesDesdeFactura(fac);
+    if (!planes.success) erroresSecundarios.push(`Planes: ${planes.error}`);
+
     setCostoPendiente({ ordenId: ov.id, factura: fac, pagoIds });
     await intentarCosteo({ ordenId: ov.id, factura: fac, pagoIds });
 
-    // El backend deriva líneas, ámbito y stock desde documentos persistidos.
-    const movimientoRes = await base44.functions.invoke("procesarVentaInventario", {
-      factura_id: fac.id,
-    });
-    const movimiento = movimientoRes?.data ?? movimientoRes;
-    if (movimiento?.success !== true) {
-      throw new Error(movimiento?.error || "No se confirmó el descuento de inventario.");
+    try {
+      const movimientoRes = await base44.functions.invoke("procesarVentaInventario", { factura_id: fac.id });
+      const movimiento = movimientoRes?.data ?? movimientoRes;
+      if (movimiento?.success !== true) {
+        throw new Error(movimiento?.error || movimiento?.message || "No se confirmó el descuento de inventario.");
+      }
+    } catch (error) {
+      erroresSecundarios.push(`Inventario: ${error?.response?.data?.error || error?.message || String(error)}`);
     }
+
     queryClient.invalidateQueries({ queryKey: ["ordenes_count", "facturas_count", "inventarios_venta", "inventario", "transacciones_inventario"] });
     setStep(2);
+    if (erroresSecundarios.length) {
+      toast.warning(`Factura ${fac.numero} creada. Revisa: ${erroresSecundarios.join(" | ")}`);
+    } else if (pagosYaRegistrados) {
+      toast.success(`Factura ${fac.numero} recuperada y verificada.`);
+    } else {
+      toast.success(`Venta ${fac.numero} completada correctamente.`);
+    }
   };
 
   const resetCart = () => {
