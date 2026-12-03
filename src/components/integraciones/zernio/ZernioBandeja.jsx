@@ -204,6 +204,16 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         conversacionMensajesRef.current !== conversacion.id
       ) return;
       const nuevos = [...(result.messages || [])].reverse();
+      console.debug("[CRM Inbox Realtime] Resultado inbox.messages", {
+        conversationId: conversacion.id,
+        requestId: solicitudId,
+        append,
+        receivedCount: nuevos.length,
+        firstMessageId: nuevos[0]?.id || "",
+        lastMessageId: nuevos[nuevos.length - 1]?.id || "",
+        hasMore: Boolean(result.has_more),
+        staleResponse: false,
+      });
       setMensajes((prev) =>
         append
           ? [...nuevos.filter((n) => !prev.some((p) => p.id === n.id)), ...prev]
@@ -214,6 +224,11 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     } catch (e) {
       if (solicitudId !== solicitudMensajesRef.current) return;
       const detalle = mensajeError(e);
+      console.error("[CRM Inbox Realtime] Falló inbox.messages", {
+        conversationId: conversacion.id,
+        requestId: solicitudId,
+        error: detalle,
+      });
       setErrorMensajes(detalle);
       toast.error(detalle);
     } finally {
@@ -297,6 +312,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
           eventId: event.id || "",
           signalType: signal.tipo_evento,
           conversationRecordId: signalConversationId,
+          selectedConversationId: seleccionada.id,
+          visibilityState: document.visibilityState,
         });
         void cargarMensajes(seleccionada);
       } else if (signal.tipo_evento !== "ESTADO_MENSAJE_ACTUALIZADO") {
