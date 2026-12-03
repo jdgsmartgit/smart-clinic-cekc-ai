@@ -1792,18 +1792,35 @@ async function procesarTenant(base44, config, contexto) {
         motivoEnvio += " Se envió un segundo mensaje independiente con recomendación de valoración gratuita.";
 
         if (direccionCompleta) {
-          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionCompleta)}`;
-          const envioUbicacion = await sendZernioMessage({
-            db: base44.asServiceRole.entities,
-            apiKey: apiKeyZernio,
-            tenant: { tenant_id: tenantId, empresa_id: config.empresa_id || "", sede_id: config.sede_id || "", profile_id: workspace.profile_id },
-            conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
-            actor: { id: actor, label: "Agente IA" },
-            origin: "AI",
-            payload: { type: "text", text: `📍 Ubicación de nuestra sede ${nombreSede}:\n${mapsUrl}` },
-            idempotencyKey: `${clave.slice(0, 103)}.ubicacion`,
-          });
-          motivoEnvio += " Se compartió la ubicación de la sede mediante enlace directo de Google Maps.";
+          const latitud = Number(sedeUbicacion?.latitud);
+          const longitud = Number(sedeUbicacion?.longitud);
+          if (canalConversacion === "whatsapp" && Number.isFinite(latitud) && Number.isFinite(longitud)
+            && latitud >= -90 && latitud <= 90 && longitud >= -180 && longitud <= 180) {
+            await sendZernioMessage({
+              db: base44.asServiceRole.entities,
+              apiKey: apiKeyZernio,
+              tenant: { tenant_id: tenantId, empresa_id: config.empresa_id || "", sede_id: config.sede_id || "", profile_id: workspace.profile_id },
+              conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+              actor: { id: actor, label: "Agente IA" },
+              origin: "AI",
+              payload: { type: "location", location: { latitude: latitud, longitude: longitud, name: `Centro Estético Karo Cruz - Sede ${nombreSede}`, address: direccionCompleta } },
+              idempotencyKey: `${clave.slice(0, 103)}.ubicacion`,
+            });
+            motivoEnvio += " Se adjuntó el pin nativo de WhatsApp con las coordenadas verificadas de la sede.";
+          } else {
+            const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionCompleta)}`;
+            await sendZernioMessage({
+              db: base44.asServiceRole.entities,
+              apiKey: apiKeyZernio,
+              tenant: { tenant_id: tenantId, empresa_id: config.empresa_id || "", sede_id: config.sede_id || "", profile_id: workspace.profile_id },
+              conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+              actor: { id: actor, label: "Agente IA" },
+              origin: "AI",
+              payload: { type: "text", text: `📍 Ubicación de nuestra sede ${nombreSede}:\n${mapsUrl}` },
+              idempotencyKey: `${clave.slice(0, 103)}.ubicacion`,
+            });
+            motivoEnvio += " Se compartió un enlace directo de Google Maps; falta configurar coordenadas para adjuntar el pin nativo.";
+          }
         }
       }
 
