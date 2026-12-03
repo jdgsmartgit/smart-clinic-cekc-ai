@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { Plus, Trash2, ArrowLeft, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ const DEFAULT_METODOS = ["Efectivo","Tarjeta Débito","Tarjeta Crédito","Transf
 export default function Paso2Pagos({ orden, cliente, items, totales, onBack, onComplete }) {
   const [pagos, setPagos] = useState([{ metodo: "Efectivo", monto: totales.total, referencia: "" }]);
   const [completando, setCompletando] = useState(false);
+  const [errorCompletar, setErrorCompletar] = useState("");
   const { tenant } = useTenant();
   const tenantId = tenant?.id;
 
@@ -88,8 +90,32 @@ export default function Paso2Pagos({ orden, cliente, items, totales, onBack, onC
           </span>
         </div>
 
+        {errorCompletar && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p className="font-semibold">No se pudo completar la venta</p>
+            <p className="mt-1 break-words">{errorCompletar}</p>
+            <p className="mt-1 text-xs text-red-600">Puedes reintentar; se comprobarán los documentos ya existentes para evitar duplicados.</p>
+          </div>
+        )}
         <Button
-          onClick={() => { setCompletando(true); onComplete(pagos); }}
+          onClick={async () => {
+            if (completando) return;
+            if (pagos.some(p => !p.metodo || !Number.isFinite(Number(p.monto)) || Number(p.monto) < 0)) {
+              setErrorCompletar("Verifica los métodos y montos de pago.");
+              return;
+            }
+            setCompletando(true);
+            setErrorCompletar("");
+            try {
+              await onComplete(pagos);
+            } catch (error) {
+              const message = error?.response?.data?.error || error?.data?.error || error?.message || "Error inesperado al completar la venta.";
+              setErrorCompletar(message);
+              toast.error(message);
+            } finally {
+              setCompletando(false);
+            }
+          }}
           disabled={completando}
           className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white h-11 disabled:opacity-60 disabled:cursor-not-allowed"
         >
