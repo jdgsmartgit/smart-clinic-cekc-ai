@@ -1849,28 +1849,54 @@ export default async function (req) {
         includes_cekc_account: Array.isArray(item?.accountIds) && item.accountIds.includes(accountId),
         account_scope_unrestricted: !Array.isArray(item?.accountIds) || item.accountIds.length === 0,
       }));
+      const leerPayloadWebhook = (item) => {
+        const raw = item?.requestPayload || item?.payload || item?.body || item?.data || {};
+        if (typeof raw === "string") {
+          try { return JSON.parse(raw); } catch { return {}; }
+        }
+        return raw && typeof raw === "object" ? raw : {};
+      };
       const relevantLogs = logs.filter((item) => {
-        const logAccountId = String(item?.accountId || item?.account?.id || item?.data?.account?.id || "");
-        const logPlatform = String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").toLowerCase();
+        const requestPayload = leerPayloadWebhook(item);
+        const logAccountId = String(
+          item?.accountId || item?.account?.id || item?.data?.account?.id ||
+          requestPayload?.account?.id || requestPayload?.account?.accountId || ""
+        );
+        const logPlatform = String(
+          item?.platform || item?.account?.platform || item?.data?.account?.platform ||
+          requestPayload?.message?.platform || requestPayload?.account?.platform || ""
+        ).toLowerCase();
         return logAccountId === accountId && (!logPlatform || logPlatform === platform);
-      }).map((item) => ({
-        event: String(item?.event || item?.eventType || item?.__queried_event || "").slice(0, 80),
-        queried_event: String(item?.__queried_event || "").slice(0, 80),
-        status: String(item?.status || "").slice(0, 40),
-        status_code: Number(item?.statusCode || item?.status_code || 0) || null,
-        timestamp: String(item?.createdAt || item?.timestamp || item?.created_at || "").slice(0, 50),
-        webhook_id: String(item?.webhookId || item?.webhook_id || "").slice(0, 120),
-        event_id: String(item?.eventId || item?.event_id || "").slice(0, 120),
-        account_id: String(item?.accountId || item?.account?.id || item?.data?.account?.id || "").slice(0, 120),
-        platform: String(item?.platform || item?.account?.platform || item?.data?.account?.platform || "").slice(0, 40),
-        referral: (() => {
-          const payload = item?.payload || item?.body || item?.data || {};
-          const referral = payload?.referral || payload?.data?.referral || {};
-          return { has_ad_id: Boolean(referral.ad_id || referral.ads_context_data?.ad_id),
-            has_ref: Boolean(referral.ref), source: String(referral.source || "").slice(0, 80),
-            type: String(referral.type || "").slice(0, 80), keys: Object.keys(referral).slice(0, 20) };
-        })(),
-      }));
+      }).map((item) => {
+        const requestPayload = leerPayloadWebhook(item);
+        const account = requestPayload?.account || {};
+        const message = requestPayload?.message || {};
+        const referral = requestPayload?.referral || requestPayload?.data?.referral || {};
+        return {
+          event: String(item?.event || item?.eventType || requestPayload?.event || item?.__queried_event || "").slice(0, 80),
+          queried_event: String(item?.__queried_event || "").slice(0, 80),
+          status: String(item?.status || "").slice(0, 40),
+          status_code: Number(item?.statusCode || item?.status_code || 0) || null,
+          timestamp: String(item?.createdAt || item?.timestamp || item?.created_at || requestPayload?.timestamp || "").slice(0, 50),
+          webhook_id: String(item?.webhookId || item?.webhook_id || "").slice(0, 120),
+          event_id: String(item?.eventId || item?.event_id || "").slice(0, 120),
+          account_id: String(item?.accountId || item?.account?.id || item?.data?.account?.id ||
+            account?.id || account?.accountId || "").slice(0, 120),
+          platform: String(item?.platform || item?.account?.platform || item?.data?.account?.platform ||
+            message?.platform || account?.platform || "").slice(0, 40),
+          message_id: String(message?.id || "").slice(0, 160),
+          platform_message_id: String(message?.platformMessageId || "").slice(0, 160),
+          conversation_id: String(message?.conversationId || "").slice(0, 160),
+          message_sent_at: String(message?.sentAt || "").slice(0, 50),
+          referral: {
+            has_ad_id: Boolean(referral.ad_id || referral.ads_context_data?.ad_id),
+            has_ref: Boolean(referral.ref),
+            source: String(referral.source || "").slice(0, 80),
+            type: String(referral.type || "").slice(0, 80),
+            keys: Object.keys(referral).slice(0, 20),
+          },
+        };
+      });
       const relevantSubscriptions = relevantSettings.filter((item) =>
         item.is_active && (item.includes_cekc_account || item.account_scope_unrestricted)
       );
