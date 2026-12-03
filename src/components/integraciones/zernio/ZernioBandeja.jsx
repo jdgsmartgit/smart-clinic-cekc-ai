@@ -280,21 +280,27 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         conversacionActiva: seleccionada?.id || "",
       });
 
-      if (
-        signal.tipo_evento === "ESTADO_MENSAJE_ACTUALIZADO" &&
+      const esActualizacionDelHilo = [
+        "MENSAJE_RECIBIDO",
+        "ESTADO_MENSAJE_ACTUALIZADO",
+      ].includes(String(signal.tipo_evento || ""));
+      const perteneceAlHiloActivo =
         seleccionada?.id &&
-        signalConversationId === String(seleccionada.id)
-      ) {
-        // No recargar la bandeja ni cambiar la conversación seleccionada.
-        // Solo vuelve a consultar los mensajes; no cambia la conversación,
-        // el texto del composer ni fuerza una recarga completa de la vista.
-        console.debug("[CRM Inbox Realtime] Reconciliando estados de la conversación activa", {
+        signalConversationId === String(seleccionada.id);
+
+      if (esActualizacionDelHilo && perteneceAlHiloActivo) {
+        // Mensajes entrantes y cambios de lifecycle deben reconciliar el hilo abierto.
+        // No se reemplaza la conversación, no se toca el composer y el componente
+        // conserva la posición de lectura; si estaba al final, el chat acompaña el mensaje.
+        console.debug("[CRM Inbox Realtime] Reconciliando mensajes de la conversación activa", {
           eventType: event.type,
           eventId: event.id || "",
+          signalType: signal.tipo_evento,
           conversationRecordId: signalConversationId,
         });
         void cargarMensajes(seleccionada);
       } else if (signal.tipo_evento !== "ESTADO_MENSAJE_ACTUALIZADO") {
+        // Las conversaciones no abiertas actualizan únicamente el índice/lista.
         void cargar();
       }
     });
