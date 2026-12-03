@@ -856,6 +856,46 @@ function reglaAplicable(reglas, mensaje, canal) {
   return null;
 }
 
+// Detecta mensajes cuyo significado depende de un referente o tema ya mencionado.
+// Se usa únicamente como fallback cuando el mensaje actual no activó ninguna regla.
+function esPreguntaSeguimientoContextual(mensaje) {
+  const buscado = normalizarTexto(mensaje).replace(/[¿?¡!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!buscado) return false;
+  return /^(?:y\s+)?(?:ese|esa|eso|este|esta|esto|el|la|lo|los|las|aquel|aquella|aquello)\b/.test(buscado)
+    || /^(?:y\s+)?(?:que incluye|que contiene|que trae|que tal|como funciona|como es|cuanto cuesta|cuanto vale|cuantas sesiones|cuanto dura|donde lo realizan|donde lo hacen|sirve para|funciona para|me interesa ese|me interesa esa|quiero ese|quiero esa)\b/.test(buscado)
+    || /^(?:y\s+)?(?:incluye|contiene|trae|cuantas|cuantos|cuanto|cuando|donde|como)\b/.test(buscado);
+}
+
+// Recupera la regla del último mensaje del contacto que sí expresó una intención
+// reconocible. Limita la búsqueda a los últimos 8 mensajes y 24 horas cuando hay fechas.
+function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
+  const directa = reglaAplicable(reglas, mensaje, canal);
+  if (directa) return { regla: directa, contextual: false };
+  if (!esPreguntaSeguimientoContextual(mensaje)) return { regla: null, contextual: false };
+
+  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8).reverse();
+  const ahora = Date.now();
+  for (const item of historial) {
+    if (!item || item.propio || !texto(item.texto)) continue;
+    const fecha = Date.parse(item.fecha || "");
+    if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) break;
+    const previa = reglaAplicable(reglas, item.texto, canal);
+    if (previa) {
+      return {
+        regla: {
+          ...previa,
+          instruccion: [
+            texto(previa.instruccion),
+            "CONTINUIDAD CONTEXTUAL: el mensaje actual es una pregunta de seguimiento. Interprétalo usando el historial reciente, identifica el tratamiento o referente mencionado por el contacto y responde primero a esa pregunta concreta. No reinicies el recorrido ni vuelvas a preguntar datos ya proporcionados. Si el referente no puede identificarse con certeza o falta información autorizada, solicita una aclaración breve; nunca inventes inclusiones, precios, sesiones ni beneficios."
+          ].filter(Boolean).join("\n\n"),
+        },
+        contextual: true,
+      };
+    }
+  }
+  return { regla: null, contextual: false };
+}
+
 function requiereHumano(config, mensaje) {
   const buscado = normalizarTexto(mensaje);
   return (Array.isArray(config?.palabras_escalamiento) ? config.palabras_escalamiento : [])
