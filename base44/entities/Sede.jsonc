@@ -47,6 +47,10 @@
       "type": "number",
       "description": "Longitud decimal para enviar el pin nativo de ubicaci\u00f3n por WhatsApp."
     },
+    "url_google_maps": {
+      "type": "string",
+      "description": "Enlace oficial de Google Maps de la sede."
+    },
     "creado_por": {
       "type": "string"
     },
