@@ -2635,6 +2635,67 @@ export default async function (req) {
           apiKey,
         );
         const mensajesNormalizados = getRows(data, "messages").map(normalizarMensaje);
+
+        // El webhook puede persistir un mensaje antes de que el endpoint REST de
+        // conversaciones lo refleje. Se reconcilia la primera página con el registro
+        // local del webhook, siempre bajo el mismo tenant, perfil, cuenta y conversación.
+        const eventosLocales = cursor ? [] : await base44.asServiceRole.entities.ZernioWebhookEvent.filter({
+          tenant_id: tenantId,
+          profile_id: workspace.profile_id,
+          account_id: accountId,
+          conversation_id: conversationId,
+          event_type: { $in: ["message.received", "message.sent"] },
+          mensaje_direccion: { $in: ["incoming", "outgoing"] },
+        }, "-mensaje_enviado_en", 100);
+
+        const clavesMensaje = new Set();
+        const registrarClaves = (mensaje) => {
+          [mensaje.id, mensaje.zernioMessageId, mensaje.platformMessageId]
+            .filter(Boolean)
+            .forEach((valor) => clavesMensaje.add(String(valor)));
+        };
+        mensajesNormalizados.forEach(registrarClaves);
+
+        const mensajesDesdeWebhook = (eventosLocales || [])
+          .filter((evento) => evento.processing_status !== "IGNORED")
+          .map((evento) => {
+            const zernioMessageId = String(evento.zernio_message_id || "");
+            const platformMessageId = String(evento.platform_message_id || "");
+            const id = zernioMessageId || platformMessageId || String(evento.event_id || evento.id);
+            const interaccion = (() => {
+              try { return JSON.parse(evento.mensaje_interaccion_json || "{}"); }
+              catch { return {}; }
+            })();
+            const mensaje = {
+              id,
+              zernioMessageId,
+              platformMessageId,
+              texto: String(evento.mensaje_texto || ""),
+              propio: evento.mensaje_direccion === "outgoing",
+              autor: String(evento.mensaje_remitente || ""),
+              fecha: String(evento.mensaje_enviado_en || evento.event_timestamp || evento.received_at || ""),
+              interaccion,
+              adjuntos: (Array.isArray(evento.mensaje_adjuntos) ? evento.mensaje_adjuntos : []).map((adjunto) => ({
+                url: adjunto?.url_temporal || adjunto?.url || "",
+                refreshUrl: adjunto?.refresh_url || "",
+                tipo: adjunto?.tipo || "file",
+                mimeType: adjunto?.mime_type || "",
+                nombre: adjunto?.nombre || "",
+                mediaId: adjunto?.media_id || "",
+                caption: adjunto?.caption || "",
+                size: Number(adjunto?.size_bytes || 0) || 0,
+              })),
+            };
+            const claves = [id, zernioMessageId, platformMessageId].filter(Boolean).map(String);
+            if (claves.some((clave) => clavesMensaje.has(clave))) return null;
+            claves.forEach((clave) => clavesMensaje.add(clave));
+            return mensaje;
+          })
+          .filter(Boolean);
+
+        const mensajesReconciliados = [...mensajesNormalizados, ...mensajesDesdeWebhook]
+          .sort((a, b) => (Date.parse(b.fecha || "") || 0) - (Date.parse(a.fecha || "") || 0));
+
         // Enriquece únicamente con estados locales P0, dentro del tenant, perfil,
         // cuenta y conversación ya autorizados. No se infiere lectura desde el proveedor.
         const salidasLocales = await base44.asServiceRole.entities.ZernioMensajeSalida.filter({
@@ -2643,7 +2704,7 @@ export default async function (req) {
           account_id: accountId,
           conversation_id: conversationId,
         }, "-fecha_creacion", 100);
-        const mensajesConEstado = mensajesNormalizados.map((mensaje) => {
+        const mensajesConEstado = mensajesReconciliados.map((mensaje) => {
           if (!mensaje.propio) return mensaje;
           const salida = (salidasLocales || []).find((registro) =>
             (mensaje.zernioMessageId && registro.zernio_message_id === mensaje.zernioMessageId) ||
