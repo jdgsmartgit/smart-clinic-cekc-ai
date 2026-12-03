@@ -611,8 +611,9 @@ function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
   }
   return {
     responder: true,
+    tipo_respuesta: "INCLUYE_SERVICIO",
     respuesta: `¡Claro! 💗 El plan ${nombre} incluye:\n${items.map((item) => `• ${item}`).join("\n")}`,
-    motivo: "Respuesta determinística construida exclusivamente con la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC.",
+    motivo: "Respuesta determinística construida exclusivamente con la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC; activa el mensaje posterior de valoración y ubicación.",
   };
 }
 
@@ -840,12 +841,21 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
     servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre), tenant_id: texto(servicio?.tenant_id), numero_sesiones: Number(servicio?.numero_sesiones) || 0 })).filter((servicio) => servicio.id && servicio.nombre && servicio.tenant_id),
     opciones_cierre_costilla: serviciosActivos
       .filter((servicio: any) => /cierre de costillas?/i.test(texto(servicio?.nombre)))
-      .map((servicio: any) => ({
-        id: texto(servicio.id),
-        nombre: texto(servicio.nombre),
-        sesiones: Number(servicio.numero_sesiones) || 0,
-        precio: valorComercialTexto(servicio, preciosMotor.get(texto(servicio.id)) || null, regional),
-      }))
+      .map((servicio: any) => {
+        const precioMotor = preciosMotor.get(texto(servicio.id)) || null;
+        const promo = describirPromocionMotor(precioMotor, regional);
+        return {
+          id: texto(servicio.id),
+          nombre: texto(servicio.nombre),
+          sesiones: Number(servicio.numero_sesiones) || 0,
+          precio: valorComercialTexto(servicio, precioMotor, regional),
+          precio_normal: promo?.normal || formatearMonto(servicio.precio, regional),
+          promocion_nombre: promo?.nombre || "",
+          precio_promocional: promo?.promocional || "",
+          ahorro: promo?.ahorro || "",
+          vigente_hasta: promo?.hasta || "",
+        };
+      })
       .sort((a: any, b: any) => a.sesiones - b.sesiones),
     respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
@@ -1170,11 +1180,17 @@ function respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) {
     return { responder: true, respuesta: "En este momento no puedo confirmar las opciones activas de Cierre de Costillas. El equipo puede verificar el catálogo actualizado.", motivo: "No hay opciones elegibles disponibles en Smart Clinik." };
   }
   const salto = String.fromCharCode(10);
-  const detalle = opciones.map((opcion: any) => `• ${opcion.nombre}: ${opcion.precio} e incluye ${opcion.sesiones} ${opcion.sesiones === 1 ? "sesión" : "sesiones"}.`).join(salto);
+  const detalle = opciones.map((opcion: any) => {
+    const sesiones = `${opcion.sesiones} ${opcion.sesiones === 1 ? "sesión" : "sesiones"}`;
+    if (opcion.promocion_nombre && opcion.precio_promocional && opcion.ahorro && opcion.vigente_hasta) {
+      return `✨️ ${opcion.nombre}: un valor normal de ${opcion.precio_normal}. Pero con la promoción: 🏷️${salto}🎄${opcion.promocion_nombre}, 🎄te queda en *${opcion.precio_promocional}* ${salto}(te ahorras ${opcion.ahorro}), ${salto}vigente hasta ${opcion.vigente_hasta} e incluye ${sesiones}.`;
+    }
+    return `✨️ ${opcion.nombre}: un valor de ${opcion.precio_normal} e incluye ${sesiones}.`;
+  }).join(salto + salto);
   return {
     responder: true,
     respuesta: "¡Claro! Tenemos estas opciones de Cierre de Costillas:" + salto + salto + detalle + salto + salto + "¿Cuál de estos planes te gustaría conocer mejor?",
-    motivo: "Opciones de Cierre de Costillas construidas desde servicios elegibles y cotizables de Smart Clinik.",
+    motivo: "Opciones de Cierre de Costillas construidas desde servicios elegibles y cotizables de Smart Clinik; se presenta por separado el precio normal y la promoción validada por el motor comercial.",
   };
 }
 
@@ -1662,7 +1678,9 @@ async function procesarTenant(base44, config, contexto) {
       // Aplicar el límite final a TODAS las rutas, incluidas las deterministas.
       const limiteCanal = conversacion.canal === "instagram" ? 950 : 1900;
       const limiteConfigurado = Number(config?.longitud_maxima) || 600;
-      const limiteCaracteres = Math.min(Math.max(limiteConfigurado, 120), limiteCanal);
+      const limiteCaracteres = salidaOpcionesCierre
+        ? limiteCanal
+        : Math.min(Math.max(limiteConfigurado, 120), limiteCanal);
       const respuestaOriginal = (salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
@@ -1746,13 +1764,56 @@ async function procesarTenant(base44, config, contexto) {
         idempotencyKey: clave,
       });
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
+      let mensajeSalidaId = resultadoEnvio.record?.id || "";
+      let motivoEnvio = texto(salida?.motivo);
+
+      // Después de responder qué incluye un plan, continuar con valoración gratuita
+      // y compartir la ubicación oficial de la sede asignada en un mensaje independiente.
+      if (salida?.tipo_respuesta === "INCLUYE_SERVICIO") {
+        const sedeUbicacion = (await base44.asServiceRole.entities.Sede.filter(
+          { id: configConversacion.sede_id, tenant_id: tenantId, estado: "Activa" }, null, 1,
+        ))?.[0] || null;
+        const direccion = texto(sedeUbicacion?.direccion);
+        const ciudad = texto(sedeUbicacion?.ciudad) || "Bogotá";
+        const nombreSede = texto(sedeUbicacion?.nombre) || "Castilla";
+        const direccionCompleta = [direccion, ciudad, "Colombia"].filter(Boolean).join(", ");
+        const mensajeValoracion = `De igual manera, antes de iniciar un tratamiento estético, siempre se debe realizar una valoración previa para identificar si este es el tratamiento adecuado para ti según las necesidades y patologías que presente tu cuerpo.\n\n¿Te gustaría agendar tu valoración completamente gratis? Estamos ubicados en ${nombreSede}, ${direccionCompleta}.`;
+        const claveValoracion = `${clave.slice(0, 105)}.valoracion`;
+        const envioValoracion = await sendZernioMessage({
+          db: base44.asServiceRole.entities,
+          apiKey: apiKeyZernio,
+          tenant: { tenant_id: tenantId, empresa_id: config.empresa_id || "", sede_id: config.sede_id || "", profile_id: workspace.profile_id },
+          conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+          actor: { id: actor, label: "Agente IA" },
+          origin: "AI",
+          payload: { type: "text", text: mensajeValoracion },
+          idempotencyKey: claveValoracion,
+        });
+        motivoEnvio += " Se envió un segundo mensaje independiente con recomendación de valoración gratuita.";
+
+        if (direccionCompleta) {
+          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionCompleta)}`;
+          const envioUbicacion = await sendZernioMessage({
+            db: base44.asServiceRole.entities,
+            apiKey: apiKeyZernio,
+            tenant: { tenant_id: tenantId, empresa_id: config.empresa_id || "", sede_id: config.sede_id || "", profile_id: workspace.profile_id },
+            conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+            actor: { id: actor, label: "Agente IA" },
+            origin: "AI",
+            payload: { type: "text", text: `📍 Ubicación de nuestra sede ${nombreSede}:\n${mapsUrl}` },
+            idempotencyKey: `${clave.slice(0, 103)}.ubicacion`,
+          });
+          motivoEnvio += " Se compartió la ubicación de la sede mediante enlace directo de Google Maps.";
+        }
+      }
+
       await registrar({
         estado: "ENVIADA",
         respuesta,
-        motivo: texto(salida?.motivo),
+        motivo: motivoEnvio,
         fuentes,
         modelo: texto(config.modelo),
-        mensaje_salida_id: resultadoEnvio.record?.id || "",
+        mensaje_salida_id: mensajeSalidaId,
       });
       resumen.enviadas += 1;
     } catch (error) {
