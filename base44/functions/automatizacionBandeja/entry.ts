@@ -1777,7 +1777,7 @@ async function procesarTenant(base44, config, contexto) {
         const ciudad = texto(sedeUbicacion?.ciudad) || "Bogotá";
         const nombreSede = texto(sedeUbicacion?.nombre) || "Castilla";
         const direccionCompleta = [direccion, ciudad, "Colombia"].filter(Boolean).join(", ");
-        const mensajeValoracion = `De igual manera, antes de iniciar un tratamiento estético, siempre se debe realizar una valoración previa para identificar si este es el tratamiento adecuado para ti según las necesidades y patologías que presente tu cuerpo.\n\n¿Te gustaría agendar tu valoración completamente gratis? Estamos ubicados en ${nombreSede}, ${direccionCompleta}.`;
+        const mensajeValoracion = `De igual manera, antes de iniciar un tratamiento estético, siempre se debe realizar una valoración previa para identificar si este es el tratamiento adecuado para ti según las necesidades y patologías que presente tu cuerpo.\n\n¿Te gustaría que revisemos disponibilidad para tu valoración completamente gratis? Estamos ubicados en ${nombreSede}, ${direccionCompleta}.`;
         const claveValoracion = `${clave.slice(0, 105)}.valoracion`;
         const envioValoracion = await sendZernioMessage({
           db: base44.asServiceRole.entities,
