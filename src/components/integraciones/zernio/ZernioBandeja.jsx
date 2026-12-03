@@ -43,6 +43,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [seleccionada, setSeleccionada] = useState(null);
   const [mensajes, setMensajes] = useState([]);
   const conversacionMensajesRef = useRef("");
+  const solicitudMensajesRef = useRef(0);
   const [hayMasMensajes, setHayMasMensajes] = useState(false);
   const [cursorMensajes, setCursorMensajes] = useState("");
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
@@ -87,7 +88,14 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setIndice(result.indice || null);
       setHayMas(Boolean(result.has_more));
       setCursor(result.next_cursor || "");
-      setSeleccionada((previa) => previa ? nuevas.find((c) => c.id === previa.id) || previa : previa);
+      setSeleccionada((previa) => {
+        if (!previa) return previa;
+        const actualizada = nuevas.find((c) => c.id === previa.id);
+        if (!actualizada) return previa;
+        const mismasPropiedades = Object.keys(actualizada).length === Object.keys(previa).length &&
+          Object.keys(actualizada).every((key) => Object.is(actualizada[key], previa[key]));
+        return mismasPropiedades ? previa : actualizada;
+      });
     } catch (e) {
       setError(mensajeError(e));
       if (!append) setConversaciones([]);
@@ -175,13 +183,14 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
 
   const cargarMensajes = async (conversacion, { append = false, cursorActual = "" } = {}) => {
     if (!append && conversacionMensajesRef.current !== conversacion.id) {
-      // Solo limpia al cambiar de conversación. Las reconciliaciones de estado conservan
-      // el contenido y la posición de lectura del chat abierto.
+      // Invalida cualquier respuesta tardía de la conversación anterior.
+      solicitudMensajesRef.current += 1;
       conversacionMensajesRef.current = conversacion.id;
       setMensajes([]);
       setHayMasMensajes(false);
       setCursorMensajes("");
     }
+    const solicitudId = ++solicitudMensajesRef.current;
     append ? setCargandoMasMensajes(true) : setCargandoMensajes(true);
     setErrorMensajes("");
     try {
@@ -190,6 +199,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         cursor: append ? cursorActual : "",
       });
       // Zernio entrega la página más reciente primero (desc); la UI mantiene orden cronológico.
+      if (
+        solicitudId !== solicitudMensajesRef.current ||
+        conversacionMensajesRef.current !== conversacion.id
+      ) return;
       const nuevos = [...(result.messages || [])].reverse();
       setMensajes((prev) =>
         append
@@ -199,12 +212,15 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setHayMasMensajes(Boolean(result.has_more));
       setCursorMensajes(result.next_cursor || "");
     } catch (e) {
+      if (solicitudId !== solicitudMensajesRef.current) return;
       const detalle = mensajeError(e);
       setErrorMensajes(detalle);
       toast.error(detalle);
     } finally {
-      setCargandoMensajes(false);
-      setCargandoMasMensajes(false);
+      if (solicitudId === solicitudMensajesRef.current) {
+        setCargandoMensajes(false);
+        setCargandoMasMensajes(false);
+      }
     }
   };
 
@@ -216,8 +232,9 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     let activo = true;
     const reconciliar = () => {
       if (document.visibilityState !== "visible") return;
+      // Al recuperar el foco solo se sincroniza la lista; no se reemplazan
+      // los mensajes ni se altera la posición de lectura del chat abierto.
       void cargar();
-      if (seleccionada && vistaChat) void cargarMensajes(seleccionada);
     };
 
     console.debug("[CRM Inbox Realtime] Suscripción iniciada", {
@@ -282,20 +299,14 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       }
     });
 
-    // El sondeo mantiene actualizada la lista de conversaciones, pero nunca recarga
-    // el chat abierto: así no interrumpe la escritura ni altera la posición de lectura.
-    // Los mensajes del chat activo se actualizan por señal realtime, al enviar o al recuperar foco.
-    const intervaloRespaldo = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void cargar();
-    }, 15000);
+    // No se ejecuta polling periódico: la bandeja se actualiza por señales Realtime,
+    // al recuperar el foco o mediante la acción manual Actualizar.
 
     window.addEventListener("focus", reconciliar);
     document.addEventListener("visibilitychange", reconciliar);
 
     return () => {
       activo = false;
-      window.clearInterval(intervaloRespaldo);
       window.removeEventListener("focus", reconciliar);
       document.removeEventListener("visibilitychange", reconciliar);
       if (typeof unsubscribe === "function") unsubscribe();
@@ -498,6 +509,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         <div className={`${vistaChat ? "flex" : "hidden"} lg:block min-h-0 flex-col border-0 rounded-none overflow-hidden lg:border lg:border-slate-100 lg:rounded-xl`}>
           {seleccionada ?
             <ConversacionDetalle
+              key={seleccionada.id}
               conversacion={seleccionada}
               equipo={equipo}
               mensajes={mensajes}
