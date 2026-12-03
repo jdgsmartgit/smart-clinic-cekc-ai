@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 
@@ -55,6 +55,8 @@ export default function ConversacionDetalle({
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
+  const [archivo, setArchivo] = useState(null);
+  const inputArchivoRef = useRef(null);
   const listaMensajesRef = useRef(null);
   const preservarScrollRef = useRef(false);
   const alturaScrollAnteriorRef = useRef(0);
@@ -100,11 +102,31 @@ export default function ConversacionDetalle({
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
   const nombre = conversacion.contacto_nombre || conversacion.nombre || conversacion.contact?.name || "Contacto sin nombre";
 
+  const seleccionarArchivo = (file) => {
+    if (!file) return;
+    const esImagen = ["image/jpeg", "image/png"].includes(file.type);
+    const esPdf = file.type === "application/pdf" && file.name.toLowerCase().endsWith(".pdf");
+    if (!esImagen && !esPdf) {
+      window.alert("En esta primera versión puedes adjuntar imágenes JPG/PNG o documentos PDF.");
+      return;
+    }
+    const limite = esImagen ? 5 * 1024 * 1024 : 100 * 1024 * 1024;
+    if (file.size > limite) {
+      window.alert(esImagen ? "La imagen supera el límite de 5 MB." : "El PDF supera el límite de 100 MB.");
+      return;
+    }
+    setArchivo(file);
+  };
+
   const enviar = async () => {
     const limpio = texto.trim();
-    if (!limpio || enviando) return;
-    const ok = await onEnviar(limpio);
-    if (ok) setTexto("");
+    if ((!limpio && !archivo) || enviando) return;
+    const ok = await onEnviar({ texto: limpio, archivo });
+    if (ok) {
+      setTexto("");
+      setArchivo(null);
+      if (inputArchivoRef.current) inputArchivoRef.current.value = "";
+    }
   };
 
   return (
@@ -209,11 +231,33 @@ export default function ConversacionDetalle({
             }
             {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
           </div>
-          <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex items-end gap-2 shrink-0 bg-white">
-            <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
-            <Button type="submit" disabled={enviando || !texto.trim()} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
-              {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </Button>
+          <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex flex-col gap-2 shrink-0 bg-white">
+            {archivo && (
+              <div className="flex items-center gap-2 rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-xs text-slate-700">
+                <FileText className="w-4 h-4 shrink-0 text-teal-700" />
+                <span className="min-w-0 flex-1 truncate">{archivo.name}</span>
+                <span className="text-slate-400 shrink-0">{(archivo.size / (1024 * 1024)).toFixed(2)} MB</span>
+                <button type="button" onClick={() => { setArchivo(null); if (inputArchivoRef.current) inputArchivoRef.current.value = ""; }} disabled={enviando} aria-label="Quitar adjunto" className="rounded p-1 text-slate-500 hover:bg-white">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <input
+                ref={inputArchivoRef}
+                type="file"
+                accept="image/jpeg,image/png,application/pdf,.pdf"
+                className="hidden"
+                onChange={(event) => seleccionarArchivo(event.target.files?.[0])}
+              />
+              <Button type="button" variant="outline" onClick={() => inputArchivoRef.current?.click()} disabled={enviando || conversacion.canal !== "whatsapp"} title="Adjuntar imagen JPG/PNG o PDF" aria-label="Adjuntar archivo" className="rounded-xl shrink-0">
+                <Paperclip className="w-4 h-4" />
+              </Button>
+              <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
+              <Button type="submit" disabled={enviando || (!texto.trim() && !archivo)} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
+                {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              </Button>
+            </div>
           </form>
         </div>
 
