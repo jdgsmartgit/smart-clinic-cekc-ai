@@ -220,14 +220,46 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       if (seleccionada && vistaChat) void cargarMensajes(seleccionada);
     };
 
+    console.debug("[CRM Inbox Realtime] Suscripción iniciada", {
+      tenantId: tenant.id,
+      empresaId: empresa.id,
+    });
+
     const unsubscribe = base44.entities.ZernioInboxSignal.subscribe((event) => {
-      if (!activo || event?.type !== "create") return;
-      const signal = event.data || {};
-      if (signal.tenant_id !== tenant.id || signal.empresa_id !== empresa.id) return;
+      if (!activo) return;
+      if (event?.type !== "create") return;
+
+      const signal = event?.data || {};
+      const signalTenantId = String(signal.tenant_id || "");
+      const signalEmpresaId = String(signal.empresa_id || "");
+      const signalConversationId = String(signal.conversation_record_id || "");
+
+      if (signalTenantId !== String(tenant.id) || signalEmpresaId !== String(empresa.id)) {
+        console.debug("[CRM Inbox Realtime] Señal descartada por scope", {
+          eventId: event?.id || "",
+          tenantMatch: signalTenantId === String(tenant.id),
+          empresaMatch: signalEmpresaId === String(empresa.id),
+        });
+        return;
+      }
+
+      console.debug("[CRM Inbox Realtime] Señal recibida", {
+        eventId: event?.id || "",
+        tipoEvento: signal.tipo_evento || "",
+        conversationRecordId: signalConversationId,
+        conversacionActiva: seleccionada?.id || "",
+      });
 
       void cargar();
-      if (seleccionada?.id && vistaChat &&
-          signal.conversation_record_id === seleccionada.id) {
+      if (
+        signal.tipo_evento === "ESTADO_MENSAJE_ACTUALIZADO" &&
+        seleccionada?.id &&
+        vistaChat &&
+        signalConversationId === String(seleccionada.id)
+      ) {
+        console.debug("[CRM Inbox Realtime] Reconciliando estados de la conversación activa", {
+          conversationRecordId: signalConversationId,
+        });
         void cargarMensajes(seleccionada);
       }
     });
