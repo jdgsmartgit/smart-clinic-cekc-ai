@@ -1808,7 +1808,7 @@ async function procesarTenant(base44, config, contexto) {
             });
             motivoEnvio += " Se adjuntó el pin nativo de WhatsApp con las coordenadas verificadas de la sede.";
           } else {
-            const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionCompleta)}`;
+            const mapsUrl = texto(sedeUbicacion?.url_google_maps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionCompleta)}`;
             await sendZernioMessage({
               db: base44.asServiceRole.entities,
               apiKey: apiKeyZernio,
