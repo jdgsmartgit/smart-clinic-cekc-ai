@@ -1482,16 +1482,26 @@ async function procesarTenant(base44, config, contexto) {
       clave = registroPrevio?.idempotency_key || await claveIdempotencia(tenantId, conversacion.id, ultimo.id);
 
 
-      regla = reglaAplicable(reglas, ultimo.texto, conversacion.canal);
-      if (!regla) {
-        await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje.", intentos: 0 });
-        resumen.omitidas += 1;
-        continue;
-      }
+      // Las solicitudes de atención humana y los temas sensibles conservan prioridad.
       if (requiereHumano(config, ultimo.texto)) {
         await registrar({ estado: "OMITIDA", motivo: "Tema escalado al equipo humano.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
+      }
+
+      const seleccionRegla = reglaAplicableConContexto(reglas, mensajes, ultimo.texto, conversacion.canal);
+      regla = seleccionRegla.regla;
+      if (!regla) {
+        await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje ni existe contexto conversacional suficiente para clasificarlo.", intentos: 0 });
+        resumen.omitidas += 1;
+        continue;
+      }
+      if (seleccionRegla.contextual) {
+        console.info("automatizacionBandeja: regla recuperada por continuidad contextual", {
+          conversacion_id: conversacion.id,
+          regla: texto(regla.nombre),
+          mensaje_id: ultimo.id,
+        });
       }
 
       // Atribución comercial: leer solo el seguimiento del tenant actual. La asociación
