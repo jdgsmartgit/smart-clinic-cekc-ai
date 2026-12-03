@@ -46,7 +46,7 @@ export const ZERNIO_CHANNEL_CAPABILITIES = Object.freeze({
   },
 });
 
-export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text", "image", "file"]);
+export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text", "image", "file", "location"]);
 
 export function obtenerCapacidadesCanal(canal) {
   return ZERNIO_CHANNEL_CAPABILITIES[String(canal || "").toLowerCase()] || null;
@@ -81,6 +81,28 @@ export function validarPayloadMensaje({ canal, payload }) {
   if (type === "text") {
     if (!text) return { valid: false, code: "EMPTY_MESSAGE", error: "El mensaje no puede estar vacío." };
     return { valid: true, type, text, capabilities };
+  }
+  if (type === "location") {
+    if (channel !== "whatsapp" || !capabilities.location) {
+      return { valid: false, code: "LOCATION_CHANNEL_NOT_SUPPORTED", error: "El envío de ubicaciones está habilitado solo para WhatsApp." };
+    }
+    const latitude = Number(payload?.location?.latitude);
+    const longitude = Number(payload?.location?.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return { valid: false, code: "INVALID_LOCATION_COORDINATES", error: "La ubicación requiere latitud y longitud válidas." };
+    }
+    return {
+      valid: true,
+      type,
+      text: "",
+      location: {
+        latitude,
+        longitude,
+        ...(String(payload?.location?.name || "").trim() ? { name: String(payload.location.name).trim().slice(0, 256) } : {}),
+        ...(String(payload?.location?.address || "").trim() ? { address: String(payload.location.address).trim().slice(0, 512) } : {}),
+      },
+      capabilities,
+    };
   }
 
   if (channel !== "whatsapp") {
@@ -215,14 +237,16 @@ export async function sendZernioMessage({
 
   const normalizedPayload = validacion.type === "text"
     ? { type: "text", text: validacion.text }
-    : {
-        type: validacion.type,
-        text: validacion.text,
-        attachmentUrl: validacion.attachmentUrl,
-        attachmentType: validacion.attachmentType,
-        attachmentName: validacion.attachmentName,
-        sizeBytes: validacion.sizeBytes,
-      };
+    : validacion.type === "location"
+      ? { type: "location", location: validacion.location }
+      : {
+          type: validacion.type,
+          text: validacion.text,
+          attachmentUrl: validacion.attachmentUrl,
+          attachmentType: validacion.attachmentType,
+          attachmentName: validacion.attachmentName,
+          sizeBytes: validacion.sizeBytes,
+        };
   const payloadJson = JSON.stringify(normalizedPayload);
   const entity = db.ZernioMensajeSalida;
   const existentes = await entity.filter({ tenant_id: tenantId, idempotency_key: key }, null, 5);
@@ -305,6 +329,7 @@ export async function sendZernioMessage({
         body: JSON.stringify({
           accountId,
           ...(validacion.text ? { message: validacion.text } : {}),
+          ...(validacion.location ? { location: validacion.location } : {}),
           ...(validacion.attachmentUrl ? {
             attachmentUrl: validacion.attachmentUrl,
             attachmentType: validacion.attachmentType,
