@@ -227,7 +227,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
 
     const unsubscribe = base44.entities.ZernioInboxSignal.subscribe((event) => {
       if (!activo) return;
-      if (event?.type !== "create") return;
+      // Base44 puede notificar creación o actualización de la señal.
+      // El estado comercial de la señal (PENDING/PROCESSED) no condiciona
+      // la reconciliación visual: la señal ya se emite después de aplicar el lifecycle.
+      if (!["create", "update"].includes(String(event?.type || ""))) return;
 
       const signal = event?.data || {};
       const signalTenantId = String(signal.tenant_id || "");
@@ -250,17 +253,22 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         conversacionActiva: seleccionada?.id || "",
       });
 
-      void cargar();
       if (
         signal.tipo_evento === "ESTADO_MENSAJE_ACTUALIZADO" &&
         seleccionada?.id &&
-        vistaChat &&
         signalConversationId === String(seleccionada.id)
       ) {
+        // No recargar la bandeja ni cambiar la conversación seleccionada.
+        // Solo vuelve a consultar los mensajes y fusiona la respuesta por ID,
+        // conservando scroll, texto en el composer y el resto del estado del chat.
         console.debug("[CRM Inbox Realtime] Reconciliando estados de la conversación activa", {
+          eventType: event.type,
+          eventId: event.id || "",
           conversationRecordId: signalConversationId,
         });
         void cargarMensajes(seleccionada);
+      } else if (signal.tipo_evento !== "ESTADO_MENSAJE_ACTUALIZADO") {
+        void cargar();
       }
     });
 
