@@ -184,7 +184,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     await cargar();
   };
 
-  const cargarMensajes = async (conversacion, { append = false, cursorActual = "" } = {}) => {
+  const cargarMensajes = async (conversacion, { append = false, cursorActual = "", silent = false } = {}) => {
     if (!append && conversacionMensajesRef.current !== conversacion.id) {
       // Invalida cualquier respuesta tardía de la conversación anterior.
       solicitudMensajesRef.current += 1;
@@ -194,8 +194,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setCursorMensajes("");
     }
     const solicitudId = ++solicitudMensajesRef.current;
-    append ? setCargandoMasMensajes(true) : setCargandoMensajes(true);
-    setErrorMensajes("");
+    if (!silent) {
+      append ? setCargandoMasMensajes(true) : setCargandoMensajes(true);
+      setErrorMensajes("");
+    }
     try {
       const result = await invoke("inbox.messages", {
         conversationId: conversacion.id,
@@ -232,10 +234,12 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
         requestId: solicitudId,
         error: detalle,
       });
-      setErrorMensajes(detalle);
-      toast.error(detalle);
+      if (!silent) {
+        setErrorMensajes(detalle);
+        toast.error(detalle);
+      }
     } finally {
-      if (solicitudId === solicitudMensajesRef.current) {
+      if (solicitudId === solicitudMensajesRef.current && !silent) {
         setCargandoMensajes(false);
         setCargandoMasMensajes(false);
       }
@@ -350,6 +354,23 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, [tenant?.id, empresa?.id]);
+
+  // Reconciliación incremental de respaldo: consulta solo el hilo activo y no
+  // activa loaders ni reemplaza el panel. Realtime sigue siendo el canal primario.
+  useEffect(() => {
+    if (!seleccionada?.id) return undefined;
+    const conversationId = seleccionada.id;
+    const intervalId = window.setInterval(() => {
+      const activa = seleccionadaRef.current;
+      if (
+        document.visibilityState === "visible" &&
+        activa?.id === conversationId
+      ) {
+        void cargarMensajesRef.current?.(activa, { silent: true });
+      }
+    }, 6000);
+    return () => window.clearInterval(intervalId);
+  }, [seleccionada?.id]);
 
   const abrir = (conversacion) => {
     setSeleccionada(conversacion);
