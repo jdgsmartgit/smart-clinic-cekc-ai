@@ -227,6 +227,16 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
 
     const unsubscribe = base44.entities.ZernioInboxSignal.subscribe((event) => {
       if (!activo) return;
+      console.debug("[CRM Inbox Realtime] Evento bruto recibido", {
+        type: event?.type || "",
+        id: event?.id || "",
+        hasData: Boolean(event?.data),
+        tenantId: event?.data?.tenant_id || "",
+        empresaId: event?.data?.empresa_id || "",
+        tipoEvento: event?.data?.tipo_evento || "",
+        conversationRecordId: event?.data?.conversation_record_id || "",
+        conversacionActiva: seleccionada?.id || "",
+      });
       // Base44 puede notificar creación o actualización de la señal.
       // El estado comercial de la señal (PENDING/PROCESSED) no condiciona
       // la reconciliación visual: la señal ya se emite después de aplicar el lifecycle.
