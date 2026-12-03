@@ -839,14 +839,14 @@ async function contextoClinica(base44, config, regional, mensaje = "", ahoraMs =
     contenido: lineas.join("\n\n").slice(0, 8000),
     servicios_para_notion: serviciosActivos.map((servicio) => ({ id: texto(servicio?.id), nombre: texto(servicio?.nombre), tenant_id: texto(servicio?.tenant_id), numero_sesiones: Number(servicio?.numero_sesiones) || 0 })).filter((servicio) => servicio.id && servicio.nombre && servicio.tenant_id),
     opciones_cierre_costilla: serviciosActivos
-      .filter((servicio) => /cierre de costillas?/i.test(texto(servicio?.nombre)))
-      .map((servicio) => ({
+      .filter((servicio: any) => /cierre de costillas?/i.test(texto(servicio?.nombre)))
+      .map((servicio: any) => ({
         id: texto(servicio.id),
         nombre: texto(servicio.nombre),
         sesiones: Number(servicio.numero_sesiones) || 0,
         precio: valorComercialTexto(servicio, preciosMotor.get(texto(servicio.id)) || null, regional),
       }))
-      .sort((a, b) => a.sesiones - b.sesiones),
+      .sort((a: any, b: any) => a.sesiones - b.sesiones),
     respuesta_catalogo: respuestaCatalogo,
     diagnostico: {
       empresa_id: config?.empresa_id || null,
@@ -882,7 +882,7 @@ function seleccionarServicioParaNotion(servicios, mensaje) {
   const consulta = normalizarTexto(mensaje).replace(/costillas/g, "costilla");
   if (!consulta) return null;
   const disponibles = Array.isArray(servicios) ? servicios : [];
-  const coincidencias = disponibles.filter((servicio) => {
+  const coincidencias = disponibles.filter((servicio: any) => {
     const nombre = normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla");
     return nombre.length >= 4 && consulta.includes(nombre);
   });
@@ -890,7 +890,7 @@ function seleccionarServicioParaNotion(servicios, mensaje) {
   if (coincidencias.length > 1) return null;
   if (/cierre de costilla/.test(consulta)) {
     const sesiones = consulta.match(/\b(1|4|5|10|15)\s*sesiones?\b/);
-    if (sesiones) return disponibles.find((servicio) => Number(servicio.numero_sesiones) === Number(sesiones[1])) || null;
+    if (sesiones) return disponibles.find((servicio: any) => Number(servicio.numero_sesiones) === Number(sesiones[1])) || null;
   }
   return null;
 }
@@ -1170,7 +1170,7 @@ function respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) {
     return { responder: true, respuesta: "En este momento no puedo confirmar las opciones activas de Cierre de Costillas. El equipo puede verificar el catálogo actualizado.", motivo: "No hay opciones elegibles disponibles en Smart Clinik." };
   }
   const salto = String.fromCharCode(10);
-  const detalle = opciones.map((opcion) => `• ${opcion.nombre}: ${opcion.precio} e incluye ${opcion.sesiones} ${opcion.sesiones === 1 ? "sesión" : "sesiones"}.`).join(salto);
+  const detalle = opciones.map((opcion: any) => `• ${opcion.nombre}: ${opcion.precio} e incluye ${opcion.sesiones} ${opcion.sesiones === 1 ? "sesión" : "sesiones"}.`).join(salto);
   return {
     responder: true,
     respuesta: "¡Claro! Tenemos estas opciones de Cierre de Costillas:" + salto + salto + detalle + salto + salto + "¿Cuál de estos planes te gustaría conocer mejor?",
