@@ -201,7 +201,7 @@ export default function ConversacionDetalle({
           </div>
           <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex items-end gap-2 shrink-0 bg-white">
             <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
-            <Button type="button" onClick={enviar} disabled={enviando || !texto.trim()} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
+            <Button type="submit" disabled={enviando || !texto.trim()} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
               {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </Button>
           </form>
