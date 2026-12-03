@@ -59,6 +59,7 @@ export default function ConversacionDetalle({
   const preservarScrollRef = useRef(false);
   const alturaScrollAnteriorRef = useRef(0);
   const idsMensajesPreviosRef = useRef([]);
+  const seguirAlFinalRef = useRef(true);
   const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
 
   useLayoutEffect(() => {
@@ -78,10 +79,12 @@ export default function ConversacionDetalle({
       idsActuales.every((id, index) => id === idsMensajesPreviosRef.current[index]);
     idsMensajesPreviosRef.current = idsActuales;
 
-    // Actualizar checks/estados no debe desplazar el chat. Solo se baja al último
-    // mensaje cuando realmente cambia el conjunto u orden de mensajes.
+    // Actualizar checks/estados no debe desplazar el chat. Los mensajes nuevos
+    // solo llevan al final si el usuario ya estaba leyendo cerca del final.
     if (soloCambioMetadatos) return;
-    contenedor.scrollTop = contenedor.scrollHeight;
+    if (seguirAlFinalRef.current) {
+      contenedor.scrollTop = contenedor.scrollHeight;
+    }
   }, [mensajes]);
 
   const cargarMensajesAnteriores = () => {
@@ -182,7 +185,14 @@ export default function ConversacionDetalle({
               </div>
             </div>
           </div>
-          <div ref={listaMensajesRef} className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
+          <div
+            ref={listaMensajesRef}
+            onScroll={(event) => {
+              const elemento = event.currentTarget;
+              const distanciaAlFinal = elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight;
+              seguirAlFinalRef.current = distanciaAlFinal <= 120;
+            }}
+            className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
             {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
             {!cargandoMensajes && errorMensajes && <p role="alert" className="text-xs text-rose-600 text-center py-6">{errorMensajes}</p>}
             {!cargandoMensajes && !errorMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
