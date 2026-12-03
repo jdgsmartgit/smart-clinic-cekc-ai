@@ -2401,8 +2401,8 @@ export default async function (req) {
         ids.length
           ? base44.asServiceRole.entities.ZernioConversacion.filter(
             { tenant_id: tenantId, profile_id: workspace.profile_id, conversacion_id: { $in: ids } },
-            null,
-            ids.length,
+            "-updated_date",
+            500,
           )
           : [],
         cargarEquipo(base44, tenantId),
