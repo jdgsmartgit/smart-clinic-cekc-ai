@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MessageSquareText, Plus, Tag, Trash2, X } from "lucide-react";
 import SeccionColapsable from "./SeccionColapsable";
 
-export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta }) {
+export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, sectionIdNotas, sectionIdEtiquetas }) {
   const [texto, setTexto] = useState("");
   const [etiqueta, setEtiqueta] = useState("");
   const [guardandoNota, setGuardandoNota] = useState(false);
@@ -27,7 +27,7 @@ export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNo
 
   return (
     <>
-      <SeccionColapsable icon={MessageSquareText} titulo="Notas internas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{notas.length}</span>}>
+      <SeccionColapsable sectionId={sectionIdNotas} icon={MessageSquareText} titulo="Notas internas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{notas.length}</span>}>
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={3000} placeholder="Escribe una nota privada para el equipo..." className="min-h-[72px] resize-y text-xs" />
         <div className="flex justify-end">
           <Button type="button" size="sm" onClick={agregarNota} disabled={!texto.trim() || guardandoNota} className="h-7 rounded-lg bg-sage-700 text-white hover:bg-sage-800">
@@ -46,7 +46,7 @@ export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNo
         <p className="text-[10px] text-slate-400">Solo visible para el equipo CEKC. Nunca se envía al contacto.</p>
       </SeccionColapsable>
 
-      <SeccionColapsable icon={Tag} titulo="Etiquetas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{etiquetas.length}</span>}>
+      <SeccionColapsable sectionId={sectionIdEtiquetas} icon={Tag} titulo="Etiquetas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{etiquetas.length}</span>}>
         <div className="flex gap-1.5">
           <Input value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarEtiqueta(); } }} maxLength={32} placeholder="Nueva etiqueta..." className="h-8 min-w-0 text-xs" />
           <Button type="button" size="icon" onClick={agregarEtiqueta} disabled={!etiqueta.trim() || guardandoEtiqueta || etiquetas.length >= 12} aria-label="Añadir etiqueta" className="h-8 w-8 shrink-0 bg-sage-700 text-white hover:bg-sage-800"><Plus className="h-4 w-4" /></Button>
