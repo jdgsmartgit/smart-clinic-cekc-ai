@@ -12,7 +12,7 @@ const EMOJIS = [
 const chip =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40";
 
-export default function CompositorMensaje({ canal, enviando, onEnviar, respuestasRapidas = [], servicios = [], productosCatalogo = [], ofertaHorariosTrigger = null, leadCaptureTrigger = null }) {
+export default function CompositorMensaje({ canal, enviando, onEnviar, respuestasRapidas = [], servicios = [], productosCatalogo = [], ofertaHorariosTrigger = null, leadCaptureTrigger = null, whatsappFlowTrigger = null }) {
   const [texto, setTexto] = useState("");
   const [composerMultilinea, setComposerMultilinea] = useState(false);
   const [archivo, setArchivo] = useState(null);
@@ -212,6 +212,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
         <div className={`flex items-center gap-1.5 border border-slate-200 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.07)] transition-[border-radius] duration-150 ease-out ${composerMultilinea ? "rounded-[28px]" : "rounded-full"}`}>
           {ofertaHorariosTrigger}
           {leadCaptureTrigger}
+          {whatsappFlowTrigger}
           <input
             ref={inputArchivoRef}
             type="file"
