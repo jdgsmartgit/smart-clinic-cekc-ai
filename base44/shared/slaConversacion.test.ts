@@ -72,3 +72,56 @@ Deno.test("versiona umbrales usados en el ciclo", () => {
   assertEquals(result.ciclo?.version_configuracion_sla, 3);
   assertEquals(result.ciclo?.umbral_verde_snapshot, 1);
 });
+
+Deno.test("persistencia: registra primer entrante y no reinicia con el segundo", async () => {
+  const rows = [];
+  const db = {
+    ConfiguracionSLA: { filter: async () => [] },
+    CicloAtencionSLA: {
+      filter: async (query) => rows.filter((r) => Object.entries(query).every(([k, v]) => r[k] === v)),
+      create: async (data) => { const row = { id: "cycle-" + (rows.length + 1), ...data }; rows.push(row); return row; },
+    },
+  };
+  const conversation = { id: "local-1", tenant_id: "t1", profile_id: "p1", cuenta_id: "a1", conversacion_id: "c1", canal: "whatsapp", empresa_id: "e1" };
+  const first = await (await import("./slaConversacion.ts")).registrarEntradaSLA(db, {
+    conversation,
+    event: { tenant_id: "t1", profile_id: "p1", account_id: "a1", canal: "whatsapp", platform_message_id: "m1", mensaje_enviado_en: "2026-12-04T10:00:00Z" },
+  });
+  const second = await (await import("./slaConversacion.ts")).registrarEntradaSLA(db, {
+    conversation,
+    event: { tenant_id: "t1", profile_id: "p1", account_id: "a1", canal: "whatsapp", platform_message_id: "m2", mensaje_enviado_en: "2026-12-04T10:00:40Z" },
+  });
+  assertEquals(first.created, true);
+  assertEquals(second.created, false);
+  assertEquals(second.reason, "WAITING_CYCLE_ALREADY_OPEN");
+  assertEquals(rows.length, 1);
+  assertEquals(rows[0].mensaje_entrante_id, "m1");
+});
+
+Deno.test("persistencia: respuesta AI confirmada cierra ciclo y SYSTEM no", async () => {
+  const rows = [{
+    id: "cycle-1", tenant_id: "t1", profile_id: "p1", account_id: "a1", canal: "whatsapp",
+    conversacion_id: "c1", estado_ciclo: "PENDIENTE", fecha_inicio_espera: "2026-12-04T10:00:00Z",
+    unidad_tiempo_snapshot: "MINUTOS", umbral_verde_snapshot: 1, umbral_naranja_snapshot: 2,
+  }];
+  const db = { CicloAtencionSLA: {
+    filter: async (query) => rows.filter((r) => Object.entries(query).every(([k, v]) => r[k] === v)),
+    updateMany: async (query, update) => {
+      const row = rows.find((r) => Object.entries(query).every(([k, v]) => r[k] === v));
+      if (!row) return { updated: 0 };
+      Object.assign(row, update.$set); return { updated: 1 };
+    },
+  }};
+  const { cerrarCicloSLA } = await import("./slaConversacion.ts");
+  const system = await cerrarCicloSLA(db, { event: {}, salida: { tenant_id:"t1", profile_id:"p1", account_id:"a1", canal:"whatsapp", conversation_id:"c1", origin:"SYSTEM", status:"SENT" } });
+  assertEquals(system.closed, false);
+  assertEquals(rows[0].estado_ciclo, "PENDIENTE");
+  const ai = await cerrarCicloSLA(db, { event: {}, salida: {
+    tenant_id:"t1", profile_id:"p1", account_id:"a1", canal:"whatsapp", conversation_id:"c1",
+    origin:"AI", status:"SENT", sent_at:"2026-12-04T10:00:45Z", platform_message_id:"out-1",
+  }});
+  assertEquals(ai.closed, true);
+  assertEquals(rows[0].estado_ciclo, "RESPONDIDO");
+  assertEquals(rows[0].tiempo_respuesta_segundos, 45);
+  assertEquals(rows[0].origen_respuesta, "AI");
+});
