@@ -104,10 +104,12 @@ export default async function (req: Request): Promise<Response> {
     // mantiene compatibilidad con clientes anteriores que solo envían la conversación.
     const servicioId = txt(body.servicioId) || txt(conversacion.servicio_interes_actual_id);
     if (!servicioId) return fail(409, "Selecciona un servicio antes de consultar horarios.", "SERVICE_NOT_IDENTIFIED");
+    // Base44 puede rechazar filtros directos por `id` en algunas entidades.
+    // Se consulta dentro del scope autorizado y se resuelve el ID en memoria.
     const servicios = filas(await base44.asServiceRole.entities.Servicio.filter({
-      id: servicioId, tenant_id: tenantId, empresa_id: scope.empresa_id,
-    }, undefined, 2));
-    const servicio = servicios[0];
+      tenant_id: tenantId, empresa_id: scope.empresa_id,
+    }, "nombre", 500));
+    const servicio = servicios.find((item: any) => String(item?.id || "") === servicioId) || null;
     if (!servicio || servicio.estado_comercial !== "ACTIVO" || servicio.archivado === true ||
         (servicio.sede_id && servicio.sede_id !== scope.sede_id) ||
         servicio.tipo_servicio_especial === "COMODIN_AGENDA") {
