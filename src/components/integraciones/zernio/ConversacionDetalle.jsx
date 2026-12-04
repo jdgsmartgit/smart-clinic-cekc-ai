@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight, FileText, X, MessageSquareText } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 import AdjuntoMensaje from "./AdjuntoMensaje";
+import CompositorMensaje from "./CompositorMensaje";
 
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
@@ -52,11 +51,6 @@ export default function ConversacionDetalle({
   hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = []
 }) {
   const { config } = useRegional();
-  const [texto, setTexto] = useState("");
-  const [archivo, setArchivo] = useState(null);
-  const [mostrarRespuestasRapidas, setMostrarRespuestasRapidas] = useState(false);
-  const [busquedaRespuesta, setBusquedaRespuesta] = useState("");
-  const inputArchivoRef = useRef(null);
   const listaMensajesRef = useRef(null);
   const preservarScrollRef = useRef(false);
   const alturaScrollAnteriorRef = useRef(0);
@@ -101,33 +95,6 @@ export default function ConversacionDetalle({
 
   const resuelta = conversacion.estado_seguimiento === "Resuelta";
   const nombre = conversacion.contacto_nombre || conversacion.nombre || conversacion.contact?.name || "Contacto sin nombre";
-
-  const seleccionarArchivo = (file) => {
-    if (!file) return;
-    const esImagen = ["image/jpeg", "image/png"].includes(file.type);
-    const esPdf = file.type === "application/pdf" && file.name.toLowerCase().endsWith(".pdf");
-    if (!esImagen && !esPdf) {
-      window.alert("En esta primera versión puedes adjuntar imágenes JPG/PNG o documentos PDF.");
-      return;
-    }
-    const limite = esImagen ? 5 * 1024 * 1024 : 100 * 1024 * 1024;
-    if (file.size > limite) {
-      window.alert(esImagen ? "La imagen supera el límite de 5 MB." : "El PDF supera el límite de 100 MB.");
-      return;
-    }
-    setArchivo(file);
-  };
-
-  const enviar = async () => {
-    const limpio = texto.trim();
-    if ((!limpio && !archivo) || enviando) return;
-    const ok = await onEnviar({ texto: limpio, archivo });
-    if (ok) {
-      setTexto("");
-      setArchivo(null);
-      if (inputArchivoRef.current) inputArchivoRef.current.value = "";
-    }
-  };
 
   return (
     <div className="crm-conversation-container flex flex-col min-h-0 h-full">
@@ -231,48 +198,11 @@ export default function ConversacionDetalle({
             }
             {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
           </div>
-          <form onSubmit={(e) => {e.preventDefault();enviar();}} className="p-3 border-t border-slate-100 flex flex-col gap-2 shrink-0 bg-white">
-            {archivo && (
-              <div className="flex items-center gap-2 rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-xs text-slate-700">
-                <FileText className="w-4 h-4 shrink-0 text-teal-700" />
-                <span className="min-w-0 flex-1 truncate">{archivo.name}</span>
-                <span className="text-slate-400 shrink-0">{(archivo.size / (1024 * 1024)).toFixed(2)} MB</span>
-                <button type="button" onClick={() => { setArchivo(null); if (inputArchivoRef.current) inputArchivoRef.current.value = ""; }} disabled={enviando} aria-label="Quitar adjunto" className="rounded p-1 text-slate-500 hover:bg-white">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            <div className="flex items-end gap-2">
-              <input
-                ref={inputArchivoRef}
-                type="file"
-                accept="image/jpeg,image/png,application/pdf,.pdf"
-                className="hidden"
-                onChange={(event) => seleccionarArchivo(event.target.files?.[0])}
-              />
-              <Button type="button" variant="outline" onClick={() => inputArchivoRef.current?.click()} disabled={enviando || conversacion.canal !== "whatsapp"} title="Adjuntar imagen JPG/PNG o PDF" aria-label="Adjuntar archivo" className="rounded-xl shrink-0">
-                <Paperclip className="w-4 h-4" />
-              </Button>
-              <div className="relative min-w-0 flex-1">
-                <div className="mb-1 flex justify-end">
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setMostrarRespuestasRapidas((v) => !v)} disabled={!respuestasRapidas.length || enviando} className="h-7 gap-1 px-2 text-xs text-teal-700" title="Insertar respuesta rápida">
-                    <MessageSquareText className="h-4 w-4" /> Respuestas rápidas
-                  </Button>
-                </div>
-                {mostrarRespuestasRapidas && <div className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="border-b p-2"><input value={busquedaRespuesta} onChange={(e) => setBusquedaRespuesta(e.target.value)} placeholder="Buscar respuesta..." className="w-full rounded-md border px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-teal-100" autoFocus /></div>
-                  <div className="max-h-56 overflow-y-auto p-1">
-                    {respuestasRapidas.filter((item) => [item.nombre, item.categoria, item.texto].join(" ").toLowerCase().includes(busquedaRespuesta.toLowerCase())).map((item) => <button key={item.id} type="button" onClick={() => { setTexto((prev) => prev.trim() ? prev + "\n" + item.texto : item.texto); setMostrarRespuestasRapidas(false); setBusquedaRespuesta(""); }} className="block w-full rounded-lg p-2 text-left hover:bg-teal-50"><span className="block text-xs font-semibold text-slate-800">{item.nombre}</span><span className="mt-0.5 block line-clamp-2 text-[11px] text-slate-500">{item.texto}</span></button>)}
-                    {!respuestasRapidas.some((item) => [item.nombre, item.categoria, item.texto].join(" ").toLowerCase().includes(busquedaRespuesta.toLowerCase())) && <p className="p-3 text-center text-xs text-slate-400">Sin coincidencias.</p>}
-                  </div>
-                </div>}
-                <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
-              </div>
-              <Button type="submit" disabled={enviando || (!texto.trim() && !archivo)} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
-                {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              </Button>
-            </div>
-          </form>
+          <CompositorMensaje
+            canal={conversacion.canal}
+            enviando={enviando}
+            onEnviar={onEnviar}
+            respuestasRapidas={respuestasRapidas} />
         </div>
 
         {panelAbierto ?

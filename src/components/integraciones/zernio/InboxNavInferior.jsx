@@ -1,16 +1,17 @@
-import { MessageCircle, GitBranch, Megaphone, Bot } from "lucide-react";
+import { MessageCircle, GitBranch, Megaphone, Bot, MessageSquareText } from "lucide-react";
 
 const ITEMS = [
   { id: "bandeja", label: "Inbox", icon: MessageCircle, permiso: "bandeja" },
+  { id: "respuestas", label: "Respuestas rápidas", icon: MessageSquareText, permiso: "respuestas" },
   { id: "pipeline", label: "Pipeline", icon: GitBranch, permiso: "pipeline" },
   { id: "anuncios", label: "Catálogo de anuncios", icon: Megaphone, permiso: "anuncios" },
   { id: "automatizacion", label: "Automatización IA", icon: Bot, permiso: "automatizacion" },
 ];
 
 // Navegación inferior solo-iconos para pantallas pequeñas y móvil.
-export default function InboxNavInferior({ value, onChange, puedePipeline, puedeAnuncios, puedeAutomatizacionIA, ocultar }) {
+export default function InboxNavInferior({ value, onChange, puedeRespuestasRapidas, puedePipeline, puedeAnuncios, puedeAutomatizacionIA, ocultar }) {
   if (ocultar) return null;
-  const permisosVisibles = { bandeja: true, pipeline: puedePipeline, anuncios: puedeAnuncios, automatizacion: puedeAutomatizacionIA };
+  const permisosVisibles = { bandeja: true, respuestas: puedeRespuestasRapidas, pipeline: puedePipeline, anuncios: puedeAnuncios, automatizacion: puedeAutomatizacionIA };
   const visibles = ITEMS.filter((item) => permisosVisibles[item.permiso]);
 
   return (

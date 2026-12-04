@@ -12,7 +12,6 @@ import ConfigAutoRespuestaForm from "./ConfigAutoRespuestaForm";
 import PruebaAutoRespuesta from "./PruebaAutoRespuesta";
 import ReglasAutoRespuesta from "./ReglasAutoRespuesta";
 import HistorialAutoRespuesta from "./HistorialAutoRespuesta";
-import RespuestasRapidasPanel from "./RespuestasRapidasPanel";
 
 const mensajeError = (e) =>
   e?.response?.data?.error || e?.message || "No fue posible completar la operación.";
@@ -237,7 +236,6 @@ export default function AutoRespuestaPanel() {
             <TabsTrigger value="configuracion" className="text-xs">Configuración</TabsTrigger>
             <TabsTrigger value="reglas" className="text-xs">Reglas</TabsTrigger>
             <TabsTrigger value="historial" className="text-xs">Historial</TabsTrigger>
-            <TabsTrigger value="respuestas" className="text-xs">Respuestas rápidas</TabsTrigger>
           </TabsList>
 
           <TabsContent value="configuracion" className="mt-4 space-y-5">
@@ -259,9 +257,6 @@ export default function AutoRespuestaPanel() {
 
           <TabsContent value="historial" className="mt-4">
             <HistorialAutoRespuesta invoke={invoke} activa={activa} />
-          </TabsContent>
-          <TabsContent value="respuestas" className="mt-4">
-            <RespuestasRapidasPanel tenantId={tenantId} />
           </TabsContent>
         </Tabs>
       )}
