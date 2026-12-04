@@ -65,15 +65,6 @@ export default function PanelDatosConversacion({ conversacion, servicios = [], o
 
   return (
     <>
-      <NotasEtiquetas
-        notas={conversacion.notas_internas || []}
-        etiquetas={conversacion.etiquetas || []}
-        onAgregarNota={onAgregarNota}
-        onEliminarNota={onEliminarNota}
-        onAgregarEtiqueta={onAgregarEtiqueta}
-        onQuitarEtiqueta={onQuitarEtiqueta}
-      />
-
       <SeccionColapsable icon={UserRound} titulo="Datos del contacto">
         <div className="flex items-center gap-2.5 min-w-0">
           {conversacion.contacto_avatar ?
@@ -159,6 +150,15 @@ export default function PanelDatosConversacion({ conversacion, servicios = [], o
           </div>)}
         </div>}
       </SeccionColapsable>
+
+      <NotasEtiquetas
+        notas={conversacion.notas_internas || []}
+        etiquetas={conversacion.etiquetas || []}
+        onAgregarNota={onAgregarNota}
+        onEliminarNota={onEliminarNota}
+        onAgregarEtiqueta={onAgregarEtiqueta}
+        onQuitarEtiqueta={onQuitarEtiqueta}
+      />
     </>
   );
 }
