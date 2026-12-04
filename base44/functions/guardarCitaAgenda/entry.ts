@@ -66,6 +66,53 @@ async function validarConflictoCita(base44: any, cita: any, citaIdExcluir?: stri
   }
 }
 
+async function ejecutarConBloqueoAgenda(base44: any, tenantId: string, operacion: () => Promise<any>) {
+  const locks = await base44.asServiceRole.entities.BloqueoAgenda.filter({
+    tenant_id: tenantId,
+    lock_key: "AGENDA_GLOBAL",
+  }, undefined, 1);
+  const lock = locks?.[0];
+  if (!lock?.id) {
+    throw new Error("La agenda no tiene configurado su bloqueo transaccional. No se creó ni modificó la cita.");
+  }
+
+  const token = crypto.randomUUID();
+  const ahora = new Date();
+  const expira = new Date(ahora.getTime() + 120000).toISOString();
+  const reclamo = await base44.asServiceRole.entities.BloqueoAgenda.updateMany({
+    id: lock.id,
+    tenant_id: tenantId,
+    $or: [
+      { estado: "LIBRE" },
+      { expira_en: { $lt: ahora.toISOString() } },
+    ],
+  }, {
+    $set: {
+      estado: "OCUPADO",
+      token,
+      expira_en: expira,
+      actualizado_en: ahora.toISOString(),
+    },
+  });
+
+  if (Number(reclamo?.updated || 0) !== 1) {
+    throw new Error("La agenda está procesando otra reserva. Vuelve a consultar disponibilidad e inténtalo nuevamente.");
+  }
+
+  try {
+    return await operacion();
+  } finally {
+    await base44.asServiceRole.entities.BloqueoAgenda.updateMany({
+      id: lock.id,
+      tenant_id: tenantId,
+      estado: "OCUPADO",
+      token,
+    }, {
+      $set: { estado: "LIBRE", token: "", expira_en: "", actualizado_en: new Date().toISOString() },
+    }).catch(() => null);
+  }
+}
+
 async function validarExcepcion(base44: any, cita: any, existente?: any) {
   const cambioAgenda = !existente ||
     cita.fecha !== existente.fecha ||
@@ -170,10 +217,12 @@ export default async function(req: Request): Promise<Response> {
       if (!(await validarAmbito(cita))) {
         return Response.json({ error: 'La cita no pertenece a un ámbito activo y autorizado para este usuario.' }, { status: 403 });
       }
-      await validarElegibilidadServicioCita(cita, true);
-      await validarExcepcion(base44, cita);
-      await validarConflictoCita(base44, cita);
-      const creada = await db.Cita.create(cita);
+      const creada = await ejecutarConBloqueoAgenda(base44, cita.tenant_id, async () => {
+        await validarElegibilidadServicioCita(cita, true);
+        await validarExcepcion(base44, cita);
+        await validarConflictoCita(base44, cita);
+        return await db.Cita.create(cita);
+      });
       return Response.json({ success: true, cita: creada });
     }
 
@@ -191,10 +240,12 @@ export default async function(req: Request): Promise<Response> {
       // El ámbito de la cita existente no puede cambiarse desde esta operación.
       for (const key of ['tenant_id', 'empresa_id', 'sede_id']) delete cambios[key];
       const destino = { ...existente, ...cambios };
-      await validarElegibilidadServicioCita(destino, destino.servicio !== existente.servicio);
-      await validarExcepcion(base44, destino, existente);
-      await validarConflictoCita(base44, destino, payload.cita_id);
-      const actualizada = await db.Cita.update(payload.cita_id, cambios);
+      const actualizada = await ejecutarConBloqueoAgenda(base44, existente.tenant_id, async () => {
+        await validarElegibilidadServicioCita(destino, destino.servicio !== existente.servicio);
+        await validarExcepcion(base44, destino, existente);
+        await validarConflictoCita(base44, destino, payload.cita_id);
+        return await db.Cita.update(payload.cita_id, cambios);
+      });
       return Response.json({ success: true, cita: actualizada });
     }
 
