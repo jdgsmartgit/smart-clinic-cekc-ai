@@ -25,7 +25,7 @@ const ETIQUETA_INDICE = {
 
 export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const { config } = useRegional();
-  const { tenant, empresa } = useTenant();
+  const { tenant, empresa, sede } = useTenant();
   const [conversaciones, setConversaciones] = useState([]);
   const [equipo, setEquipo] = useState([]);
   const [canales, setCanales] = useState([]);
@@ -51,6 +51,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [cargandoMasMensajes, setCargandoMasMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
+  const [respuestasRapidas, setRespuestasRapidas] = useState([]);
   const [vistaChat, setVistaChat] = useState(false);
   const envioEnCursoRef = useRef(false);
   const claveEnvioPendiente = useRef({ conversationId: "", message: "", key: "" });
@@ -372,6 +373,15 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     return () => window.clearInterval(intervalId);
   }, [seleccionada?.id]);
 
+  useEffect(() => {
+    let activo = true;
+    if (!tenant?.id) { setRespuestasRapidas([]); return undefined; }
+    base44.functions.invoke("gestionarRespuestasRapidasInbox", { action: "listar", tenantId: tenant.id })
+      .then((response) => { if (activo) setRespuestasRapidas((response?.data ?? response)?.respuestas || []); })
+      .catch((error) => { console.warn("No se pudieron cargar respuestas rápidas:", mensajeError(error)); });
+    return () => { activo = false; };
+  }, [tenant?.id, empresa?.id, sede?.id]);
+
   const abrir = (conversacion) => {
     setSeleccionada(conversacion);
     setVistaChat(true);
@@ -600,6 +610,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               hayMasMensajes={hayMasMensajes}
               cargandoMasMensajes={cargandoMasMensajes}
               onCargarMasMensajes={() => cargarMensajes(seleccionada, { append: true, cursorActual: cursorMensajes })}
+              respuestasRapidas={respuestasRapidas.filter((item) => item.activo !== false && (!(item.canales_aplicables || []).length || item.canales_aplicables.includes(String(seleccionada.canal || "").toLowerCase())))}
               onVolver={volverALaLista} /> :
             <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
               Selecciona una conversación para leerla y responder.
