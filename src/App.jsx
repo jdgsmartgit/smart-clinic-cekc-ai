@@ -36,6 +36,7 @@ import Registro from './pages/Registro';
 import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
 import CRM from './pages/CRM';
+import Notificaciones from './pages/Notificaciones';
 import DiagnosticoRLS from './pages/DiagnosticoRLS';
 import DiagnosticoIdentidad from '@/pages/DiagnosticoIdentidad';
 import { DIAGNOSTIC_PATH } from '@/lib/diagnosticoIdentidad';
@@ -100,6 +101,7 @@ const AppRoutes = () => (
     <Route path="/ConfiguracionCosteoGastos" element={<LayoutWrapper currentPageName="ConfiguracionCosteoGastos"><ConfiguracionCosteoGastos /></LayoutWrapper>} />
     <Route path="/Agenda" element={<LayoutWrapper currentPageName="Agenda"><Agenda /></LayoutWrapper>} />
     <Route path="/CRM" element={<LayoutWrapper currentPageName="CRM"><CRM /></LayoutWrapper>} />
+    <Route path="/Notificaciones" element={<LayoutWrapper currentPageName="Notificaciones"><Notificaciones /></LayoutWrapper>} />
     <Route path="/Inventarios" element={<LayoutWrapper currentPageName="Inventarios"><Inventarios /></LayoutWrapper>} />
     <Route path="/ActivosFijos" element={<LayoutWrapper currentPageName="ActivosFijos"><ActivosFijos /></LayoutWrapper>} />
     <Route path="/ActivoDetalle" element={<ActivoDetalle />} />
