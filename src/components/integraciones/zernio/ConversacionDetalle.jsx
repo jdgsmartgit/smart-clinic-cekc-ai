@@ -48,7 +48,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
-  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = []
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], revisionEnvio = 0
 }) {
   const { config } = useRegional();
   const listaMensajesRef = useRef(null);
@@ -56,11 +56,21 @@ export default function ConversacionDetalle({
   const alturaScrollAnteriorRef = useRef(0);
   const idsMensajesPreviosRef = useRef([]);
   const seguirAlFinalRef = useRef(true);
+  const revisionEnvioRef = useRef(revisionEnvio);
   const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
 
   useLayoutEffect(() => {
     const contenedor = listaMensajesRef.current;
     if (!contenedor) return;
+
+    if (revisionEnvioRef.current !== revisionEnvio) {
+      revisionEnvioRef.current = revisionEnvio;
+      contenedor.scrollTop = contenedor.scrollHeight;
+      seguirAlFinalRef.current = true;
+      idsMensajesPreviosRef.current = mensajes.map((mensaje) => mensaje.id);
+      preservarScrollRef.current = false;
+      return;
+    }
 
     if (preservarScrollRef.current) {
       contenedor.scrollTop += contenedor.scrollHeight - alturaScrollAnteriorRef.current;
@@ -81,7 +91,7 @@ export default function ConversacionDetalle({
     if (seguirAlFinalRef.current) {
       contenedor.scrollTop = contenedor.scrollHeight;
     }
-  }, [mensajes]);
+  }, [mensajes, revisionEnvio]);
 
   const cargarMensajesAnteriores = () => {
     const contenedor = listaMensajesRef.current;
