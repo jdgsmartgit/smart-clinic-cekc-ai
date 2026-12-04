@@ -1719,11 +1719,12 @@ async function procesarTenant(base44, config, contexto) {
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
       const salida = prioridadCaptacionLead
-        ? await llamarProveedorIA({
-          proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo: config.modelo,
-          sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
-          mensaje: construirEntrada(mensajes, ultimo.texto),
-        })
+        ? {
+          responder: true,
+          respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para comenzar con tu registro, ¿me compartes tu nombre completo?",
+          motivo: "Captación de lead priorizada de forma determinista por intención explícita de valoración; se solicita el primer dato faltante.",
+          lead_datos: { document_type: null, document_number: null, full_name: null, phone: null, email: null },
+        }
         : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
