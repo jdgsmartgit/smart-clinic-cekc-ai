@@ -2048,7 +2048,7 @@ export default async function (req) {
       if ((personas || []).length > 1) {
         return json({ error: "Hay más de un Patient con el mismo documento en el tenant; requiere depuración manual.", code: "PATIENT_DUPLICATE_DOCUMENT" }, 409);
       }
-      const partesNombre = fullName.split(/\\s+/).filter(Boolean);
+      const partesNombre = fullName.split(/\s+/).filter(Boolean);
       const firstName = partesNombre.shift() || fullName;
       const lastName = partesNombre.join(" ") || " ";
       const existente = personas?.[0] || null;
