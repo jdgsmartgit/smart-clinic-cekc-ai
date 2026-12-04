@@ -344,7 +344,7 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
   const zona = regional?.zona_horaria || "America/Bogota";
   const fechaActual = fechaHoraRegional(zona).slice(0, 10);
   const [anio, mes, dia] = fechaActual.split("-").map(Number);
-  const mensajeContexto = (mensajes || []).slice(-20).map((m) => texto(m?.texto)).filter(Boolean).join("\\n");
+  const mensajeContexto = (mensajes || []).slice(-20).map((m) => texto(m?.texto)).filter(Boolean).join("\n");
   const opciones = [];
   const errores = [];
   for (let offset = 0; offset < 7 && opciones.length < 5; offset++) {
@@ -357,7 +357,7 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
       continue;
     }
     for (const slot of d.horarios_detalle) {
-      const match = String(slot.hora || "").match(/^(\\d{1,2}):(\\d{2})$/);
+      const match = String(slot.hora || "").match(/^(\d{1,2}):(\d{2})$/);
       if (!match) continue;
       const hora = Number(match[1]);
       const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12;
@@ -368,7 +368,7 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
   }
   const listado = opciones.map((o) => `${o.fechaEtiqueta} · ${formatearHoraConversacional(o.hora)}`);
   const respuesta = listado.length
-    ? `Tengo disponible:\\n${listado.join("\\n")}`
+    ? `Tengo disponible:\n${listado.join("\n")}`
     : `Por ahora no encontré espacios disponibles en la franja de la ${franja} durante los próximos 7 días.`;
   return { responder: true, respuesta, motivo: `Consulta de agenda de 7 días, filtrada por franja ${franja}; opciones verificadas: ${opciones.length}. ${errores.slice(0,3).join("; ")}` };
 }
@@ -1830,11 +1830,7 @@ async function procesarTenant(base44, config, contexto) {
       const datosLeadMensaje = continuarCaptacionLead ? extraerDatosLeadDesdeMensaje(ultimo.texto) : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
       const salida = franjaValoracionElegida
-        ? {
-          responder: true,
-          respuesta: `¡Perfecto! Tu preferencia para la valoración es en la franja de la ${franjaValoracionElegida}. Esta selección no reserva ni confirma una cita; primero debemos validar la disponibilidad de la agenda en ese horario.`,
-          motivo: `Respuesta determinista a la preferencia de franja de valoración: ${franjaValoracionElegida}.`,
-        }
+        ? await consultarDisponibilidadFranjaValoracion(base44, configConversacion, regional, mensajes, franjaValoracionElegida)
         : iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
