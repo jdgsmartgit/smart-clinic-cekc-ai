@@ -3,6 +3,27 @@ import { intervalosSeSolapan, intervaloLocalEnMinutos } from '../../shared/avail
 import { evaluarElegibilidadServicio } from '../../shared/elegibilidadServicio.ts';
 
 const ESTADOS_NO_RESERVAN = new Set(['Cancelada', 'Reprogramada', 'Inasistencia']);
+const ADMIN_ROLES = new Set(['superadmin', 'admin_tenant', 'admin_empresa', 'admin_sede']);
+
+function membershipCanAccessScope(membership: any, scope: any) {
+  if (!membership || membership.tenant_id !== scope.tenant_id) return false;
+  if (membership.rol === 'superadmin' || membership.rol === 'admin_tenant') return true;
+  if (membership.empresa_id !== scope.empresa_id) return false;
+  if (membership.rol === 'admin_empresa') return true;
+  return membership.sede_id === scope.sede_id;
+}
+
+async function hasAgendaDeletePermission(db: any, user: any, membership: any, scope: any) {
+  if (ADMIN_ROLES.has(membership?.rol)) return true;
+  const roleIds = [...new Set((Array.isArray(user.assigned_roles) ? user.assigned_roles : []).filter((id: unknown) => typeof id === 'string' && !!id))];
+  const rows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
+  const roles = rows.flat().filter((role: any) => role?.activo !== false &&
+    (!role.tenant_id || role.tenant_id === scope.tenant_id) &&
+    (!role.empresa_id || role.empresa_id === scope.empresa_id) &&
+    (!role.sede_id || role.sede_id === scope.sede_id));
+  const permissions = new Set(roles.flatMap((role: any) => Array.isArray(role.permissions) ? role.permissions : []));
+  return permissions.has('agenda:eliminar');
+}
 
 function minutos(hora: string): number | null {
   if (!/^\d{2}:\d{2}$/.test(hora || '')) return null;
@@ -210,6 +231,35 @@ export default async function(req: Request): Promise<Response> {
       const resultado = evaluarElegibilidadServicio(servicio, configuraciones?.[0] || { disponibilidad_comercial_activa: true }, 'AGENDA');
       if (!resultado.elegible) throw new Error('El servicio seleccionado ya no es elegible para agendar. Revisa su estado comercial o la configuración de servicios.');
     };
+
+    if (payload.action === 'eliminar') {
+      const citaId = String(payload.cita_id || '').trim();
+      if (!citaId) return Response.json({ error: 'Falta el identificador de la cita.' }, { status: 400 });
+      const existente = await db.Cita.get(citaId).catch((error: any) => error?.status === 404 ? null : Promise.reject(error));
+      if (!existente) return Response.json({ error: 'Cita no encontrada.' }, { status: 404 });
+      const scope = { tenant_id: existente.tenant_id, empresa_id: existente.empresa_id, sede_id: existente.sede_id };
+      if (!(await validarAmbito(existente))) {
+        return Response.json({ error: 'La cita no pertenece a un ámbito activo y autorizado para este usuario.' }, { status: 403 });
+      }
+      if (!esSuperAdminPlataforma && !membershipCanAccessScope(scopeUsuario, scope)) {
+        return Response.json({ error: 'No tienes acceso a la sede de esta cita.' }, { status: 403 });
+      }
+      if (!esSuperAdminPlataforma && !await hasAgendaDeletePermission(db, user, scopeUsuario, scope)) {
+        return Response.json({ error: 'No tienes el permiso agenda:eliminar para eliminar citas.' }, { status: 403 });
+      }
+
+      // Preserve clinical traceability: completed appointments and those linked to an evolution cannot be hard-deleted.
+      const evoluciones = await db.SessionEvolution.filter({ cita_id: citaId, tenant_id: existente.tenant_id }, undefined, 2);
+      if (existente.cita_realizada || existente.session_evolution_id || existente.estado === 'Completada' || (evoluciones || []).length > 0) {
+        return Response.json({
+          error: 'Esta cita tiene una evolución clínica o está marcada como realizada. No se puede eliminar sin afectar el historial del tratamiento. Conserva el registro y utiliza el estado correspondiente de la cita.',
+          code: 'CITA_CON_HISTORIAL_CLINICO'
+        }, { status: 409 });
+      }
+
+      await db.Cita.delete(citaId);
+      return Response.json({ success: true, cita_id: citaId });
+    }
 
     if (payload.action === 'crear') {
       const cita = payload.cita || {};
