@@ -1,6 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
-import { permisosDeUsuario } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { resolverDuracionOferta } from "../../shared/duracionOferta.ts";
 
@@ -51,9 +50,17 @@ export default async function (req: Request): Promise<Response> {
     const tenantId = ctx.tenantId;
     const acceso = { platformAdmin: ctx.platformAdmin, membership: ctx.membership };
     const esAdmin = ctx.platformAdmin || ROLES_ADMIN.has(ctx.membership?.rol);
-    const permisos = await permisosDeUsuario(base44, user);
-    if (!esAdmin && !permisos.includes(PERMISO_MENSAJERIA)) {
-      return fail(403, "No tienes permisos para gestionar la bandeja compartida.", "PERMISSION_DENIED");
+    if (!esAdmin) {
+      const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles.filter((id: unknown) => typeof id === "string" && id) : [])];
+      const roleRows = await Promise.all(roleIds.map((id: string) => base44.asServiceRole.entities.Role.filter({ id }, undefined, 1)));
+      const roles = roleRows.flat().filter((role: any) => role?.activo !== false
+        && (!role.tenant_id || role.tenant_id === tenantId)
+        && (!role.empresa_id || role.empresa_id === ctx.membership?.empresa_id)
+        && (!role.sede_id || role.sede_id === ctx.membership?.sede_id));
+      const permisos = new Set(roles.flatMap((role: any) => Array.isArray(role.permissions) ? role.permissions : []));
+      if (!permisos.has(PERMISO_MENSAJERIA)) {
+        return fail(403, "No tienes permisos para gestionar la bandeja compartida.", "PERMISSION_DENIED");
+      }
     }
 
     const conversacionId = txt(body.conversationRecordId);
