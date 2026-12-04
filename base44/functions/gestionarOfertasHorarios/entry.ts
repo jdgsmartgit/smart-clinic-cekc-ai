@@ -100,8 +100,10 @@ export default async function (req: Request): Promise<Response> {
     }
     const maxOpciones = Math.min(5, Math.max(3, Number(body.maxOpciones) || 5));
 
-    const servicioId = txt(conversacion.servicio_interes_actual_id);
-    if (!servicioId) return fail(409, "La conversación no tiene un servicio de interés vigente. Selecciona el servicio antes de consultar horarios.", "SERVICE_NOT_IDENTIFIED");
+    // El servicio seleccionado se recibe explícitamente desde el diálogo. El fallback
+    // mantiene compatibilidad con clientes anteriores que solo envían la conversación.
+    const servicioId = txt(body.servicioId) || txt(conversacion.servicio_interes_actual_id);
+    if (!servicioId) return fail(409, "Selecciona un servicio antes de consultar horarios.", "SERVICE_NOT_IDENTIFIED");
     const servicios = filas(await base44.asServiceRole.entities.Servicio.filter({
       id: servicioId, tenant_id: tenantId, empresa_id: scope.empresa_id,
     }, undefined, 2));
