@@ -78,7 +78,38 @@ function profesionalDeBloqueo(bloqueo) {
   return nombreNormalizado(bloqueo?.colaborador_nombre);
 }
 
-export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqueos = [], profesionales = [], fecha, duracion, pasoMinutos = 30 }) {
+function minutosActualesEnZona(zonaHoraria = "America/Bogota", ahora = new Date()) {
+  try {
+    const partes = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zonaHoraria,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(ahora);
+    const hora = Number(partes.find((p) => p.type === "hour")?.value);
+    const minuto = Number(partes.find((p) => p.type === "minute")?.value);
+    return Number.isInteger(hora) && Number.isInteger(minuto) ? hora * 60 + minuto : null;
+  } catch {
+    return null;
+  }
+}
+
+function fechaActualEnZona(zonaHoraria = "America/Bogota", ahora = new Date()) {
+  try {
+    const partes = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zonaHoraria,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(ahora);
+    const obtener = (tipo) => partes.find((p) => p.type === tipo)?.value;
+    return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
+  } catch {
+    return "";
+  }
+}
+
+export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqueos = [], profesionales = [], fecha, duracion, pasoMinutos = 30, zonaHoraria = "America/Bogota", ahora = new Date() }) {
   const minutosDuracion = Number(duracion);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? "")) ||
       !Number.isFinite(minutosDuracion) || minutosDuracion <= 0 || minutosDuracion > 360 ||
@@ -109,6 +140,8 @@ export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqu
     return { estado: "SIN_PROFESIONALES", horarios: [], profesionales_consultados: 0 };
   }
 
+  const fechaHoy = fechaActualEnZona(zonaHoraria, ahora);
+  const minutoActual = fecha === fechaHoy ? minutosActualesEnZona(zonaHoraria, ahora) : null;
   const disponibilidad = [];
   for (const profesional of profesionalesActivos) {
     const nombre = [profesional.nombre, profesional.apellido].filter(Boolean).join(" ").trim();
@@ -144,7 +177,8 @@ export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqu
       const fin = inicio + minutosDuracion;
       const cruzaPausa = pausaInicio != null && pausaFin != null && slot < pausaFin && slot + minutosDuracion > pausaInicio;
       const ocupado = ocupadas.some(([a, b]) => intervalosSeSolapan(inicio, fin, a, b));
-      if (!cruzaPausa && !ocupado) {
+      const yaPaso = minutoActual != null && slot <= minutoActual;
+      if (!cruzaPausa && !ocupado && !yaPaso) {
         const hora = `${String(Math.floor(slot / 60)).padStart(2, "0")}:${String(slot % 60).padStart(2, "0")}`;
         disponibilidad.push({ hora, profesional: nombre, profesional_id: profesional.id || null });
       }
