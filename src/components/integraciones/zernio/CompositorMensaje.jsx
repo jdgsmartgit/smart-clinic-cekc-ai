@@ -92,12 +92,12 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
         const lineas = [`✨ *${item.nombre}*`, item.descripcion?.trim(), item.tipo_precio === "GRATUITO" ? "Precio: Gratis" : item.tipo_precio === "POR_DEFINIR" ? "Precio: Por confirmar" : `Valor: ${moneda(item.precio)}`];
         if (item.numero_sesiones) lineas.push(`Sesiones: ${item.numero_sesiones}${item.sesiones_regalo ? ` + ${item.sesiones_regalo} de regalo` : ""}`);
         if (item.duracion_minutos) lineas.push(`Duración: ${item.duracion_minutos} minutos`);
-        return lineas.filter(Boolean).join("\\n");
+        return lineas.filter(Boolean).join("\n");
       }
       const disponibilidad = Number(item.stock_actual || 0) > 0 ? "Disponible" : "Agotado temporalmente";
-      return [`🛍️ *${item.nombre}*`, item.descripcion?.trim(), item.codigo ? `Referencia: ${item.codigo}` : "", `Valor: ${moneda(item.precio_venta)}`, `Disponibilidad: ${disponibilidad}`].filter(Boolean).join("\\n");
+      return [`🛍️ *${item.nombre}*`, item.descripcion?.trim(), item.codigo ? `Referencia: ${item.codigo}` : "", `Valor: ${moneda(item.precio_venta)}`, `Disponibilidad: ${disponibilidad}`].filter(Boolean).join("\n");
     });
-    setTexto((prev) => [prev.trim(), bloques.join("\\n\\n")].filter(Boolean).join("\\n\\n"));
+    setTexto((prev) => [prev.trim(), bloques.join("\n\n")].filter(Boolean).join("\n\n"));
     setMostrarCatalogo(false);
     setMostrarEmojis(false);
     setBusqueda("");
@@ -238,7 +238,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
             </button>
             <button
               type="button"
-              onClick={() => { setMostrarRespuestas((v) => !v); setMostrarEmojis(false); setMostrarCatalogo(false); }
+              onClick={() => { setMostrarRespuestas((v) => !v); setMostrarEmojis(false); setMostrarCatalogo(false); }}
               disabled={!respuestasRapidas.length || enviando}
               title="Insertar respuesta rápida"
               aria-label="Insertar respuesta rápida"
