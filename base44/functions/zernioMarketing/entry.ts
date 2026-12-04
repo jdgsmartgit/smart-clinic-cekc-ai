@@ -2516,6 +2516,86 @@ export default async function (req) {
       });
     }
 
+    if (["inbox.notes.add", "inbox.notes.delete", "inbox.tags.add", "inbox.tags.remove"].includes(action)) {
+      const conversationId = String(body.conversationId || "").trim();
+      if (!conversationId) return json({ error: "Selecciona una conversación." }, 400);
+
+      const resolucion = await resolverConversacion({
+        db: base44.asServiceRole.entities,
+        apiKey,
+        workspace,
+        tenantId,
+        conversationId,
+      });
+      if (resolucion.error) {
+        return json({ error: "La conversación no pertenece al perfil de marketing de este tenant.", code: resolucion.error }, 403);
+      }
+
+      const entidad = base44.asServiceRole.entities.ZernioConversacion;
+      const registros = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversationId }, null, 1);
+      const seguimiento = registros?.[0];
+      if (!seguimiento) return json({ error: "No se encontró el registro interno de la conversación." }, 404);
+
+      const actor = user.email || user.id;
+      const fecha = fechaHoraRegional(zonaHoraria);
+      const notas = Array.isArray(seguimiento.notas_internas) ? [...seguimiento.notas_internas] : [];
+      const etiquetas = Array.isArray(seguimiento.etiquetas) ? [...seguimiento.etiquetas] : [];
+
+      if (action === "inbox.notes.add") {
+        const texto = String(body.texto || "").trim();
+        if (!texto) return json({ error: "Escribe el contenido de la nota." }, 400);
+        if (texto.length > 3000) return json({ error: "La nota supera el máximo de 3.000 caracteres." }, 400);
+        const nota = {
+          id: crypto.randomUUID(),
+          texto,
+          autor_id: user.id,
+          autor_nombre: user.full_name || user.email || "Usuario",
+          creado_en: new Date().toISOString(),
+        };
+        const actualizado = await entidad.update(seguimiento.id, {
+          notas_internas: [...notas, nota],
+          modificado_por: actor,
+          fecha_modificacion: fecha,
+        });
+        return json({ seguimiento: actualizado, nota });
+      }
+
+      if (action === "inbox.notes.delete") {
+        const noteId = String(body.noteId || "").trim();
+        const siguiente = notas.filter((nota) => String(nota?.id || "") !== noteId);
+        if (siguiente.length === notas.length) return json({ error: "La nota ya no existe." }, 404);
+        const actualizado = await entidad.update(seguimiento.id, {
+          notas_internas: siguiente,
+          modificado_por: actor,
+          fecha_modificacion: fecha,
+        });
+        return json({ seguimiento: actualizado });
+      }
+
+      const etiqueta = String(body.etiqueta || "").trim().replace(/\\s+/g, " ").slice(0, 32);
+      if (!etiqueta) return json({ error: "Escribe una etiqueta." }, 400);
+      if (action === "inbox.tags.add") {
+        if (etiquetas.some((item) => String(item).toLocaleLowerCase() === etiqueta.toLocaleLowerCase())) {
+          return json({ seguimiento, duplicate: true });
+        }
+        if (etiquetas.length >= 12) return json({ error: "Cada conversación admite hasta 12 etiquetas." }, 400);
+        const actualizado = await entidad.update(seguimiento.id, {
+          etiquetas: [...etiquetas, etiqueta],
+          modificado_por: actor,
+          fecha_modificacion: fecha,
+        });
+        return json({ seguimiento: actualizado });
+      }
+
+      const siguiente = etiquetas.filter((item) => String(item) !== etiqueta);
+      const actualizado = await entidad.update(seguimiento.id, {
+        etiquetas: siguiente,
+        modificado_por: actor,
+        fecha_modificacion: fecha,
+      });
+      return json({ seguimiento: actualizado });
+    }
+
     if (action === "inbox.seguimiento") {
       const conversacionId = String(body.conversationId || "");
       if (!conversacionId) return json({ error: "Selecciona una conversación." }, 400);
