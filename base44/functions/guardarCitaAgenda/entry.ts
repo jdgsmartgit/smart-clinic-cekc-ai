@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-import { intervalosSeSolapan } from '../../shared/availabilityEngine.ts';
+import { intervalosSeSolapan, intervaloLocalEnMinutos } from '../../shared/availabilityEngine.ts';
 import { evaluarElegibilidadServicio } from '../../shared/elegibilidadServicio.ts';
 
 const ESTADOS_NO_RESERVAN = new Set(['Cancelada', 'Reprogramada', 'Inasistencia']);
@@ -34,6 +34,35 @@ async function validarBloqueoColaborador(base44: any, cita: any) {
     const horaInicio = String(bloqueo.fecha_inicio || "").slice(-5);
     const horaFin = String(bloqueo.fecha_fin || "").slice(-5);
     throw new Error(`Profesional no disponible en el horario ${horaInicio}–${horaFin}.`);
+  }
+}
+
+async function validarConflictoCita(base44: any, cita: any, citaIdExcluir?: string) {
+  if (!cita.profesional || ESTADOS_NO_RESERVAN.has(cita.estado)) return;
+  const duracion = Number(cita.duracion);
+  const inicio = intervaloLocalEnMinutos(`${cita.fecha} ${cita.hora}`);
+  if (inicio == null || !Number.isFinite(duracion) || duracion <= 0) {
+    throw new Error('No se puede validar el cruce de agenda: fecha, hora o duración inválidas.');
+  }
+  const citasDia = await base44.asServiceRole.entities.Cita.filter({
+    tenant_id: cita.tenant_id,
+    empresa_id: cita.empresa_id,
+    sede_id: cita.sede_id,
+    fecha: cita.fecha,
+  }, 'hora', 500);
+  const normalizar = (valor: string) => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\\s+/g, ' ');
+  const profesional = normalizar(cita.profesional);
+  const fin = inicio + duracion;
+  const conflicto = (citasDia || []).find((otra: any) => {
+    if (otra.id === citaIdExcluir || ESTADOS_NO_RESERVAN.has(otra.estado)) return false;
+    if (normalizar(otra.profesional) !== profesional) return false;
+    const inicioOtra = intervaloLocalEnMinutos(`${otra.fecha} ${otra.hora}`);
+    const duracionOtra = Number(otra.duracion);
+    if (inicioOtra == null || !Number.isFinite(duracionOtra) || duracionOtra <= 0) return false;
+    return intervalosSeSolapan(inicio, fin, inicioOtra, inicioOtra + duracionOtra);
+  });
+  if (conflicto) {
+    throw new Error(`El profesional ${cita.profesional} ya tiene una cita que se cruza con ese horario. Consulta nuevamente la disponibilidad.`);
   }
 }
 
@@ -143,6 +172,7 @@ export default async function(req: Request): Promise<Response> {
       }
       await validarElegibilidadServicioCita(cita, true);
       await validarExcepcion(base44, cita);
+      await validarConflictoCita(base44, cita);
       const creada = await db.Cita.create(cita);
       return Response.json({ success: true, cita: creada });
     }
@@ -163,6 +193,7 @@ export default async function(req: Request): Promise<Response> {
       const destino = { ...existente, ...cambios };
       await validarElegibilidadServicioCita(destino, destino.servicio !== existente.servicio);
       await validarExcepcion(base44, destino, existente);
+      await validarConflictoCita(base44, destino, payload.cita_id);
       const actualizada = await db.Cita.update(payload.cita_id, cambios);
       return Response.json({ success: true, cita: actualizada });
     }
