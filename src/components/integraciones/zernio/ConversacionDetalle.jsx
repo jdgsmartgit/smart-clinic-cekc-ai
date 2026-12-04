@@ -47,7 +47,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
-  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
+  servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onVolver,
   hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0
 }) {
   const { config } = useRegional();
@@ -226,7 +226,11 @@ export default function ConversacionDetalle({
               servicios={servicios}
               onInteresChange={onInteresChange}
               onOrigenChange={onOrigenChange}
-              onHistorialInteres={onHistorialInteres} />
+              onHistorialInteres={onHistorialInteres}
+              onAgregarNota={onAgregarNota}
+              onEliminarNota={onEliminarNota}
+              onAgregarEtiqueta={onAgregarEtiqueta}
+              onQuitarEtiqueta={onQuitarEtiqueta} />
             </aside>
             <button
             type="button"
