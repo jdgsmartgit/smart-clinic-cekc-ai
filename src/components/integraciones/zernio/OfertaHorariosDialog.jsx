@@ -99,8 +99,8 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) limpiar(); }}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 border-teal-200 text-teal-700 hover:bg-teal-50">
-          <CalendarClock className="h-4 w-4" /> Ofrecer horarios
+        <Button type="button" size="icon" variant="outline" title="Ofrecer Horarios" aria-label="Ofrecer Horarios" className="h-9 w-9 shrink-0 rounded-full border-teal-200 text-teal-700 hover:bg-teal-50">
+          <CalendarClock className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
