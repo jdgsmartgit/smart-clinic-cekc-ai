@@ -24,6 +24,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
   const [ofertaId, setOfertaId] = useState("");
 
   const servicioIdentificado = Boolean(conversacion?.servicio_interes_actual_id);
+  const canalSoportado = ["whatsapp", "instagram", "facebook"].includes(String(conversacion?.canal || "").toLowerCase());
   const limpiar = () => { setOferta(null); setOfertaId(""); setDias("7"); setFranja("CUALQUIERA"); setFechaInicio(fechaLocal()); };
 
   const generar = async () => {
@@ -79,6 +80,8 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
     }
   };
 
+  if (!canalSoportado) return null;
+
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) limpiar(); }}>
       <DialogTrigger asChild>
@@ -117,7 +120,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
           </div>
         </div>
         {!servicioIdentificado && <p className="rounded-md bg-amber-50 p-2.5 text-xs text-amber-800">Esta conversación no tiene un servicio de interés vigente. Identifícalo en el panel de datos antes de generar horarios.</p>}
-        <Button type="button" onClick={generar} disabled={generando || enviando || !servicioIdentificado || !fechaInicio} className="w-full gap-2">
+        <Button type="button" onClick={generar} disabled={generando || enviando || !servicioIdentificado || !fechaInicio || !tenantId} className="w-full gap-2">
           {generando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {generando ? "Consultando disponibilidad…" : "Consultar y generar opciones"}
         </Button>
