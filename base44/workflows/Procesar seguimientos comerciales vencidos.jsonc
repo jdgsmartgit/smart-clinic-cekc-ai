@@ -1,0 +1,44 @@
+{
+  "name": "Procesar seguimientos comerciales vencidos",
+  "description": "Cada minuto identifica seguimientos vencidos y genera una notificaci\u00f3n interna persistente para el responsable.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "* * * * *",
+      "one_time_date": null,
+      "timezone": "America/Bogota",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "procesar_seguimientos_comerciales_vencidos",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "procesar_vencidos": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "procesarSeguimientosVencidos"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Generar alertas de seguimientos vencidos",
+            "description": "Reclamo con fencing token y notificaci\u00f3n idempotente"
+          }
+        }
+      }
+    ]
+  }
+}
