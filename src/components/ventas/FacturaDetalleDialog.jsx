@@ -38,8 +38,8 @@ function TransaccionRow({ transaccion: t, onUpdated }) {
   });
 
   return (
-    <div className="flex items-start justify-between px-3 py-2 border-t text-sm gap-2">
-      <div className="space-y-0.5 flex-1">
+    <div className="flex flex-wrap items-start justify-between px-3 py-2 border-t text-sm gap-2 min-w-0">
+      <div className="space-y-0.5 flex-1 min-w-0">
         <div className="flex items-center gap-2">
           {t.secuencia && (
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-teal-100 text-teal-700 text-xs font-bold shrink-0">
@@ -212,7 +212,7 @@ export default function FacturaDetalle({ factura, onClose }) {
   };
 
   return (
-    <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto overflow-x-hidden p-3 sm:p-6 box-border">
+    <DialogContent className="fixed left-2 right-2 top-2 translate-x-0 translate-y-0 w-auto max-w-none max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden p-3 box-border min-w-0 sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[calc(100vw-2rem)] sm:max-w-xl sm:max-h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:p-6">
       <DialogHeader>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-6 min-w-0">
           <div>
@@ -271,7 +271,7 @@ export default function FacturaDetalle({ factura, onClose }) {
           </div>
         </div>
       </DialogHeader>
-      <div className="mt-4 space-y-3 text-sm">
+      <div className="mt-4 w-full min-w-0 space-y-3 text-sm">
         {lineasOrden.length > 0 && (
           <div className="border rounded-xl overflow-hidden">
             <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Artículos facturados</div>
@@ -347,7 +347,7 @@ export default function FacturaDetalle({ factura, onClose }) {
                 qc.invalidateQueries({ queryKey: ["transacciones_factura", factura.id] });
               }} />
             ))}
-            <div className="flex justify-between px-3 py-2 border-t bg-slate-50">
+            <div className="flex flex-wrap justify-between gap-2 px-3 py-2 border-t bg-slate-50 min-w-0">
               <span className="font-semibold text-slate-600 text-sm">Total pagado</span>
               <span className="font-bold text-slate-800">{fmt(totalPagado)}</span>
             </div>
@@ -355,13 +355,13 @@ export default function FacturaDetalle({ factura, onClose }) {
         )}
 
         {totalDevuelto > 0 && (
-          <div className="flex justify-between items-center px-4 py-3 rounded-xl bg-purple-50">
+          <div className="flex flex-wrap justify-between items-center gap-2 px-4 py-3 rounded-xl bg-purple-50 min-w-0">
             <span className="font-medium text-purple-700">Reembolsado por devoluciones</span>
             <span className="font-bold text-purple-700">-{fmt(totalDevuelto)}</span>
           </div>
         )}
 
-        <div className={`flex justify-between items-center px-4 py-3 rounded-xl ${saldoPendiente <= 0 ? "bg-green-50" : "bg-orange-50"}`}>
+        <div className={`flex flex-wrap justify-between items-center gap-2 px-4 py-3 rounded-xl min-w-0 ${saldoPendiente <= 0 ? "bg-green-50" : "bg-orange-50"}`}>
           <span className={`font-medium ${saldoPendiente <= 0 ? "text-green-700" : "text-orange-700"}`}>Saldo pendiente</span>
           <span className={`font-bold ${saldoPendiente <= 0 ? "text-green-700" : "text-orange-700"}`}>
             {saldoPendiente <= 0 ? "✓ Pagado" : fmt(saldoPendiente)}
@@ -390,7 +390,7 @@ export default function FacturaDetalle({ factura, onClose }) {
           </div>
         )}
 
-        <div className="border-t pt-3 grid grid-cols-2 gap-2 text-xs text-slate-500">
+        <div className="border-t pt-3 grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 text-xs text-slate-500 min-w-0 break-words">
           {factura.fecha_creacion && (
             <div><span className="font-semibold text-slate-600">Creado:</span> {fmtFechaHora(factura.fecha_creacion)}</div>
           )}
