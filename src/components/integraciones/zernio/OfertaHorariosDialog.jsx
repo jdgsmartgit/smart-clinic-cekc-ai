@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import SelectorBuscable from "./SelectorBuscable";
 
 const fechaLocal = () => {
   const ahora = new Date();
@@ -13,7 +14,7 @@ const fechaLocal = () => {
 };
 const errorTexto = (error) => error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
 
-export default function OfertaHorariosDialog({ conversacion, tenantId }) {
+export default function OfertaHorariosDialog({ conversacion, tenantId, servicios = [], onInteresChange }) {
   const [open, setOpen] = useState(false);
   const [dias, setDias] = useState("7");
   const [franja, setFranja] = useState("CUALQUIERA");
@@ -22,20 +23,25 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
   const [enviando, setEnviando] = useState(false);
   const [oferta, setOferta] = useState(null);
   const [ofertaId, setOfertaId] = useState("");
+  const [servicioId, setServicioId] = useState(conversacion?.servicio_interes_actual_id || "");
 
-  const servicioIdentificado = Boolean(conversacion?.servicio_interes_actual_id);
+  const servicioIdentificado = Boolean(servicioId);
   const canalSoportado = ["whatsapp", "instagram", "facebook"].includes(String(conversacion?.canal || "").toLowerCase());
   const limpiar = () => { setOferta(null); setOfertaId(""); setDias("7"); setFranja("CUALQUIERA"); setFechaInicio(fechaLocal()); };
 
   const generar = async () => {
     if (!servicioIdentificado) {
-      toast.error("Primero identifica el servicio de interés en los datos de la conversación.");
+      toast.error("Selecciona el servicio para consultar sus horarios.");
       return;
     }
     setGenerando(true);
     setOferta(null);
     setOfertaId("");
     try {
+      if (servicioId !== (conversacion?.servicio_interes_actual_id || "")) {
+        const actualizado = await onInteresChange?.(servicioId);
+        if (!actualizado) throw new Error("No fue posible guardar el servicio de interés. Inténtalo nuevamente.");
+      }
       const response = await base44.functions.invoke("gestionarOfertasHorarios", {
         conversationRecordId: conversacion.id,
         tenantId,
@@ -94,6 +100,17 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
           <DialogTitle>Ofrecer horarios disponibles</DialogTitle>
           <DialogDescription>Genera opciones para que el contacto indique su preferencia. Esto no crea una cita ni reserva un horario.</DialogDescription>
         </DialogHeader>
+        <div className="space-y-1.5">
+          <Label>Servicio para consultar disponibilidad</Label>
+          <SelectorBuscable
+            value={servicioId}
+            onChange={(id) => { setServicioId(id); setOferta(null); setOfertaId(""); }}
+            options={servicios.map((servicio) => ({ value: servicio.id, label: servicio.nombre }))}
+            placeholder="Busca y selecciona un servicio..."
+            vacioLabel="No hay servicios disponibles"
+          />
+          <p className="text-[11px] text-slate-500">Si seleccionas otro servicio, se actualizará el interés comercial de esta conversación antes de consultar.</p>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="oferta-fecha">Fecha inicial</Label>
@@ -119,7 +136,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId }) {
             </Select>
           </div>
         </div>
-        {!servicioIdentificado && <p className="rounded-md bg-amber-50 p-2.5 text-xs text-amber-800">Esta conversación no tiene un servicio de interés vigente. Identifícalo en el panel de datos antes de generar horarios.</p>}
+        {!servicioIdentificado && <p className="rounded-md bg-amber-50 p-2.5 text-xs text-amber-800">Selecciona un servicio para habilitar la consulta de disponibilidad.</p>}
         <Button type="button" onClick={generar} disabled={generando || enviando || !servicioIdentificado || !fechaInicio || !tenantId} className="w-full gap-2">
           {generando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {generando ? "Consultando disponibilidad…" : "Consultar y generar opciones"}
