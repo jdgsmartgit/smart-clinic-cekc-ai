@@ -60,6 +60,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const seleccionadaRef = useRef(null);
   const cargarRef = useRef(null);
   const cargarMensajesRef = useRef(null);
+  const deepLinkHandledRef = useRef("");
 
   const terminoBusqueda = normalizarTexto(busqueda);
   const buscando = terminoBusqueda.length >= 2;
@@ -546,7 +547,31 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     }
   };
 
-  const estadoIndice = indice?.estado ? ETIQUETA_INDICE[indice.estado] || "" : "";
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const conversationId = String(params.get("conversationId") || "").trim();
+    if (!conversationId || deepLinkHandledRef.current === conversationId) return undefined;
+    deepLinkHandledRef.current = conversationId;
+    let activo = true;
+    invoke("inbox.get", { conversationId })
+      .then((result) => {
+        if (!activo || !result?.conversation) return;
+        const conversacion = result.conversation;
+        setSeleccionada(conversacion);
+        setVistaChat(true);
+        onVistaChatChange?.(true);
+        setConversaciones((prev) => prev.some((item) => item.id === conversacion.id)
+          ? prev.map((item) => item.id === conversacion.id ? { ...item, ...conversacion } : item)
+          : [conversacion, ...prev]);
+        void cargarMensajes(conversacion);
+      })
+      .catch((error) => {
+        if (activo) toast.error(mensajeError(error));
+      });
+    return () => { activo = false; };
+  }, [invoke, onVistaChatChange]);
+
+  const estadoIndice = indice?.estado ? ETIQUETA_INDICE[indice.estado] || "" : ""
   const detalleIndice = indice?.ultima_sincronizacion
     ? `última sincronización ${formatearFechaHora(indice.ultima_sincronizacion, config)}`
     : "sin sincronizar";
