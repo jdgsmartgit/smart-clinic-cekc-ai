@@ -24,6 +24,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
   const [oferta, setOferta] = useState(null);
   const [ofertaId, setOfertaId] = useState("");
   const [servicioId, setServicioId] = useState(conversacion?.servicio_interes_actual_id || "");
+  const [errorConsulta, setErrorConsulta] = useState("");
 
   const servicioIdentificado = Boolean(servicioId);
   const canalSoportado = ["whatsapp", "instagram", "facebook"].includes(String(conversacion?.canal || "").toLowerCase());
@@ -35,6 +36,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
       return;
     }
     setGenerando(true);
+    setErrorConsulta("");
     setOferta(null);
     setOfertaId("");
     try {
@@ -49,6 +51,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
         franja,
         fechaInicio,
         maxOpciones: 5,
+        servicioId,
       });
       const data = response?.data || {};
       if (!data.success) throw new Error(data.error || "No fue posible generar opciones.");
@@ -61,7 +64,12 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
       setOfertaId(data.oferta_id || "");
       toast.success("Oferta generada. Revisa las opciones antes de enviarla.");
     } catch (error) {
-      toast.error(errorTexto(error));
+      const detalle = error?.response?.data?.error || error?.data?.error || error?.message || "No fue posible consultar la disponibilidad.";
+      const codigo = error?.response?.data?.code || error?.data?.code || "";
+      const mensaje = codigo ? `${detalle} (${codigo})` : detalle;
+      console.error("[OfertaHorariosDialog] Error al generar oferta", { conversacionId: conversacion?.id, servicioId, fechaInicio, dias, franja, error });
+      setErrorConsulta(mensaje);
+      toast.error(mensaje);
     } finally {
       setGenerando(false);
     }
@@ -137,6 +145,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
           </div>
         </div>
         {!servicioIdentificado && <p className="rounded-md bg-amber-50 p-2.5 text-xs text-amber-800">Selecciona un servicio para habilitar la consulta de disponibilidad.</p>}
+        {errorConsulta && <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800">{errorConsulta}</div>}
         <Button type="button" onClick={generar} disabled={generando || enviando || !servicioIdentificado || !fechaInicio || !tenantId} className="w-full gap-2">
           {generando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {generando ? "Consultando disponibilidad…" : "Consultar y generar opciones"}
