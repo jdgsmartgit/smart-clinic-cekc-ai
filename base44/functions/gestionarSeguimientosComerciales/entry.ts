@@ -78,6 +78,14 @@ Deno.serve(async (req) => {
     const zona=String(body.zona_horaria||"America/Bogota");
     const ahora=ahoraISO();
 
+    if (action==="equipo.list") {
+      const miembros=filas(await db.UsuarioTenant.filter({tenant_id:tenantId,activo:true}, "nombre", 500))
+        .filter(m=>m.empresa_id===empresaId&&(!sedeId||!m.sede_id||m.sede_id===sedeId))
+        .map(m=>({user_id:m.user_id||"",nombre:m.nombre||m.email||"Miembro",email:m.email||"",sede_id:m.sede_id||""}))
+        .filter(m=>m.user_id);
+      return json({miembros});
+    }
+
     if (action==="crear") {
       const conversationId=texto(body.conversationId,200);
       const nota=texto(body.nota,2000);
