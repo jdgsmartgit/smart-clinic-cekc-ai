@@ -249,7 +249,7 @@ async function contextoAgenda(base44, config, regional, mensaje) {
   if (!Number.isFinite(duracion) || duracion <= 0) {
     return { contenido: `AGENDA ${fecha}: el servicio ${texto(servicioSeleccionado.nombre)} no tiene duración efectiva configurada. No calcules horarios; solicita revisión del equipo.`, diagnostico: { consultada: true, fecha, servicio_id: servicioSeleccionado.id, duracion_no_configurada: true } };
   }
-  const resultado = calcularDisponibilidadProfesionales({ horario, citas: citasActivas, bloqueos: bloqueos || [], profesionales: profesionales || [], fecha, duracion });
+  const resultado = calcularDisponibilidadProfesionales({ horario, citas: citasActivas, bloqueos: bloqueos || [], profesionales: profesionales || [], fecha, duracion, zonaHoraria: regional?.zona_horaria || "America/Bogota" });
   const resumenHorarios = (resultado.horarios || []).map((item) => `${item.hora} (${item.profesionales.map((p) => p.profesional).join(" / ")})`);
   const contenido = resultado.estado === "CONSULTADO"
     ? `${resumenJornada} AGENDA VERIFICADA — ${fechaEtiqueta}. Duración considerada: ${duracion} minutos. Profesionales activos consultados: ${resultado.profesionales_consultados}. Horarios libres por profesional: ${resumenHorarios.length ? resumenHorarios.join(", ") : "ninguno"}. Si no hay horarios, informa únicamente que no se encontraron espacios libres para esa fecha; no atribuyas la causa a falta de asignación profesional. No reserves, agendes ni confirmes citas. Puedes preguntar si desea consultar otra fecha o profesional.`
