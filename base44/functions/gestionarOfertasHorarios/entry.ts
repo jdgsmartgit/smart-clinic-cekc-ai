@@ -82,10 +82,9 @@ export default async function (req: Request): Promise<Response> {
 
     const dias = Number(body.dias ?? 7);
     if (![7, 15, 30].includes(dias)) return fail(400, "El rango debe ser de 7, 15 o 30 días.", "RANGE_INVALID");
-    const hoy = fechaHoraRegionalLocal(zonaRegional).slice(0, 10);
-    const fechaInicio = txt(body.fechaInicio) || hoy;
-    if (!fechaValida(fechaInicio) || fechaInicio < hoy) {
-      return fail(400, "La fecha inicial debe ser válida y no anterior al día actual de la sede.", "START_DATE_INVALID");
+    const fechaInicio = txt(body.fechaInicio) || fechaHoraRegionalLocal(zonaRegional).slice(0, 10);
+    if (!fechaValida(fechaInicio)) {
+      return fail(400, "La fecha inicial debe ser una fecha válida en formato YYYY-MM-DD.", "START_DATE_INVALID");
     }
     const fechaFin = sumarDias(fechaInicio, dias - 1);
     const franja = txt(body.franja || "CUALQUIERA").toUpperCase();
@@ -144,6 +143,8 @@ export default async function (req: Request): Promise<Response> {
     const zona = txt(horario.zona_horaria) || zonaRegional;
     try { new Intl.DateTimeFormat("en-US", { timeZone: zona }).format(new Date()); }
     catch { return fail(409, "La zona horaria del horario de sede no es válida.", "TIMEZONE_INVALID"); }
+    const hoySede = fechaHoraRegionalLocal(zona).slice(0, 10);
+    if (fechaInicio < hoySede) return fail(400, "La fecha inicial no puede ser anterior al día actual de la sede.", "START_DATE_INVALID");
     if (!profesionales.length) return fail(409, "No hay profesionales activos configurados para esta sede.", "NO_ACTIVE_PROFESSIONALS");
 
     const opciones: any[] = [];
