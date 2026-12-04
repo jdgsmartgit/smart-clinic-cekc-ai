@@ -250,8 +250,8 @@ export default async function(req: Request): Promise<Response> {
     }
 
     return Response.json({ error: 'Acción no válida.' }, { status: 400 });
-  } catch (error) {
-    const message = error?.message || 'No fue posible validar la agenda.';
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'No fue posible validar la agenda.';
     const status = /no encontrado/i.test(message) ? 404 : 400;
     return Response.json({ error: message }, { status });
   }
