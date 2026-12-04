@@ -2423,7 +2423,7 @@ export default async function (req) {
 
       const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
       const ids = pagina.map((c) => c.id);
-      const [indice, equipo, servicios] = await Promise.all([
+      const [indice, equipo, servicios, ciclosSLA] = await Promise.all([
         ids.length
           ? base44.asServiceRole.entities.ZernioConversacion.filter(
             { tenant_id: tenantId, profile_id: workspace.profile_id, conversacion_id: { $in: ids } },
@@ -2433,12 +2433,38 @@ export default async function (req) {
           : [],
         cargarEquipo(base44, tenantId),
         base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
+        ids.length
+          ? base44.asServiceRole.entities.CicloAtencionSLA.filter(
+            { tenant_id: tenantId, profile_id: workspace.profile_id, estado_ciclo: "PENDIENTE" },
+            "-fecha_inicio_espera",
+            500,
+          )
+          : [],
       ]);
       const mapa = new Map(deduplicarIndiceConversaciones(indice || []).map((registro) => [registro.conversacion_id, registro]));
+      const ciclosPorConversacion = new Map();
+      for (const ciclo of ciclosSLA || []) {
+        const coincide = pagina.find((conversacion) =>
+          String(conversacion.id) === String(ciclo.conversacion_id) &&
+          String(conversacion.account_id || conversacion.cuenta_id || "") === String(ciclo.account_id || "") &&
+          String(conversacion.canal || "").toLowerCase() === String(ciclo.canal || "").toLowerCase()
+        );
+        if (coincide && !ciclosPorConversacion.has(String(ciclo.conversacion_id))) {
+          ciclosPorConversacion.set(String(ciclo.conversacion_id), {
+            id: ciclo.id,
+            fecha_inicio_espera: ciclo.fecha_inicio_espera,
+            estado_sla: ciclo.estado_sla,
+            unidad_tiempo_snapshot: ciclo.unidad_tiempo_snapshot,
+            umbral_verde_snapshot: ciclo.umbral_verde_snapshot,
+            umbral_naranja_snapshot: ciclo.umbral_naranja_snapshot,
+          });
+        }
+      }
       const conversaciones = filtrarConversaciones(
         pagina.map((conversacion) => ({
           ...conversacion,
           ...seguimientoDesdeIndice(mapa.get(conversacion.id), conversacion),
+          sla_pendiente: ciclosPorConversacion.get(String(conversacion.id)) || null,
         })),
         body,
       );
