@@ -1,4 +1,5 @@
 import { zernioRequest } from "./zernioApi.ts";
+import { cerrarCicloSLA } from "./slaConversacion.ts";
 
 /**
  * Contrato central de capacidades. Los límites aquí son límites de la app;
@@ -354,6 +355,16 @@ export async function sendZernioMessage({
       // Zernio ya aceptó el envío. Se conserva el registro PENDING para reconciliar
       // por webhook; nunca se devuelve un falso error que invite a enviar otro mensaje.
       console.error("zernioMessageEngine: envío aceptado, fallo al guardar confirmación", persistError?.message || persistError);
+    }
+    // El envío exitoso ya es confirmación suficiente para cerrar el ciclo SLA.
+    // El webhook de lifecycle permanece como mecanismo de reconciliación/fallback.
+    if (updatedRecord?.status === "SENT" && ["HUMAN", "AI"].includes(String(updatedRecord.origin || "").toUpperCase())) {
+      try {
+        await cerrarCicloSLA(db, { event: {}, salida: updatedRecord });
+      } catch (slaError) {
+        // Nunca convertir un envío aceptado por Zernio en un falso error de envío.
+        console.error("zernioMessageEngine: no se pudo cerrar el ciclo SLA", slaError?.message || slaError);
+      }
     }
     return { success: true, duplicate: false, record: updatedRecord, data, idempotencyKey: key, windowState: window.state };
   } catch (error) {
