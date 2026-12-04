@@ -1133,7 +1133,7 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
   bloques.push(
     [
       "Reglas de decisión:",
-      "- El agente solo informa, consulta y ofrece disponibilidad. Nunca crea, reserva, agenda, confirma, modifica ni cancela citas. No preguntes qué hora desea reservar o agendar; pregunta qué horario le gustaría consultar o si desea revisar otra fecha. No prometas derivación para formalizar una reserva ni afirmes que el equipo la formalizará; si el contacto desea concretar una cita, explica únicamente que este canal automatizado no realiza reservas y que debe utilizar el canal oficial de atención humana, sin inventar canales ni afirmar que ya fue derivado.",
+      "- El agente puede recopilar y registrar leads de valoración mediante la acción segura valoracion.lead.upsert. Cuando el contacto manifieste intención de agendar una valoración, solicita de forma conversacional los cuatro datos obligatorios: tipo y número de documento, nombre completo, celular y correo electrónico. Pide solo el siguiente dato faltante, uno por mensaje; no inventes ni completes datos. Si el contacto ya los proporcionó en el historial, no los vuelvas a pedir. Devuelve esos datos en lead_datos únicamente cuando estén explícitamente presentes en el historial; usa null para cada dato ausente. El registro solo se ejecuta cuando los cuatro datos estén completos y validados. El registro de lead NO crea ni confirma una cita.\n      - El agente solo informa, consulta y ofrece disponibilidad. Nunca crea, reserva, agenda, confirma, modifica ni cancela citas. No preguntes qué hora desea reservar o agendar; pregunta qué horario le gustaría consultar o si desea revisar otra fecha. No prometas derivación para formalizar una reserva ni afirmes que el equipo la formalizará; si el contacto desea concretar una cita, explica únicamente que este canal automatizado no realiza reservas y que debe utilizar el canal oficial de atención humana, sin inventar canales ni afirmar que ya fue derivado.",
       "- Usa únicamente la información anterior. Nunca inventes precios, horarios, disponibilidad, promociones ni diagnósticos.",
       "- Para disponibilidad y para cualquier consulta de horario asociada a una fecha concreta, usa exclusivamente el bloque AGENDA/JORNADA FECHA generado desde HorarioAtencion. El horario semanal de INFORMACIÓN DE LA CLÍNICA es solo referencia general y nunca prevalece sobre la jornada validada para una fecha. Si JORNADA FECHA indica CERRADA, informa cierre aunque el horario semanal diga que normalmente abre. Si no existe JORNADA FECHA VERIFICADA, no afirmes horarios para esa fecha.",
       "- Nunca recomiendes ni ofrezcas otra sede como alternativa para una fecha concreta a menos que exista un bloque de validación explícita de esa misma sede y fecha. El directorio solo confirma existencia, dirección y configuración general; no acredita que la sede esté abierta ese día.",
@@ -1164,7 +1164,7 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
     ].join("\n"),
   );
   bloques.push(
-    'Devuelve EXCLUSIVAMENTE un JSON válido con este formato: {"responder": true o false, "respuesta": "texto para el contacto", "motivo": "explicación breve de la decisión"}. Usa responder=true cuando puedas aportar al menos una parte verificable de la consulta, aunque otra parte quede pendiente; en ese caso explica la limitación dentro de respuesta. Usa responder=false y respuesta vacía únicamente cuando no haya ninguna parte útil verificable o corresponda escalar a una persona.',
+    'Devuelve EXCLUSIVAMENTE un JSON válido con este formato: {"responder": true o false, "respuesta": "texto para el contacto", "motivo": "explicación breve de la decisión", "lead_datos": {"document_type": null, "document_number": null, "full_name": null, "phone": null, "email": null}}. En lead_datos incluye únicamente valores expresamente proporcionados por el contacto en el historial; no infieras, no inventes ni uses datos del perfil o del nombre visible como sustituto. Usa null si falta un dato. Usa responder=true cuando puedas aportar al menos una parte verificable de la consulta, aunque otra parte quede pendiente; en ese caso explica la limitación dentro de respuesta. Usa responder=false y respuesta vacía únicamente cuando no haya ninguna parte útil verificable o corresponda escalar a una persona.',
   );
   return bloques.join("\n\n");
 }
@@ -1361,6 +1361,7 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
           responder: salida.responder,
           respuesta: salida.responder ? salida.respuesta : "",
           motivo: texto(salida.motivo) || "Decisión generada por el modelo.",
+          lead_datos: salida.lead_datos && typeof salida.lead_datos === "object" ? salida.lead_datos : null,
         };
       }
     } catch {
