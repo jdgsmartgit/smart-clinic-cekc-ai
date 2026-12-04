@@ -145,6 +145,7 @@ function filtrarConversaciones(lista, body) {
   const estado = String(body?.estado || "");
   const responsable = String(body?.responsable || "");
   const lectura = String(body?.lectura || "");
+  const esperaMinutos = Math.max(0, Number(body?.esperaMinutos) || 0);
   return lista.filter((conversacion) => {
     if (estado && estado !== "Todas" && conversacion.estado_seguimiento !== estado) return false;
     if (responsable) {
@@ -156,6 +157,10 @@ function filtrarConversaciones(lista, body) {
     }
     if (lectura === "NoLeidos" && !(Number(conversacion.no_leidos) > 0)) return false;
     if (lectura === "Leidos" && !(conversacion.no_leidos === 0)) return false;
+    if (esperaMinutos > 0) {
+      const inicio = Date.parse(conversacion.sla_pendiente?.fecha_inicio_espera || "");
+      if (!Number.isFinite(inicio) || Date.now() - inicio <= esperaMinutos * 60 * 1000) return false;
+    }
     return true;
   });
 }
@@ -2435,30 +2440,27 @@ export default async function (req) {
         base44.asServiceRole.entities.Servicio.filter({ tenant_id: tenantId }, "nombre", 500),
         ids.length
           ? base44.asServiceRole.entities.CicloAtencionSLA.filter(
-            { tenant_id: tenantId, profile_id: workspace.profile_id, estado_ciclo: "PENDIENTE" },
+            { tenant_id: tenantId, profile_id: workspace.profile_id, estado_ciclo: "PENDIENTE", conversacion_id: { $in: ids } },
             "-fecha_inicio_espera",
             500,
           )
           : [],
       ]);
       const mapa = new Map(deduplicarIndiceConversaciones(indice || []).map((registro) => [registro.conversacion_id, registro]));
+      const clavesConversacion = new Set(pagina.map((conversacion) => [String(conversacion.id), String(conversacion.account_id || conversacion.cuenta_id || ""), String(conversacion.canal || "").toLowerCase()].join("|")));
       const ciclosPorConversacion = new Map();
+      const ahoraSla = Date.now();
       for (const ciclo of ciclosSLA || []) {
-        const coincide = pagina.find((conversacion) =>
-          String(conversacion.id) === String(ciclo.conversacion_id) &&
-          String(conversacion.account_id || conversacion.cuenta_id || "") === String(ciclo.account_id || "") &&
-          String(conversacion.canal || "").toLowerCase() === String(ciclo.canal || "").toLowerCase()
-        );
-        if (coincide && !ciclosPorConversacion.has(String(ciclo.conversacion_id))) {
-          ciclosPorConversacion.set(String(ciclo.conversacion_id), {
-            id: ciclo.id,
-            fecha_inicio_espera: ciclo.fecha_inicio_espera,
-            estado_sla: ciclo.estado_sla,
-            unidad_tiempo_snapshot: ciclo.unidad_tiempo_snapshot,
-            umbral_verde_snapshot: ciclo.umbral_verde_snapshot,
-            umbral_naranja_snapshot: ciclo.umbral_naranja_snapshot,
-          });
-        }
+        const clave = [String(ciclo.conversacion_id), String(ciclo.account_id || ""), String(ciclo.canal || "").toLowerCase()].join("|");
+        if (!clavesConversacion.has(clave) || ciclosPorConversacion.has(String(ciclo.conversacion_id))) continue;
+        const inicio = Date.parse(ciclo.fecha_inicio_espera || "");
+        const segundos = Number.isFinite(inicio) ? Math.max(0, Math.floor((ahoraSla - inicio) / 1000)) : 0;
+        const factor = ciclo.unidad_tiempo_snapshot === "SEGUNDOS" ? 1 : ciclo.unidad_tiempo_snapshot === "HORAS" ? 3600 : 60;
+        const unidades = segundos / factor;
+        const verde = Number(ciclo.umbral_verde_snapshot ?? 1);
+        const naranja = Number(ciclo.umbral_naranja_snapshot ?? 2);
+        const estadoSla = unidades <= verde ? "VERDE" : unidades <= naranja ? "NARANJA" : "ROJO";
+        ciclosPorConversacion.set(String(ciclo.conversacion_id), { id: ciclo.id, fecha_inicio_espera: ciclo.fecha_inicio_espera, tiempo_espera_segundos: segundos, estado_sla: estadoSla, unidad_tiempo_snapshot: ciclo.unidad_tiempo_snapshot, umbral_verde_snapshot: verde, umbral_naranja_snapshot: naranja });
       }
       const conversaciones = filtrarConversaciones(
         pagina.map((conversacion) => ({
