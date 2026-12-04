@@ -86,8 +86,9 @@ export default function Layout({ children, currentPageName }) {
       }
     };
     cargarNotificaciones();
+    const intervalId = window.setInterval(cargarNotificaciones, 60000);
     window.addEventListener("focus", cargarNotificaciones);
-    return () => { activo = false; window.removeEventListener("focus", cargarNotificaciones); };
+    return () => { activo = false; window.clearInterval(intervalId); window.removeEventListener("focus", cargarNotificaciones); };
   }, [hasPermiso, currentPageName]);
 
   const handleLogout = () => {
