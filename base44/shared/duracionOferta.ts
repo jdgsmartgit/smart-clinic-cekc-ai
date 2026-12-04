@@ -1,4 +1,17 @@
-export function resolverDuracionOferta({ servicio, sesion, sesionSolicitada = null, serviciosValoracion = null }) {
+type ServicioDuracion = { id?: string; tipo_servicio?: string; tipo_servicio_especial?: string; duracion_minutos?: number | string };
+type SesionDuracion = { id?: string; numero_sesion?: number | string; duracion_minutos?: number | string };
+
+export function resolverDuracionOferta({
+  servicio = null,
+  sesion = null,
+  sesionSolicitada = null,
+  serviciosValoracion = null,
+}: {
+  servicio?: ServicioDuracion | null;
+  sesion?: SesionDuracion | null;
+  sesionSolicitada?: number | string | null;
+  serviciosValoracion?: ServicioDuracion[] | null;
+}) {
   const numeroSesion = sesionSolicitada == null || sesionSolicitada === "" ? null : Number(sesionSolicitada);
 
   if (numeroSesion != null) {
