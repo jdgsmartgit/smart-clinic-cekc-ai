@@ -6,7 +6,6 @@ import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.
 import PanelDatosConversacion from "./PanelDatosConversacion";
 import AdjuntoMensaje from "./AdjuntoMensaje";
 import CompositorMensaje from "./CompositorMensaje";
-import SeguimientosComerciales from "./SeguimientosComerciales";
 
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
@@ -139,7 +138,6 @@ export default function ConversacionDetalle({
                 </div>
               </div>
               <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
-                <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
                 <div className="inline-flex shrink-0 rounded-lg border border-slate-200 overflow-visible">
                   <button
                     type="button"
@@ -225,6 +223,7 @@ export default function ConversacionDetalle({
             <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0 pb-36">
               <PanelDatosConversacion
               conversacion={conversacion}
+              equipo={equipo}
               servicios={servicios}
               onInteresChange={onInteresChange}
               onOrigenChange={onOrigenChange}
