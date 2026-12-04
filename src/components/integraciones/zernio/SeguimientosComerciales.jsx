@@ -73,7 +73,7 @@ export default function SeguimientosComerciales({conversation,equipo=[]}) {
   const fecha=value=>new Intl.DateTimeFormat("es-CO",{dateStyle:"medium",timeStyle:"short",timeZone:config?.zona_horaria||"America/Bogota"}).format(new Date(value));
 
   return <>
-    <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0" onClick={()=>setOpen(true)}>
+    <Button type="button" size="sm" title="Crear y consultar seguimientos comerciales" className="gap-1.5 shrink-0 bg-teal-700 text-white hover:bg-teal-800" onClick={()=>setOpen(true)}>
       <CalendarClock className="h-4 w-4"/> Seguimientos
     </Button>
     {open&&<div className="fixed inset-0 z-[120] bg-slate-950/40 flex items-center justify-center p-3" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
