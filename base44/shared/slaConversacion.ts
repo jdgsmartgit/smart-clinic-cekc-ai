@@ -110,12 +110,12 @@ export async function obtenerConfiguracionSLA(db, tenantId, canal) {
 }
 
 export async function registrarEntradaSLA(db, { event, conversation }) {
-  const tenantId = String(event?.tenant_id || ""), profileId = String(event?.profile_id || "");
-  const accountId = String(event?.account_id || ""), canal = String(event?.canal || "").toLowerCase();
-  const conversationId = String(event?.conversation_id || event?.conversacion_id || "");
+  const tenantId = String(event?.tenant_id || conversation?.tenant_id || ""), profileId = String(event?.profile_id || conversation?.profile_id || "");
+  const accountId = String(event?.account_id || conversation?.cuenta_id || ""), canal = String(event?.canal || conversation?.canal || "").toLowerCase();
+  const conversationId = String(conversation?.conversacion_id || event?.conversation_id || event?.conversacion_id || "");
   const inboundId = String(event?.platform_message_id || event?.zernio_message_id || "");
   const startedAt = String(event?.mensaje_enviado_en || "");
-  if (!tenantId || !profileId || !accountId || !conversationId || !inboundId || !startedAt) return { created: false, reason: "SLA_IDENTITY_INCOMPLETE" };
+  if (!tenantId || !profileId || !accountId || !conversationId || !inboundId || !startedAt || !Number.isFinite(Date.parse(startedAt))) return { created: false, reason: "SLA_IDENTITY_INCOMPLETE" };
   const config = await obtenerConfiguracionSLA(db, tenantId, canal);
   if (config.activo === false) return { created: false, reason: "SLA_DISABLED" };
   const validacion = validarConfiguracionSLA(config);
