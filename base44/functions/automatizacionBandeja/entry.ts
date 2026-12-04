@@ -1704,7 +1704,11 @@ async function procesarTenant(base44, config, contexto) {
 
       // La captación de valoración es una fase conversacional explícita:
       // prevalece sobre la clasificación de reglas para que los datos no se descarten.
-      const continuarCaptacionLead = detectarCaptacionLeadActiva(mensajes);
+      const datosLeadEntrantes = extraerDatosLeadDesdeMensaje(ultimo.texto);
+      const mensajeContieneDatosLead = faltantesLead(datosLeadEntrantes).length === 0;
+      // El mensaje estructurado entrante basta para continuar la captación:
+      // no depender exclusivamente de recuperar el mensaje anterior desde el historial REST.
+      const continuarCaptacionLead = mensajeContieneDatosLead || detectarCaptacionLeadActiva(mensajes);
       const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
       const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
 
