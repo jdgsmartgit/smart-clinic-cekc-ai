@@ -86,8 +86,9 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
         throw new Error(data.error || "El envío no quedó confirmado.");
       }
       toast.success("Oferta de horarios enviada y confirmada por Zernio.");
-      setOferta({ ...oferta, estado: "ENVIADA", message_id: data.message_id });
-      setOfertaId("");
+      // El envío quedó confirmado: cerrar el diálogo y limpiar el estado local.
+      // El message_id permanece registrado en backend para trazabilidad, no en la UI.
+      setOpen(false);
     } catch (error) {
       toast.error(errorTexto(error));
     } finally {
@@ -161,7 +162,6 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
               {oferta.opciones.map((opcion, index) => <li key={opcion.opcion_id} className="flex items-center gap-2 text-sm text-slate-700"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-50 text-xs font-semibold text-teal-700">{index + 1}</span><span>{opcion.fecha} · {opcion.hora}</span></li>)}
             </ol> : <p className="text-xs text-slate-500">No se encontraron opciones disponibles. Modifica los criterios e inténtalo nuevamente.</p>}
             {oferta.estado !== "ENVIADA" && ofertaId && <p className="text-xs text-slate-500">La oferta está en borrador. No se enviará hasta que confirmes.</p>}
-            {oferta.estado === "ENVIADA" && <p className="text-xs text-emerald-700">Identificador del mensaje: {oferta.message_id}</p>}
           </div>
         )}
         <DialogFooter>
