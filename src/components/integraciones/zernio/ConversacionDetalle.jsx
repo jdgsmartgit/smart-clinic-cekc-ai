@@ -48,7 +48,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
-  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], revisionEnvio = 0
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0
 }) {
   const { config } = useRegional();
   const listaMensajesRef = useRef(null);
@@ -213,7 +213,9 @@ export default function ConversacionDetalle({
             canal={conversacion.canal}
             enviando={enviando}
             onEnviar={onEnviar}
-            respuestasRapidas={respuestasRapidas} />
+            respuestasRapidas={respuestasRapidas}
+            servicios={servicios}
+            productosCatalogo={productosCatalogo} />
         </div>
 
         {panelAbierto ?
