@@ -121,7 +121,7 @@ function detectarCaptacionLeadActiva(mensajes) {
 }
 
 function detectarRespuestaFranjaValoracion(mensajes, mensajeActual, tieneLeadVinculado) {
-  if (!tieneLeadVinculado) return "";
+  // La pregunta explícita del historial basta para reconocer la franja; no depender de patient_id, que puede no venir en el seguimiento recuperado.
   const consulta = normalizarTexto(mensajeActual);
   const franja = /\b(manana)\b/.test(consulta) ? "mañana"
     : /\b(tarde)\b/.test(consulta) ? "tarde"
