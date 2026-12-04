@@ -26,7 +26,7 @@ function DatoFila({ icon: Icon, label, value, href }) {
   );
 }
 
-export default function PanelDatosConversacion({ conversacion, equipo = [], servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta }) {
+export default function PanelDatosConversacion({ conversacion, equipo = [], servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onSeguimientosCountChange }) {
   const [tipoOrigen, setTipoOrigen] = useState(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
   const [subtipoOrigen, setSubtipoOrigen] = useState(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
   const [notasOrigen, setNotasOrigen] = useState(conversacion.origen_lead_notas || "");
@@ -66,7 +66,7 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
 
   return (
     <>
-      <SeccionColapsable icon={UserRound} titulo="Datos del contacto">
+      <SeccionColapsable sectionId="crm-section-contacto" icon={UserRound} titulo="Datos del contacto">
         <div className="flex items-center gap-2.5 min-w-0">
           {conversacion.contacto_avatar ?
             <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200 shrink-0" /> :
@@ -100,6 +100,7 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
         </SeccionColapsable>}
 
       <SeccionColapsable
+        sectionId="crm-section-origen"
         icon={Target}
         titulo="Origen del lead"
         badge={conversacion.origen_lead_confirmado ?
@@ -127,7 +128,7 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
         </> : <p className="text-xs text-slate-500">Origen publicitario confirmado por Zernio.</p>}
       </SeccionColapsable>
 
-      <SeccionColapsable icon={Sparkles} titulo="Interés comercial">
+      <SeccionColapsable sectionId="crm-section-interes" icon={Sparkles} titulo="Interés comercial">
         {conversacion.servicio_interes_inicial_nombre &&
           <p className="text-[11px] text-slate-500">Interés inicial: {conversacion.servicio_interes_inicial_nombre}</p>}
         <SelectorBuscable
@@ -152,9 +153,11 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
         </div>}
       </SeccionColapsable>
 
-      <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
+      <SeguimientosComerciales conversation={conversacion} equipo={equipo} onCountChange={onSeguimientosCountChange} />
 
       <NotasEtiquetas
+        sectionIdNotas="crm-section-notas"
+        sectionIdEtiquetas="crm-section-etiquetas"
         notas={conversacion.notas_internas || []}
         etiquetas={conversacion.etiquetas || []}
         onAgregarNota={onAgregarNota}
