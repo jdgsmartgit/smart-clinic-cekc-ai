@@ -143,6 +143,9 @@ export async function registrarEntradaSLA(db, { event, conversation }) {
 
 /** Solo HUMAN/AI confirmados cierran el ciclo. SYSTEM y FAILED nunca lo cierran. */
 export async function cerrarCicloSLA(db, { event, salida }) {
+  if (!db?.CicloAtencionSLA?.filter || !db?.CicloAtencionSLA?.updateMany) {
+    return { closed: false, reason: "SLA_ENTITY_UNAVAILABLE" };
+  }
   const origin = String(salida?.origin || "").toUpperCase(), status = String(salida?.status || "").toUpperCase();
   if (!["HUMAN", "AI"].includes(origin)) return { closed: false, reason: "ORIGIN_NOT_ELIGIBLE" };
   if (!["SENT", "DELIVERED", "READ"].includes(status)) return { closed: false, reason: "OUTBOUND_NOT_CONFIRMED" };
