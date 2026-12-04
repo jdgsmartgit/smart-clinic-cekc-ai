@@ -410,9 +410,9 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
       const match = String(slot.hora || "").match(/^(\d{1,2}):(\d{2})$/);
       if (!match) continue;
       const hora = Number(match[1]);
-      const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12;
+      const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12 && hora < 18;
       if (!coincideFranja) continue;
-      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(fechaEtiqueta, fechaISO), hora: slot.hora });
+      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(fechaEtiqueta, fechaISO, zona), hora: slot.hora });
       if (opciones.length >= 5) break;
     }
   }
@@ -434,12 +434,12 @@ function formatearHoraConversacional(hora) {
   return `${hora12}:${minutos} ${sufijo}`;
 }
 
-function formatearFechaConversacional(fechaEtiqueta, fechaISO) {
+function formatearFechaConversacional(fechaEtiqueta, fechaISO, zonaHoraria = "America/Bogota") {
   const [anio, mes, dia] = String(fechaISO || "").split("-").map(Number);
   if (!anio || !mes || !dia) return texto(fechaEtiqueta) || texto(fechaISO);
   const fecha = new Date(Date.UTC(anio, mes - 1, dia, 12));
-  const diaSemana = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: "America/Bogota" }).format(fecha);
-  const fechaHumana = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" }).format(fecha);
+  const diaSemana = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: zonaHoraria }).format(fecha);
+  const fechaHumana = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: zonaHoraria }).format(fecha);
   return `${diaSemana} ${fechaHumana}`;
 }
 
