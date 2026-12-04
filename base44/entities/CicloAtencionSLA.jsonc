@@ -1,0 +1,137 @@
+{
+  "name": "CicloAtencionSLA",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "canal": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "instagram",
+        "facebook"
+      ]
+    },
+    "conversacion_record_id": {
+      "type": "string",
+      "description": "ID del registro local ZernioConversacion."
+    },
+    "conversacion_id": {
+      "type": "string",
+      "description": "ID interno de conversaci\u00f3n Zernio."
+    },
+    "clave_ciclo": {
+      "type": "string",
+      "description": "Idempotencia determin\u00edstica: scope + primer mensaje entrante."
+    },
+    "mensaje_entrante_id": {
+      "type": "string"
+    },
+    "fecha_inicio_espera": {
+      "type": "string",
+      "description": "Timestamp UTC del primer mensaje entrante no respondido."
+    },
+    "mensaje_respuesta_id": {
+      "type": "string"
+    },
+    "fecha_respuesta": {
+      "type": "string",
+      "description": "Timestamp UTC de primera respuesta v\u00e1lida HUMAN o AI."
+    },
+    "tiempo_respuesta_segundos": {
+      "type": "number"
+    },
+    "estado_ciclo": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "RESPONDIDO",
+        "CERRADO_SIN_RESPUESTA"
+      ],
+      "default": "PENDIENTE"
+    },
+    "estado_sla": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "VERDE",
+        "NARANJA",
+        "ROJO",
+        "NO_APLICA"
+      ],
+      "default": "PENDIENTE"
+    },
+    "origen_respuesta": {
+      "type": "string",
+      "enum": [
+        "HUMAN",
+        "AI",
+        "SYSTEM"
+      ]
+    },
+    "usuario_agente_id": {
+      "type": "string"
+    },
+    "usuario_agente_nombre": {
+      "type": "string"
+    },
+    "es_primera_respuesta": {
+      "type": "boolean",
+      "default": false
+    },
+    "unidad_tiempo_snapshot": {
+      "type": "string",
+      "enum": [
+        "SEGUNDOS",
+        "MINUTOS",
+        "HORAS"
+      ]
+    },
+    "umbral_verde_snapshot": {
+      "type": "number"
+    },
+    "umbral_naranja_snapshot": {
+      "type": "number"
+    },
+    "version_configuracion_sla": {
+      "type": "number"
+    },
+    "excluido_motivo": {
+      "type": "string"
+    },
+    "fecha_cierre": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "profile_id",
+    "account_id",
+    "canal",
+    "conversacion_id",
+    "clave_ciclo",
+    "mensaje_entrante_id",
+    "fecha_inicio_espera",
+    "estado_ciclo",
+    "estado_sla"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
