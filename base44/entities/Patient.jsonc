@@ -23,7 +23,7 @@
     },
     "document_number": {
       "type": "string",
-      "description": "N\u00famero de documento"
+      "description": "Número de documento"
     },
     "birth_date": {
       "type": "string",
@@ -41,7 +41,7 @@
     },
     "phone": {
       "type": "string",
-      "description": "Tel\u00e9fono"
+      "description": "Teléfono"
     },
     "whatsapp": {
       "type": "string",
@@ -50,7 +50,7 @@
     "email": {
       "type": "string",
       "format": "email",
-      "description": "Correo electr\u00f3nico"
+      "description": "Correo electrónico"
     },
     "perfil_social": {
       "type": "string",
@@ -58,18 +58,18 @@
     },
     "address": {
       "type": "string",
-      "description": "Direcci\u00f3n"
+      "description": "Dirección"
     },
     "occupation": {
       "type": "string",
-      "description": "Ocupaci\u00f3n"
+      "description": "Ocupación"
     },
     "marital_status": {
       "type": "string",
       "enum": [
         "Soltero/a",
         "Casado/a",
-        "Uni\u00f3n libre",
+        "Unión libre",
         "Divorciado/a",
         "Viudo/a"
       ],
@@ -81,7 +81,7 @@
     },
     "emergency_contact_phone": {
       "type": "string",
-      "description": "Tel\u00e9fono contacto de emergencia"
+      "description": "Teléfono contacto de emergencia"
     },
     "emergency_contact_relationship": {
       "type": "string",
@@ -124,6 +124,18 @@
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
+    },
+    "full_name": {
+      "type": "string",
+      "description": "Nombre completo de la persona; campo unificado para visualización y flujos conversacionales."
+    },
+    "estado_relacion": {
+      "type": "string",
+      "enum": [
+        "LEAD",
+        "PACIENTE"
+      ],
+      "description": "Estado comercial de la persona. LEAD hasta la compra efectiva de un tratamiento o servicio; PACIENTE después de esa conversión."
     }
   },
   "required": [

@@ -123,7 +123,7 @@ export default function EditPatient() {
       toast.error("Por favor completa los campos obligatorios");
       return;
     }
-    updateMutation.mutate(formData);
+    updateMutation.mutate({ ...formData, full_name: `${formData.first_name} ${formData.last_name}`.trim() });
   };
 
   if (!patientId) {

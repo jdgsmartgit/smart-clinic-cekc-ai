@@ -78,7 +78,7 @@ export default function NewPatient() {
       if (byPhone.length > 0) { setDuplicatePatient(byPhone[0]); setCheckingDuplicate(false); return; }
     }
     setCheckingDuplicate(false);
-    createPatientMutation.mutate({ ...formData, ...tenantScope });
+    createPatientMutation.mutate({ ...formData, full_name: `${formData.first_name} ${formData.last_name}`.trim(), ...tenantScope });
   };
 
   return (
