@@ -94,7 +94,7 @@ export default async function (req: Request): Promise<Response> {
     catch { return fail(409, "La zona horaria regional del tenant no es válida.", "TIMEZONE_INVALID"); }
 
     const dias = Number(body.dias ?? 7);
-    if (![7, 15, 30].includes(dias)) return fail(400, "El rango debe ser de 7, 15 o 30 días.", "RANGE_INVALID");
+    if (![3, 7, 15, 30].includes(dias)) return fail(400, "El rango debe ser de 3, 7, 15 o 30 días.", "RANGE_INVALID");
     const fechaInicio = txt(body.fechaInicio) || fechaHoraRegionalLocal(zonaRegional).slice(0, 10);
     if (!fechaValida(fechaInicio)) {
       return fail(400, "La fecha inicial debe ser una fecha válida en formato YYYY-MM-DD.", "START_DATE_INVALID");
