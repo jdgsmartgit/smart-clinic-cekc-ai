@@ -1796,7 +1796,13 @@ async function procesarTenant(base44, config, contexto) {
         : null;
       const datosLeadMensaje = continuarCaptacionLead ? extraerDatosLeadDesdeMensaje(ultimo.texto) : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
-      const salida = iniciarCaptacionLead && !continuarCaptacionLead
+      const salida = franjaValoracionElegida
+        ? {
+          responder: true,
+          respuesta: `¡Perfecto! Tu preferencia para la valoración es en la franja de la ${franjaValoracionElegida}. Esta selección no reserva ni confirma una cita; primero debemos validar la disponibilidad de la agenda en ese horario.`,
+          motivo: `Respuesta determinista a la preferencia de franja de valoración: ${franjaValoracionElegida}.`,
+        }
+        : iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
           respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para registrar tu valoración, compártenos en un solo mensaje estos cinco datos:\n\n• Tipo de documento (CC, CE, TI, PA o RC)\n• Número de identificación\n• Nombres y apellidos completos\n• Número de celular\n• Correo electrónico",
