@@ -1,5 +1,4 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
-import { secrets } from "base44:runtime";
 import { permisosDeUsuario, json } from "../../shared/zernioApi.ts";
 
 const PERMISO = "marketing:mensajeria";
@@ -48,9 +47,10 @@ function validarDisponibilidad({sedeHorario, empleado, bloqueos, vencimiento, zo
   if ([...pausasSede,...pausasEmpleado].some(([a,b])=>a!=null&&b!=null&&slot>=a&&slot<b)) return {error:"La hora coincide con una pausa de sede o empleado."};
   for (const bloqueo of bloqueos||[]) {
     if (bloqueo.estado!=="ACTIVO" || bloqueo.colaborador_id!==empleado.id) continue;
-    const inicioBloqueo=Date.parse(String(bloqueo.fecha_inicio||"").replace(" ","T")+":00");
-    const finBloqueo=Date.parse(String(bloqueo.fecha_fin||"").replace(" ","T")+":00");
-    if (Number.isFinite(inicioBloqueo)&&Number.isFinite(finBloqueo)&&vencimiento>=inicioBloqueo&&vencimiento<finBloqueo) return {error:"El empleado tiene un bloqueo de disponibilidad en ese horario."};
+    const inicioBloqueo=String(bloqueo.fecha_inicio||"").slice(0,16);
+    const finBloqueo=String(bloqueo.fecha_fin||"").slice(0,16);
+    const instanteLocal=`${local.fecha} ${local.hora}`;
+    if (inicioBloqueo&&finBloqueo&&instanteLocal>=inicioBloqueo&&instanteLocal<finBloqueo) return {error:"El empleado tiene un bloqueo de disponibilidad en ese horario."};
   }
   return {validada:true,motivo:""};
 }
@@ -130,7 +130,13 @@ Deno.serve(async (req) => {
         if (!["PENDIENTE","EN_GESTION"].includes(registro.estado)) return json({error:"Solo se pueden reprogramar seguimientos pendientes o en gestión."},409);
         const nuevo=new Date(body.vencimiento_at);
         if (!Number.isFinite(nuevo.getTime())||nuevo<=new Date()) return json({error:"Nuevo vencimiento inválido; debe ser futuro."},400);
-        const actualizado=await db.ZernioSeguimiento.update(id,{vencimiento_at:nuevo.toISOString(),estado_procesamiento:"PENDIENTE",processor_token:"",processing_started_at:"",last_error:""});
+        const empleados=filas(await db.Empleado.filter({tenant_id:tenantId,user_id:registro.responsable_user_id},undefined,10));
+        const empleado=empleados.find(e=>(!e.empresa_id||e.empresa_id===registro.empresa_id)&&(!e.sede_id||!registro.sede_id||e.sede_id===registro.sede_id))||null;
+        const horarios=filas(await db.HorarioAtencion.filter({tenant_id:tenantId,empresa_id:registro.empresa_id,sede_id:registro.sede_id,activo:true},undefined,20));
+        const bloqueos=empleado?filas(await db.BloqueoDisponibilidad.filter({tenant_id:tenantId,empresa_id:registro.empresa_id,sede_id:registro.sede_id,colaborador_id:empleado.id,estado:"ACTIVO"},undefined,200)):[];
+        const validacion=validarDisponibilidad({sedeHorario:horarios.find(h=>h.sede_id===registro.sede_id)||null,empleado,bloqueos,vencimiento:nuevo,zona:registro.zona_horaria_origen||zona});
+        if(validacion.error) return json({error:validacion.error},409);
+        const actualizado=await db.ZernioSeguimiento.update(id,{vencimiento_at:nuevo.toISOString(),disponibilidad_validada:Boolean(validacion.validada),motivo_no_validacion:validacion.motivo||"",estado_procesamiento:"PENDIENTE",processor_token:"",processing_started_at:"",last_error:""});
         await db.ZernioSeguimientoHistorial.create({...scope,seguimiento_id:id,evento:"REPROGRAMADO",valor_anterior:registro.vencimiento_at,valor_nuevo:nuevo.toISOString(),motivo:texto(body.motivo,500),actor_user_id:user.id,ocurrido_at:ahora});
         return json({seguimiento:actualizado});
       }
