@@ -1980,13 +1980,13 @@ export default async function (req) {
       const data = body.datos || {};
       const documentType = texto(data.document_type).toUpperCase();
       const documentNumber = texto(data.document_number).replace(/[^a-zA-Z0-9]/g, "");
-      const fullName = texto(data.full_name).replace(/\\s+/g, " ");
+      const fullName = texto(data.full_name).replace(/\s+/g, " ");
       const phone = texto(data.phone);
       const email = texto(data.email).toLowerCase();
       const tiposDocumento = ["CC", "CE", "TI", "PA", "RC"];
       if (!crmRecordId || !conversationId || !tiposDocumento.includes(documentType)
         || documentNumber.length < 5 || !fullName || fullName.length < 3
-        || phone.replace(/\\D/g, "").length < 7 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        || phone.replace(/\D/g, "").length < 7 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({ error: "Datos incompletos o inválidos para registrar el lead.", code: "LEAD_DATA_INVALID" }, 400);
       }
       const permitido = tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
