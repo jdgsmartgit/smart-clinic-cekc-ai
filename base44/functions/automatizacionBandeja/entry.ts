@@ -1717,7 +1717,9 @@ async function procesarTenant(base44, config, contexto) {
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
-      const prioridadCaptacionLead = detectarIntencionValoracion(ultimo.texto);
+      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto);
+      const continuarCaptacionLead = detectarCaptacionLeadActiva(mensajes);
+      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
       const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, ultimo.texto) : null;
       const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
       const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
@@ -1727,14 +1729,20 @@ async function procesarTenant(base44, config, contexto) {
       const salidaServicioAnuncio = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
-      const salida = prioridadCaptacionLead
+      const salida = iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
-          respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para comenzar con tu registro, ¿me compartes tu nombre completo?",
-          motivo: "Captación de lead priorizada de forma determinista por intención explícita de valoración; se solicita el primer dato faltante.",
+          respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para registrar tu valoración, compártenos en un solo mensaje estos cinco datos:\\n\\n• Tipo de documento (CC, CE, TI, PA o RC)\\n• Número de identificación\\n• Nombres y apellidos completos\\n• Número de celular\\n• Correo electrónico",
+          motivo: "Inicio determinista de captación de lead: se solicitan los cinco datos en un único mensaje.",
           lead_datos: { document_type: null, document_number: null, full_name: null, phone: null, email: null },
         }
-        : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
+        : prioridadCaptacionLead
+          ? await llamarProveedorIA({
+            proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo: config.modelo,
+            sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\\n\\n"), conocimiento: conocimientoConversacion, atribucion }),
+            mensaje: construirEntrada(mensajes, ultimo.texto),
+          })
+          : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
