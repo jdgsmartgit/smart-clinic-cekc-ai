@@ -1,9 +1,12 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
+import { permisosDeUsuario } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { resolverDuracionOferta } from "../../shared/duracionOferta.ts";
 
 const filas = (r: any): any[] => Array.isArray(r) ? r : (r?.items ?? []);
+const ROLES_ADMIN = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
+const PERMISO_MENSAJERIA = "marketing:mensajeria";
 const txt = (v: unknown) => String(v ?? "").trim();
 const fail = (status: number, error: string, code: string) => Response.json({ error, code }, { status });
 function fechaHoraRegionalLocal(zona: string): string {
@@ -47,6 +50,11 @@ export default async function (req: Request): Promise<Response> {
     if (ctx.error) return Response.json(ctx.error.body, { status: ctx.error.status });
     const tenantId = ctx.tenantId;
     const acceso = { platformAdmin: ctx.platformAdmin, membership: ctx.membership };
+    const esAdmin = ctx.platformAdmin || ROLES_ADMIN.has(ctx.membership?.rol);
+    const permisos = await permisosDeUsuario(base44, user);
+    if (!esAdmin && !permisos.includes(PERMISO_MENSAJERIA)) {
+      return fail(403, "No tienes permisos para gestionar la bandeja compartida.", "PERMISSION_DENIED");
+    }
 
     const conversacionId = txt(body.conversationRecordId);
     if (!conversacionId) return fail(400, "conversationRecordId es obligatorio.", "CONVERSATION_REQUIRED");
@@ -68,13 +76,13 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const regionalRows = filas(await base44.asServiceRole.entities.ConfiguracionRegional.filter({ tenant_id: tenantId }, undefined, 1));
-    const zona = txt(regionalRows[0]?.zona_horaria) || "America/Bogota";
-    try { new Intl.DateTimeFormat("en-US", { timeZone: zona }).format(new Date()); }
-    catch { return fail(409, "La zona horaria del tenant no es válida.", "TIMEZONE_INVALID"); }
+    const zonaRegional = txt(regionalRows[0]?.zona_horaria) || "America/Bogota";
+    try { new Intl.DateTimeFormat("en-US", { timeZone: zonaRegional }).format(new Date()); }
+    catch { return fail(409, "La zona horaria regional del tenant no es válida.", "TIMEZONE_INVALID"); }
 
     const dias = Number(body.dias ?? 7);
     if (![7, 15, 30].includes(dias)) return fail(400, "El rango debe ser de 7, 15 o 30 días.", "RANGE_INVALID");
-    const hoy = fechaHoraRegionalLocal(zona).slice(0, 10);
+    const hoy = fechaHoraRegionalLocal(zonaRegional).slice(0, 10);
     const fechaInicio = txt(body.fechaInicio) || hoy;
     if (!fechaValida(fechaInicio) || fechaInicio < hoy) {
       return fail(400, "La fecha inicial debe ser válida y no anterior al día actual de la sede.", "START_DATE_INVALID");
@@ -133,6 +141,9 @@ export default async function (req: Request): Promise<Response> {
     const horario = filas(horariosRows)[0];
     const profesionales = filas(profesionalesRows);
     if (!horario?.horario_semanal) return fail(409, "La sede no tiene un horario de atención activo configurado.", "LOCATION_SCHEDULE_MISSING");
+    const zona = txt(horario.zona_horaria) || zonaRegional;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: zona }).format(new Date()); }
+    catch { return fail(409, "La zona horaria del horario de sede no es válida.", "TIMEZONE_INVALID"); }
     if (!profesionales.length) return fail(409, "No hay profesionales activos configurados para esta sede.", "NO_ACTIVE_PROFESSIONALS");
 
     const opciones: any[] = [];
@@ -145,6 +156,8 @@ export default async function (req: Request): Promise<Response> {
         }, "hora", 500),
         base44.asServiceRole.entities.BloqueoDisponibilidad.filter({
           tenant_id: tenantId, empresa_id: scope.empresa_id, sede_id: scope.sede_id, estado: "ACTIVO",
+          fecha_inicio: { $lte: `${fecha} 23:59` },
+          fecha_fin: { $gte: `${fecha} 00:00` },
         }, "fecha_inicio", 500),
       ]);
       const jornada = consultarJornadaSede({ horario, fecha });
@@ -200,7 +213,6 @@ export default async function (req: Request): Promise<Response> {
       account_id: conversacion.cuenta_id,
       conversation_id: conversacion.conversacion_id,
       canal,
-      contact_id: "",
       estado: "BORRADOR",
       fecha_inicio_busqueda: fechaInicio,
       fecha_fin_busqueda: fechaFin,
