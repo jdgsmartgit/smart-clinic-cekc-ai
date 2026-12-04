@@ -52,6 +52,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [cargandoMasMensajes, setCargandoMasMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [servicios, setServicios] = useState([]);
+  const [productosCatalogo, setProductosCatalogo] = useState([]);
   const [respuestasRapidas, setRespuestasRapidas] = useState([]);
   const [vistaChat, setVistaChat] = useState(false);
   const envioEnCursoRef = useRef(false);
@@ -376,6 +377,15 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
 
   useEffect(() => {
     let activo = true;
+    if (!tenant?.id || !empresa?.id || !sede?.id) { setProductosCatalogo([]); return undefined; }
+    base44.entities.Inventario.filter({ tenant_id: tenant.id, empresa_id: empresa.id, sede_id: sede.id, venta_publica: true }, "nombre", 500)
+      .then((items) => { if (activo) setProductosCatalogo((items || []).filter((item) => item.venta_publica === true)); })
+      .catch((error) => { if (activo) { setProductosCatalogo([]); console.warn("No se pudo cargar el catálogo comercial de inventario:", mensajeError(error)); } });
+    return () => { activo = false; };
+  }, [tenant?.id, empresa?.id, sede?.id]);
+
+  useEffect(() => {
+    let activo = true;
     if (!tenant?.id) { setRespuestasRapidas([]); return undefined; }
     base44.functions.invoke("gestionarRespuestasRapidasInbox", { action: "listar", tenantId: tenant.id })
       .then((response) => { if (activo) setRespuestasRapidas((response?.data ?? response)?.respuestas || []); })
@@ -613,6 +623,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               cargandoMasMensajes={cargandoMasMensajes}
               onCargarMasMensajes={() => cargarMensajes(seleccionada, { append: true, cursorActual: cursorMensajes })}
               respuestasRapidas={respuestasRapidas.filter((item) => item.activo !== false && (!(item.canales_aplicables || []).length || item.canales_aplicables.includes(String(seleccionada.canal || "").toLowerCase())))}
+              productosCatalogo={productosCatalogo}
               revisionEnvio={revisionEnvio}
               onVolver={volverALaLista} /> :
             <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
