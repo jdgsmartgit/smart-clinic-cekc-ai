@@ -192,8 +192,9 @@ export default function ConversacionDetalle({
               seguirAlFinalRef.current = distanciaAlFinal <= 120;
             }}
             className="flex-1 min-h-0 p-3 space-y-3 overflow-y-auto bg-slate-50/40">
-            {cargandoMensajes && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
-            {!cargandoMensajes && errorMensajes && <p role="alert" className="text-xs text-rose-600 text-center py-6">{errorMensajes}</p>}
+            {cargandoMensajes && mensajes.length === 0 && <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
+            {cargandoMensajes && mensajes.length > 0 && <div className="sticky top-0 z-10 flex justify-center pointer-events-none"><span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] text-slate-500 shadow-sm"><Loader2 className="h-3 w-3 animate-spin" /> Actualizando mensajes</span></div>}
+            {errorMensajes && <p role="alert" className="text-xs text-rose-600 text-center py-2">{errorMensajes}</p>}
             {!cargandoMensajes && !errorMensajes && mensajes.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No hay mensajes en esta conversación.</p>}
             {hayMasMensajes &&
               <div className="flex justify-center">
@@ -206,7 +207,7 @@ export default function ConversacionDetalle({
                 </button>
               </div>
             }
-            {!cargandoMensajes && mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
+            {mensajes.map((mensaje) => <Burbuja key={mensaje.id} mensaje={mensaje} config={config} burbujaEnviado={burbujaEnviado} />)}
           </div>
           <CompositorMensaje
             canal={conversacion.canal}
