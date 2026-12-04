@@ -209,8 +209,9 @@ export default function Personal() {
           <DialogHeader><DialogTitle>{editId ? "Editar Empleado" : "Nuevo Empleado"}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="mt-2">
             <Tabs defaultValue="general">
-              <TabsList className="w-full mb-4 grid grid-cols-4">
+              <TabsList className="w-full mb-4 grid grid-cols-5">
                 <TabsTrigger value="general">General</TabsTrigger>
+                <TabsTrigger value="horarios">Horarios</TabsTrigger>
                 <TabsTrigger value="contrato">Contrato</TabsTrigger>
                 <TabsTrigger value="comisiones">Comisiones</TabsTrigger>
                 <TabsTrigger value="bancario">Bancario</TabsTrigger>
@@ -275,7 +276,6 @@ export default function Personal() {
                   </div>
                   <div className="col-span-2"><Label className="text-xs">Especialidad</Label><Input value={form.especialidad} onChange={e => setForm(p=>({...p, especialidad: e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Mesoterapia, Ultrasonido..." /></div>
                   <div className="col-span-2"><Label className="text-xs">Horario de referencia (texto)</Label><Input value={form.horario} onChange={e => setForm(p=>({...p, horario: e.target.value}))} className="mt-1 rounded-xl" placeholder="Referencia general del horario" /></div>
-                  <DisponibilidadSemanal horario={form.horario_semanal || horarioVacio()} pausas={form.pausas_agenda || []} onHorarioChange={horario_semanal => setForm(p => ({ ...p, horario_semanal }))} onPausasChange={pausas_agenda => setForm(p => ({ ...p, pausas_agenda }))} />
                   <div className="col-span-2"><Label className="text-xs">Observaciones</Label><textarea value={form.observaciones} onChange={e => setForm(p=>({...p, observaciones: e.target.value}))} rows={3} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Notas adicionales..." /></div>
                   <div className="col-span-2">
                     <Label className="text-xs">Firma Digital</Label>
@@ -289,6 +289,10 @@ export default function Personal() {
                     </div>
                   </div>
                 </div>
+              </TabsContent>
+
+              <TabsContent value="horarios" className="space-y-3">
+                <DisponibilidadSemanal horario={form.horario_semanal || horarioVacio()} pausas={form.pausas_agenda || []} onHorarioChange={horario_semanal => setForm(p => ({ ...p, horario_semanal }))} onPausasChange={pausas_agenda => setForm(p => ({ ...p, pausas_agenda }))} />
               </TabsContent>
 
               <TabsContent value="contrato" className="space-y-3">
