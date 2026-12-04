@@ -138,6 +138,10 @@
     "observaciones": {
       "type": "string"
     },
+    "user_id": {
+      "type": "string",
+      "description": "ID expl\u00edcito del usuario Base44 vinculado al colaborador; validar tenant, empresa y sede en backend."
+    },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
