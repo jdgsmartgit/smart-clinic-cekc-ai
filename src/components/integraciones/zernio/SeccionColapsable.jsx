@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
-export default function SeccionColapsable({ icon: Icon, titulo, badge, defaultOpen = true, children }) {
+export default function SeccionColapsable({ icon: Icon, titulo, badge, defaultOpen = true, sectionId, children }) {
   const [abierta, setAbierta] = useState(defaultOpen);
 
   return (
-    <section className={`rounded-xl border border-sage-200 bg-white shadow-sm shadow-sage-100/50 ${abierta ? "overflow-visible" : "overflow-hidden"}`}>
+    <section id={sectionId} className={`rounded-xl border border-sage-200 bg-white shadow-sm shadow-sage-100/50 ${abierta ? "overflow-visible" : "overflow-hidden"}`}>
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
