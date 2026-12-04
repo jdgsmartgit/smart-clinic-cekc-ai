@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MessageSquareText, Plus, Tag, Trash2, X } from "lucide-react";
+import SeccionColapsable from "./SeccionColapsable";
 
 export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta }) {
   const [texto, setTexto] = useState("");
@@ -26,11 +27,7 @@ export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNo
 
   return (
     <>
-      <section className="rounded-xl border border-sage-200 bg-white p-3 space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-          <MessageSquareText className="h-3.5 w-3.5 text-sage-600" /> Notas internas
-          <span className="ml-auto text-[10px] font-normal text-slate-400">{notas.length}</span>
-        </div>
+      <SeccionColapsable icon={MessageSquareText} titulo="Notas internas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{notas.length}</span>}>
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={3000} placeholder="Escribe una nota privada para el equipo..." className="min-h-[72px] resize-y text-xs" />
         <div className="flex justify-end">
           <Button type="button" size="sm" onClick={agregarNota} disabled={!texto.trim() || guardandoNota} className="h-7 rounded-lg bg-sage-700 text-white hover:bg-sage-800">
@@ -47,13 +44,9 @@ export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNo
           </article>)}
         </div>}
         <p className="text-[10px] text-slate-400">Solo visible para el equipo CEKC. Nunca se envía al contacto.</p>
-      </section>
+      </SeccionColapsable>
 
-      <section className="rounded-xl border border-sage-200 bg-white p-3 space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-          <Tag className="h-3.5 w-3.5 text-sage-600" /> Etiquetas
-          <span className="ml-auto text-[10px] font-normal text-slate-400">{etiquetas.length}/12</span>
-        </div>
+      <SeccionColapsable icon={Tag} titulo="Etiquetas" defaultOpen={false} badge={<span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{etiquetas.length}</span>}>
         <div className="flex gap-1.5">
           <Input value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarEtiqueta(); } }} maxLength={32} placeholder="Nueva etiqueta..." className="h-8 min-w-0 text-xs" />
           <Button type="button" size="icon" onClick={agregarEtiqueta} disabled={!etiqueta.trim() || guardandoEtiqueta || etiquetas.length >= 12} aria-label="Añadir etiqueta" className="h-8 w-8 shrink-0 bg-sage-700 text-white hover:bg-sage-800"><Plus className="h-4 w-4" /></Button>
@@ -65,7 +58,7 @@ export default function NotasEtiquetas({ notas = [], etiquetas = [], onAgregarNo
           </span>)}
           {etiquetas.length === 0 && <p className="text-[11px] text-slate-400">Aún no hay etiquetas asignadas.</p>}
         </div>
-      </section>
+      </SeccionColapsable>
     </>
   );
 }
