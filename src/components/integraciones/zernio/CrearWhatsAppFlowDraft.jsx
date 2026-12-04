@@ -16,7 +16,7 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
       const response = await base44.functions.invoke("gestionarWhatsAppFlowLead", {
         action: "crear_borrador",
         tenantId,
-        conversationRecordId: conversacion.id
+        conversationId: conversacion.id
       });
       const data = response?.data || response;
       if (!data?.success || data?.status !== "DRAFT" || !data?.flow_id) {
@@ -25,7 +25,8 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
       setResultado(data);
       toast.success("Borrador de WhatsApp Flow creado y validado.");
     } catch (error) {
-      const message = error?.response?.data?.error || error?.message || "No fue posible crear el borrador.";
+      console.error("[WhatsApp Flow] Error al crear borrador", error?.response?.data || error?.data || error);
+      const message = error?.response?.data?.error || error?.data?.error || error?.message || "No fue posible crear el borrador.";
       toast.error(message);
     } finally {
       setLoading(false);
