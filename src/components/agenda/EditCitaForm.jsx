@@ -194,11 +194,18 @@ export default function EditCitaForm({ cita, open, onClose }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => base44.entities.Cita.delete(cita.id),
+    mutationFn: () => base44.functions.invoke("guardarCitaAgenda", { action: "eliminar", cita_id: cita.id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["citas"] });
+      queryClient.invalidateQueries({ queryKey: ["citas-patient"] });
+      queryClient.invalidateQueries({ queryKey: ["citas_paciente_edit"] });
       toast.success("Cita eliminada");
       onClose();
+    },
+    onError: (err) => {
+      const message = err?.response?.data?.error || err?.data?.error || err?.message || "No fue posible eliminar la cita.";
+      setSubmitError(message);
+      toast.error(message);
     }
   });
 
@@ -491,12 +498,12 @@ export default function EditCitaForm({ cita, open, onClose }) {
               </div>
             )}
             <div className="flex justify-between gap-2">
-            <Button type="button" variant="destructive" size="sm" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending} className="rounded-xl">
+            <Button type="button" variant="destructive" size="sm" onClick={() => { if (window.confirm("¿Confirmas que deseas eliminar esta cita? Esta acción no se puede deshacer.")) deleteMutation.mutate(); }} disabled={deleteMutation.isPending || updateMutation.isPending} className="rounded-xl" aria-label="Eliminar cita" title="Eliminar cita">
               {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
             </Button>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={updateMutation.isPending || !form.servicio} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+              <Button type="submit" disabled={updateMutation.isPending || deleteMutation.isPending || !form.servicio} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 Guardar Cambios
               </Button>
