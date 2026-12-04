@@ -1,6 +1,51 @@
 export const ESTADOS_CITA_NO_RESERVAN = new Set(["Cancelada", "Reprogramada", "Inasistencia"]);
 
-export function minutosHora(hora) {
+type JornadaDia = {
+  activo?: boolean;
+  apertura?: string;
+  cierre?: string;
+  pausa_inicio?: string;
+  pausa_fin?: string;
+};
+
+type ExcepcionHorario = {
+  fecha?: string;
+  tipo?: string;
+  apertura?: string;
+  cierre?: string;
+  motivo?: string;
+};
+
+type HorarioAgenda = {
+  horario_semanal?: Record<string, JornadaDia>;
+  excepciones?: ExcepcionHorario[];
+};
+
+type ProfesionalAgenda = {
+  id?: string;
+  nombre?: string;
+  apellido?: string;
+  estado?: string;
+  horario_semanal?: Record<string, JornadaDia>;
+  pausas_agenda?: Array<{ dia?: string; inicio?: string; fin?: string }>;
+};
+
+type CitaAgenda = {
+  estado?: string;
+  profesional?: string;
+  hora?: string;
+  duracion?: number | string;
+};
+
+type BloqueoDisponibilidadAgenda = {
+  estado?: string;
+  colaborador_id?: string;
+  colaborador_nombre?: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
+};
+
+export function minutosHora(hora: unknown): number | null {
   const match = String(hora ?? "").trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;
   const horas = Number(match[1]);
@@ -8,7 +53,7 @@ export function minutosHora(hora) {
   return horas <= 23 && minutos <= 59 ? horas * 60 + minutos : null;
 }
 
-export function intervaloLocalEnMinutos(fechaHora) {
+export function intervaloLocalEnMinutos(fechaHora: unknown): number | null {
   const match = String(fechaHora ?? "").trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/);
   if (!match) return null;
   const hora = Number(match[2]);
@@ -20,17 +65,17 @@ export function intervaloLocalEnMinutos(fechaHora) {
   return Math.floor(fecha / 60000) + hora * 60 + minuto;
 }
 
-export function intervalosSeSolapan(inicioA, finA, inicioB, finB) {
+export function intervalosSeSolapan(inicioA: number, finA: number, inicioB: number, finB: number): boolean {
   return Number.isFinite(inicioA) && Number.isFinite(finA) &&
     Number.isFinite(inicioB) && Number.isFinite(finB) &&
     inicioA < finB && finA > inicioB;
 }
 
-function fechaHoraAMinutos(fecha, hora) {
+function fechaHoraAMinutos(fecha: string, hora: unknown): number | null {
   return intervaloLocalEnMinutos(`${fecha} ${hora}`);
 }
 
-export function consultarJornadaSede({ horario, fecha }) {
+export function consultarJornadaSede({ horario, fecha }: { horario: HorarioAgenda; fecha: string }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ""))) {
     return { estado: "DATOS_INVALIDOS" };
   }
@@ -62,19 +107,19 @@ export function consultarJornadaSede({ horario, fecha }) {
   };
 }
 
-function textoHora(valor) {
+function textoHora(valor: unknown): string {
   return minutosHora(valor) == null ? "" : String(valor).trim();
 }
 
-function nombreNormalizado(valor) {
+function nombreNormalizado(valor: unknown): string {
   return String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-function profesionalDeCita(cita) {
+function profesionalDeCita(cita: CitaAgenda): string {
   return nombreNormalizado(cita?.profesional);
 }
 
-function profesionalDeBloqueo(bloqueo) {
+function profesionalDeBloqueo(bloqueo: BloqueoDisponibilidadAgenda): string {
   return nombreNormalizado(bloqueo?.colaborador_nombre);
 }
 
@@ -109,7 +154,27 @@ function fechaActualEnZona(zonaHoraria = "America/Bogota", ahora = new Date()) {
   }
 }
 
-export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqueos = [], profesionales = [], fecha, duracion, pasoMinutos = 30, zonaHoraria = "America/Bogota", ahora = new Date() }) {
+export function calcularDisponibilidadProfesionales({
+  horario,
+  citas = [],
+  bloqueos = [],
+  profesionales = [],
+  fecha,
+  duracion,
+  pasoMinutos = 30,
+  zonaHoraria = "America/Bogota",
+  ahora = new Date(),
+}: {
+  horario: HorarioAgenda;
+  citas?: CitaAgenda[];
+  bloqueos?: BloqueoDisponibilidadAgenda[];
+  profesionales?: ProfesionalAgenda[];
+  fecha: string;
+  duracion: number | string;
+  pasoMinutos?: number;
+  zonaHoraria?: string;
+  ahora?: Date;
+}) {
   const minutosDuracion = Number(duracion);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? "")) ||
       !Number.isFinite(minutosDuracion) || minutosDuracion <= 0 || minutosDuracion > 360 ||
@@ -134,7 +199,8 @@ export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqu
 
   const pausaInicio = minutosHora(jornada.pausa_inicio);
   const pausaFin = minutosHora(jornada.pausa_fin);
-  const baseDia = Math.floor(Date.UTC(...fecha.split("-").map((v, i) => i === 1 ? Number(v) - 1 : Number(v))) / 60000);
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const baseDia = Math.floor(Date.UTC(anio, mes - 1, dia) / 60000);
   const profesionalesActivos = profesionales.filter((p) => p?.estado !== "Inactivo" && p?.estado !== "Vacaciones");
   if (!profesionalesActivos.length) {
     return { estado: "SIN_PROFESIONALES", horarios: [], profesionales_consultados: 0 };
