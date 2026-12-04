@@ -219,8 +219,14 @@ export default function ConversacionDetalle({
         </div>
 
         {panelAbierto ?
-        <div className="relative border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
-            <aside className="p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0 pb-36">
+        <div className="relative flex min-h-0 min-w-0 flex-col border-t lg:border-t-0 lg:border-l border-sage-200 bg-sage-50">
+            <div className="sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-sage-200 bg-sage-50/95 px-3 py-2 backdrop-blur lg:hidden">
+              <span className="text-xs font-semibold text-slate-600">Datos del contacto</span>
+              <button type="button" onClick={() => setPanelAbierto(false)} aria-label="Ocultar panel de datos del contacto" title="Ocultar panel" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-sage-200 bg-white text-sage-700 shadow-sm hover:bg-sage-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-400">
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+            <aside className="min-h-0 min-w-0 flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0 pb-36">
               <PanelDatosConversacion
               conversacion={conversacion}
               equipo={equipo}
