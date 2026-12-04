@@ -106,11 +106,15 @@ function detectarIntencionValoracion(mensaje) {
 }
 
 function detectarCaptacionLeadActiva(mensajes) {
+  // El contrato REST de Zernio puede devolver direction con variantes;
+  // la etapa se reconoce por el contenido exacto del formulario ya emitido,
+  // sin depender de que el normalizador haya marcado propio=true.
   return (mensajes || []).some((item) => {
-    if (!item?.propio || !item?.texto) return false;
+    if (!item?.texto) return false;
     const consulta = normalizarTexto(item.texto);
     return consulta.includes("tipo de documento")
       && consulta.includes("numero de identificacion")
+      && consulta.includes("nombres y apellidos completos")
       && consulta.includes("correo electronico")
       && consulta.includes("registrar tu valoracion");
   });
@@ -1747,8 +1751,8 @@ async function procesarTenant(base44, config, contexto) {
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
-      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto);
       const continuarCaptacionLead = detectarCaptacionLeadActiva(mensajes);
+      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
       const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
       const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, ultimo.texto) : null;
       const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
