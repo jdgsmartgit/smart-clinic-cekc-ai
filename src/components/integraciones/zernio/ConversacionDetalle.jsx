@@ -139,6 +139,7 @@ export default function ConversacionDetalle({
                 </div>
               </div>
               <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
                 <div className="inline-flex shrink-0 rounded-lg border border-slate-200 overflow-visible">
                   <button
                     type="button"
@@ -184,9 +185,6 @@ export default function ConversacionDetalle({
                 </button>
               </div>
             </div>
-          </div>
-          <div className="flex items-center justify-end border-b border-slate-100 bg-white px-3 py-1.5">
-            <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
           </div>
           <div
             ref={listaMensajesRef}
