@@ -216,6 +216,37 @@
     },
     "servicio_interes_actualizado_at": {
       "type": "string"
+    },
+    "notas_internas": {
+      "type": "array",
+      "description": "Notas internas del equipo asociadas a la conversaci\u00f3n. Nunca se env\u00edan al contacto.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "texto": {
+            "type": "string"
+          },
+          "autor_id": {
+            "type": "string"
+          },
+          "autor_nombre": {
+            "type": "string"
+          },
+          "creado_en": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "etiquetas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Etiquetas internas aplicadas a la conversaci\u00f3n."
     }
   },
   "required": [
