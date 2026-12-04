@@ -42,6 +42,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
   const [error, setError] = useState("");
   const [seleccionada, setSeleccionada] = useState(null);
   const [mensajes, setMensajes] = useState([]);
+  const [revisionEnvio, setRevisionEnvio] = useState(0);
   const conversacionMensajesRef = useRef("");
   const solicitudMensajesRef = useRef(0);
   const [hayMasMensajes, setHayMasMensajes] = useState(false);
@@ -431,6 +432,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       });
       claveEnvioPendiente.current = { conversationId: "", message: "", key: "", attachmentUrl: "" };
       await cargarMensajes(seleccionada);
+      setRevisionEnvio((revision) => revision + 1);
       toast.success(archivo ? "Adjunto enviado." : "Mensaje enviado.");
       return true;
     } catch (e) {
@@ -611,6 +613,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               cargandoMasMensajes={cargandoMasMensajes}
               onCargarMasMensajes={() => cargarMensajes(seleccionada, { append: true, cursorActual: cursorMensajes })}
               respuestasRapidas={respuestasRapidas.filter((item) => item.activo !== false && (!(item.canales_aplicables || []).length || item.canales_aplicables.includes(String(seleccionada.canal || "").toLowerCase())))}
+              revisionEnvio={revisionEnvio}
               onVolver={volverALaLista} /> :
             <div className="h-full min-h-[320px] flex items-center justify-center text-sm text-slate-400 px-6 text-center">
               Selecciona una conversación para leerla y responder.
