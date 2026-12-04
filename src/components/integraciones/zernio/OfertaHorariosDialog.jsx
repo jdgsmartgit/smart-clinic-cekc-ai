@@ -1,0 +1,147 @@
+import { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { toast } from "sonner";
+import { CalendarClock, Loader2, Send, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const fechaLocal = () => {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}-${String(ahora.getDate()).padStart(2, "0")}`;
+};
+const errorTexto = (error) => error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
+
+export default function OfertaHorariosDialog({ conversacion, tenantId }) {
+  const [open, setOpen] = useState(false);
+  const [dias, setDias] = useState("7");
+  const [franja, setFranja] = useState("CUALQUIERA");
+  const [fechaInicio, setFechaInicio] = useState(fechaLocal());
+  const [generando, setGenerando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [oferta, setOferta] = useState(null);
+  const [ofertaId, setOfertaId] = useState("");
+
+  const servicioIdentificado = Boolean(conversacion?.servicio_interes_actual_id);
+  const limpiar = () => { setOferta(null); setOfertaId(""); setDias("7"); setFranja("CUALQUIERA"); setFechaInicio(fechaLocal()); };
+
+  const generar = async () => {
+    if (!servicioIdentificado) {
+      toast.error("Primero identifica el servicio de interés en los datos de la conversación.");
+      return;
+    }
+    setGenerando(true);
+    setOferta(null);
+    setOfertaId("");
+    try {
+      const response = await base44.functions.invoke("gestionarOfertasHorarios", {
+        conversationRecordId: conversacion.id,
+        tenantId,
+        dias: Number(dias),
+        franja,
+        fechaInicio,
+        maxOpciones: 5,
+      });
+      const data = response?.data || {};
+      if (!data.success) throw new Error(data.error || "No fue posible generar opciones.");
+      if (data.estado === "SIN_DISPONIBILIDAD" || !data.opciones?.length) {
+        setOferta({ ...data, opciones: [] });
+        toast.warning("No se encontraron horarios disponibles con esos criterios.");
+        return;
+      }
+      setOferta(data);
+      setOfertaId(data.oferta_id || "");
+      toast.success("Oferta generada. Revisa las opciones antes de enviarla.");
+    } catch (error) {
+      toast.error(errorTexto(error));
+    } finally {
+      setGenerando(false);
+    }
+  };
+
+  const enviar = async () => {
+    if (!ofertaId || enviando) return;
+    setEnviando(true);
+    try {
+      const response = await base44.functions.invoke("enviarOfertaHorarios", { ofertaId, tenantId });
+      const data = response?.data || {};
+      if (!data.success || data.estado !== "ENVIADA" || !data.message_id) {
+        throw new Error(data.error || "El envío no quedó confirmado.");
+      }
+      toast.success("Oferta de horarios enviada y confirmada por Zernio.");
+      setOferta({ ...oferta, estado: "ENVIADA", message_id: data.message_id });
+      setOfertaId("");
+    } catch (error) {
+      toast.error(errorTexto(error));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) limpiar(); }}>
+      <DialogTrigger asChild>
+        <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 border-teal-200 text-teal-700 hover:bg-teal-50">
+          <CalendarClock className="h-4 w-4" /> Ofrecer horarios
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Ofrecer horarios disponibles</DialogTitle>
+          <DialogDescription>Genera opciones para que el contacto indique su preferencia. Esto no crea una cita ni reserva un horario.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="oferta-fecha">Fecha inicial</Label>
+            <input id="oferta-fecha" type="date" value={fechaInicio} min={fechaLocal()} onChange={(e) => setFechaInicio(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Rango de búsqueda</Label>
+            <Select value={dias} onValueChange={setDias}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="7">7 días</SelectItem><SelectItem value="15">15 días</SelectItem><SelectItem value="30">30 días</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Franja horaria</Label>
+            <Select value={franja} onValueChange={setFranja}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="CUALQUIERA">Cualquier hora</SelectItem>
+                <SelectItem value="MANANA">Mañana (6:00–12:00)</SelectItem>
+                <SelectItem value="TARDE">Tarde (12:00–18:00)</SelectItem>
+                <SelectItem value="NOCHE">Noche (18:00–24:00)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {!servicioIdentificado && <p className="rounded-md bg-amber-50 p-2.5 text-xs text-amber-800">Esta conversación no tiene un servicio de interés vigente. Identifícalo en el panel de datos antes de generar horarios.</p>}
+        <Button type="button" onClick={generar} disabled={generando || enviando || !servicioIdentificado || !fechaInicio} className="w-full gap-2">
+          {generando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          {generando ? "Consultando disponibilidad…" : "Consultar y generar opciones"}
+        </Button>
+        {oferta && (
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-800">{oferta.estado === "ENVIADA" ? "Oferta enviada" : "Revisión de horarios"}</p>
+              <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">{oferta.estado || "BORRADOR"}</span>
+            </div>
+            {oferta.opciones?.length ? <ol className="space-y-1.5">
+              {oferta.opciones.map((opcion, index) => <li key={opcion.opcion_id} className="flex items-center gap-2 text-sm text-slate-700"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-50 text-xs font-semibold text-teal-700">{index + 1}</span><span>{opcion.fecha} · {opcion.hora}</span></li>)}
+            </ol> : <p className="text-xs text-slate-500">No se encontraron opciones disponibles. Modifica los criterios e inténtalo nuevamente.</p>}
+            {oferta.estado !== "ENVIADA" && ofertaId && <p className="text-xs text-slate-500">La oferta está en borrador. No se enviará hasta que confirmes.</p>}
+            {oferta.estado === "ENVIADA" && <p className="text-xs text-emerald-700">Identificador del mensaje: {oferta.message_id}</p>}
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cerrar</Button>
+          <Button type="button" onClick={enviar} disabled={!ofertaId || enviando || generando} className="gap-2">
+            {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {enviando ? "Enviando…" : "Confirmar y enviar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
