@@ -2377,6 +2377,30 @@ export default async function (req) {
       return json({ success: true });
     }
 
+    if (action === "inbox.get") {
+      const conversationId = String(body.conversationId || "").trim();
+      if (!conversationId) return json({ error: "Selecciona una conversación." }, 400);
+      const resolucion = await resolverConversacion({
+        db: base44.asServiceRole.entities,
+        apiKey,
+        workspace,
+        tenantId,
+        conversationId,
+      });
+      if (resolucion.error) return json({ error: "La conversación no pertenece al perfil de este tenant.", code: resolucion.error }, 403);
+      const filasIndice = await base44.asServiceRole.entities.ZernioConversacion.filter({
+        tenant_id: tenantId,
+        profile_id: workspace.profile_id,
+        conversacion_id: conversationId,
+      }, "-updated_date", 10);
+      const registro = deduplicarIndiceConversaciones(filasIndice || [])[0] || null;
+      const conversacion = {
+        ...resolucion.conversacion,
+        ...seguimientoDesdeIndice(registro, resolucion.conversacion),
+      };
+      return json({ conversation: conversacion, zona_horaria: zonaHoraria });
+    }
+
     if (action === "inbox.list") {
       // Lectura estricta del perfil del tenant: no crea ni actualiza seguimientos,
       // anuncios ni atribuciones. La sincronización es una acción separada.
