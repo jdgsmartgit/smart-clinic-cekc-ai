@@ -31,6 +31,7 @@ type ProfesionalAgenda = {
 };
 
 type CitaAgenda = {
+  fecha?: string;
   estado?: string;
   profesional?: string;
   hora?: string;
