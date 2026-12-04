@@ -14,6 +14,7 @@ const chip =
 
 export default function CompositorMensaje({ canal, enviando, onEnviar, respuestasRapidas = [], servicios = [], productosCatalogo = [] }) {
   const [texto, setTexto] = useState("");
+  const [composerMultilinea, setComposerMultilinea] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [mostrarRespuestas, setMostrarRespuestas] = useState(false);
   const [mostrarEmojis, setMostrarEmojis] = useState(false);
@@ -32,6 +33,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
     const altura = Math.min(textarea.scrollHeight, alturaMaxima);
     textarea.style.height = `${altura}px`;
     textarea.style.overflowY = textarea.scrollHeight > alturaMaxima ? "auto" : "hidden";
+    setComposerMultilinea(textarea.scrollHeight > 58);
   }, [texto]);
 
   const puedeAdjuntar = canal === "whatsapp";
@@ -207,7 +209,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.07)]">
+        <div className={`flex items-center gap-1.5 border border-slate-200 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.07)] transition-[border-radius] duration-150 ease-out ${composerMultilinea ? "rounded-[28px]" : "rounded-full"}`}>
           <input
             ref={inputArchivoRef}
             type="file"
