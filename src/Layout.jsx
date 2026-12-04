@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { createPageUrl } from "./utils";
 import { base44 } from "@/api/base44Client";
 import {
@@ -20,8 +20,7 @@ import {
   ShoppingBag,
   MessageCircle,
   Bell,
-  ShieldCheck,
-  Percent
+  ShieldCheck
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
 import ContextoClinica from "@/components/layout/ContextoClinica";
@@ -58,7 +57,6 @@ export default function Layout({ children, currentPageName }) {
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState(null);
   const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
-  const navigate = useNavigate();
   const { hasPermiso, isAdmin } = usePermisos();
   const { usuarioTenant, isSuperAdmin } = useTenant();
   const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
