@@ -232,6 +232,7 @@ export async function sendZernioMessage({
   requireOpenWindow = false,
   requireMessageId = false,
   blockUnknownRetry = false,
+  blockPendingRetry = false,
 }) {
   const tenantId = String(tenant?.tenant_id || tenant?.id || "");
   const profileId = String(tenant?.profile_id || tenant?.profileId || "");
@@ -320,6 +321,12 @@ export async function sendZernioMessage({
   if (record?.status === "UNKNOWN" && blockUnknownRetry) {
     const error = new Error("El resultado del envío anterior es incierto. Consulta los mensajes de Zernio antes de reintentar.");
     error.code = "MESSAGE_RECONCILIATION_REQUIRED";
+    error.status = 409;
+    throw error;
+  }
+  if (record?.status === "PENDING" && blockPendingRetry) {
+    const error = new Error("Ya existe un envío en curso o pendiente de reconciliación para esta oferta.");
+    error.code = "MESSAGE_SEND_IN_PROGRESS";
     error.status = 409;
     throw error;
   }
@@ -420,6 +427,12 @@ export async function sendZernioMessage({
       // Zernio ya aceptó el envío. Se conserva el registro PENDING para reconciliar
       // por webhook; nunca se devuelve un falso error que invite a enviar otro mensaje.
       console.error("zernioMessageEngine: envío aceptado, fallo al guardar confirmación", persistError?.message || persistError);
+      if (requireMessageId) {
+        const error = new Error("Zernio aceptó el envío, pero no fue posible persistir su confirmación. Requiere reconciliación.");
+        error.code = "MESSAGE_CONFIRMATION_PERSIST_FAILED";
+        error.status = 502;
+        throw error;
+      }
     }
     // El envío exitoso ya es confirmación suficiente para cerrar el ciclo SLA.
     // El webhook de lifecycle permanece como mecanismo de reconciliación/fallback.
