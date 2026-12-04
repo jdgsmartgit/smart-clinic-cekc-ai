@@ -28,16 +28,16 @@ function minutos(hora) {
   return m ? Number(m[1])*60+Number(m[2]) : null;
 }
 function validarDisponibilidad({sedeHorario, empleado, bloqueos, vencimiento, zona}) {
-  if (!empleado || !empleado.horario_semanal) return {validada:false,motivo:"EMPLEADO_SIN_JORNADA"};
-  if (empleado.estado === "Vacaciones" || empleado.estado === "Inactivo") return {error:"El empleado está inactivo o en vacaciones."};
-  if (!sedeHorario?.horario_semanal) return {validada:false,motivo:"SEDE_SIN_HORARIO"};
+  if (empleado && ["Vacaciones","Inactivo"].includes(empleado.estado)) return {error:"El empleado está inactivo o en vacaciones."};
   const local=fechaHoraEnZona(vencimiento,zona), dia=diaSemana(local.fecha);
+  if (!sedeHorario?.horario_semanal) return {validada:false,motivo:"SEDE_SIN_HORARIO"};
   const excepcion=(sedeHorario.excepciones||[]).find(x=>x.fecha===local.fecha);
   if (excepcion?.tipo==="CERRADO") return {error:"La sede está cerrada en la fecha seleccionada."};
   const jornadaSede=sedeHorario.horario_semanal?.[dia]||{};
   const apertura=minutos(excepcion?.tipo==="HORARIO_ESPECIAL"?excepcion.apertura:jornadaSede.apertura);
   const cierre=minutos(excepcion?.tipo==="HORARIO_ESPECIAL"?excepcion.cierre:jornadaSede.cierre);
   if (!(excepcion?.tipo==="HORARIO_ESPECIAL" || jornadaSede.activo===true) || apertura==null || cierre==null) return {error:"La sede no tiene atención configurada para ese día."};
+  if (!empleado || !empleado.horario_semanal) return {validada:false,motivo:"EMPLEADO_SIN_JORNADA"};
   const jornada=empleado.horario_semanal?.[dia];
   if (!jornada || jornada.activo!==true || minutos(jornada.apertura)==null || minutos(jornada.cierre)==null) return {validada:false,motivo:"EMPLEADO_SIN_JORNADA_DIA"};
   const slot=minutos(local.hora), inicio=Math.max(apertura,minutos(jornada.apertura)), fin=Math.min(cierre,minutos(jornada.cierre));
