@@ -99,8 +99,10 @@ Deno.serve(async (req) => {
       const miembros=filas(await db.UsuarioTenant.filter({tenant_id:tenantId,user_id:responsableId,activo:true},undefined,10));
       const responsable=miembros.find(m=>m.empresa_id===empresaId&&(!m.sede_id||!sedeId||m.sede_id===sedeId));
       if (!responsable) return json({error:"El responsable debe ser miembro activo del mismo ámbito."},400);
-      const empleados=filas(await db.Empleado.filter({tenant_id:tenantId,user_id:responsableId},undefined,10));
-      const empleado=empleados.find(e=>(!e.empresa_id||e.empresa_id===empresaId)&&(!e.sede_id||!sedeId||e.sede_id===sedeId))||null;
+      const empleados=filas(await db.Empleado.filter({tenant_id:tenantId,user_id:responsableId},undefined,10))
+        .filter(e=>(!e.empresa_id||e.empresa_id===empresaId)&&(!e.sede_id||!sedeId||e.sede_id===sedeId));
+      if (empleados.length>1) return json({error:"El usuario está vinculado a más de un empleado en este ámbito. Corrige la relación antes de crear el seguimiento."},409);
+      const empleado=empleados[0]||null;
       const horarios=filas(await db.HorarioAtencion.filter({...scope,activo:true},undefined,50));
       const sedeHorario=horarios.find(h=>h.sede_id===sedeId)||null;
       const bloqueos=empleado?filas(await db.BloqueoDisponibilidad.filter({...scope,colaborador_id:empleado.id,estado:"ACTIVO"},undefined,200)):[];
@@ -138,8 +140,10 @@ Deno.serve(async (req) => {
         if (!["PENDIENTE","EN_GESTION"].includes(registro.estado)) return json({error:"Solo se pueden reprogramar seguimientos pendientes o en gestión."},409);
         const nuevo=new Date(body.vencimiento_at);
         if (!Number.isFinite(nuevo.getTime())||nuevo<=new Date()) return json({error:"Nuevo vencimiento inválido; debe ser futuro."},400);
-        const empleados=filas(await db.Empleado.filter({tenant_id:tenantId,user_id:registro.responsable_user_id},undefined,10));
-        const empleado=empleados.find(e=>(!e.empresa_id||e.empresa_id===registro.empresa_id)&&(!e.sede_id||!registro.sede_id||e.sede_id===registro.sede_id))||null;
+        const empleados=filas(await db.Empleado.filter({tenant_id:tenantId,user_id:registro.responsable_user_id},undefined,10))
+          .filter(e=>(!e.empresa_id||e.empresa_id===registro.empresa_id)&&(!e.sede_id||!registro.sede_id||e.sede_id===registro.sede_id));
+        if (empleados.length>1) return json({error:"El usuario está vinculado a más de un empleado en este ámbito. Corrige la relación antes de reprogramar."},409);
+        const empleado=empleados[0]||null;
         const horarios=filas(await db.HorarioAtencion.filter({tenant_id:tenantId,empresa_id:registro.empresa_id,sede_id:registro.sede_id,activo:true},undefined,20));
         const bloqueos=empleado?filas(await db.BloqueoDisponibilidad.filter({tenant_id:tenantId,empresa_id:registro.empresa_id,sede_id:registro.sede_id,colaborador_id:empleado.id,estado:"ACTIVO"},undefined,200)):[];
         const validacion=validarDisponibilidad({sedeHorario:horarios.find(h=>h.sede_id===registro.sede_id)||null,empleado,bloqueos,vencimiento:nuevo,zona:registro.zona_horaria_origen||zona});
