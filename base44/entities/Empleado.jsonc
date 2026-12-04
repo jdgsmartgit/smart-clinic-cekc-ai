@@ -145,6 +145,56 @@
     "empresa_id": {
       "type": "string",
       "description": "ID de la empresa"
+    },
+    "horario_semanal": {
+      "type": "object",
+      "description": "Disponibilidad individual semanal del profesional. No inferir d\u00edas desde el campo legado horario.",
+      "properties": {
+        "lunes": {
+          "type": "object"
+        },
+        "martes": {
+          "type": "object"
+        },
+        "miercoles": {
+          "type": "object"
+        },
+        "jueves": {
+          "type": "object"
+        },
+        "viernes": {
+          "type": "object"
+        },
+        "sabado": {
+          "type": "object"
+        },
+        "domingo": {
+          "type": "object"
+        }
+      }
+    },
+    "pausas_agenda": {
+      "type": "array",
+      "description": "Pausas individuales adicionales a las pausas de la sede.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string"
+          },
+          "inicio": {
+            "type": "string"
+          },
+          "fin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dia",
+          "inicio",
+          "fin"
+        ]
+      }
     }
   },
   "required": [
