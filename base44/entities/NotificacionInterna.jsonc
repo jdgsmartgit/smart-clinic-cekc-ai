@@ -1,0 +1,69 @@
+{
+  "name": "NotificacionInterna",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "destinatario_user_id": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "SEGUIMIENTO_VENCIDO"
+      ]
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "resumen": {
+      "type": "string"
+    },
+    "seguimiento_id": {
+      "type": "string"
+    },
+    "conversacion_id": {
+      "type": "string"
+    },
+    "creada_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "leida": {
+      "type": "boolean",
+      "default": false
+    },
+    "leida_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "destinatario_user_id",
+    "tipo",
+    "titulo",
+    "seguimiento_id",
+    "conversacion_id",
+    "creada_at",
+    "idempotency_key"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

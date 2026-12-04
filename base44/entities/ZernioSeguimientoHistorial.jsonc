@@ -1,0 +1,58 @@
+{
+  "name": "ZernioSeguimientoHistorial",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "seguimiento_id": {
+      "type": "string"
+    },
+    "evento": {
+      "type": "string",
+      "enum": [
+        "CREADO",
+        "REPROGRAMADO",
+        "CAMBIO_RESPONSABLE",
+        "CAMBIO_ESTADO"
+      ]
+    },
+    "valor_anterior": {
+      "type": "string"
+    },
+    "valor_nuevo": {
+      "type": "string"
+    },
+    "motivo": {
+      "type": "string"
+    },
+    "actor_user_id": {
+      "type": "string"
+    },
+    "ocurrido_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "seguimiento_id",
+    "evento",
+    "actor_user_id",
+    "ocurrido_at"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

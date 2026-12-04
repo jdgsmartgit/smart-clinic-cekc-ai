@@ -1,0 +1,129 @@
+{
+  "name": "ZernioSeguimiento",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "conversacion_id": {
+      "type": "string"
+    },
+    "zernio_conversacion_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "cuenta_id": {
+      "type": "string"
+    },
+    "canal": {
+      "type": "string",
+      "enum": [
+        "instagram",
+        "whatsapp",
+        "facebook"
+      ]
+    },
+    "contacto_nombre": {
+      "type": "string"
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "nota": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "EN_GESTION",
+        "COMPLETADO",
+        "CANCELADO"
+      ],
+      "default": "PENDIENTE"
+    },
+    "responsable_user_id": {
+      "type": "string"
+    },
+    "responsable_empleado_id": {
+      "type": "string"
+    },
+    "responsable_nombre": {
+      "type": "string"
+    },
+    "creado_por_user_id": {
+      "type": "string"
+    },
+    "vencimiento_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "zona_horaria_origen": {
+      "type": "string"
+    },
+    "disponibilidad_validada": {
+      "type": "boolean",
+      "default": false
+    },
+    "motivo_no_validacion": {
+      "type": "string"
+    },
+    "estado_procesamiento": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "RECLAMADO",
+        "NOTIFICADO",
+        "ERROR"
+      ],
+      "default": "PENDIENTE"
+    },
+    "processor_token": {
+      "type": "string"
+    },
+    "processing_started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "processing_attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "completado_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancelado_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "conversacion_id",
+    "nota",
+    "estado",
+    "responsable_user_id",
+    "vencimiento_at",
+    "zona_horaria_origen"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
