@@ -60,6 +60,7 @@ export default function Layout({ children, currentPageName }) {
   const { hasPermiso, isAdmin } = usePermisos();
   const { usuarioTenant, isSuperAdmin } = useTenant();
   const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
+  const puedeMensajeria = hasPermiso("marketing:mensajeria");
 
   useEffect(() => {
     const loadUser = async () => {
@@ -74,7 +75,7 @@ export default function Layout({ children, currentPageName }) {
   }, []);
 
   useEffect(() => {
-    if (!hasPermiso("marketing:mensajeria")) return undefined;
+    if (!puedeMensajeria) return undefined;
     let activo = true;
     const cargarNotificaciones = async () => {
       try {
@@ -89,7 +90,7 @@ export default function Layout({ children, currentPageName }) {
     const intervalId = window.setInterval(cargarNotificaciones, 60000);
     window.addEventListener("focus", cargarNotificaciones);
     return () => { activo = false; window.clearInterval(intervalId); window.removeEventListener("focus", cargarNotificaciones); };
-  }, [hasPermiso, currentPageName]);
+  }, [puedeMensajeria]);
 
   const handleLogout = () => {
     base44.auth.logout();
