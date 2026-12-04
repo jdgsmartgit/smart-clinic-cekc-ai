@@ -299,11 +299,22 @@ export default async function (req: Request): Promise<Response> {
       origin: "HUMAN",
       payload: built.payload,
       idempotencyKey: `oferta-horarios:${oferta.id}`,
+      requireOpenWindow: true,
+      requireMessageId: true,
+      blockUnknownRetry: true,
     });
 
+    const messageId = txt(resultado.record?.platform_message_id) ||
+      txt(resultado.record?.zernio_message_id);
+    if (!resultado.success || !["SENT", "DELIVERED", "READ"].includes(String(resultado.record?.status || "")) || !messageId) {
+      return fail(
+        502,
+        "Zernio no confirmó el envío con un identificador verificable. La oferta permanece sin marcar como enviada.",
+        "OFFER_SEND_NOT_CONFIRMED",
+      );
+    }
     const now = new Date().toISOString();
-    const messageId = txt(resultado.record?.zernio_message_id) ||
-      txt(resultado.record?.platform_message_id);
+    const sentAt = txt(resultado.record?.sent_at) || now;
     let historial: any[] = [];
     try {
       const parsed = JSON.parse(String(oferta.historial_json || "[]"));
@@ -316,7 +327,7 @@ export default async function (req: Request): Promise<Response> {
         estado: "ENVIADA",
         mensaje_enviado: built.messageText,
         message_id: messageId,
-        enviada_at: now,
+        enviada_at: sentAt,
         opciones_payload_json: JSON.stringify(built.payloads),
         historial_json: JSON.stringify([...historial, {
           evento: "OFERTA_ENVIADA",
