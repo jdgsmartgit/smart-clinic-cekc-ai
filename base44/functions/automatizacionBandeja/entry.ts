@@ -123,8 +123,8 @@ function detectarCaptacionLeadActiva(mensajes) {
 function detectarRespuestaFranjaValoracion(mensajes, mensajeActual, tieneLeadVinculado) {
   if (!tieneLeadVinculado) return "";
   const consulta = normalizarTexto(mensajeActual);
-  const franja = /\\b(mañana|manana)\\b/.test(consulta) ? "mañana"
-    : /\\b(tarde|por la tarde)\\b/.test(consulta) ? "tarde"
+  const franja = /\b(manana)\b/.test(consulta) ? "mañana"
+    : /\b(tarde)\b/.test(consulta) ? "tarde"
     : "";
   if (!franja) return "";
   const preguntaPendiente = (mensajes || []).some((item) => {
