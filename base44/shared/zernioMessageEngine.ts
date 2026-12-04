@@ -266,16 +266,23 @@ export async function sendZernioMessage({
 
   const normalizedPayload = validacion.type === "text"
     ? { type: "text", text: validacion.text }
-    : validacion.type === "location"
-      ? { type: "location", location: validacion.location }
-      : {
-          type: validacion.type,
+    : validacion.type === "interactive"
+      ? {
+          type: "interactive",
           text: validacion.text,
-          attachmentUrl: validacion.attachmentUrl,
-          attachmentType: validacion.attachmentType,
-          attachmentName: validacion.attachmentName,
-          sizeBytes: validacion.sizeBytes,
-        };
+          ...(validacion.interactive ? { interactive: validacion.interactive } : {}),
+          ...(validacion.quickReplies ? { quickReplies: validacion.quickReplies } : {}),
+        }
+      : validacion.type === "location"
+        ? { type: "location", location: validacion.location }
+        : {
+            type: validacion.type,
+            text: validacion.text,
+            attachmentUrl: validacion.attachmentUrl,
+            attachmentType: validacion.attachmentType,
+            attachmentName: validacion.attachmentName,
+            sizeBytes: validacion.sizeBytes,
+          };
   const payloadJson = JSON.stringify(normalizedPayload);
   const entity = db.ZernioMensajeSalida;
   const existentes = await entity.filter({ tenant_id: tenantId, idempotency_key: key }, null, 5);
@@ -358,6 +365,8 @@ export async function sendZernioMessage({
         body: JSON.stringify({
           accountId,
           ...(validacion.text ? { message: validacion.text } : {}),
+          ...(validacion.interactive ? { interactive: validacion.interactive } : {}),
+          ...(validacion.quickReplies ? { quickReplies: validacion.quickReplies } : {}),
           ...(validacion.location ? { location: validacion.location } : {}),
           ...(validacion.attachmentUrl ? {
             attachmentUrl: validacion.attachmentUrl,
