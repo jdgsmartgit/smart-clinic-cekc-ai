@@ -1725,8 +1725,13 @@ async function procesarTenant(base44, config, contexto) {
       // El mensaje estructurado entrante basta para continuar la captación:
       // no depender exclusivamente de recuperar el mensaje anterior desde el historial REST.
       const continuarCaptacionLead = mensajeContieneDatosLead || detectarCaptacionLeadActiva(mensajes);
+      const franjaValoracionElegida = detectarRespuestaFranjaValoracion(
+        mensajes,
+        ultimo.texto,
+        Boolean(texto(seguimiento?.patient_id || conversacion.patient_id)),
+      );
       const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
-      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
+      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead || Boolean(franjaValoracionElegida);
 
       const seleccionRegla = reglaAplicableConContexto(reglas, mensajes, ultimo.texto, conversacion.canal);
       regla = seleccionRegla.regla;
