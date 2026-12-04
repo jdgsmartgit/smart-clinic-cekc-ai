@@ -161,16 +161,17 @@ function extraerIdsMensaje(data) {
     data?.data?.zernioMessageId || data?.data?.zernio_message_id ||
     data?.zernioMessageId || data?.zernio_message_id || "",
   ).trim();
+  // El contrato REST de Zernio documenta data.messageId como ID de plataforma
+  // para WhatsApp, Instagram y Facebook. No debe tiparse como ID interno de Zernio.
   const explicitPlatformId = String(
     message?.platformMessageId || message?.platform_message_id ||
     data?.data?.platformMessageId || data?.data?.platform_message_id ||
+    data?.data?.messageId || data?.messageId ||
     data?.platformMessageId || data?.platform_message_id || "",
   ).trim();
-  // Algunas respuestas REST de WhatsApp exponen el WAMID como identificador genérico.
-  // Ese valor nunca debe guardarse como ID interno de Zernio.
+  // Compatibilidad con respuestas antiguas que exponen message.id / data.id.
   const genericId = String(
-    message?.id || data?.data?.messageId || data?.messageId ||
-    data?.data?.id || data?.id || "",
+    message?.id || data?.data?.id || data?.id || "",
   ).trim();
   const genericIsWhatsAppPlatformId = /^wamid\./i.test(genericId);
   return {
@@ -228,6 +229,9 @@ export async function sendZernioMessage({
   origin = "HUMAN",
   payload,
   idempotencyKey,
+  requireOpenWindow = false,
+  requireMessageId = false,
+  blockUnknownRetry = false,
 }) {
   const tenantId = String(tenant?.tenant_id || tenant?.id || "");
   const profileId = String(tenant?.profile_id || tenant?.profileId || "");
@@ -305,7 +309,19 @@ export async function sendZernioMessage({
     throw error;
   }
   if (record && ["SENT", "DELIVERED", "READ"].includes(record.status)) {
+    if (requireMessageId && !String(record.zernio_message_id || record.platform_message_id || "").trim()) {
+      const error = new Error("El envío figura como aceptado, pero no tiene identificador verificable. Requiere reconciliación.");
+      error.code = "MESSAGE_RECONCILIATION_REQUIRED";
+      error.status = 409;
+      throw error;
+    }
     return { success: true, duplicate: true, record, data: null, idempotencyKey: key, windowState: record.business_window_state || "UNKNOWN" };
+  }
+  if (record?.status === "UNKNOWN" && blockUnknownRetry) {
+    const error = new Error("El resultado del envío anterior es incierto. Consulta los mensajes de Zernio antes de reintentar.");
+    error.code = "MESSAGE_RECONCILIATION_REQUIRED";
+    error.status = 409;
+    throw error;
   }
 
   // Un reintento con la misma clave continúa la operación original; solo un envío
@@ -313,6 +329,12 @@ export async function sendZernioMessage({
   const window = record
     ? { state: String(record.business_window_state || "UNKNOWN"), lastInboundAt: String(record.last_inbound_at || "") }
     : await consultarVentanaAtencion(db, { tenantId, profileId, conversationId, accountId, channel });
+  if (requireOpenWindow && window.state !== "OPEN") {
+    const error = new Error("No se puede enviar la oferta porque no se pudo verificar una ventana de mensajería abierta.");
+    error.code = "BUSINESS_WINDOW_NOT_VERIFIED";
+    error.status = 409;
+    throw error;
+  }
   if (window.state === "CLOSED" && payload?.type !== "template") {
     const error = new Error("La ventana de atención de 24 horas está cerrada. Se requiere una plantilla aprobada por Meta.");
     error.code = "BUSINESS_WINDOW_CLOSED";
@@ -377,6 +399,12 @@ export async function sendZernioMessage({
       },
     );
     const ids = extraerIdsMensaje(data);
+    if (requireMessageId && !String(ids.zernioMessageId || ids.platformMessageId || "").trim()) {
+      const error = new Error("Zernio aceptó la solicitud, pero no devolvió un identificador de mensaje verificable.");
+      error.code = "ZERNIO_MESSAGE_ID_MISSING";
+      error.status = 502;
+      throw error;
+    }
     let updatedRecord = record;
     try {
       updatedRecord = await entity.update(record.id, {
