@@ -472,8 +472,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       setConversaciones((prev) => prev.map((c) => c.id === seleccionada.id ? fusion(c) : c));
       setSeleccionada((previa) => previa ? fusion(previa) : previa);
       toast.success("Interés comercial actualizado. El origen publicitario se conserva.");
+      return true;
     } catch (e) {
       toast.error(mensajeError(e));
+      return false;
     }
   };
 
