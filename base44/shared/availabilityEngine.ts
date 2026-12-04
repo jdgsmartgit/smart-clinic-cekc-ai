@@ -65,8 +65,14 @@ export function intervaloLocalEnMinutos(fechaHora: unknown): number | null {
   return Math.floor(fecha / 60000) + hora * 60 + minuto;
 }
 
-export function intervalosSeSolapan(inicioA: number, finA: number, inicioB: number, finB: number): boolean {
-  return Number.isFinite(inicioA) && Number.isFinite(finA) &&
+export function intervalosSeSolapan(
+  inicioA: number | null,
+  finA: number | null,
+  inicioB: number | null,
+  finB: number | null,
+): boolean {
+  return inicioA != null && finA != null && inicioB != null && finB != null &&
+    Number.isFinite(inicioA) && Number.isFinite(finA) &&
     Number.isFinite(inicioB) && Number.isFinite(finB) &&
     inicioA < finB && finA > inicioB;
 }
@@ -95,7 +101,7 @@ export function consultarJornadaSede({ horario, fecha }: { horario: HorarioAgend
   if (!activa || apertura == null || cierre == null || cierre <= apertura) {
     return { estado: "CERRADO" };
   }
-  const formato = (minutos) => `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+  const formato = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
   return {
     estado: "ABIERTO",
     apertura: formato(apertura),
@@ -147,7 +153,7 @@ function fechaActualEnZona(zonaHoraria = "America/Bogota", ahora = new Date()) {
       month: "2-digit",
       day: "2-digit",
     }).formatToParts(ahora);
-    const obtener = (tipo) => partes.find((p) => p.type === tipo)?.value;
+    const obtener = (tipo: string) => partes.find((p) => p.type === tipo)?.value;
     return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
   } catch {
     return "";
@@ -220,15 +226,17 @@ export function calcularDisponibilidadProfesionales({
     if (aperturaProfesional == null || cierreProfesional == null || cierreProfesional <= aperturaProfesional) continue;
     const inicioJornada = Math.max(apertura, aperturaProfesional);
     const finJornada = Math.min(cierre, cierreProfesional);
-    const pausasProfesional = (profesional.pausas_agenda || [])
+    const pausasProfesional: Array<[number, number]> = (profesional.pausas_agenda || [])
       .filter((pausa) => pausa?.dia === diaSemana)
-      .map((pausa) => [minutosHora(pausa.inicio), minutosHora(pausa.fin)])
-      .filter(([inicio, fin]) => inicio != null && fin != null && fin > inicio);
+      .map((pausa): [number | null, number | null] => [minutosHora(pausa.inicio), minutosHora(pausa.fin)])
+      .filter((intervalo): intervalo is [number, number] =>
+        intervalo[0] != null && intervalo[1] != null && intervalo[1] > intervalo[0]
+      );
     const claveNombre = nombreNormalizado(nombre);
     const ocupadas = [];
 
     for (const cita of citas) {
-      if (ESTADOS_CITA_NO_RESERVAN.has(cita?.estado) || profesionalDeCita(cita) !== claveNombre) continue;
+      if (ESTADOS_CITA_NO_RESERVAN.has(cita?.estado ?? "") || profesionalDeCita(cita) !== claveNombre) continue;
       const inicio = fechaHoraAMinutos(fecha, cita.hora);
       const minutos = Number(cita.duracion);
       if (inicio == null || !Number.isFinite(minutos) || minutos <= 0 || minutos > 360) {
