@@ -99,3 +99,73 @@ export function calcularCicloSLA({
     },
   };
 }
+
+/** Obtiene configuración estrictamente dentro del tenant. Si aún no existe, aplica los valores iniciales aprobados. */
+export async function obtenerConfiguracionSLA(db, tenantId, canal) {
+  if (!tenantId) throw new Error("SLA_TENANT_REQUIRED");
+  const filas = await db.ConfiguracionSLA.filter({ tenant_id: String(tenantId) }, "-fecha_modificacion", 50);
+  const config = (filas || []).find((item) => item.activo !== false &&
+    (!Array.isArray(item.canales) || item.canales.length === 0 || item.canales.includes(String(canal).toLowerCase())));
+  return config || { tenant_id: String(tenantId), activo: true, unidad_tiempo: "MINUTOS", umbral_verde: 1, umbral_naranja: 2, version_configuracion: 1, canales: [] };
+}
+
+export async function registrarEntradaSLA(db, { event, conversation }) {
+  const tenantId = String(event?.tenant_id || ""), profileId = String(event?.profile_id || "");
+  const accountId = String(event?.account_id || ""), canal = String(event?.canal || "").toLowerCase();
+  const conversationId = String(event?.conversation_id || event?.conversacion_id || "");
+  const inboundId = String(event?.platform_message_id || event?.zernio_message_id || "");
+  const startedAt = String(event?.mensaje_enviado_en || "");
+  if (!tenantId || !profileId || !accountId || !conversationId || !inboundId || !startedAt) return { created: false, reason: "SLA_IDENTITY_INCOMPLETE" };
+  const config = await obtenerConfiguracionSLA(db, tenantId, canal);
+  if (config.activo === false) return { created: false, reason: "SLA_DISABLED" };
+  const validacion = validarConfiguracionSLA(config);
+  if (!validacion.valida) throw new Error("SLA_CONFIGURATION_INVALID");
+  const clave = [tenantId, profileId, accountId, canal, conversationId, inboundId].join(":");
+  const entity = db.CicloAtencionSLA;
+  const exactos = await entity.filter({ tenant_id: tenantId, clave_ciclo: clave }, null, 2);
+  if ((exactos || []).length) return { created: false, duplicate: true, record: exactos[0] };
+  const pendientes = await entity.filter({ tenant_id: tenantId, profile_id: profileId, account_id: accountId, canal, conversacion_id: conversationId, estado_ciclo: "PENDIENTE" }, "fecha_inicio_espera", 5);
+  if ((pendientes || []).length) return { created: false, reason: "WAITING_CYCLE_ALREADY_OPEN", record: pendientes[0] };
+  const historicos = await entity.filter({ tenant_id: tenantId, profile_id: profileId, account_id: accountId, canal, conversacion_id: conversationId }, null, 1);
+  const record = await entity.create({
+    tenant_id: tenantId, empresa_id: String(conversation?.empresa_id || event?.empresa_id || ""),
+    sede_id: String(conversation?.sede_id || event?.sede_id || ""), profile_id: profileId,
+    account_id: accountId, canal, conversacion_record_id: String(conversation?.id || ""),
+    conversacion_id: conversationId, clave_ciclo: clave, mensaje_entrante_id: inboundId,
+    fecha_inicio_espera: new Date(Date.parse(startedAt)).toISOString(), estado_ciclo: "PENDIENTE",
+    estado_sla: "PENDIENTE", es_primera_respuesta: !(historicos || []).length,
+    unidad_tiempo_snapshot: validacion.unidad, umbral_verde_snapshot: validacion.umbralVerde,
+    umbral_naranja_snapshot: validacion.umbralNaranja, version_configuracion_sla: validacion.version,
+    creado_por: "zernio_sla", fecha_creacion: new Date().toISOString(),
+  });
+  return { created: true, record };
+}
+
+/** Solo HUMAN/AI confirmados cierran el ciclo. SYSTEM y FAILED nunca lo cierran. */
+export async function cerrarCicloSLA(db, { event, salida }) {
+  const origin = String(salida?.origin || "").toUpperCase(), status = String(salida?.status || "").toUpperCase();
+  if (!["HUMAN", "AI"].includes(origin)) return { closed: false, reason: "ORIGIN_NOT_ELIGIBLE" };
+  if (!["SENT", "DELIVERED", "READ"].includes(status)) return { closed: false, reason: "OUTBOUND_NOT_CONFIRMED" };
+  const tenantId = String(salida?.tenant_id || event?.tenant_id || "");
+  const profileId = String(salida?.profile_id || event?.profile_id || "");
+  const accountId = String(salida?.account_id || event?.account_id || "");
+  const canal = String(salida?.canal || event?.canal || "").toLowerCase();
+  const conversationId = String(salida?.conversation_id || event?.conversation_id || "");
+  if (!tenantId || !profileId || !accountId || !canal || !conversationId) return { closed: false, reason: "SLA_IDENTITY_INCOMPLETE" };
+  const pendientes = await db.CicloAtencionSLA.filter({ tenant_id: tenantId, profile_id: profileId, account_id: accountId, canal, conversacion_id: conversationId, estado_ciclo: "PENDIENTE" }, "fecha_inicio_espera", 5);
+  const ciclo = (pendientes || []).sort((a, b) => Date.parse(a.fecha_inicio_espera || "") - Date.parse(b.fecha_inicio_espera || ""))[0];
+  if (!ciclo) return { closed: false, reason: "NO_OPEN_CYCLE" };
+  const responseAt = String(salida.sent_at || event?.mensaje_enviado_en || event?.event_timestamp || event?.received_at || "");
+  const start = Date.parse(ciclo.fecha_inicio_espera || ""), end = Date.parse(responseAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return { closed: false, reason: "INVALID_RESPONSE_TIMESTAMP" };
+  const seconds = Math.floor((end - start) / 1000);
+  const estadoSla = clasificarSLA(seconds, { unidad_tiempo: ciclo.unidad_tiempo_snapshot, umbral_verde: ciclo.umbral_verde_snapshot, umbral_naranja: ciclo.umbral_naranja_snapshot });
+  const updated = await db.CicloAtencionSLA.updateMany({ id: ciclo.id, tenant_id: tenantId, estado_ciclo: "PENDIENTE" }, { $set: {
+    mensaje_respuesta_id: String(salida.platform_message_id || salida.zernio_message_id || salida.id || ""),
+    fecha_respuesta: new Date(end).toISOString(), tiempo_respuesta_segundos: seconds,
+    estado_ciclo: "RESPONDIDO", estado_sla: estadoSla, origen_respuesta: origin,
+    usuario_agente_id: String(salida.actor_id || ""), usuario_agente_nombre: String(salida.actor_label || ""),
+    fecha_cierre: new Date().toISOString(), modificado_por: "zernio_sla", fecha_modificacion: new Date().toISOString(),
+  }});
+  return Number(updated?.updated || 0) === 1 ? { closed: true, recordId: ciclo.id, seconds, estadoSla } : { closed: false, reason: "CYCLE_ALREADY_CLOSED" };
+}
