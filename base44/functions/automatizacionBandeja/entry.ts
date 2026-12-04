@@ -106,12 +106,42 @@ function detectarIntencionValoracion(mensaje) {
 }
 
 function detectarCaptacionLeadActiva(mensajes) {
-  const ultimoMensajeAgente = [...(mensajes || [])].reverse().find((item) => item?.propio && item?.texto);
-  const consulta = normalizarTexto(ultimoMensajeAgente?.texto || "");
-  return consulta.includes("tipo de documento")
-    && consulta.includes("numero de identificacion")
-    && consulta.includes("correo electronico")
-    && consulta.includes("registrar tu valoracion");
+  return (mensajes || []).some((item) => {
+    if (!item?.propio || !item?.texto) return false;
+    const consulta = normalizarTexto(item.texto);
+    return consulta.includes("tipo de documento")
+      && consulta.includes("numero de identificacion")
+      && consulta.includes("correo electronico")
+      && consulta.includes("registrar tu valoracion");
+  });
+}
+
+function extraerDatosLeadDesdeMensaje(mensaje) {
+  const textoMensaje = String(mensaje || "");
+  const buscar = (patron) => textoMensaje.match(patron)?.[1]?.trim() || "";
+  const documentType = buscar(/tipo\s+de\s+documento\s*:\s*(CC|CE|TI|PA|RC)\b/i).toUpperCase();
+  const documentNumber = buscar(/n[uú]mero\s+de\s+identificaci[oó]n\s*:\s*([A-Za-z0-9.-]+)/i);
+  const fullName = buscar(/nombres?\s+completos?\s*:\s*([^\n\r]+)/i);
+  const phone = buscar(/(?:n[uú]mero\s+de\s+)?celular\s*:\s*([+\d][\d\s().-]{6,})/i);
+  const email = buscar(/correo\s+electr[oó]nico\s*:\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
+  return {
+    document_type: documentType,
+    document_number: documentNumber.replace(/\s+/g, ""),
+    full_name: fullName.replace(/\s+/g, " ").trim(),
+    phone: phone.replace(/\s+/g, "").trim(),
+    email: email.toLowerCase(),
+  };
+}
+
+function faltantesLead(datos) {
+  const etiquetas = {
+    document_type: "tipo de documento (CC, CE, TI, PA o RC)",
+    document_number: "número de identificación",
+    full_name: "nombres y apellidos completos",
+    phone: "número de celular",
+    email: "correo electrónico",
+  };
+  return Object.entries(etiquetas).filter(([campo]) => !texto(datos?.[campo])).map(([, etiqueta]) => etiqueta);
 }
 
 function normalizarConsultaCategoria(valor) {
@@ -1729,20 +1759,33 @@ async function procesarTenant(base44, config, contexto) {
       const salidaServicioAnuncio = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
+      const datosLeadMensaje = continuarCaptacionLead ? extraerDatosLeadDesdeMensaje(ultimo.texto) : null;
+      const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
       const salida = iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
-          respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para registrar tu valoración, compártenos en un solo mensaje estos cinco datos:\\n\\n• Tipo de documento (CC, CE, TI, PA o RC)\\n• Número de identificación\\n• Nombres y apellidos completos\\n• Número de celular\\n• Correo electrónico",
+          respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para registrar tu valoración, compártenos en un solo mensaje estos cinco datos:\n\n• Tipo de documento (CC, CE, TI, PA o RC)\n• Número de identificación\n• Nombres y apellidos completos\n• Número de celular\n• Correo electrónico",
           motivo: "Inicio determinista de captación de lead: se solicitan los cinco datos en un único mensaje.",
           lead_datos: { document_type: null, document_number: null, full_name: null, phone: null, email: null },
         }
-        : prioridadCaptacionLead
-          ? await llamarProveedorIA({
+        : continuarCaptacionLead
+          ? {
+            responder: true,
+            respuesta: faltantesDatosLead.length
+              ? "Gracias. Para completar tu registro, compártenos en un solo mensaje los siguientes datos: " + faltantesDatosLead.join(", ") + "."
+              : "Tus datos están completos. Estamos registrando tu valoración.",
+            motivo: faltantesDatosLead.length
+              ? "Captación determinista: se identificaron los campos aún faltantes."
+              : "Captación determinista: cinco campos extraídos del mensaje y listos para validar y registrar.",
+            lead_datos: datosLeadMensaje,
+          }
+          : prioridadCaptacionLead
+            ? await llamarProveedorIA({
             proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo: config.modelo,
             sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\\n\\n"), conocimiento: conocimientoConversacion, atribucion }),
             mensaje: construirEntrada(mensajes, ultimo.texto),
           })
-          : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
+            : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
