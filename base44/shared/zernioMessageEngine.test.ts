@@ -12,6 +12,88 @@ function expect(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
 }
 
+
+Deno.test("P0: valida listas interactivas de WhatsApp y rechaza títulos fuera de límite", () => {
+  const valid = validarPayloadMensaje({
+    canal: "whatsapp",
+    payload: {
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: "Selecciona un horario" },
+        action: { button: "Ver horarios", sections: [{ title: "Disponibles", rows: [
+          { id: "h1", title: "08 dic 9:00a" },
+          { id: "h2", title: "08 dic 10:00a" },
+          { id: "h3", title: "09 dic 11:00a" },
+        ] }] },
+      },
+    },
+  });
+  expect(valid.valid && valid.type === "interactive", "Lista WhatsApp válida debe pasar");
+  const invalid = validarPayloadMensaje({
+    canal: "whatsapp",
+    payload: { type: "interactive", interactive: {
+      type: "list", body: { text: "Horarios" },
+      action: { button: "Ver horarios", sections: [{ title: "Disponibles", rows: [{ id: "h1", title: "Este título supera los 24 caracteres" }] }] },
+    } },
+  });
+  expect(!invalid.valid && invalid.code === "INVALID_INTERACTIVE_ROWS", "Título extenso debe rechazarse");
+});
+
+Deno.test("P0: valida quick replies para Instagram y Facebook y rechaza más de 13", () => {
+  const quickReplies = [
+    { title: "08 dic 9:00a", payload: "HORARIO:o1:h1" },
+    { title: "08 dic 10:00a", payload: "HORARIO:o1:h2" },
+    { title: "09 dic 11:00a", payload: "HORARIO:o1:h3" },
+  ];
+  for (const canal of ["instagram", "facebook"]) {
+    const result = validarPayloadMensaje({ canal, payload: { type: "interactive", text: "Elige tu horario", quickReplies } });
+    expect(result.valid && result.quickReplies.length === 3, canal + " debe admitir quick replies");
+  }
+  const excessive = Array.from({ length: 14 }, (_, i) => ({ title: "Opción " + i, payload: "h" + i }));
+  const rejected = validarPayloadMensaje({ canal: "instagram", payload: { type: "interactive", text: "Elige", quickReplies: excessive } });
+  expect(!rejected.valid && rejected.code === "INVALID_QUICK_REPLIES", "Más de 13 quick replies debe rechazarse");
+});
+
+Deno.test("P0: el envío interactivo transmite el objeto de canal y mantiene idempotencia", async () => {
+  const records: any[] = [];
+  let postBody: any = null;
+  let postCount = 0;
+  const entity = {
+    filter: async (query: any) => records.filter((row) => row.tenant_id === query.tenant_id && row.idempotency_key === query.idempotency_key),
+    create: async (data: any) => { const row = { ...data, id: "out-interactive" }; records.push(row); return row; },
+    update: async (_id: string, patch: any) => Object.assign(records[0], patch),
+  };
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (_input: any, init: any) => {
+    postCount++;
+    postBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({ data: { message: { id: "z-interactive-1" } } }), { status: 200 });
+  };
+  try {
+    const payload = {
+      type: "interactive",
+      text: "Elige tu horario",
+      quickReplies: [{ title: "08 dic 9:00a", payload: "HORARIO:o1:h1" }],
+    };
+    const args = {
+      db: { ZernioMensajeSalida: entity },
+      apiKey: "test-key",
+      tenant: { tenant_id: "tenant-1", profile_id: "profile-1" },
+      conversation: { id: "conv-1", account_id: "account-1", canal: "instagram" },
+      payload,
+      idempotencyKey: "interactive-key-001",
+    };
+    const first = await sendZernioMessage(args);
+    const second = await sendZernioMessage(args);
+    expect(first.success && second.duplicate === true, "El segundo envío debe reutilizar el registro existente");
+    expect(postBody.quickReplies?.[0]?.payload === "HORARIO:o1:h1", "Debe transmitir quickReplies con payload de correlación");
+    expect(postCount === 1, "No debe repetir el POST");
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+});
+
 Deno.test("P0: la matriz de capacidades reconoce WhatsApp, Instagram y Facebook Messenger", () => {
   expect(Boolean(obtenerCapacidadesCanal("whatsapp")?.location), "WhatsApp debe admitir ubicación");
   expect(obtenerCapacidadesCanal("instagram")?.quickRepliesMax === 13, "Instagram debe declarar el límite de quick replies");
