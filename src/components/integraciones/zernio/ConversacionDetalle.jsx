@@ -8,6 +8,7 @@ import AdjuntoMensaje from "./AdjuntoMensaje";
 import CompositorMensaje from "./CompositorMensaje";
 import OfertaHorariosDialog from "./OfertaHorariosDialog";
 import SolicitarDatosLead from "./SolicitarDatosLead";
+import CrearWhatsAppFlowDraft from "./CrearWhatsAppFlowDraft";
 
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
@@ -246,7 +247,8 @@ export default function ConversacionDetalle({
             servicios={servicios}
             productosCatalogo={productosCatalogo}
             ofertaHorariosTrigger={<OfertaHorariosDialog conversacion={conversacion} tenantId={tenantId} servicios={servicios} onInteresChange={onInteresChange} />}
-            leadCaptureTrigger={<SolicitarDatosLead conversacion={conversacion} tenantId={tenantId} onEnviar={onEnviar} />} />
+            leadCaptureTrigger={<SolicitarDatosLead conversacion={conversacion} tenantId={tenantId} onEnviar={onEnviar} />}
+            whatsappFlowTrigger={<CrearWhatsAppFlowDraft conversacion={conversacion} tenantId={tenantId} />} />
         </div>
 
         {panelAbierto ?
