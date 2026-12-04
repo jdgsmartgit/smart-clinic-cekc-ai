@@ -24,7 +24,7 @@ const horarioVacio = () => Object.fromEntries(DIAS_SEMANA.map(dia => [dia, { act
 
 const empty = {
   horario_semanal: horarioVacio(), pausas_agenda: [],
-  nombre: "", apellido: "", rol: "", telefono: "", email: "", documento: "",
+  nombre: "", apellido: "", rol: "", telefono: "", email: "", documento: "", user_id: "",
   fecha_ingreso: "", estado: "Activo", especialidad: "", horario: "",
   tipo_colaborador_id: "", tipo_colaborador_nombre: "",
   cargo_id: "", cargo_nombre: "",
@@ -60,6 +60,7 @@ export default function Personal() {
   const { data: tiposContrato = [] } = useQuery({ queryKey: ["tipos_contrato"], queryFn: () => base44.entities.TipoContrato.list("nombre") });
   const { data: tiposPago = [] } = useQuery({ queryKey: ["tipos_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.TipoPago.filter({ tenant_id: tenantId }, "nombre") });
   const { data: frecuenciasPago = [] } = useQuery({ queryKey: ["frecuencias_pago", tenantId], enabled: !!tenantId, queryFn: () => base44.entities.FrecuenciaPago.filter({ tenant_id: tenantId }, "nombre") });
+  const { data: miembrosVinculables = [] } = useQuery({ queryKey: ["seguimientos_equipo", tenantId], enabled: !!tenantId, queryFn: async () => { const r = await base44.functions.invoke("gestionarSeguimientosComerciales", { action: "equipo.list" }); return (r?.data ?? r)?.miembros || []; } });
 
   const saveMutation = useMutation({
     mutationFn: (d) => editId ? base44.entities.Empleado.update(editId, d) : base44.entities.Empleado.create(d),
@@ -80,7 +81,7 @@ export default function Personal() {
     setEditId(e.id);
     setForm({
       nombre: e.nombre||"", apellido: e.apellido||"", rol: e.rol||"",
-      telefono: e.telefono||"", email: e.email||"", documento: e.documento||"",
+      telefono: e.telefono||"", email: e.email||"", documento: e.documento||"", user_id: e.user_id||"",
       fecha_ingreso: e.fecha_ingreso||"", estado: e.estado||"Activo",
       especialidad: e.especialidad||"", horario: e.horario||"",
       horario_semanal: e.horario_semanal || horarioVacio(), pausas_agenda: e.pausas_agenda || [],
@@ -238,6 +239,13 @@ export default function Personal() {
                   <div><Label className="text-xs">Fecha ingreso</Label><Input type="date" value={form.fecha_ingreso} onChange={e => setForm(p=>({...p, fecha_ingreso: e.target.value}))} className="mt-1 rounded-xl" /></div>
                   <div><Label className="text-xs">Teléfono</Label><Input value={form.telefono} onChange={e => setForm(p=>({...p, telefono: e.target.value}))} className="mt-1 rounded-xl" /></div>
                   <div><Label className="text-xs">Email</Label><Input type="email" value={form.email} onChange={e => setForm(p=>({...p, email: e.target.value}))} className="mt-1 rounded-xl" /></div>
+                  <div className="col-span-2"><Label className="text-xs">Usuario de plataforma vinculado</Label>
+                    <Select value={form.user_id || "sin_vinculo"} onValueChange={v => setForm(p=>({...p,user_id:v==="sin_vinculo"?"":v}))}>
+                      <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Sin vincular" /></SelectTrigger>
+                      <SelectContent><SelectItem value="sin_vinculo">Sin vincular</SelectItem>{miembrosVinculables.map(m=><SelectItem key={m.user_id} value={m.user_id}>{m.nombre}{m.email?` · ${m.email}`:""}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <p className="mt-1 text-[11px] text-slate-400">Vincula al colaborador con su usuario activo del mismo ámbito para asignar seguimientos y alertas internas.</p>
+                  </div>
                   <div><Label className="text-xs">Rol</Label>
                     <Select value={form.rol} onValueChange={v => setForm(p=>({...p, rol: v}))}>
                       <SelectTrigger className="mt-1 rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
