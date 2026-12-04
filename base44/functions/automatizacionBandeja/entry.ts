@@ -1760,9 +1760,6 @@ async function procesarTenant(base44, config, contexto) {
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
-      const continuarCaptacionLead = detectarCaptacionLeadActiva(mensajes);
-      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
-      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
       const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, ultimo.texto) : null;
       const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
       const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
