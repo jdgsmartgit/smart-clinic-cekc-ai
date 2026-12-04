@@ -1702,12 +1702,21 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
+      // La captación de valoración es una fase conversacional explícita:
+      // prevalece sobre la clasificación de reglas para que los datos no se descarten.
+      const continuarCaptacionLead = detectarCaptacionLeadActiva(mensajes);
+      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
+      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead;
+
       const seleccionRegla = reglaAplicableConContexto(reglas, mensajes, ultimo.texto, conversacion.canal);
       regla = seleccionRegla.regla;
-      if (!regla) {
+      if (!regla && !prioridadCaptacionLead) {
         await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje ni existe contexto conversacional suficiente para clasificarlo.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
+      }
+      if (!regla && prioridadCaptacionLead) {
+        regla = { id: "", nombre: "Captación de lead de valoración" };
       }
       if (seleccionRegla.contextual) {
         console.info("automatizacionBandeja: regla recuperada por continuidad contextual", {
