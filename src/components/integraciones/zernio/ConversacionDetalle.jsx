@@ -73,7 +73,9 @@ export default function ConversacionDetalle({
   useEffect(() => {
     if (!panelAbierto || !seccionPendiente) return;
     const frame = requestAnimationFrame(() => {
-      document.getElementById(`crm-section-${seccionPendiente}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const section = document.getElementById(`crm-section-${seccionPendiente}`);
+      section?.querySelector('button[aria-expanded="false"]')?.click();
+      section?.scrollIntoView({ behavior: "smooth", block: "start" });
       setSeccionPendiente("");
     });
     return () => cancelAnimationFrame(frame);
