@@ -14,7 +14,8 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
     filtros.ordenFecha !== "Recientes",
     filtros.canal !== "Todos",
     filtros.estado !== "Todas",
-    filtros.responsable !== "Todos"
+    filtros.responsable !== "Todos",
+    Number(filtros.esperaMinutos || 0) > 0
   ].filter(Boolean).length;
 
   return (
@@ -94,6 +95,15 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
           <option key={miembro.user_id} value={miembro.user_id}>{miembro.nombre}</option>
         ))}
       </select>
+      <select value={String(filtros.esperaMinutos || 0)} onChange={(e) => actualizar({ esperaMinutos: Number(e.target.value) })} className={selectClass} aria-label="Filtrar por tiempo de espera">
+        <option value="0">Cualquier espera</option>
+        <option value="1">Espera mayor a 1 min</option>
+        <option value="2">Espera mayor a 2 min</option>
+        <option value="5">Espera mayor a 5 min</option>
+        <option value="10">Espera mayor a 10 min</option>
+        <option value="30">Espera mayor a 30 min</option>
+        <option value="60">Espera mayor a 1 hora</option>
+      </select>
 
       </div>
 
@@ -129,6 +139,12 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
               <option value="Resuelta">Resueltas</option>
             </select>
           </label>
+          <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium text-slate-500">
+            Tiempo de espera
+            <select value={String(filtros.esperaMinutos || 0)} onChange={(e) => actualizar({ esperaMinutos: Number(e.target.value) })} className={selectClass}>
+              <option value="0">Cualquier espera</option><option value="1">Más de 1 min</option><option value="2">Más de 2 min</option><option value="5">Más de 5 min</option><option value="10">Más de 10 min</option><option value="30">Más de 30 min</option><option value="60">Más de 1 hora</option>
+            </select>
+          </label>
           <label className="col-span-2 flex min-w-0 flex-col gap-1 text-[11px] font-medium text-slate-500">
             Asignación
             <select value={filtros.responsable} onChange={(e) => actualizar({ responsable: e.target.value })} className={selectClass}>
@@ -138,7 +154,7 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
             </select>
           </label>
           <div className="col-span-2 flex justify-end">
-            <Button size="sm" variant="ghost" onClick={() => actualizar({ lectura: "Todos", ordenFecha: "Recientes", canal: "Todos", estado: "Todas", responsable: "Todos" })} className="text-xs">
+            <Button size="sm" variant="ghost" onClick={() => actualizar({ lectura: "Todos", ordenFecha: "Recientes", canal: "Todos", estado: "Todas", responsable: "Todos", esperaMinutos: 0 }) className="text-xs">
               Limpiar filtros
             </Button>
           </div>
