@@ -1914,8 +1914,8 @@ export default async function (req) {
     const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
     const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || Deno.env.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
     const tokenValid = tokenMatches(expectedWorkflowToken, suppliedWorkflowToken);
-    const trustedWorkflow = ["procesar", "procesar_senal", "recuperar_senales"].includes(action) && tokenValid;
-    if (["procesar", "procesar_senal", "recuperar_senales"].includes(action)) {
+    const trustedWorkflow = ["procesar", "procesar_senal", "recuperar_senales", "valoracion.lead.upsert"].includes(action) && tokenValid;
+    if (["procesar", "procesar_senal", "recuperar_senales", "valoracion.lead.upsert"].includes(action)) {
       console.warn("automatizacionBandeja workflow auth diagnostic", {
         action_present: Boolean(action),
         supplied_token_present: Boolean(suppliedWorkflowToken),
@@ -1974,6 +1974,79 @@ export default async function (req) {
     }
 
     const tenantId = contextoTenant.tenantId;
+    if (action === "valoracion.lead.upsert") {
+      const crmRecordId = texto(body.conversation_record_id);
+      const conversationId = texto(body.conversation_id);
+      const data = body.datos || {};
+      const documentType = texto(data.document_type).toUpperCase();
+      const documentNumber = texto(data.document_number).replace(/[^a-zA-Z0-9]/g, "");
+      const fullName = texto(data.full_name).replace(/\\s+/g, " ");
+      const phone = texto(data.phone);
+      const email = texto(data.email).toLowerCase();
+      const tiposDocumento = ["CC", "CE", "TI", "PA", "RC"];
+      if (!crmRecordId || !conversationId || !tiposDocumento.includes(documentType)
+        || documentNumber.length < 5 || !fullName || fullName.length < 3
+        || phone.replace(/\\D/g, "").length < 7 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        return json({ error: "Datos incompletos o inválidos para registrar el lead.", code: "LEAD_DATA_INVALID" }, 400);
+      }
+      const permitido = tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
+        && crmRecordId === WHATSAPP_TEST_ALLOWLIST.conversationRecordId
+        && conversationId === WHATSAPP_TEST_ALLOWLIST.conversationId;
+      if (!permitido) return json({ error: "La operación de valoración no está habilitada para esta conversación.", code: "LEAD_SCOPE_DENIED" }, 403);
+      const db = base44.asServiceRole.entities;
+      const crmRows = await db.ZernioConversacion.filter({
+        id: crmRecordId,
+        tenant_id: WHATSAPP_TEST_ALLOWLIST.tenantId,
+        empresa_id: WHATSAPP_TEST_ALLOWLIST.empresaId,
+        sede_id: WHATSAPP_TEST_ALLOWLIST.sedeId,
+        conversacion_id: WHATSAPP_TEST_ALLOWLIST.conversationId,
+        cuenta_id: WHATSAPP_TEST_ALLOWLIST.accountId,
+        canal: "whatsapp",
+      }, null, 1);
+      const crm = crmRows?.[0];
+      if (!crm) return json({ error: "No se encontró el registro CRM exacto autorizado.", code: "CRM_RECORD_NOT_FOUND" }, 404);
+      const personas = await db.Patient.filter({
+        tenant_id: tenantId,
+        document_type: documentType,
+        document_number: documentNumber,
+      }, null, 5);
+      if ((personas || []).length > 1) {
+        return json({ error: "Hay más de un Patient con el mismo documento en el tenant; requiere depuración manual.", code: "PATIENT_DUPLICATE_DOCUMENT" }, 409);
+      }
+      const partesNombre = fullName.split(/\\s+/).filter(Boolean);
+      const firstName = partesNombre.shift() || fullName;
+      const lastName = partesNombre.join(" ") || " ";
+      const existente = personas?.[0] || null;
+      const payloadLead = {
+        tenant_id: tenantId,
+        empresa_id: WHATSAPP_TEST_ALLOWLIST.empresaId,
+        sede_id: WHATSAPP_TEST_ALLOWLIST.sedeId,
+        first_name: firstName,
+        last_name: lastName,
+        full_name: fullName,
+        document_type: documentType,
+        document_number: documentNumber,
+        phone,
+        whatsapp: phone,
+        email,
+        ...(existente?.estado_relacion === "PACIENTE" ? {} : { estado_relacion: "LEAD" }),
+      };
+      const paciente = existente
+        ? await db.Patient.update(existente.id, payloadLead)
+        : await db.Patient.create({ ...payloadLead, status: "Activo" });
+      const conversacionActualizada = await db.ZernioConversacion.update(crmRecordId, {
+        patient_id: paciente.id,
+        estado_conversion: crm.estado_conversion === "CONVERTIDO_PACIENTE" ? "CONVERTIDO_PACIENTE" : "SIN_CITA",
+      });
+      return json({
+        success: true,
+        patient_id: paciente.id,
+        conversation_record_id: conversacionActualizada.id,
+        estado_relacion: paciente.estado_relacion || "LEAD",
+        reused_existing_patient: Boolean(existente),
+      });
+    }
+
     const regional = await cargarConfigRegional(base44, tenantId);
     const zonaHoraria = regional?.zona_horaria || "America/Bogota";
     const actor = trustedWorkflow
