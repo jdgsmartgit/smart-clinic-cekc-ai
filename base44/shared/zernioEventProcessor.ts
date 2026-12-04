@@ -520,7 +520,6 @@ export async function processZernioEvent(db, event, options: any = {}) {
           tenant_id: event.tenant_id,
           profile_id: event.profile_id,
           account_id: event.account_id,
-          conversation_id: event.conversation_id,
         }, null, 1);
         if (salidas?.[0]) slaClose = await cerrarCicloSLA(db, { event, salida: salidas[0] });
       }
