@@ -50,7 +50,7 @@ async function validarConflictoCita(base44: any, cita: any, citaIdExcluir?: stri
     sede_id: cita.sede_id,
     fecha: cita.fecha,
   }, 'hora', 500);
-  const normalizar = (valor: string) => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\\s+/g, ' ');
+  const normalizar = (valor: string) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
   const profesional = normalizar(cita.profesional);
   const fin = inicio + duracion;
   const conflicto = (citasDia || []).find((otra: any) => {
