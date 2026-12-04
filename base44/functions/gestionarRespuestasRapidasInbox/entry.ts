@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       rolePermissions.includes("marketing:automatizacion_ia") ||
       rolePermissions.includes("marketing:respuestas_rapidas");
 
-    if (!["listar", "guardar", "desactivar"].includes(action)) {
+    if (!["listar", "guardar", "desactivar", "activar"].includes(action)) {
       return Response.json({ error: "Acción no reconocida." }, { status: 400 });
     }
 
@@ -95,19 +95,20 @@ Deno.serve(async (req: Request) => {
     if (!canManage) return Response.json({ error: "No tienes permiso para administrar respuestas rápidas." }, { status: 403 });
 
     const id = String(body.id || "").trim();
-    if (action === "desactivar") {
+    if (action === "desactivar" || action === "activar") {
       if (!id) return Response.json({ error: "Falta el ID de la respuesta." }, { status: 400 });
       const found = await db.InboxRespuestaRapida.filter({ id }, undefined, 1);
       const record = found?.[0];
       if (!record || !fitsScope(record, membership, tenantId, platformAdmin)) {
         return Response.json({ error: "Respuesta no encontrada en el ámbito autorizado." }, { status: 404 });
       }
+      const activar = action === "activar";
       const updated = await db.InboxRespuestaRapida.update(id, {
-        activo: false,
+        activo: activar,
         modificado_por: user.id,
         fecha_modificacion: new Date().toISOString()
       });
-      return Response.json({ ok: true, respuesta: updated, desactivada: true });
+      return Response.json({ ok: true, respuesta: updated, [activar ? "activada" : "desactivada"]: true });
     }
 
     const data = body.data && typeof body.data === "object" ? body.data : {};
