@@ -47,7 +47,7 @@ export const ZERNIO_CHANNEL_CAPABILITIES = Object.freeze({
   },
 });
 
-export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text", "image", "file", "location"]);
+export const TIPOS_MENSAJE_IMPLEMENTADOS = Object.freeze(["text", "image", "file", "location", "interactive"]);
 
 export function obtenerCapacidadesCanal(canal) {
   return ZERNIO_CHANNEL_CAPABILITIES[String(canal || "").toLowerCase()] || null;
