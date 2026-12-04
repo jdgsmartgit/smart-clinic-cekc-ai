@@ -134,6 +134,8 @@ function seguimientoDesdeIndice(registro, base) {
     servicio_interes_inicial_nombre: registro?.servicio_interes_inicial_nombre || "",
     servicio_interes_actual_id: registro?.servicio_interes_actual_id || "",
     servicio_interes_actual_nombre: registro?.servicio_interes_actual_nombre || "",
+    notas_internas: Array.isArray(registro?.notas_internas) ? registro.notas_internas : [],
+    etiquetas: Array.isArray(registro?.etiquetas) ? registro.etiquetas : [],
     indexado: Boolean(registro),
   };
 }
@@ -2572,7 +2574,7 @@ export default async function (req) {
         return json({ seguimiento: actualizado });
       }
 
-      const etiqueta = String(body.etiqueta || "").trim().replace(/\\s+/g, " ").slice(0, 32);
+      const etiqueta = String(body.etiqueta || "").trim().replace(/\s+/g, " ").slice(0, 32);
       if (!etiqueta) return json({ error: "Escribe una etiqueta." }, 400);
       if (action === "inbox.tags.add") {
         if (etiquetas.some((item) => String(item).toLocaleLowerCase() === etiqueta.toLocaleLowerCase())) {
