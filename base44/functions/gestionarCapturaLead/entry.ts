@@ -31,6 +31,17 @@ export default async function(req: Request): Promise<Response> {
       const tenantIdSolicitado = txt(body.tenantId, 100);
       const ctx = await resolverTenantObjetivo(db, user, tenantIdSolicitado);
       if (ctx.error) return Response.json(ctx.error.body, { status: ctx.error.status });
+      const rolesAdmin = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
+      if (!ctx.platformAdmin && !rolesAdmin.has(ctx.membership?.rol)) {
+        const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles.filter((id: unknown) => typeof id === "string" && id) : [])];
+        const roleRows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
+        const roles = roleRows.flat().filter((role: any) => role?.activo !== false
+          && (!role.tenant_id || role.tenant_id === ctx.tenantId)
+          && (!role.empresa_id || role.empresa_id === ctx.membership?.empresa_id)
+          && (!role.sede_id || role.sede_id === ctx.membership?.sede_id));
+        const permissions = new Set(roles.flatMap((role: any) => Array.isArray(role.permissions) ? role.permissions : []));
+        if (!permissions.has("marketing:mensajeria")) return fail(403, "No tienes permiso para solicitar datos desde el CRM Inbox.", "PERMISSION_DENIED");
+      }
       const conversationId = txt(body.conversationId, 180);
       if (!conversationId) return fail(400, "conversationId es obligatorio.", "CONVERSATION_REQUIRED");
       const conversaciones = filas(await db.ZernioConversacion.filter(
@@ -102,11 +113,20 @@ export default async function(req: Request): Promise<Response> {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, "Ingresa un correo electrónico válido.", "EMAIL_INVALID");
       if (body.consent !== true) return fail(400, "Debes aceptar la autorización de tratamiento de datos para continuar.", "CONSENT_REQUIRED");
 
-      // Claim de mejor esfuerzo: bloquear doble envío desde la misma sesión antes de crear/actualizar el lead.
+      const convRows = filas(await db.ZernioConversacion.filter({
+        id: session.conversation_record_id,
+        tenant_id: session.tenant_id,
+        conversacion_id: session.conversation_id,
+      }, undefined, 2));
+      const conversation = convRows.find((c: any) => c.empresa_id === session.empresa_id && c.sede_id === session.sede_id);
+      if (!conversation) return fail(409, "No fue posible vincular el registro con la conversación original. Contacta al asesor.", "CONVERSATION_LINK_MISSING");
+
+      // Claim de mejor esfuerzo: bloquear un segundo envío desde la misma sesión.
       await db.LeadCaptureSession.update(session.id, { estado: "PROCESANDO" });
       const fullName = nombreCompleto(firstName, lastName);
       const matches = filas(await db.Patient.filter({
         tenant_id: session.tenant_id,
+        empresa_id: session.empresa_id,
         document_type: documentType,
         document_number: documentNumber,
       }, undefined, 5));
@@ -132,16 +152,6 @@ export default async function(req: Request): Promise<Response> {
         });
       } else {
         patient = await db.Patient.create({ ...patientData, estado_relacion: "LEAD" });
-      }
-      const convRows = filas(await db.ZernioConversacion.filter({
-        id: session.conversation_record_id,
-        tenant_id: session.tenant_id,
-        conversacion_id: session.conversation_id,
-      }, undefined, 2));
-      const conversation = convRows.find((c: any) => c.empresa_id === session.empresa_id && c.sede_id === session.sede_id);
-      if (!conversation) {
-        await db.LeadCaptureSession.update(session.id, { estado: "PENDIENTE", error_code: "CONVERSATION_LINK_MISSING" });
-        return fail(409, "No fue posible vincular el registro con la conversación original. Contacta al asesor.", "CONVERSATION_LINK_MISSING");
       }
       await db.ZernioConversacion.update(conversation.id, { patient_id: patient.id });
       await db.LeadCaptureSession.update(session.id, {
