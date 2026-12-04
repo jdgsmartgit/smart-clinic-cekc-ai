@@ -19,7 +19,7 @@ const toLocalInput = value => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-export default function SeguimientosComerciales({ conversation, equipo = [] }) {
+export default function SeguimientosComerciales({ conversation, equipo = [], onCountChange }) {
   const { config } = useRegional();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -44,6 +44,7 @@ export default function SeguimientosComerciales({ conversation, equipo = [] }) {
     finally { setLoading(false); }
   }, [conversation.id, invoke]);
   useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => { onCountChange?.(items.filter(item => ["PENDIENTE", "EN_GESTION"].includes(item.estado)).length); }, [items, onCountChange]);
 
   const crear = async () => {
     if (!nota.trim() || !vencimiento) { toast.error("Completa el motivo y la fecha/hora."); return; }
@@ -76,7 +77,7 @@ export default function SeguimientosComerciales({ conversation, equipo = [] }) {
   const fecha = value => new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: config?.zona_horaria || "America/Bogota" }).format(new Date(value));
 
   return (
-    <SeccionColapsable icon={CalendarClock} titulo="Seguimiento" badge={items.filter(item => ["PENDIENTE", "EN_GESTION"].includes(item.estado)).length ? <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700">{items.filter(item => ["PENDIENTE", "EN_GESTION"].includes(item.estado)).length}</span> : null}>
+    <SeccionColapsable sectionId="crm-section-seguimiento" icon={CalendarClock} titulo="Seguimiento" badge={items.filter(item => ["PENDIENTE", "EN_GESTION"].includes(item.estado)).length ? <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700">{items.filter(item => ["PENDIENTE", "EN_GESTION"].includes(item.estado)).length}</span> : null}>
       <div className="space-y-2.5">
         <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Plus className="h-3.5 w-3.5" /> Crear seguimiento</h3>
         <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título (opcional)" maxLength={160} className="w-full rounded-lg border border-sage-200 px-2.5 py-2 text-xs" />
