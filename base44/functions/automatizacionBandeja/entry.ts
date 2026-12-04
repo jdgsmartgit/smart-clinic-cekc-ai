@@ -1761,7 +1761,7 @@ async function procesarTenant(base44, config, contexto) {
       const respuestaOriginal = (salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio)
         ? texto(salida?.respuesta)
         : completarSesionesEnRespuesta(salida?.respuesta, clinica.contenido);
-      const respuesta = respuestaOriginal.length <= limiteCaracteres
+      let respuesta = respuestaOriginal.length <= limiteCaracteres
         ? respuestaOriginal
         : respuestaOriginal.slice(0, limiteCaracteres).replace(/\s+\S*$/, "").trimEnd();
       if (salida?.responder !== true || !respuesta) {
@@ -1853,6 +1853,7 @@ async function procesarTenant(base44, config, contexto) {
           throw new Error("El registro de lead no confirmó una escritura válida en Smart Clinik.");
         }
         salida.motivo = `${texto(salida.motivo)} Lead de valoración registrado y vinculado al CRM (Patient ${resultadoLead.patient_id}).`.trim();
+        respuesta = "¡Gracias! Tu información quedó registrada correctamente para la valoración. ¿Qué franja se ajusta mejor a tu disponibilidad: mañana o tarde?";
       }
 
       const resultadoEnvio = await sendZernioMessage({
