@@ -9,7 +9,7 @@ import BandejaFiltros from "./BandejaFiltros";
 import ConversacionItem from "./ConversacionItem";
 import ConversacionDetalle from "./ConversacionDetalle";
 
-const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos", lectura: "Todos", ordenFecha: "Recientes" };
+const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos", lectura: "Todos", ordenFecha: "Recientes", esperaMinutos: 0 };
 
 const mensajeError = (error) =>
   error?.response?.data?.error || error?.message || "No fue posible completar la operación.";
@@ -77,6 +77,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
       responsable: filtros.responsable === "Todos" ? "" : filtros.responsable,
       lectura: filtros.lectura,
       ordenFecha: filtros.ordenFecha,
+      esperaMinutos: Number(filtros.esperaMinutos || 0),
       cursor: append ? cursorActual : "",
     };
     try {
