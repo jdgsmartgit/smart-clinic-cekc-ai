@@ -247,8 +247,8 @@ async function resolverConfigSede(base44, config, mensaje) {
   return sedeSolicitada ? { ...config, sede_id: sedeSolicitada.id, sede_nombre: sedeSolicitada.nombre } : config;
 }
 
-async function contextoAgenda(base44, config, regional, mensaje) {
-  const fecha = extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
+async function contextoAgenda(base44, config, regional, mensaje, fechaForzada = "") {
+  const fecha = fechaForzada || extraerFechaSolicitada(mensaje, regional?.zona_horaria || "America/Bogota");
   if (!fecha) return { contenido: "AGENDA NO CONSULTADA: falta fecha. Si preguntan por disponibilidad, solicita qué día desea consultar y, si tampoco se identificó, qué servicio desea. Usa la sede predeterminada asignada al agente, salvo que el contacto indique otra.", diagnostico: { consultada: false, motivo: "Falta fecha; solicitar dato al contacto." } };
   if (!config?.tenant_id || !config?.empresa_id || !config?.sede_id) return { contenido: "AGENDA: falta el ámbito de sede. Pregunta la sede y no confirmes disponibilidad.", diagnostico: { consultada: false, fecha } };
   const [citas, horarios, servicios, bloqueos, profesionales] = await Promise.all([
@@ -337,7 +337,40 @@ async function contextoAgenda(base44, config, regional, mensaje) {
         : resultado.estado === "SIN_PROFESIONALES"
           ? `AGENDA — ${fechaEtiqueta}: no hay profesionales activas registradas para esta sede. No confirmes disponibilidad y solicita revisión del equipo.`
           : `AGENDA — ${fechaEtiqueta}: hay datos de agenda, profesionales o bloqueos inconsistentes. No confirmes disponibilidad; requiere revisión humana.`;
-  return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, duracion_considerada: duracion } };
+  return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, horarios_detalle: (resultado.horarios || []).map((item) => ({ hora: item.hora, profesionales: (item.profesionales || []).map((p) => p.profesional) })), duracion_considerada: duracion } };
+}
+
+async function consultarDisponibilidadFranjaValoracion(base44, config, regional, mensajes, franja) {
+  const zona = regional?.zona_horaria || "America/Bogota";
+  const fechaActual = fechaHoraRegional(zona).slice(0, 10);
+  const [anio, mes, dia] = fechaActual.split("-").map(Number);
+  const mensajeContexto = (mensajes || []).slice(-20).map((m) => texto(m?.texto)).filter(Boolean).join("\\n");
+  const opciones = [];
+  const errores = [];
+  for (let offset = 0; offset < 7 && opciones.length < 5; offset++) {
+    const fecha = new Date(Date.UTC(anio, mes - 1, dia + offset, 12));
+    const fechaISO = `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth()+1).padStart(2,"0")}-${String(fecha.getUTCDate()).padStart(2,"0")}`;
+    const agendaDia = await contextoAgenda(base44, config, regional, mensajeContexto, fechaISO);
+    const d = agendaDia?.diagnostico || {};
+    if (d.estado !== "CONSULTADO" || !Array.isArray(d.horarios_detalle)) {
+      if (d.motivo || d.estado) errores.push(`${d.fecha_dia_semana || fechaISO}: ${d.motivo || d.estado}`);
+      continue;
+    }
+    for (const slot of d.horarios_detalle) {
+      const match = String(slot.hora || "").match(/^(\\d{1,2}):(\\d{2})$/);
+      if (!match) continue;
+      const hora = Number(match[1]);
+      const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12;
+      if (!coincideFranja) continue;
+      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(d.fecha_dia_semana, fechaISO), hora: slot.hora });
+      if (opciones.length >= 5) break;
+    }
+  }
+  const listado = opciones.map((o) => `${o.fechaEtiqueta} · ${formatearHoraConversacional(o.hora)}`);
+  const respuesta = listado.length
+    ? `Tengo disponible:\\n${listado.join("\\n")}`
+    : `Por ahora no encontré espacios disponibles en la franja de la ${franja} durante los próximos 7 días.`;
+  return { responder: true, respuesta, motivo: `Consulta de agenda de 7 días, filtrada por franja ${franja}; opciones verificadas: ${opciones.length}. ${errores.slice(0,3).join("; ")}` };
 }
 
 function formatearHoraConversacional(hora) {
