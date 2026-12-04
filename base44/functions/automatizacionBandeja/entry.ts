@@ -1789,6 +1789,40 @@ async function procesarTenant(base44, config, contexto) {
         continue;
       }
 
+      // La extracción de lead es común para OpenAI y OpenRouter. Solo se ejecuta
+      // el upsert si los cinco campos están presentes y la conversación coincide
+      // exactamente con la allowlist temporal de WhatsApp.
+      const leadDatos = salida?.lead_datos || null;
+      const leadCompleto = leadDatos
+        && texto(leadDatos.document_type)
+        && texto(leadDatos.document_number)
+        && texto(leadDatos.full_name)
+        && texto(leadDatos.phone)
+        && texto(leadDatos.email);
+      const crmRecordIdLead = texto(seguimiento?.id || conversacion.crm_record_id);
+      const esWhatsAppPruebaLead = canalConversacion === "whatsapp"
+        && tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
+        && conversacion.id === WHATSAPP_TEST_ALLOWLIST.conversationId
+        && conversacion.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
+        && crmRecordIdLead === WHATSAPP_TEST_ALLOWLIST.conversationRecordId;
+      if (leadCompleto && esWhatsAppPruebaLead) {
+        const workflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+        if (!workflowToken) throw new Error("No está configurado AUTO_REPLY_WORKFLOW_TOKEN; no se registró el lead.");
+        const registroLead = await base44.asServiceRole.functions.invoke("automatizacionBandeja", {
+          action: "valoracion.lead.upsert",
+          workflow_token: workflowToken,
+          tenantId,
+          conversation_id: conversacion.id,
+          conversation_record_id: crmRecordIdLead,
+          datos: leadDatos,
+        });
+        const resultadoLead = registroLead?.data || registroLead;
+        if (resultadoLead?.success !== true || !texto(resultadoLead?.patient_id)) {
+          throw new Error("El registro de lead no confirmó una escritura válida en Smart Clinik.");
+        }
+        salida.motivo = `${texto(salida.motivo)} Lead de valoración registrado y vinculado al CRM (Patient ${resultadoLead.patient_id}).`.trim();
+      }
+
       const resultadoEnvio = await sendZernioMessage({
         db: base44.asServiceRole.entities,
         apiKey: apiKeyZernio,
