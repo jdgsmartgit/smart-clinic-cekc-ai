@@ -302,6 +302,7 @@ export default async function (req: Request): Promise<Response> {
       requireOpenWindow: true,
       requireMessageId: true,
       blockUnknownRetry: true,
+      blockPendingRetry: true,
     });
 
     const messageId = txt(resultado.record?.platform_message_id) ||
