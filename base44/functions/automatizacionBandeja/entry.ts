@@ -121,12 +121,13 @@ function detectarCaptacionLeadActiva(mensajes) {
 }
 
 function detectarRespuestaFranjaValoracion(mensajes, mensajeActual, tieneLeadVinculado) {
-  // La pregunta explícita del historial basta para reconocer la franja; no depender de patient_id, que puede no venir en el seguimiento recuperado.
   const consulta = normalizarTexto(mensajeActual);
   const franja = /\b(manana)\b/.test(consulta) ? "mañana"
     : /\b(tarde)\b/.test(consulta) ? "tarde"
     : "";
   if (!franja) return "";
+  // En el procesamiento por evento el historial REST puede venir recortado. Si la conversación tiene un Patient vinculado, se acepta la selección corta de franja.
+  if (tieneLeadVinculado) return franja;
   const preguntaPendiente = (mensajes || []).some((item) => {
     const textoMensaje = normalizarTexto(item?.texto || "");
     return textoMensaje.includes("que franja se ajusta mejor a tu disponibilidad")
@@ -2657,6 +2658,8 @@ export default async function (req) {
             ultimo_mensaje_id: conversacionCRM.ultimo_mensaje_id || "",
             ultimo_mensaje_enviado_en: conversacionCRM.ultimo_mensaje_enviado_en || "",
             ultima_actividad: conversacionCRM.ultima_actividad || "",
+            patient_id: conversacionCRM.patient_id || "",
+            estado_conversion: conversacionCRM.estado_conversion || "SIN_CITA",
             es_grupo: false,
             no_leidos: null,
             atribucion_meta: null,
