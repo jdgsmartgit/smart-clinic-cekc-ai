@@ -15,7 +15,7 @@ function membershipCanAccessScope(membership: any, scope: any) {
 
 async function hasAgendaDeletePermission(db: any, user: any, membership: any, scope: any) {
   if (ADMIN_ROLES.has(membership?.rol)) return true;
-  const roleIds = [...new Set((Array.isArray(user.assigned_roles) ? user.assigned_roles : []).filter((id: unknown) => typeof id === 'string' && !!id))];
+  const roleIds: string[] = [...new Set<string>((Array.isArray(user.assigned_roles) ? user.assigned_roles : []).filter((id: unknown): id is string => typeof id === 'string' && !!id))];
   const rows = await Promise.all(roleIds.map((id: string) => db.Role.filter({ id }, undefined, 1)));
   const roles = rows.flat().filter((role: any) => role?.activo !== false &&
     (!role.tenant_id || role.tenant_id === scope.tenant_id) &&
