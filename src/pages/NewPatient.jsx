@@ -44,7 +44,8 @@ export default function NewPatient() {
     marital_status: "",
     emergency_contact_name: "",
     emergency_contact_phone: "",
-    status: "Activo"
+    status: "Activo",
+    estado_relacion: "PACIENTE"
   });
 
   const createPatientMutation = useMutation({

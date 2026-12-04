@@ -16,7 +16,7 @@
     },
     "session_evolution_id": {
       "type": "string",
-      "description": "Evolución por sesión vinculada a esta cita"
+      "description": "Evoluci\u00f3n por sesi\u00f3n vinculada a esta cita"
     },
     "fecha": {
       "type": "string",
@@ -45,7 +45,7 @@
     },
     "estado_previo_sincronizacion": {
       "type": "string",
-      "description": "Estado de la cita antes de sincronizarla desde una evolución"
+      "description": "Estado de la cita antes de sincronizarla desde una evoluci\u00f3n"
     },
     "numero_sesion": {
       "type": "number"
@@ -56,7 +56,7 @@
     "cita_realizada": {
       "type": "boolean",
       "default": false,
-      "description": "Indica si la cita fue efectivamente realizada y tiene evolución registrada"
+      "description": "Indica si la cita fue efectivamente realizada y tiene evoluci\u00f3n registrada"
     },
     "sede_id": {
       "type": "string",
@@ -72,23 +72,23 @@
     },
     "creado_por": {
       "type": "string",
-      "description": "Usuario que creó la cita"
+      "description": "Usuario que cre\u00f3 la cita"
     },
     "fecha_creacion": {
       "type": "string",
-      "description": "Fecha y hora de creación regional"
+      "description": "Fecha y hora de creaci\u00f3n regional"
     },
     "modificado_por": {
       "type": "string",
-      "description": "Usuario que modificó la cita por última vez"
+      "description": "Usuario que modific\u00f3 la cita por \u00faltima vez"
     },
     "fecha_modificacion": {
       "type": "string",
-      "description": "Fecha y hora de la última modificación regional"
+      "description": "Fecha y hora de la \u00faltima modificaci\u00f3n regional"
     },
     "conversacion_id": {
       "type": "string",
-      "description": "ID de la conversación CRM que originó la reserva de valoración, si aplica."
+      "description": "ID de la conversaci\u00f3n CRM que origin\u00f3 la reserva de valoraci\u00f3n, si aplica."
     }
   },
   "required": [

@@ -5,6 +5,7 @@ import SeccionColapsable from "./SeccionColapsable";
 import SelectorBuscable from "./SelectorBuscable";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import NotasEtiquetas from "./NotasEtiquetas";
+import SeguimientosComerciales from "./SeguimientosComerciales";
 
 const campoClass =
   "w-full h-9 rounded-lg border border-sage-300 bg-white px-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sage-200 disabled:bg-sage-50 disabled:text-slate-400";
@@ -25,7 +26,7 @@ function DatoFila({ icon: Icon, label, value, href }) {
   );
 }
 
-export default function PanelDatosConversacion({ conversacion, servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta }) {
+export default function PanelDatosConversacion({ conversacion, equipo = [], servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta }) {
   const [tipoOrigen, setTipoOrigen] = useState(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
   const [subtipoOrigen, setSubtipoOrigen] = useState(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
   const [notasOrigen, setNotasOrigen] = useState(conversacion.origen_lead_notas || "");
@@ -65,6 +66,8 @@ export default function PanelDatosConversacion({ conversacion, servicios = [], o
 
   return (
     <>
+      <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
+
       <SeccionColapsable icon={UserRound} titulo="Datos del contacto">
         <div className="flex items-center gap-2.5 min-w-0">
           {conversacion.contacto_avatar ?

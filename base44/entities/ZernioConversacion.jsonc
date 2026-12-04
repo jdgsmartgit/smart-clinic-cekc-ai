@@ -4,7 +4,7 @@
   "properties": {
     "conversacion_id": {
       "type": "string",
-      "description": "ID de la conversación en Zernio"
+      "description": "ID de la conversaci\u00f3n en Zernio"
     },
     "profile_id": {
       "type": "string",
@@ -12,15 +12,15 @@
     },
     "canal": {
       "type": "string",
-      "description": "Canal social de la conversación (instagram, facebook, whatsapp, etc.)"
+      "description": "Canal social de la conversaci\u00f3n (instagram, facebook, whatsapp, etc.)"
     },
     "cuenta_id": {
       "type": "string",
-      "description": "ID de la cuenta conectada que recibe la conversación"
+      "description": "ID de la cuenta conectada que recibe la conversaci\u00f3n"
     },
     "contacto_nombre": {
       "type": "string",
-      "description": "Nombre del contacto tal como lo reporta Zernio al momento del último cambio"
+      "description": "Nombre del contacto tal como lo reporta Zernio al momento del \u00faltimo cambio"
     },
     "contacto_avatar": {
       "type": "string",
@@ -28,23 +28,23 @@
     },
     "ultimo_mensaje": {
       "type": "string",
-      "description": "Resumen del último mensaje al momento del último cambio"
+      "description": "Resumen del \u00faltimo mensaje al momento del \u00faltimo cambio"
     },
     "ultima_actividad": {
       "type": "string",
-      "description": "Fecha y hora ISO del último mensaje conocido"
+      "description": "Fecha y hora ISO del \u00faltimo mensaje conocido"
     },
     "ultimo_mensaje_id": {
       "type": "string",
-      "description": "Id del mensaje (platformMessageId) que originó el resumen vigente. Clave de idempotencia: un mismo mensaje no se aplica dos veces."
+      "description": "Id del mensaje (platformMessageId) que origin\u00f3 el resumen vigente. Clave de idempotencia: un mismo mensaje no se aplica dos veces."
     },
     "ultimo_mensaje_enviado_en": {
       "type": "string",
-      "description": "Instante real del último mensaje aplicado, normalizado a ISO 8601 UTC. Base de la comparación temporal antes de sobrescribir el resumen."
+      "description": "Instante real del \u00faltimo mensaje aplicado, normalizado a ISO 8601 UTC. Base de la comparaci\u00f3n temporal antes de sobrescribir el resumen."
     },
     "ultimo_mensaje_direccion": {
       "type": "string",
-      "description": "Dirección del último mensaje aplicado al resumen (incoming/outgoing)."
+      "description": "Direcci\u00f3n del \u00faltimo mensaje aplicado al resumen (incoming/outgoing)."
     },
     "meta_ad_id": {
       "type": "string",
@@ -56,15 +56,15 @@
     },
     "meta_ad_source": {
       "type": "string",
-      "description": "Fuente de atribución publicitaria reportada por Zernio"
+      "description": "Fuente de atribuci\u00f3n publicitaria reportada por Zernio"
     },
     "meta_ad_type": {
       "type": "string",
-      "description": "Tipo de interacción publicitaria reportada por Zernio"
+      "description": "Tipo de interacci\u00f3n publicitaria reportada por Zernio"
     },
     "meta_ad_post_id": {
       "type": "string",
-      "description": "Identificador de la publicación asociada al anuncio"
+      "description": "Identificador de la publicaci\u00f3n asociada al anuncio"
     },
     "meta_ad_video_url": {
       "type": "string",
@@ -72,35 +72,35 @@
     },
     "meta_ad_captured_at": {
       "type": "string",
-      "description": "Fecha ISO de captura de la atribución en Zernio"
+      "description": "Fecha ISO de captura de la atribuci\u00f3n en Zernio"
     },
     "meta_ad_campaign_id": {
       "type": "string",
-      "description": "Identificador de campaña cuando Zernio lo proporciona"
+      "description": "Identificador de campa\u00f1a cuando Zernio lo proporciona"
     },
     "meta_ad_campaign_name": {
       "type": "string",
-      "description": "Nombre de campaña cuando Zernio lo proporciona"
+      "description": "Nombre de campa\u00f1a cuando Zernio lo proporciona"
     },
     "meta_ad_adset_id": {
       "type": "string",
-      "description": "Identificador del conjunto de anuncios cuando está disponible"
+      "description": "Identificador del conjunto de anuncios cuando est\u00e1 disponible"
     },
     "meta_ad_adset_name": {
       "type": "string",
-      "description": "Nombre del conjunto de anuncios cuando está disponible"
+      "description": "Nombre del conjunto de anuncios cuando est\u00e1 disponible"
     },
     "meta_ad_account_id": {
       "type": "string",
-      "description": "Identificador de la cuenta publicitaria cuando está disponible"
+      "description": "Identificador de la cuenta publicitaria cuando est\u00e1 disponible"
     },
     "meta_ad_account_name": {
       "type": "string",
-      "description": "Nombre de la cuenta publicitaria cuando está disponible"
+      "description": "Nombre de la cuenta publicitaria cuando est\u00e1 disponible"
     },
     "meta_ad_synced": {
       "type": "boolean",
-      "description": "Indicador de sincronización reportado por Zernio"
+      "description": "Indicador de sincronizaci\u00f3n reportado por Zernio"
     },
     "meta_ad_is_external": {
       "type": "boolean",
@@ -108,7 +108,7 @@
     },
     "meta_ad_attribution_json": {
       "type": "string",
-      "description": "Representación JSON acotada de metadata y adAttribution publicitarios"
+      "description": "Representaci\u00f3n JSON acotada de metadata y adAttribution publicitarios"
     },
     "estado_seguimiento": {
       "type": "string",
@@ -121,7 +121,7 @@
     },
     "asignado_user_id": {
       "type": "string",
-      "description": "ID del miembro del tenant responsable de la conversación"
+      "description": "ID del miembro del tenant responsable de la conversaci\u00f3n"
     },
     "asignado_nombre": {
       "type": "string",
@@ -141,19 +141,19 @@
     },
     "creado_por": {
       "type": "string",
-      "description": "Usuario que creó el registro de seguimiento"
+      "description": "Usuario que cre\u00f3 el registro de seguimiento"
     },
     "fecha_creacion": {
       "type": "string",
-      "description": "Fecha y hora regional de creación (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)"
     },
     "modificado_por": {
       "type": "string",
-      "description": "Último usuario que modificó el seguimiento"
+      "description": "\u00daltimo usuario que modific\u00f3 el seguimiento"
     },
     "fecha_modificacion": {
       "type": "string",
-      "description": "Fecha y hora regional de la última modificación (YYYY-MM-DD HH:MM)"
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)"
     },
     "origen_lead_tipo": {
       "type": "string",
@@ -165,7 +165,7 @@
         "OTRO",
         "NO_IDENTIFICADO"
       ],
-      "description": "Clasificación del origen del contacto, separada de su interés comercial."
+      "description": "Clasificaci\u00f3n del origen del contacto, separada de su inter\u00e9s comercial."
     },
     "origen_lead_subtipo": {
       "type": "string",
@@ -182,7 +182,7 @@
         "OTRO",
         "NO_IDENTIFICADO"
       ],
-      "description": "Contenido o mecanismo específico de captación cuando se conoce."
+      "description": "Contenido o mecanismo espec\u00edfico de captaci\u00f3n cuando se conoce."
     },
     "origen_lead_confirmado": {
       "type": "boolean",
@@ -191,22 +191,22 @@
     },
     "origen_lead_notas": {
       "type": "string",
-      "description": "Detalle manual del origen cuando Zernio no proporciona atribución."
+      "description": "Detalle manual del origen cuando Zernio no proporciona atribuci\u00f3n."
     },
     "anuncio_marketing_id": {
       "type": "string",
-      "description": "Referencia al registro local del anuncio, sin reemplazar la atribución original de Zernio."
+      "description": "Referencia al registro local del anuncio, sin reemplazar la atribuci\u00f3n original de Zernio."
     },
     "servicio_interes_inicial_id": {
       "type": "string",
-      "description": "Servicio sugerido inicialmente por asociación confirmada del anuncio."
+      "description": "Servicio sugerido inicialmente por asociaci\u00f3n confirmada del anuncio."
     },
     "servicio_interes_inicial_nombre": {
       "type": "string"
     },
     "servicio_interes_actual_id": {
       "type": "string",
-      "description": "Servicio de interés comercial vigente, editable por el asesor."
+      "description": "Servicio de inter\u00e9s comercial vigente, editable por el asesor."
     },
     "servicio_interes_actual_nombre": {
       "type": "string"
@@ -219,7 +219,7 @@
     },
     "notas_internas": {
       "type": "array",
-      "description": "Notas internas del equipo asociadas a la conversación. Nunca se envían al contacto.",
+      "description": "Notas internas del equipo asociadas a la conversaci\u00f3n. Nunca se env\u00edan al contacto.",
       "items": {
         "type": "object",
         "properties": {
@@ -246,11 +246,11 @@
       "items": {
         "type": "string"
       },
-      "description": "Etiquetas internas aplicadas a la conversación."
+      "description": "Etiquetas internas aplicadas a la conversaci\u00f3n."
     },
     "patient_id": {
       "type": "string",
-      "description": "ID del registro Patient vinculado a esta conversación, dentro del mismo tenant."
+      "description": "ID del registro Patient vinculado a esta conversaci\u00f3n, dentro del mismo tenant."
     },
     "estado_conversion": {
       "type": "string",
@@ -259,7 +259,7 @@
         "LEAD_CON_CITA",
         "CONVERTIDO_PACIENTE"
       ],
-      "description": "Estado comercial de conversión de esta conversación; independiente de estado_seguimiento."
+      "description": "Estado comercial de conversi\u00f3n de esta conversaci\u00f3n; independiente de estado_seguimiento."
     }
   },
   "required": [

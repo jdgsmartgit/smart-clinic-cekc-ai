@@ -242,6 +242,19 @@ export default function VentaPOS() {
     setOrdenCreada(ov);
     setFacturaCreada(fac);
 
+    // La compra efectiva de un servicio convierte al lead vinculado en paciente.
+    // La venta de productos por sí sola no cambia el ciclo de vida comercial.
+    if (cliente?.id && items.some((item) => ["Servicio", "Sesión Individual"].includes(item.tipo))) {
+      try {
+        await base44.entities.Patient.update(cliente.id, { estado_relacion: "PACIENTE" });
+        queryClient.invalidateQueries({ queryKey: ["patient", cliente.id] });
+        queryClient.invalidateQueries({ queryKey: ["patients"] });
+      } catch (error) {
+        console.error("No se pudo actualizar el estado comercial del paciente:", error);
+        toast.warning("La venta fue registrada, pero no se pudo actualizar el estado comercial del paciente.");
+      }
+    }
+
     // Los documentos principales ya están persistidos. Las tareas derivadas se notifican
     // por separado y no deben impedir que el usuario llegue al resumen de la factura.
     const erroresSecundarios = [];

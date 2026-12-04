@@ -23,7 +23,7 @@
     },
     "document_number": {
       "type": "string",
-      "description": "Número de documento"
+      "description": "N\u00famero de documento"
     },
     "birth_date": {
       "type": "string",
@@ -41,7 +41,7 @@
     },
     "phone": {
       "type": "string",
-      "description": "Teléfono"
+      "description": "Tel\u00e9fono"
     },
     "whatsapp": {
       "type": "string",
@@ -50,7 +50,7 @@
     "email": {
       "type": "string",
       "format": "email",
-      "description": "Correo electrónico"
+      "description": "Correo electr\u00f3nico"
     },
     "perfil_social": {
       "type": "string",
@@ -58,18 +58,18 @@
     },
     "address": {
       "type": "string",
-      "description": "Dirección"
+      "description": "Direcci\u00f3n"
     },
     "occupation": {
       "type": "string",
-      "description": "Ocupación"
+      "description": "Ocupaci\u00f3n"
     },
     "marital_status": {
       "type": "string",
       "enum": [
         "Soltero/a",
         "Casado/a",
-        "Unión libre",
+        "Uni\u00f3n libre",
         "Divorciado/a",
         "Viudo/a"
       ],
@@ -81,7 +81,7 @@
     },
     "emergency_contact_phone": {
       "type": "string",
-      "description": "Teléfono contacto de emergencia"
+      "description": "Tel\u00e9fono contacto de emergencia"
     },
     "emergency_contact_relationship": {
       "type": "string",
@@ -127,7 +127,7 @@
     },
     "full_name": {
       "type": "string",
-      "description": "Nombre completo de la persona; campo unificado para visualización y flujos conversacionales."
+      "description": "Nombre completo de la persona; campo unificado para visualizaci\u00f3n y flujos conversacionales."
     },
     "estado_relacion": {
       "type": "string",
@@ -135,7 +135,7 @@
         "LEAD",
         "PACIENTE"
       ],
-      "description": "Estado comercial de la persona. LEAD hasta la compra efectiva de un tratamiento o servicio; PACIENTE después de esa conversión."
+      "description": "Estado comercial de la persona. LEAD hasta la compra efectiva de un tratamiento o servicio; PACIENTE despu\u00e9s de esa conversi\u00f3n."
     }
   },
   "required": [
