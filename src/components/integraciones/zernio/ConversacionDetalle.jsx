@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
+import AdjuntoMensaje from "./AdjuntoMensaje";
 
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
@@ -19,12 +20,9 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
       }>
         {mensaje.texto && <p className="whitespace-pre-wrap break-words">{mensaje.texto}</p>}
         {!mensaje.texto && adjuntos.length === 0 && <p className="italic opacity-70">Mensaje sin texto</p>}
-        {adjuntos.map((adjunto, indice) =>
-        <a key={`${mensaje.id}-${indice}`} href={adjunto.url} target="_blank" rel="noreferrer"
-        className="flex items-center gap-1 text-xs underline underline-offset-2 opacity-90">
-            <Paperclip className="w-3 h-3" /> Adjunto
-          </a>
-        )}
+        {adjuntos.map((adjunto, indice) => (
+          <AdjuntoMensaje key={`${mensaje.id}-${indice}`} adjunto={adjunto} enviado={mensaje.propio} />
+        ))}
         <div className={`flex items-center justify-end gap-1 text-[10px] ${mensaje.propio ? "text-white/70" : "text-slate-400"}`}>
           <span>{formatearHora(mensaje.fecha, config)}</span>
           {mensaje.propio && mensaje.estado_envio === "PENDING" && (
