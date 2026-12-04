@@ -6,6 +6,7 @@ import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.
 import PanelDatosConversacion from "./PanelDatosConversacion";
 import AdjuntoMensaje from "./AdjuntoMensaje";
 import CompositorMensaje from "./CompositorMensaje";
+import OfertaHorariosDialog from "./OfertaHorariosDialog";
 
 const selectClass =
 "text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-100";
@@ -48,7 +49,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onVolver,
-  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0, tenantId = ""
 }) {
   const { config } = useRegional();
   const listaMensajesRef = useRef(null);
@@ -165,6 +166,7 @@ export default function ConversacionDetalle({
                 </div>
               </div>
               <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <OfertaHorariosDialog conversacion={conversacion} tenantId={tenantId} />
                 <div className="inline-flex shrink-0 rounded-lg border border-slate-200 overflow-visible">
                   <button
                     type="button"
