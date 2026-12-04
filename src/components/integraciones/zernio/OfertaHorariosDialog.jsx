@@ -45,7 +45,12 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
         if (!actualizado) throw new Error("No fue posible guardar el servicio de interés. Inténtalo nuevamente.");
       }
       const response = await base44.functions.invoke("gestionarOfertasHorarios", {
-        conversationRecordId: conversacion.id,
+        conversationId: conversacion.conversacion_id,
+        profileId: conversacion.profile_id,
+        accountId: conversacion.cuenta_id,
+        canal: conversacion.canal,
+        empresaId: conversacion.empresa_id,
+        sedeId: conversacion.sede_id,
         tenantId,
         dias: Number(dias),
         franja,
