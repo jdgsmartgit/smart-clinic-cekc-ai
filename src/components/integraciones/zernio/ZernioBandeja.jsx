@@ -481,6 +481,32 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     return result.historial || [];
   };
 
+  const actualizarNotasEtiquetas = async (action, payload = {}) => {
+    if (!seleccionada) return false;
+    try {
+      const result = await invoke(action, { conversationId: seleccionada.id, ...payload });
+      const seguimiento = result.seguimiento || {};
+      const fusion = (conversacion) => ({
+        ...conversacion,
+        notas_internas: seguimiento.notas_internas ?? conversacion.notas_internas ?? [],
+        etiquetas: seguimiento.etiquetas ?? conversacion.etiquetas ?? [],
+      });
+      setConversaciones((prev) => prev.map((c) => c.id === seleccionada.id ? fusion(c) : c));
+      setSeleccionada((previa) => previa ? fusion(previa) : previa);
+      if (result.duplicate) toast.info("La etiqueta ya está asignada.");
+      else toast.success(action.startsWith("inbox.notes") ? "Nota interna actualizada." : "Etiquetas actualizadas.");
+      return true;
+    } catch (e) {
+      toast.error(mensajeError(e));
+      return false;
+    }
+  };
+
+  const agregarNota = (texto) => actualizarNotasEtiquetas("inbox.notes.add", { texto });
+  const eliminarNota = (noteId) => actualizarNotasEtiquetas("inbox.notes.delete", { noteId });
+  const agregarEtiqueta = (etiqueta) => actualizarNotasEtiquetas("inbox.tags.add", { etiqueta });
+  const quitarEtiqueta = (etiqueta) => actualizarNotasEtiquetas("inbox.tags.remove", { etiqueta });
+
   const actualizarOrigen = async (cambios) => {
     if (!seleccionada) return;
     try {
@@ -619,6 +645,10 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               onInteresChange={actualizarInteres}
               onOrigenChange={actualizarOrigen}
               onHistorialInteres={cargarHistorialInteres}
+              onAgregarNota={agregarNota}
+              onEliminarNota={eliminarNota}
+              onAgregarEtiqueta={agregarEtiqueta}
+              onQuitarEtiqueta={quitarEtiqueta}
               hayMasMensajes={hayMasMensajes}
               cargandoMasMensajes={cargandoMasMensajes}
               onCargarMasMensajes={() => cargarMensajes(seleccionada, { append: true, cursorActual: cursorMensajes })}
