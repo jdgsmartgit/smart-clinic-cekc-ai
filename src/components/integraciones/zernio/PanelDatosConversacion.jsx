@@ -66,8 +66,6 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
 
   return (
     <>
-      <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
-
       <SeccionColapsable icon={UserRound} titulo="Datos del contacto">
         <div className="flex items-center gap-2.5 min-w-0">
           {conversacion.contacto_avatar ?
@@ -153,6 +151,8 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
           </div>)}
         </div>}
       </SeccionColapsable>
+
+      <SeguimientosComerciales conversation={conversacion} equipo={equipo} />
 
       <NotasEtiquetas
         notas={conversacion.notas_internas || []}
