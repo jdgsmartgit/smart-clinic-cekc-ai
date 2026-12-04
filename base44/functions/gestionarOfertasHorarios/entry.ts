@@ -1,12 +1,17 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
-import { fechaHoraRegional } from "../../shared/zernioApi.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { resolverDuracionOferta } from "../../shared/duracionOferta.ts";
 
 const filas = (r: any): any[] => Array.isArray(r) ? r : (r?.items ?? []);
 const txt = (v: unknown) => String(v ?? "").trim();
 const fail = (status: number, error: string, code: string) => Response.json({ error, code }, { status });
+function fechaHoraRegionalLocal(zona: string): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(new Date()).replace(" ", "T").slice(0, 16);
+}
 
 function sumarDias(fecha: string, dias: number): string {
   const [y, m, d] = fecha.split("-").map(Number);
@@ -69,7 +74,7 @@ export default async function (req: Request): Promise<Response> {
 
     const dias = Number(body.dias ?? 7);
     if (![7, 15, 30].includes(dias)) return fail(400, "El rango debe ser de 7, 15 o 30 días.", "RANGE_INVALID");
-    const hoy = fechaHoraRegional(zona).slice(0, 10);
+    const hoy = fechaHoraRegionalLocal(zona).slice(0, 10);
     const fechaInicio = txt(body.fechaInicio) || hoy;
     if (!fechaValida(fechaInicio) || fechaInicio < hoy) {
       return fail(400, "La fecha inicial debe ser válida y no anterior al día actual de la sede.", "START_DATE_INVALID");
@@ -153,7 +158,7 @@ export default async function (req: Request): Promise<Response> {
         bloqueos: filas(bloqueosRows),
         profesionales,
         fecha,
-        duracion: resolucion.duracion_minutos,
+        duracion: Number(resolucion.duracion_minutos),
         zonaHoraria: zona,
       });
       if (resultado.estado !== "CONSULTADO") {
