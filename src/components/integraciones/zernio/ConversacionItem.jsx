@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearFechaCorta, formatearHora } from "@/utils/fechaRegional";
-import { CheckCircle2, UserRound, Megaphone, Leaf, Clock3 } from "lucide-react";
+import { CheckCircle2, UserRound, Megaphone, Leaf } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 
 // Hora si el mensaje es de hoy; fecha y hora si es anterior. Respeta la Config. Regional.
@@ -24,20 +23,10 @@ export default function ConversacionItem({ conversacion, activa, onSeleccionar }
   conversacion.origen_lead_tipo === "ORGANICO" ? "ORGANICO" : "";
   const nombre = conversacion.contacto_nombre || "Contacto sin nombre";
   const sla = conversacion.sla_pendiente || null;
-  const [ahora, setAhora] = useState(Date.now());
-  useEffect(() => {
-    if (!sla?.fecha_inicio_espera) return undefined;
-    const timer = window.setInterval(() => setAhora(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [sla?.fecha_inicio_espera]);
-  const inicioSla = Date.parse(sla?.fecha_inicio_espera || "");
-  const esperaSegundos = Number.isFinite(inicioSla) ? Math.max(0, Math.floor((ahora - inicioSla) / 1000)) : 0;
-  const factorUnidad = sla?.unidad_tiempo_snapshot === "SEGUNDOS" ? 1 : sla?.unidad_tiempo_snapshot === "HORAS" ? 3600 : 60;
-  const esperaUnidades = esperaSegundos / factorUnidad;
-  const estadoSla = esperaUnidades <= Number(sla?.umbral_verde_snapshot ?? 1) ? "VERDE"
-    : esperaUnidades <= Number(sla?.umbral_naranja_snapshot ?? 2) ? "NARANJA" : "ROJO";
-  const formatoEspera = String(Math.floor(esperaSegundos / 60)).padStart(2, "0") + ":" + String(esperaSegundos % 60).padStart(2, "0");
-  const estiloSla = estadoSla === "VERDE" ? "text-emerald-700" : estadoSla === "NARANJA" ? "text-amber-700" : "text-rose-700";
+  const estadoSla = String(sla?.estado_sla || "PENDIENTE").toUpperCase();
+  const colorSla = estadoSla === "VERDE" ? "bg-emerald-500"
+    : estadoSla === "NARANJA" ? "bg-amber-500"
+    : estadoSla === "ROJO" ? "bg-rose-500" : "bg-slate-300";
 
   return (
     <button
@@ -46,7 +35,8 @@ export default function ConversacionItem({ conversacion, activa, onSeleccionar }
       activa ? "bg-teal-50/70" : "hover:bg-slate-50 active:bg-slate-100"}`
       }>
       
-      <div className="flex items-start gap-3">
+      <div className="flex items-stretch gap-2.5">
+        {sla && <span aria-label={`Prioridad SLA ${estadoSla.toLowerCase()}`} title={`Prioridad de respuesta: ${estadoSla.toLowerCase()}`} className={`w-1 self-stretch min-h-11 shrink-0 rounded-full ${colorSla}`} />}
         <div className="relative shrink-0">
           {conversacion.contacto_avatar ?
           <img
@@ -83,12 +73,6 @@ export default function ConversacionItem({ conversacion, activa, onSeleccionar }
               <Icon className="w-3 h-3" />
             </span>
           </div>
-
-          {sla && (
-            <div className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${estiloSla}`} title="Tiempo desde el primer mensaje entrante sin respuesta">
-              <Clock3 className="w-3 h-3" /> Espera {formatoEspera}
-            </div>
-          )}
 
           {(resuelta || origen || conversacion.asignado_nombre) &&
           <div className="flex items-center gap-2.5 mt-1 min-w-0">
