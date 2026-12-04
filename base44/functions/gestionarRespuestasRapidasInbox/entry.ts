@@ -13,7 +13,10 @@ function fitsScope(record: any, membership: any, tenantId: string, platformAdmin
   if (String(record.tenant_id || "") !== tenantId) return false;
   if (platformAdmin) return true;
   if (membership.rol === "admin_empresa" && record.empresa_id && record.empresa_id !== membership.empresa_id) return false;
-  if (membership.rol === "admin_sede" && record.sede_id && record.sede_id !== membership.sede_id) return false;
+  if (membership.rol === "admin_sede") {
+    if (record.empresa_id && record.empresa_id !== membership.empresa_id) return false;
+    if (record.sede_id && record.sede_id !== membership.sede_id) return false;
+  }
   return true;
 }
 
@@ -79,12 +82,9 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "Acción no reconocida." }, { status: 400 });
     }
 
+    // Se consulta por tenant y el filtro de alcance se aplica de forma explícita
+    // para incluir respuestas compartidas sin cruzar ámbitos.
     const scopeFilter: Record<string, any> = { tenant_id: tenantId };
-    if (!platformAdmin && membership.rol === "admin_empresa") scopeFilter.empresa_id = membership.empresa_id;
-    if (!platformAdmin && membership.rol === "admin_sede") {
-      scopeFilter.empresa_id = membership.empresa_id;
-      scopeFilter.sede_id = membership.sede_id;
-    }
 
     if (action === "listar") {
       const records = await db.InboxRespuestaRapida.filter(scopeFilter, "orden", 500);
@@ -142,8 +142,8 @@ Deno.serve(async (req: Request) => {
     }
 
     payload.tenant_id = tenantId;
-    payload.empresa_id = platformAdmin ? String(data.empresa_id || "") : String(membership.empresa_id || "");
-    payload.sede_id = platformAdmin ? String(data.sede_id || "") : String(membership.sede_id || "");
+    payload.empresa_id = platformAdmin ? "" : String(membership.empresa_id || "");
+    payload.sede_id = platformAdmin ? "" : String(membership.sede_id || "");
     payload.creado_por = user.id;
     payload.fecha_creacion = new Date().toISOString();
     const created = await db.InboxRespuestaRapida.create(payload);
