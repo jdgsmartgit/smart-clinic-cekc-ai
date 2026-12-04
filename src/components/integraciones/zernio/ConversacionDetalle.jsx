@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
-import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, ChevronLeft, ChevronRight, UserRound, Target, Sparkles, CalendarClock, MessageSquareText, Tag } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 import AdjuntoMensaje from "./AdjuntoMensaje";
@@ -58,6 +58,31 @@ export default function ConversacionDetalle({
   const seguirAlFinalRef = useRef(true);
   const revisionEnvioRef = useRef(revisionEnvio);
   const [panelAbierto, setPanelAbierto] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
+  const [cantidadSeguimientos, setCantidadSeguimientos] = useState(0);
+  const [seccionPendiente, setSeccionPendiente] = useState("");
+  const actualizarCantidadSeguimientos = useCallback((cantidad) => setCantidadSeguimientos(cantidad), []);
+  const seccionesPanel = [
+    { id: "contacto", titulo: "Datos del contacto", Icono: UserRound, cantidad: [conversacion.contacto_nombre || conversacion.nombre || conversacion.contact?.name, conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number, conversacion.contacto_email || conversacion.email || conversacion.contact?.email].filter(Boolean).length },
+    { id: "origen", titulo: "Origen del lead", Icono: Target, cantidad: (conversacion.origen_lead_confirmado || (conversacion.origen_lead_tipo && conversacion.origen_lead_tipo !== "NO_IDENTIFICADO") || conversacion.atribucion_meta) ? 1 : 0 },
+    { id: "interes", titulo: "Interés comercial", Icono: Sparkles, cantidad: (conversacion.servicio_interes_actual_id || conversacion.servicio_interes_inicial_nombre) ? 1 : 0 },
+    { id: "seguimiento", titulo: "Seguimiento", Icono: CalendarClock, cantidad: cantidadSeguimientos },
+    { id: "notas", titulo: "Notas internas", Icono: MessageSquareText, cantidad: (conversacion.notas_internas || []).length },
+    { id: "etiquetas", titulo: "Etiquetas", Icono: Tag, cantidad: (conversacion.etiquetas || []).length }
+  ];
+
+  useEffect(() => {
+    if (!panelAbierto || !seccionPendiente) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`crm-section-${seccionPendiente}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setSeccionPendiente("");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panelAbierto, seccionPendiente]);
+
+  const abrirSeccion = (id) => {
+    setSeccionPendiente(id);
+    setPanelAbierto(true);
+  };
 
   useLayoutEffect(() => {
     const contenedor = listaMensajesRef.current;
@@ -117,7 +142,7 @@ export default function ConversacionDetalle({
           .crm-conversation-grid.crm-contact-open { grid-template-columns: minmax(0, 1fr) 230px; }
         }
       `}</style>
-      <div className={`crm-conversation-grid flex-1 min-h-0 grid grid-cols-1 ${panelAbierto ? "crm-contact-open lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
+      <div className={`crm-conversation-grid flex-1 min-h-0 grid ${panelAbierto ? "grid-cols-1 crm-contact-open lg:grid-cols-[minmax(0,1fr)_300px]" : "grid-cols-[minmax(0,1fr)_56px] lg:grid-cols-[minmax(0,1fr)_72px]"}`}>
         <div className="flex flex-col min-h-0 min-w-0 lg:min-h-[420px]">
           <div className="relative p-2.5 sm:p-3 border-b border-slate-100 shrink-0 bg-white">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
@@ -237,7 +262,8 @@ export default function ConversacionDetalle({
               onAgregarNota={onAgregarNota}
               onEliminarNota={onEliminarNota}
               onAgregarEtiqueta={onAgregarEtiqueta}
-              onQuitarEtiqueta={onQuitarEtiqueta} />
+              onQuitarEtiqueta={onQuitarEtiqueta}
+              onSeguimientosCountChange={actualizarCantidadSeguimientos} />
             </aside>
             <button
             type="button"
@@ -250,13 +276,13 @@ export default function ConversacionDetalle({
             </button>
           </div> :
 
-        <aside className="relative hidden lg:flex flex-col items-center gap-3 border-l border-sage-200 bg-sage-50/70 py-4">
+        <aside className="relative flex min-w-0 flex-col items-center gap-3 border-l border-sage-200 bg-sage-50/70 py-3 lg:py-4">
             <button
             type="button"
-            onClick={() => setPanelAbierto(true)}
-            title="Ver datos del contacto"
-            aria-label="Ver datos del contacto"
-            className="relative shrink-0 rounded-full transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+            onClick={() => abrirSeccion("contacto")}
+            title="Datos del contacto"
+            aria-label="Datos del contacto"
+            className="relative hidden lg:block shrink-0 rounded-full transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
             
               {conversacion.contacto_avatar ?
             <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200" /> :
@@ -265,12 +291,20 @@ export default function ConversacionDetalle({
                 <Icon className="w-2.5 h-2.5 text-sage-600" />
               </span>
             </button>
+            <div className="flex w-full flex-col items-center gap-2">
+              {seccionesPanel.map(({ id, titulo, Icono, cantidad }) => (
+                <button key={id} type="button" onClick={() => abrirSeccion(id)} aria-label={`Abrir ${titulo}${cantidad ? `, ${cantidad} registros` : ""}`} title={`${titulo}${cantidad ? ` · ${cantidad}` : ""}`} className="group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-sage-600 transition-colors hover:border-sage-200 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+                  <Icono className="h-5 w-5" />
+                  {cantidad > 0 && <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-sage-50 bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">{cantidad > 99 ? "99+" : cantidad}</span>}
+                </button>
+              ))}
+            </div>
             <button
             type="button"
             onClick={() => setPanelAbierto(true)}
             aria-label="Expandir datos del contacto"
             title="Expandir datos"
-            className="group absolute left-0 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300">
+            className="group absolute left-0 top-1/2 z-20 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center w-6 h-10 rounded-full border border-sage-200 bg-white text-sage-600 shadow-sm hover:bg-sage-100 hover:text-sage-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300 lg:flex">
             
               <ChevronLeft className="w-4 h-4" />
               <span role="tooltip" className="pointer-events-none absolute right-full top-1/2 z-50 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Datos del contacto</span>
