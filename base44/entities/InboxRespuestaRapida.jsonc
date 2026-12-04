@@ -1,0 +1,85 @@
+{
+  "name": "InboxRespuestaRapida",
+  "type": "object",
+  "description": "Respuestas de texto reutilizables para el CRM Inbox, administradas por tenant y con alcance opcional por empresa y sede.",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre interno para identificar la respuesta r\u00e1pida."
+    },
+    "texto": {
+      "type": "string",
+      "description": "Contenido de texto que se inserta en el compositor."
+    },
+    "categoria": {
+      "type": "string",
+      "description": "Categor\u00eda funcional para organizar las respuestas."
+    },
+    "canales_aplicables": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "whatsapp",
+          "instagram",
+          "facebook"
+        ]
+      },
+      "description": "Canales aplicables. Array vac\u00edo significa todos."
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Variables din\u00e1micas permitidas."
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "orden": {
+      "type": "number",
+      "default": 0
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Vac\u00edo para todas las empresas del tenant."
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Vac\u00edo para todas las sedes del alcance."
+    },
+    "uso_agente_ia": {
+      "type": "boolean",
+      "default": false,
+      "description": "Autoriza que el agente IA consulte esta respuesta."
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "nombre",
+    "texto",
+    "tenant_id"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
