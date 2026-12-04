@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,11 @@ export default function RespuestasRapidasPanel({ tenantId }) {
   const [guardando, setGuardando] = useState(false);
   const [borrador, setBorrador] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const formularioRef = useRef(null);
+
+  useEffect(() => {
+    if (borrador) formularioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [borrador]);
 
   const cargar = useCallback(async () => {
     if (!tenantId) return;
@@ -80,6 +85,15 @@ export default function RespuestasRapidasPanel({ tenantId }) {
         {puedeAdministrar && <Button size="sm" onClick={() => setBorrador({ ...VACIO })}><Plus className="mr-1 h-4 w-4" /> Nueva respuesta</Button>}
       </div>
       <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre, categoría o contenido..." />
+      {borrador && <div ref={formularioRef} className="scroll-mt-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
+        <div className="flex items-center justify-between"><p className="font-semibold text-sm">{borrador.id ? "Editar respuesta" : "Nueva respuesta"}</p><Button size="icon" variant="ghost" onClick={() => setBorrador(null)}><X className="h-4 w-4" /></Button></div>
+        <Input value={borrador.nombre} onChange={(e) => cambiar("nombre", e.target.value)} placeholder="Nombre de la respuesta" maxLength={100} />
+        <Input value={borrador.categoria || ""} onChange={(e) => cambiar("categoria", e.target.value)} placeholder="Categoría" maxLength={60} />
+        <Textarea value={borrador.texto} onChange={(e) => cambiar("texto", e.target.value)} placeholder="Contenido que se insertará en el compositor..." rows={5} maxLength={4000} />
+        <div className="flex flex-wrap gap-4 text-xs">{CANALES.map((canal) => <label key={canal} className="flex items-center gap-2"><input type="checkbox" checked={(borrador.canales_aplicables || []).includes(canal)} onChange={(e) => cambiar("canales_aplicables", e.target.checked ? [...(borrador.canales_aplicables || []), canal] : (borrador.canales_aplicables || []).filter((x) => x !== canal))} />{canal}</label>)}</div>
+        <div className="flex flex-wrap gap-4 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={borrador.uso_agente_ia === true} onChange={(e) => cambiar("uso_agente_ia", e.target.checked)} />Autorizar como recurso del agente IA</label><label className="flex items-center gap-2"><input type="checkbox" checked={borrador.activo !== false} onChange={(e) => cambiar("activo", e.target.checked)} />Activa</label></div>
+        <div className="flex justify-end"><Button onClick={guardar} disabled={guardando || !borrador.nombre?.trim() || !borrador.texto?.trim()}>{guardando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Guardar</Button></div>
+      </div>}
       {cargando ? <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div> :
         <div className="space-y-2">
           {visibles.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 p-3">
@@ -92,15 +106,7 @@ export default function RespuestasRapidasPanel({ tenantId }) {
           </div>)}
           {!visibles.length && <p className="py-6 text-center text-sm text-slate-400">No hay respuestas rápidas para mostrar.</p>}
         </div>}
-      {borrador && <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
-        <div className="flex items-center justify-between"><p className="font-semibold text-sm">{borrador.id ? "Editar respuesta" : "Nueva respuesta"}</p><Button size="icon" variant="ghost" onClick={() => setBorrador(null)}><X className="h-4 w-4" /></Button></div>
-        <Input value={borrador.nombre} onChange={(e) => cambiar("nombre", e.target.value)} placeholder="Nombre de la respuesta" maxLength={100} />
-        <Input value={borrador.categoria || ""} onChange={(e) => cambiar("categoria", e.target.value)} placeholder="Categoría" maxLength={60} />
-        <Textarea value={borrador.texto} onChange={(e) => cambiar("texto", e.target.value)} placeholder="Contenido que se insertará en el compositor..." rows={5} maxLength={4000} />
-        <div className="flex flex-wrap gap-4 text-xs">{CANALES.map((canal) => <label key={canal} className="flex items-center gap-2"><input type="checkbox" checked={(borrador.canales_aplicables || []).includes(canal)} onChange={(e) => cambiar("canales_aplicables", e.target.checked ? [...(borrador.canales_aplicables || []), canal] : (borrador.canales_aplicables || []).filter((x) => x !== canal))} />{canal}</label>)}</div>
-        <div className="flex flex-wrap gap-4 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={borrador.uso_agente_ia === true} onChange={(e) => cambiar("uso_agente_ia", e.target.checked)} />Autorizar como recurso del agente IA</label><label className="flex items-center gap-2"><input type="checkbox" checked={borrador.activo !== false} onChange={(e) => cambiar("activo", e.target.checked)} />Activa</label></div>
-        <div className="flex justify-end"><Button onClick={guardar} disabled={guardando || !borrador.nombre?.trim() || !borrador.texto?.trim()}>{guardando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Guardar</Button></div>
-      </div>}
+
     </section>
   );
 }
