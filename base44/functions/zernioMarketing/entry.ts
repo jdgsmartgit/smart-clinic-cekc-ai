@@ -2514,8 +2514,29 @@ export default async function (req) {
       ]);
       const filasIndiceRaw = Array.isArray(paginaIndice) ? paginaIndice : (paginaIndice?.items || []);
       const filasIndice = deduplicarIndiceConversaciones(filasIndiceRaw);
+      const idsBusqueda = filasIndice.map((registro) => String(registro.conversacion_id || "")).filter(Boolean);
+      const ciclosBusqueda = idsBusqueda.length
+        ? await base44.asServiceRole.entities.CicloAtencionSLA.filter(
+          { tenant_id: tenantId, profile_id: workspace.profile_id, estado_ciclo: "PENDIENTE", conversacion_id: { $in: idsBusqueda } },
+          "-fecha_inicio_espera",
+          500,
+        )
+        : [];
+      const ciclosBusquedaMap = new Map();
+      const ahoraBusqueda = Date.now();
+      for (const ciclo of ciclosBusqueda || []) {
+        const clave = [String(ciclo.conversacion_id), String(ciclo.account_id || ""), String(ciclo.canal || "").toLowerCase()].join("|");
+        if (ciclosBusquedaMap.has(clave)) continue;
+        const inicio = Date.parse(ciclo.fecha_inicio_espera || "");
+        const segundos = Number.isFinite(inicio) ? Math.max(0, Math.floor((ahoraBusqueda - inicio) / 1000)) : 0;
+        const factor = ciclo.unidad_tiempo_snapshot === "SEGUNDOS" ? 1 : ciclo.unidad_tiempo_snapshot === "HORAS" ? 3600 : 60;
+        const unidades = segundos / factor;
+        const verde = Number(ciclo.umbral_verde_snapshot ?? 1);
+        const naranja = Number(ciclo.umbral_naranja_snapshot ?? 2);
+        ciclosBusquedaMap.set(clave, { id: ciclo.id, fecha_inicio_espera: ciclo.fecha_inicio_espera, tiempo_espera_segundos: segundos, estado_sla: unidades <= verde ? "VERDE" : unidades <= naranja ? "NARANJA" : "ROJO" });
+      }
 
-      const conversaciones = filasIndice.map((registro) => ({
+      const conversaciones = filtrarConversaciones(filasIndice.map((registro) => ({
         id: registro.conversacion_id,
         canal: registro.canal || "",
         cuenta_id: registro.cuenta_id || "",
@@ -2526,8 +2547,9 @@ export default async function (req) {
         ultima_actividad: registro.ultima_actividad || "",
         es_grupo: false,
         no_leidos: null,
+        sla_pendiente: ciclosBusquedaMap.get([String(registro.conversacion_id || ""), String(registro.cuenta_id || ""), String(registro.canal || "").toLowerCase()].join("|")) || null,
         ...seguimientoDesdeIndice(registro),
-      }));
+      })), body);
 
       return json({
         conversations: conversaciones,
