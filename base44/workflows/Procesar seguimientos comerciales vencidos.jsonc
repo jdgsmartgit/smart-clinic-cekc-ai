@@ -1,13 +1,13 @@
 {
   "name": "Procesar seguimientos comerciales vencidos",
-  "description": "Cada minuto identifica seguimientos vencidos y genera una notificaci\u00f3n interna persistente para el responsable.",
+  "description": "Cada cinco minutos identifica seguimientos vencidos y genera una notificaci\u00f3n interna persistente para el responsable.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "* * * * *",
+      "cron_expression": "*/5 * * * *",
       "one_time_date": null,
       "timezone": "America/Bogota",
       "interval_value": null,
