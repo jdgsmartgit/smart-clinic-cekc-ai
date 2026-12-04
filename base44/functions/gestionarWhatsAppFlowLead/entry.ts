@@ -96,10 +96,15 @@ export default async function(req: Request): Promise<Response> {
     }
     if (!autorizado) return fail(403, "No tienes permiso para administrar WhatsApp Flows.", "PERMISSION_DENIED");
 
-    const recordId = txt(body.conversationRecordId, 128);
-    if (!recordId) return fail(400, "conversationRecordId es obligatorio.", "CONVERSATION_REQUIRED");
-    const candidates = filas(await db.ZernioConversacion.filter({ tenant_id: ctx.tenantId }, undefined, 500));
-    const conversation = candidates.find((c: any) => String(c.id) === recordId);
+    const conversationId = txt(body.conversationId, 180);
+    if (!conversationId) return fail(400, "conversationId es obligatorio.", "CONVERSATION_REQUIRED");
+    // El CRM Inbox expone como conversacion.id el ID remoto de Zernio,
+    // no el ID interno del registro Base44. Resolver por la clave compuesta.
+    const candidates = filas(await db.ZernioConversacion.filter({
+      tenant_id: ctx.tenantId,
+      conversacion_id: conversationId,
+    }, undefined, 20));
+    const conversation = candidates.find((c: any) => String(c.conversacion_id) === conversationId);
     if (!conversation) return fail(404, "No se encontró la conversación en el tenant autorizado.", "CONVERSATION_NOT_FOUND");
 
     const scope = { empresa_id: txt(conversation.empresa_id), sede_id: txt(conversation.sede_id) };
