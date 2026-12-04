@@ -63,14 +63,25 @@ export default async function (req: Request): Promise<Response> {
       }
     }
 
-    const conversacionId = txt(body.conversationRecordId);
-    if (!conversacionId) return fail(400, "conversationRecordId es obligatorio.", "CONVERSATION_REQUIRED");
-    // Evitar filtrar por `id`: Base44 no admite ese campo como filtro en esta entidad.
-    // Primero se limita al tenant y luego se resuelve el registro por ID en memoria.
+    // La bandeja identifica conversaciones por el ID remoto de Zernio, no por el ID
+    // interno del registro Base44. Resolver con la clave compuesta dentro del tenant.
+    const conversacionId = txt(body.conversationId);
+    const profileId = txt(body.profileId);
+    const accountId = txt(body.accountId);
+    const canalSolicitado = txt(body.canal).toLowerCase();
+    if (!conversacionId || !profileId || !accountId || !canalSolicitado) {
+      return fail(400, "Faltan identificadores de la conversación (conversationId, profileId, accountId, canal).", "CONVERSATION_REQUIRED");
+    }
     const conversaciones = filas(await base44.asServiceRole.entities.ZernioConversacion.filter(
-      { tenant_id: tenantId }, "updated_date", 500,
+      { tenant_id: tenantId, conversacion_id: conversacionId }, undefined, 20,
     ));
-    const conversacion = conversaciones.find((item: any) => String(item?.id || "") === conversacionId) || null;
+    const conversacion = conversaciones.find((item: any) =>
+      String(item?.profile_id || "") === profileId &&
+      String(item?.cuenta_id || "") === accountId &&
+      String(item?.canal || "").toLowerCase() === canalSolicitado &&
+      (!body.empresaId || String(item?.empresa_id || "") === txt(body.empresaId)) &&
+      (!body.sedeId || String(item?.sede_id || "") === txt(body.sedeId))
+    ) || null;
     if (!conversacion) return fail(404, "La conversación no existe en el tenant autorizado.", "CONVERSATION_NOT_FOUND");
     const scope = { tenant_id: tenantId, empresa_id: conversacion.empresa_id, sede_id: conversacion.sede_id };
     if (!scope.empresa_id || !scope.sede_id || !puedeAcceder(acceso, scope)) {
