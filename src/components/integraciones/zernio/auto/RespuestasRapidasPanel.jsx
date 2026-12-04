@@ -53,13 +53,18 @@ export default function RespuestasRapidasPanel({ tenantId }) {
     }
   };
 
-  const desactivar = async (item) => {
+  const cambiarEstado = async (item) => {
+    const activar = item.activo === false;
     try {
-      await base44.functions.invoke("gestionarRespuestasRapidasInbox", { action: "desactivar", tenantId, id: item.id });
-      toast.success("Respuesta rápida desactivada.");
+      const response = await base44.functions.invoke("gestionarRespuestasRapidasInbox", {
+        action: activar ? "activar" : "desactivar", tenantId, id: item.id
+      });
+      const data = response?.data ?? response;
+      if (!data?.ok) throw new Error(data?.error || "No fue posible actualizar el estado.");
+      toast.success(activar ? "Respuesta rápida activada." : "Respuesta rápida desactivada.");
       await cargar();
     } catch (error) {
-      toast.error(error?.response?.data?.error || error?.message || "No fue posible desactivar.");
+      toast.error(error?.response?.data?.error || error?.message || "No fue posible actualizar el estado.");
     }
   };
 
@@ -80,7 +85,7 @@ export default function RespuestasRapidasPanel({ tenantId }) {
           {visibles.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><p className="font-medium text-sm text-slate-800">{item.nombre}</p><p className="text-xs text-slate-500">{item.categoria || "General"} · {(item.canales_aplicables || []).length ? item.canales_aplicables.join(", ") : "Todos los canales"}</p></div>
-              {puedeAdministrar && <div className="flex shrink-0 gap-1"><Button size="icon" variant="ghost" onClick={() => setBorrador({ ...item })} aria-label="Editar"><Pencil className="h-4 w-4" /></Button>{item.activo !== false && <Button size="icon" variant="ghost" onClick={() => desactivar(item)} aria-label="Desactivar"><Power className="h-4 w-4" /></Button>}</div>}
+              {puedeAdministrar && <div className="flex shrink-0 gap-1"><div className="group relative"><Button size="icon" variant="ghost" onClick={() => setBorrador({ ...item })} aria-label={`Editar ${item.nombre}`}><Pencil className="h-4 w-4" /></Button><span role="tooltip" className="pointer-events-none absolute right-0 top-full z-50 mt-1 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Editar respuesta</span></div><div className="group relative"><Button size="icon" variant="ghost" onClick={() => cambiarEstado(item)} aria-label={item.activo === false ? `Activar ${item.nombre}` : `Desactivar ${item.nombre}`}><Power className={`h-4 w-4 ${item.activo === false ? "text-emerald-600" : "text-slate-500"}`} /></Button><span role="tooltip" className="pointer-events-none absolute right-0 top-full z-50 mt-1 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">{item.activo === false ? "Activar respuesta" : "Desactivar respuesta"}</span></div></div>}
             </div>
             <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.texto}</p>
             <p className="mt-2 text-[11px] text-slate-400">{item.activo === false ? "Inactiva" : "Activa"}{item.uso_agente_ia ? " · Disponible para IA" : ""}</p>
