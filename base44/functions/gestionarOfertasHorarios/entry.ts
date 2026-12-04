@@ -65,10 +65,12 @@ export default async function (req: Request): Promise<Response> {
 
     const conversacionId = txt(body.conversationRecordId);
     if (!conversacionId) return fail(400, "conversationRecordId es obligatorio.", "CONVERSATION_REQUIRED");
+    // Evitar filtrar por `id`: Base44 no admite ese campo como filtro en esta entidad.
+    // Primero se limita al tenant y luego se resuelve el registro por ID en memoria.
     const conversaciones = filas(await base44.asServiceRole.entities.ZernioConversacion.filter(
-      { id: conversacionId, tenant_id: tenantId }, undefined, 1,
+      { tenant_id: tenantId }, "updated_date", 500,
     ));
-    const conversacion = conversaciones[0];
+    const conversacion = conversaciones.find((item: any) => String(item?.id || "") === conversacionId) || null;
     if (!conversacion) return fail(404, "La conversación no existe en el tenant autorizado.", "CONVERSATION_NOT_FOUND");
     const scope = { tenant_id: tenantId, empresa_id: conversacion.empresa_id, sede_id: conversacion.sede_id };
     if (!scope.empresa_id || !scope.sede_id || !puedeAcceder(acceso, scope)) {
