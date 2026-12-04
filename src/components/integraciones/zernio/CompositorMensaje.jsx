@@ -50,6 +50,9 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
     if (ok) {
       setTexto("");
       limpiarArchivo();
+      setMostrarEmojis(false);
+      setMostrarRespuestas(false);
+      setBusqueda("");
     }
   };
 
@@ -116,7 +119,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
                 <button
                   key={emoji}
                   type="button"
-                  onClick={() => setTexto((prev) => prev + emoji)}
+                  onClick={() => { setTexto((prev) => prev + emoji); setMostrarEmojis(false); }}
                   className="flex h-7 w-7 items-center justify-center rounded-md text-base hover:bg-slate-100">
                   {emoji}
                 </button>
