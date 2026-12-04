@@ -6,12 +6,14 @@ import { base44 } from "@/api/base44Client";
 export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) {
   const [loading, setLoading] = useState(false);
   const [resultado, setResultado] = useState(null);
+  const [diagnostico, setDiagnostico] = useState(null);
   if (String(conversacion?.canal || "").toLowerCase() !== "whatsapp") return null;
 
   const crear = async () => {
     if (loading) return;
     setLoading(true);
     setResultado(null);
+    setDiagnostico(null);
     try {
       const response = await base44.functions.invoke("gestionarWhatsAppFlowLead", {
         action: "crear_borrador",
@@ -20,13 +22,18 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
       });
       const data = response?.data || response;
       if (!data?.success || data?.status !== "DRAFT" || !data?.flow_id) {
-        throw new Error(data?.error || data?.message || "No fue posible crear el borrador.");
+        const failure = new Error(data?.error || data?.message || "La función no confirmó la creación del borrador.");
+        failure.flowDiagnostic = { code: data?.code || "INVALID_FUNCTION_RESPONSE", status: response?.status || data?.statusCode || null, provider_status: data?.provider_status || null, details: data?.validation_errors || data?.details || null };
+        throw failure;
       }
       setResultado(data);
       toast.success("Borrador de WhatsApp Flow creado y validado.");
     } catch (error) {
-      console.error("[WhatsApp Flow] Error al crear borrador", error?.response?.data || error?.data || error);
-      const message = error?.response?.data?.error || error?.data?.error || error?.message || "No fue posible crear el borrador.";
+      const payload = error?.response?.data || error?.data || {};
+      const diagnostic = error?.flowDiagnostic || { code: payload?.code || error?.code || "REQUEST_FAILED", status: error?.response?.status || error?.status || null, provider_status: payload?.provider_status || null, details: payload?.validation_errors || payload?.details || null };
+      console.error("[WhatsApp Flow] Error al crear borrador", { diagnostic, error });
+      const message = payload?.error || error?.message || "No fue posible crear el borrador.";
+      setDiagnostico({ message, ...diagnostic });
       toast.error(message);
     } finally {
       setLoading(false);
@@ -44,6 +51,14 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
         className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50">
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardList className="h-4 w-4" />}
       </button>
+      {diagnostico && (
+        <div className="mt-2 max-w-sm rounded-xl border border-rose-200 bg-rose-50 p-3 text-left text-xs text-rose-900" role="alert">
+          <p className="font-semibold">No se pudo crear el borrador</p>
+          <p className="mt-1">{diagnostico.message}</p>
+          <p className="mt-1">Código: {diagnostico.code}{diagnostico.status ? ` · HTTP ${diagnostico.status}` : ""}{diagnostico.provider_status ? ` · Proveedor HTTP ${diagnostico.provider_status}` : ""}</p>
+          {diagnostico.details && <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-white/70 p-2">{JSON.stringify(diagnostico.details, null, 2)}</pre>}
+        </div>
+      )}
       {resultado && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="whatsapp-flow-draft-title">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
