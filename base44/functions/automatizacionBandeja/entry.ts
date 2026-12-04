@@ -98,6 +98,13 @@ function normalizarTexto(valor) {
     .trim();
 }
 
+function detectarIntencionValoracion(mensaje) {
+  const consulta = normalizarTexto(mensaje);
+  const mencionaValoracion = consulta.includes("valoracion") || consulta.includes("evaluacion");
+  const expresaInteres = ["quiero", "quisiera", "deseo", "interesado", "interesada", "realizarme", "hacerme", "solicitar", "agendar", "consultar", "programar", "disponibilidad", "cita", "gratuita", "gratis"].some((termino) => consulta.includes(termino));
+  return mencionaValoracion && expresaInteres;
+}
+
 function normalizarConsultaCategoria(valor) {
   // Tolera el error frecuente "coporal/coporales" sin ampliar la categoría consultada.
   return normalizarTexto(valor).replace(/coporales/g, "corporales").replace(/coporal/g, "corporal");
@@ -1701,16 +1708,23 @@ async function procesarTenant(base44, config, contexto) {
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
-      const salidaHorario = respuestaDirectaHorario(agenda, ultimo.texto);
-      const salidaOpcionesCierre = !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
-      const salidaCatalogo = !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
-      const salidaIncluye = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
+      const prioridadCaptacionLead = detectarIntencionValoracion(ultimo.texto);
+      const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, ultimo.texto) : null;
+      const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
+      const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
+      const salidaIncluye = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
         ? respuestaDeterministaIncluye(fichaNotion, ultimo.texto, servicioParaNotion)
         : null;
-      const salidaServicioAnuncio = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
+      const salidaServicioAnuncio = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
-      const salida = salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
+      const salida = prioridadCaptacionLead
+        ? await llamarProveedorIA({
+          proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo: config.modelo,
+          sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
+          mensaje: construirEntrada(mensajes, ultimo.texto),
+        })
+        : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || await llamarProveedorIA({
         proveedor,
         apiKeyOpenAI,
         apiKeyOpenRouter,
@@ -2381,16 +2395,19 @@ export default async function (req) {
         sistema: construirSistema({ config: configPrueba, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoPrueba, atribucion: atribucionPrueba }),
         mensaje: construirEntrada([], mensaje),
       };
-      const salidaHorario = respuestaDirectaHorario(agenda, mensaje);
-      const salidaOpcionesCierre = !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) : null;
-      const salidaCatalogo = !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, mensaje) : null;
-      const salidaIncluye = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
+      const prioridadCaptacionLead = detectarIntencionValoracion(mensaje);
+      const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, mensaje) : null;
+      const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, mensaje) : null;
+      const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, mensaje) : null;
+      const salidaIncluye = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
         ? respuestaDeterministaIncluye(fichaNotionPrueba, mensaje, servicioParaNotionPrueba)
         : null;
-      const salidaServicioAnuncio = !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
+      const salidaServicioAnuncio = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioPrueba, mensaje, regional, await precioMotorServicio(base44, configPrueba, servicioAnuncioPrueba, ahoraSimulado))
         : null;
-      const salida = salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
+      const salida = prioridadCaptacionLead
+        ? await llamarProveedorIA({ proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI", apiKeyOpenAI, apiKeyOpenRouter, modelo: config.modelo, ...parametrosModelo })
+        : salidaHorario || salidaOpcionesCierre || salidaCatalogo || salidaIncluye || salidaServicioAnuncio || (metaAdIdPrueba && !servicioAnuncioPrueba
         ? { responder: false, respuesta: "", motivo: "El anuncio indicado no tiene una asociación confirmada con un servicio válido para este tenant; se omite la IA para evitar recomendar tratamientos similares." }
         : await llamarProveedorIA({
           proveedor: proveedorPrueba === "OpenRouter" ? "OPENROUTER" : "OPENAI",
