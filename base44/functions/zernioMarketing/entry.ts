@@ -2452,7 +2452,7 @@ export default async function (req) {
       const ahoraSla = Date.now();
       for (const ciclo of ciclosSLA || []) {
         const clave = [String(ciclo.conversacion_id), String(ciclo.account_id || ""), String(ciclo.canal || "").toLowerCase()].join("|");
-        if (!clavesConversacion.has(clave) || ciclosPorConversacion.has(String(ciclo.conversacion_id))) continue;
+        if (!clavesConversacion.has(clave) || ciclosPorConversacion.has(clave)) continue;
         const inicio = Date.parse(ciclo.fecha_inicio_espera || "");
         const segundos = Number.isFinite(inicio) ? Math.max(0, Math.floor((ahoraSla - inicio) / 1000)) : 0;
         const factor = ciclo.unidad_tiempo_snapshot === "SEGUNDOS" ? 1 : ciclo.unidad_tiempo_snapshot === "HORAS" ? 3600 : 60;
@@ -2460,13 +2460,13 @@ export default async function (req) {
         const verde = Number(ciclo.umbral_verde_snapshot ?? 1);
         const naranja = Number(ciclo.umbral_naranja_snapshot ?? 2);
         const estadoSla = unidades <= verde ? "VERDE" : unidades <= naranja ? "NARANJA" : "ROJO";
-        ciclosPorConversacion.set(String(ciclo.conversacion_id), { id: ciclo.id, fecha_inicio_espera: ciclo.fecha_inicio_espera, tiempo_espera_segundos: segundos, estado_sla: estadoSla, unidad_tiempo_snapshot: ciclo.unidad_tiempo_snapshot, umbral_verde_snapshot: verde, umbral_naranja_snapshot: naranja });
+        ciclosPorConversacion.set(clave, { id: ciclo.id, fecha_inicio_espera: ciclo.fecha_inicio_espera, tiempo_espera_segundos: segundos, estado_sla: estadoSla, unidad_tiempo_snapshot: ciclo.unidad_tiempo_snapshot, umbral_verde_snapshot: verde, umbral_naranja_snapshot: naranja });
       }
       const conversaciones = filtrarConversaciones(
         pagina.map((conversacion) => ({
           ...conversacion,
           ...seguimientoDesdeIndice(mapa.get(conversacion.id), conversacion),
-          sla_pendiente: ciclosPorConversacion.get(String(conversacion.id)) || null,
+          sla_pendiente: ciclosPorConversacion.get([String(conversacion.id), String(conversacion.account_id || conversacion.cuenta_id || ""), String(conversacion.canal || "").toLowerCase()].join("|")) || null,
         })),
         body,
       );
