@@ -129,7 +129,7 @@ export default function OfertaHorariosDialog({ conversacion, tenantId, servicios
             <Label>Rango de búsqueda</Label>
             <Select value={dias} onValueChange={setDias}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="7">7 días</SelectItem><SelectItem value="15">15 días</SelectItem><SelectItem value="30">30 días</SelectItem></SelectContent>
+              <SelectContent><SelectItem value="3">3 días</SelectItem><SelectItem value="7">7 días</SelectItem><SelectItem value="15">15 días</SelectItem><SelectItem value="30">30 días</SelectItem></SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
