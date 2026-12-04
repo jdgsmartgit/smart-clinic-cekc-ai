@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { FileText, Loader2, Paperclip, Plus, Send, Smile, Sparkles, X, PackagePlus, Search } from "lucide-react";
 
@@ -22,6 +22,17 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
   const [busqueda, setBusqueda] = useState("");
   const [seleccionCatalogo, setSeleccionCatalogo] = useState([]);
   const inputArchivoRef = useRef(null);
+  const textareaRef = useRef(null);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const alturaMaxima = 220;
+    const altura = Math.min(textarea.scrollHeight, alturaMaxima);
+    textarea.style.height = `${altura}px`;
+    textarea.style.overflowY = textarea.scrollHeight > alturaMaxima ? "auto" : "hidden";
+  }, [texto]);
 
   const puedeAdjuntar = canal === "whatsapp";
 
@@ -217,11 +228,12 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
           <span className="h-6 w-px shrink-0 bg-slate-200" />
 
           <Textarea
+            ref={textareaRef}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Escribe un mensaje..."
             rows={1}
-            className="min-h-[38px] max-h-28 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="min-h-[38px] max-h-[220px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-2 py-2 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
           />
 
           <span className="h-6 w-px shrink-0 bg-slate-200" />
