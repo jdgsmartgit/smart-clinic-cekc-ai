@@ -20,6 +20,7 @@ import { resolveEventConversation, platformFallbackAllowed, compararMensajeEntra
 import { zonaHorariaTenant } from "./zernioWorkspace.ts";
 import { resolverConversacion } from "./zernioInbox.ts";
 import { aplicarEstadoMensajeSaliente } from "./zernioMessageEngine.ts";
+import { registrarEntradaSLA, cerrarCicloSLA } from "./slaConversacion.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
@@ -512,10 +513,21 @@ export async function processZernioEvent(db, event, options: any = {}) {
 
     if (lifecycleEvents.has(eventType)) {
       const lifecycle = await aplicarEstadoMensajeSaliente(db, event);
+      let slaClose = { closed: false, reason: "NO_MATCH" };
+      if (lifecycle.matched && lifecycle.recordId && ["SENT", "DELIVERED", "READ"].includes(String(lifecycle.status || "").toUpperCase())) {
+        const salidas = await db.ZernioMensajeSalida.filter({
+          id: lifecycle.recordId,
+          tenant_id: event.tenant_id,
+          profile_id: event.profile_id,
+          account_id: event.account_id,
+          conversation_id: event.conversation_id,
+        }, null, 1);
+        if (salidas?.[0]) slaClose = await cerrarCicloSLA(db, { event, salida: salidas[0] });
+      }
       const cerrado = await finalize(db, event.id, {
         processing_status: "PROCESSED",
         processing_note: lifecycle.matched
-          ? `Evento ${eventType} aplicado al mensaje saliente local (${lifecycle.status || "sin cambio"}).`
+          ? `Evento ${eventType} aplicado al mensaje saliente local (${lifecycle.status || "sin cambio"}). SLA: ${slaClose.closed ? "ciclo cerrado" : slaClose.reason}.`
           : `Evento ${eventType} persistido; no se encontró una salida local correlacionable (${lifecycle.reason || "sin coincidencia"}).`,
         processed_at: nowIso(),
         next_attempt_at: "",
@@ -740,6 +752,12 @@ export async function processZernioEvent(db, event, options: any = {}) {
       ? await sincronizarResumen(db, event, current, zona)
       : { aplicado: false, motivo: "SIN_CONTENIDO" };
 
+    // El SLA se registra desde el timestamp real del primer mensaje entrante no respondido.
+    // La clave del ciclo usa identidad completa y el helper evita reinicios por mensajes consecutivos.
+    const slaEntrada = tieneContenido
+      ? await registrarEntradaSLA(db, { event, conversation: current })
+      : { created: false, reason: "SIN_CONTENIDO" };
+
     // Atribución publicitaria: rama independiente; nunca borra la atribución ya registrada.
     const updates: Record<string, unknown> = {};
     if (event.referral_ad_id) {
@@ -768,6 +786,7 @@ export async function processZernioEvent(db, event, options: any = {}) {
       resumen.aplicado
         ? "Resumen de conversación sincronizado con el mensaje entrante."
         : `Resumen sin cambios (${resumen.motivo}).`,
+      slaEntrada.created ? "Ciclo SLA de espera registrado." : `SLA: ${slaEntrada.reason || "sin cambios"}.`,
       event.referral_ad_id ? "Atribución publicitaria aplicada." : "",
       asignada ? "Conversación asignada a un usuario humano; sin respuesta automática." : "",
       standby ? "Condición de standby de plataforma registrada; respuesta automática bloqueada." : "",
