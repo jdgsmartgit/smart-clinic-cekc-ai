@@ -2535,10 +2535,18 @@ export default async function (req) {
 
       const entidad = base44.asServiceRole.entities.ZernioConversacion;
       const registros = await entidad.filter({ tenant_id: tenantId, conversacion_id: conversationId }, null, 1);
-      const seguimiento = registros?.[0];
-      if (!seguimiento) return json({ error: "No se encontró el registro interno de la conversación." }, 404);
-
+      let seguimiento = registros?.[0] || null;
       const actor = user.email || user.id;
+      if (!seguimiento) {
+        const asegurado = await asegurarRegistroLead(base44, {
+          tenantId, membership, workspace, conversacionId: conversationId, apiKey, actor, zonaHoraria,
+        });
+        if (asegurado?.error || !asegurado?.seguimiento) {
+          return json({ error: asegurado?.error || "No fue posible inicializar el seguimiento interno." }, 409);
+        }
+        seguimiento = asegurado.seguimiento;
+      }
+
       const fecha = fechaHoraRegional(zonaHoraria);
       const notas = Array.isArray(seguimiento.notas_internas) ? [...seguimiento.notas_internas] : [];
       const etiquetas = Array.isArray(seguimiento.etiquetas) ? [...seguimiento.etiquetas] : [];
