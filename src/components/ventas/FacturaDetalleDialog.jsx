@@ -212,9 +212,9 @@ export default function FacturaDetalle({ factura, onClose }) {
   };
 
   return (
-    <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+    <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto overflow-x-hidden p-3 sm:p-6 box-border">
       <DialogHeader>
-        <div className="flex items-center justify-between pr-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-6 min-w-0">
           <div>
             <DialogTitle className="text-xl font-bold text-teal-700">{factura.numero}</DialogTitle>
             <div className="flex items-center gap-2 text-sm text-slate-500 flex-wrap">
@@ -265,7 +265,7 @@ export default function FacturaDetalle({ factura, onClose }) {
               )}
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 min-w-0">
             <Badge className={ESTADO_F[facturaViva.estado_factura] || "bg-slate-100"}>{facturaViva.estado_factura}</Badge>
             <Badge className={ESTADO_P[facturaViva.estado_pago] || "bg-slate-100"}>{facturaViva.estado_pago}</Badge>
           </div>
@@ -275,7 +275,8 @@ export default function FacturaDetalle({ factura, onClose }) {
         {lineasOrden.length > 0 && (
           <div className="border rounded-xl overflow-hidden">
             <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Artículos facturados</div>
-            <table className="w-full">
+            <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[520px]">
               <thead>
                 <tr className="border-t text-xs text-slate-400">
                   <th className="text-left px-3 py-1.5">Artículo</th>
@@ -301,10 +302,11 @@ export default function FacturaDetalle({ factura, onClose }) {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 sm:gap-3">
           <div className="bg-slate-50 rounded-xl p-3">
             <p className="text-xs text-slate-400 uppercase">Subtotal</p>
             <p className="text-lg font-bold text-slate-700">{fmt(factura.subtotal)}</p>
@@ -368,13 +370,13 @@ export default function FacturaDetalle({ factura, onClose }) {
 
         <div className="border border-teal-200 rounded-xl p-4 space-y-3 bg-teal-50/30">
           <p className="text-sm font-semibold text-teal-800">Registrar Abono</p>
-          <div className="flex gap-2 flex-wrap">
-            <select value={metodo} onChange={e => setMetodo(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-44">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 min-w-0">
+            <select value={metodo} onChange={e => setMetodo(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-full sm:w-44 min-w-0">
               {metodosOptions.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
-            <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-44" />
-            <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm" />
-            <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1" />
+            <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder={`Monto (máx ${fmt(saldoPendiente)})`} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-full sm:w-44 min-w-0" />
+            <input type="datetime-local" value={fechaHora} onChange={e => setFechaHora(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-full sm:w-auto min-w-0 max-w-full" />
+            <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Referencia (opcional)" className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-full sm:flex-1 min-w-0" />
             <Button onClick={handleAbono} disabled={abonoMutation.isPending} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg gap-1">
               {abonoMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Abonar
             </Button>
