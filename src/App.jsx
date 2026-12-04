@@ -33,6 +33,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Onboarding from './pages/Onboarding';
 import { useTenant } from '@/lib/TenantContext';
 import Registro from './pages/Registro';
+import RegistroLead from './pages/RegistroLead';
 import { PermisosProvider } from '@/lib/PermisosContext';
 import OAuthConsent from './pages/OAuthConsent';
 import CRM from './pages/CRM';
@@ -226,6 +227,7 @@ const RootRouter = () => {
   return (
     <RegionalProvider>
       <Routes>
+    <Route path="/RegistroLead" element={<RegistroLead />} />
     <Route path="/Registro" element={<Registro />} />
     <Route path="/registro" element={<Registro />} />
     <Route path="/login" element={<LoginRedirect />} />
