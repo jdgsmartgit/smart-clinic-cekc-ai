@@ -76,11 +76,10 @@ export default async function(req: Request): Promise<Response> {
         consent_text: CONSENT_TEXT,
         created_by_user_id: user.id,
       });
-      const appUrl = txt(req.headers.get("X-Base44-App-Url"), 500).replace(/\/$/, "");
-      if (!appUrl || !/^https:\/\//i.test(appUrl)) {
-        await db.LeadCaptureSession.update(session.id, { estado: "CANCELADA" });
-        return fail(500, "No se pudo resolver la URL pública de Smart Clinik.", "APP_URL_UNAVAILABLE");
-      }
+      // Los enlaces se comparten por canales externos (WhatsApp/Instagram/FB).
+      // Nunca usar X-Base44-App-Url: en Preview puede apuntar al editor y exigir autenticación.
+      // Dominio publicado verificado de Smart Clinik CEKC.
+      const appUrl = "https://smartclinik.base44.app";
       const url = new URL("/RegistroLead", appUrl);
       url.searchParams.set("token", token);
       return Response.json({ success: true, url: url.toString(), expires_at: expiresAt, session_id: session.id });
