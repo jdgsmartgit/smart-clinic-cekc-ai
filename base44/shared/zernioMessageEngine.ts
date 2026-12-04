@@ -79,6 +79,34 @@ export function validarPayloadMensaje({ canal, payload }) {
   if (text.length > 6000) {
     return { valid: false, code: "MESSAGE_TOO_LONG", error: "El mensaje supera el límite de 6.000 caracteres." };
   }
+  if (type === "interactive") {
+    if (channel === "whatsapp") {
+      const interactive = payload?.interactive;
+      if (!interactive || interactive.type !== "list" || !interactive.body?.text ||
+          !interactive.action?.button || !Array.isArray(interactive.action?.sections)) {
+        return { valid: false, code: "INVALID_INTERACTIVE_PAYLOAD", error: "WhatsApp requiere una lista interactiva válida." };
+      }
+      const rows = interactive.action.sections.flatMap((section: any) => Array.isArray(section?.rows) ? section.rows : []);
+      if (rows.length < 1 || rows.length > 10 ||
+          rows.some((row: any) => !String(row?.id || "").trim() || !String(row?.title || "").trim() || String(row.title).length > 24)) {
+        return { valid: false, code: "INVALID_INTERACTIVE_ROWS", error: "La lista de WhatsApp debe tener entre 1 y 10 opciones; cada título admite máximo 24 caracteres." };
+      }
+      if (String(interactive.action.button).length > 20) {
+        return { valid: false, code: "INVALID_INTERACTIVE_BUTTON", error: "El botón de la lista supera 20 caracteres." };
+      }
+      return { valid: true, type, text: String(interactive.body.text).trim(), interactive, capabilities };
+    }
+    if (channel === "instagram" || channel === "facebook") {
+      const quickReplies = payload?.quickReplies;
+      if (!text || !Array.isArray(quickReplies) || quickReplies.length < 1 ||
+          quickReplies.length > Number(capabilities.quickRepliesMax || 13) ||
+          quickReplies.some((item: any) => !String(item?.title || "").trim() || String(item.title).length > 20 || !String(item?.payload || "").trim())) {
+        return { valid: false, code: "INVALID_QUICK_REPLIES", error: "La oferta requiere entre 1 y 13 respuestas rápidas; cada título admite máximo 20 caracteres y debe tener un payload." };
+      }
+      return { valid: true, type, text, quickReplies, capabilities };
+    }
+    return { valid: false, code: "INTERACTIVE_CHANNEL_UNSUPPORTED", error: "El canal no admite ofertas interactivas." };
+  }
   if (type === "text") {
     if (!text) return { valid: false, code: "EMPTY_MESSAGE", error: "El mensaje no puede estar vacío." };
     return { valid: true, type, text, capabilities };
