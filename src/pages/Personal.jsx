@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import DisponibilidadSemanal from "@/components/personal/DisponibilidadSemanal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
@@ -18,7 +19,11 @@ const ROLES = ["Esteticista","Médico","Recepcionista","Administrador","Aux. enf
 const ESTADOS = ["Activo","Inactivo","Vacaciones"];
 const STATE_COLORS = { "Activo": "bg-green-100 text-green-700", "Inactivo": "bg-slate-100 text-slate-500", "Vacaciones": "bg-blue-100 text-blue-700" };
 
+const DIAS_SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
+const horarioVacio = () => Object.fromEntries(DIAS_SEMANA.map(dia => [dia, { activo: false, apertura: "09:00", cierre: "18:00" }]));
+
 const empty = {
+  horario_semanal: horarioVacio(), pausas_agenda: [],
   nombre: "", apellido: "", rol: "", telefono: "", email: "", documento: "",
   fecha_ingreso: "", estado: "Activo", especialidad: "", horario: "",
   tipo_colaborador_id: "", tipo_colaborador_nombre: "",
@@ -78,6 +83,7 @@ export default function Personal() {
       telefono: e.telefono||"", email: e.email||"", documento: e.documento||"",
       fecha_ingreso: e.fecha_ingreso||"", estado: e.estado||"Activo",
       especialidad: e.especialidad||"", horario: e.horario||"",
+      horario_semanal: e.horario_semanal || horarioVacio(), pausas_agenda: e.pausas_agenda || [],
       tipo_colaborador_id: e.tipo_colaborador_id||"", tipo_colaborador_nombre: e.tipo_colaborador_nombre||"",
       cargo_id: e.cargo_id||"", cargo_nombre: e.cargo_nombre||"",
       sede_id: e.sede_id||"", sede_nombre: e.sede_nombre||"",
@@ -95,7 +101,7 @@ export default function Personal() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const numFields = ["salario_base", "porcentaje_comision_base", "meta_ventas_mensual", "bono_fijo"];
-    const data = { ...form, ...(!editId ? scopeData() : {}) };
+    const data = { ...form, horario_semanal: form.horario_semanal || horarioVacio(), pausas_agenda: form.pausas_agenda || [], ...(!editId ? scopeData() : {}) };
     numFields.forEach(f => { data[f] = data[f] !== "" ? Number(data[f]) : undefined; });
     saveMutation.mutate(data);
   };
@@ -268,7 +274,8 @@ export default function Personal() {
                     </Select>
                   </div>
                   <div className="col-span-2"><Label className="text-xs">Especialidad</Label><Input value={form.especialidad} onChange={e => setForm(p=>({...p, especialidad: e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Mesoterapia, Ultrasonido..." /></div>
-                  <div className="col-span-2"><Label className="text-xs">Horario</Label><Input value={form.horario} onChange={e => setForm(p=>({...p, horario: e.target.value}))} className="mt-1 rounded-xl" placeholder="Ej: Lun-Vie 8am-6pm" /></div>
+                  <div className="col-span-2"><Label className="text-xs">Horario de referencia (texto)</Label><Input value={form.horario} onChange={e => setForm(p=>({...p, horario: e.target.value}))} className="mt-1 rounded-xl" placeholder="Referencia general del horario" /></div>
+                  <DisponibilidadSemanal horario={form.horario_semanal || horarioVacio()} pausas={form.pausas_agenda || []} onHorarioChange={horario_semanal => setForm(p => ({ ...p, horario_semanal }))} onPausasChange={pausas_agenda => setForm(p => ({ ...p, pausas_agenda }))} />
                   <div className="col-span-2"><Label className="text-xs">Observaciones</Label><textarea value={form.observaciones} onChange={e => setForm(p=>({...p, observaciones: e.target.value}))} rows={3} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Notas adicionales..." /></div>
                   <div className="col-span-2">
                     <Label className="text-xs">Firma Digital</Label>
