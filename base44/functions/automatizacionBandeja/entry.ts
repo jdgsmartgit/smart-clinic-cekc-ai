@@ -345,25 +345,74 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
   const zona = regional?.zona_horaria || "America/Bogota";
   const fechaActual = fechaHoraRegional(zona).slice(0, 10);
   const [anio, mes, dia] = fechaActual.split("-").map(Number);
-  const mensajeContexto = (mensajes || []).slice(-20).map((m) => texto(m?.texto)).filter(Boolean).join("\n");
   const opciones = [];
   const errores = [];
+
+  // Para una valoración genérica no se exige escoger facial, corporal o Zoom.
+  // Se usa la duración común de los servicios de valoración activos de la sede.
+  const serviciosValoracion = await base44.asServiceRole.entities.Servicio.filter({
+    tenant_id: config.tenant_id,
+    empresa_id: config.empresa_id,
+    sede_id: config.sede_id,
+    tipo_servicio: "Valoracion",
+    estado_comercial: "ACTIVO",
+  }, "nombre", 100);
+  const elegibles = (serviciosValoracion || []).filter((s) =>
+    s.tipo_servicio_especial !== "COMODIN_AGENDA"
+    && Number.isFinite(Number(s.duracion_minutos))
+    && Number(s.duracion_minutos) > 0
+  );
+  const duraciones = [...new Set(elegibles.map((s) => Number(s.duracion_minutos)))];
+  if (!elegibles.length || duraciones.length !== 1) {
+    return {
+      responder: true,
+      respuesta: "En este momento no puedo confirmar los horarios de valoración. Nuestro equipo verificará la configuración de agenda.",
+      motivo: `Configuración de servicios de valoración no válida: servicios activos=${elegibles.length}, duraciones distintas=${duraciones.join(",") || "ninguna"}.`,
+    };
+  }
+  const duracion = duraciones[0];
+
   for (let offset = 0; offset < 7 && opciones.length < 5; offset++) {
     const fecha = new Date(Date.UTC(anio, mes - 1, dia + offset, 12));
     const fechaISO = `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth()+1).padStart(2,"0")}-${String(fecha.getUTCDate()).padStart(2,"0")}`;
-    const agendaDia = await contextoAgenda(base44, config, regional, mensajeContexto, fechaISO);
-    const d = agendaDia?.diagnostico || {};
-    if (d.estado !== "CONSULTADO" || !Array.isArray(d.horarios_detalle)) {
-      if (d.motivo || d.estado) errores.push(`${d.fecha_dia_semana || fechaISO}: ${d.motivo || d.estado}`);
+    const [citas, horarios, bloqueos, profesionales] = await Promise.all([
+      base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha: fechaISO }, "hora", 500),
+      base44.asServiceRole.entities.HorarioAtencion.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, activo: true }, "-fecha_modificacion", 1),
+      base44.asServiceRole.entities.BloqueoDisponibilidad.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "ACTIVO" }, "fecha_inicio", 500),
+      base44.asServiceRole.entities.Empleado.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "Activo" }, "nombre", 200),
+    ]);
+    const horario = horarios?.[0];
+    if (!horario?.horario_semanal) {
+      errores.push(`${fechaISO}: SIN_HORARIO_CONFIGURADO`);
       continue;
     }
-    for (const slot of d.horarios_detalle) {
+    const jornada = consultarJornadaSede({ horario, fecha: fechaISO });
+    if (jornada.estado !== "ABIERTO") {
+      if (jornada.estado !== "CERRADO") errores.push(`${fechaISO}: ${jornada.estado || "JORNADA_NO_VERIFICADA"}`);
+      continue;
+    }
+    const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado));
+    const resultado = calcularDisponibilidadProfesionales({
+      horario,
+      citas: citasActivas,
+      bloqueos: bloqueos || [],
+      profesionales: profesionales || [],
+      fecha: fechaISO,
+      duracion,
+      zonaHoraria: zona,
+    });
+    if (resultado.estado !== "CONSULTADO") {
+      errores.push(`${fechaISO}: ${resultado.estado}`);
+      continue;
+    }
+    const fechaEtiqueta = fechaConDiaSemana(fechaISO, zona);
+    for (const slot of resultado.horarios || []) {
       const match = String(slot.hora || "").match(/^(\d{1,2}):(\d{2})$/);
       if (!match) continue;
       const hora = Number(match[1]);
       const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12;
       if (!coincideFranja) continue;
-      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(d.fecha_dia_semana, fechaISO), hora: slot.hora });
+      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(fechaEtiqueta, fechaISO), hora: slot.hora });
       if (opciones.length >= 5) break;
     }
   }
@@ -371,7 +420,7 @@ async function consultarDisponibilidadFranjaValoracion(base44, config, regional,
   const respuesta = listado.length
     ? `Tengo disponible:\n${listado.join("\n")}`
     : `Por ahora no encontré espacios disponibles en la franja de la ${franja} durante los próximos 7 días.`;
-  return { responder: true, respuesta, motivo: `Consulta de agenda de 7 días, filtrada por franja ${franja}; opciones verificadas: ${opciones.length}. ${errores.slice(0,3).join("; ")}` };
+  return { responder: true, respuesta, motivo: `Consulta de agenda de valoración de 7 días, duración ${duracion} min, franja ${franja}; opciones verificadas: ${opciones.length}. ${errores.slice(0,3).join("; ")}` };
 }
 
 function formatearHoraConversacional(hora) {
