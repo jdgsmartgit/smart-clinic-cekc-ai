@@ -166,7 +166,7 @@ export default function ConversacionDetalle({
                 </div>
               </div>
               <div className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
-                <OfertaHorariosDialog conversacion={conversacion} tenantId={tenantId} />
+                <OfertaHorariosDialog conversacion={conversacion} tenantId={tenantId} servicios={servicios} onInteresChange={onInteresChange} />
                 <div className="inline-flex shrink-0 rounded-lg border border-slate-200 overflow-visible">
                   <button
                     type="button"
