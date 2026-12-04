@@ -3,7 +3,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { formatearHora } from "@/utils/fechaRegional";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, Paperclip, Send, ChevronLeft, ChevronRight, FileText, X, MessageSquareText } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
 import AdjuntoMensaje from "./AdjuntoMensaje";
@@ -49,11 +49,13 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onVolver,
-  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = []
 }) {
   const { config } = useRegional();
   const [texto, setTexto] = useState("");
   const [archivo, setArchivo] = useState(null);
+  const [mostrarRespuestasRapidas, setMostrarRespuestasRapidas] = useState(false);
+  const [busquedaRespuesta, setBusquedaRespuesta] = useState("");
   const inputArchivoRef = useRef(null);
   const listaMensajesRef = useRef(null);
   const preservarScrollRef = useRef(false);
@@ -251,7 +253,21 @@ export default function ConversacionDetalle({
               <Button type="button" variant="outline" onClick={() => inputArchivoRef.current?.click()} disabled={enviando || conversacion.canal !== "whatsapp"} title="Adjuntar imagen JPG/PNG o PDF" aria-label="Adjuntar archivo" className="rounded-xl shrink-0">
                 <Paperclip className="w-4 h-4" />
               </Button>
-              <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
+              <div className="relative min-w-0 flex-1">
+                <div className="mb-1 flex justify-end">
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setMostrarRespuestasRapidas((v) => !v)} disabled={!respuestasRapidas.length || enviando} className="h-7 gap-1 px-2 text-xs text-teal-700" title="Insertar respuesta rápida">
+                    <MessageSquareText className="h-4 w-4" /> Respuestas rápidas
+                  </Button>
+                </div>
+                {mostrarRespuestasRapidas && <div className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                  <div className="border-b p-2"><input value={busquedaRespuesta} onChange={(e) => setBusquedaRespuesta(e.target.value)} placeholder="Buscar respuesta..." className="w-full rounded-md border px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-teal-100" autoFocus /></div>
+                  <div className="max-h-56 overflow-y-auto p-1">
+                    {respuestasRapidas.filter((item) => [item.nombre, item.categoria, item.texto].join(" ").toLowerCase().includes(busquedaRespuesta.toLowerCase())).map((item) => <button key={item.id} type="button" onClick={() => { setTexto((prev) => prev.trim() ? prev + "\\n" + item.texto : item.texto); setMostrarRespuestasRapidas(false); setBusquedaRespuesta(""); }} className="block w-full rounded-lg p-2 text-left hover:bg-teal-50"><span className="block text-xs font-semibold text-slate-800">{item.nombre}</span><span className="mt-0.5 block line-clamp-2 text-[11px] text-slate-500">{item.texto}</span></button>)}
+                    {!respuestasRapidas.some((item) => [item.nombre, item.categoria, item.texto].join(" ").toLowerCase().includes(busquedaRespuesta.toLowerCase())) && <p className="p-3 text-center text-xs text-slate-400">Sin coincidencias.</p>}
+                  </div>
+                </div>}
+                <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe una respuesta..." rows={2} className="rounded-xl resize-none bg-white" />
+              </div>
               <Button type="submit" disabled={enviando || (!texto.trim() && !archivo)} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
                 {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               </Button>
