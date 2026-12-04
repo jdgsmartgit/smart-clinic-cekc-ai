@@ -39,7 +39,18 @@ const MAX_NOTION_PROFUNDIDAD = 3;
 
 const texto = (valor) => String(valor ?? "").trim();
 
-// Modo de prueba restringido: únicamente la conversación de John Diaz en la cuenta IG CEKC.
+// Allowlist temporal fail-closed para pruebas controladas. WhatsApp queda limitado
+// al registro CRM exacto de John D; no habilita el canal para otras conversaciones.
+const WHATSAPP_TEST_ALLOWLIST = {
+  tenantId: "69cfb3cd04d115e0f255f6a2",
+  empresaId: "69f6d2a34f7687c99c62345a",
+  sedeId: "69f6d2dd16061566f59a2d42",
+  accountId: "6afcc752f863b15e49527e3d",
+  conversationId: "6afcc77c766e6d5dcfd1ab63",
+  conversationRecordId: "6afcc780acd90d44180aab53",
+};
+
+// Se conserva la restricción histórica de Instagram, independiente de WhatsApp.
 const INSTAGRAM_TEST_ALLOWLIST = {
   tenantId: "69cfb3cd04d115e0f255f6a2",
   accountId: "6ae5176567ed98e5d9937913",
@@ -1481,7 +1492,32 @@ async function procesarTenant(base44, config, contexto) {
       null,
       1,
     );
-    const seguimiento = seguimientos?.[0] || null;
+    const seguimiento = forcedConversation?.crm_record_id
+      ? (seguimientos || []).find((item) => item.id === forcedConversation.crm_record_id) || null
+      : canalConversacion === "whatsapp"
+        ? (seguimientos || []).find((item) => item.id === WHATSAPP_TEST_ALLOWLIST.conversationRecordId) || null
+        : seguimientos?.[0] || null;
+
+    // Bloqueo global fail-closed: durante esta fase solo procesa el registro CRM,
+    // tenant, empresa, sede, cuenta, canal e ID externo autorizados.
+    if (canalConversacion === "whatsapp") {
+      const conversacionWhatsappPermitida = tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
+        && config.empresa_id === WHATSAPP_TEST_ALLOWLIST.empresaId
+        && config.sede_id === WHATSAPP_TEST_ALLOWLIST.sedeId
+        && conversacion.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
+        && conversacion.id === WHATSAPP_TEST_ALLOWLIST.conversationId
+        && seguimiento?.id === WHATSAPP_TEST_ALLOWLIST.conversationRecordId
+        && seguimiento?.tenant_id === WHATSAPP_TEST_ALLOWLIST.tenantId
+        && seguimiento?.empresa_id === WHATSAPP_TEST_ALLOWLIST.empresaId
+        && seguimiento?.sede_id === WHATSAPP_TEST_ALLOWLIST.sedeId
+        && seguimiento?.canal === "whatsapp"
+        && seguimiento?.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
+        && seguimiento?.conversacion_id === WHATSAPP_TEST_ALLOWLIST.conversationId;
+      if (!conversacionWhatsappPermitida) {
+        resumen.omitidas += 1;
+        continue;
+      }
+    }
     if (texto(seguimiento?.asignado_user_id || conversacion.asignado_user_id)) {
       resumen.omitidas += 1;
       continue;
@@ -2346,6 +2382,7 @@ export default async function (req) {
 
           const forcedConversation = {
             id: conversacionCRM.conversacion_id,
+            crm_record_id: conversacionCRM.id,
             canal: String(conversacionCRM.canal || "").toLowerCase(),
             cuenta_id: conversacionCRM.cuenta_id,
             cuenta_nombre: "",
