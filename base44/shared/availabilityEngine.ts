@@ -146,6 +146,18 @@ export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqu
   for (const profesional of profesionalesActivos) {
     const nombre = [profesional.nombre, profesional.apellido].filter(Boolean).join(" ").trim();
     if (!nombre) continue;
+    // La jornada de sede no sustituye la disponibilidad individual.
+    const jornadaProfesional = profesional.horario_semanal?.[diaSemana];
+    if (!jornadaProfesional || jornadaProfesional.activo !== true) continue;
+    const aperturaProfesional = minutosHora(jornadaProfesional.apertura);
+    const cierreProfesional = minutosHora(jornadaProfesional.cierre);
+    if (aperturaProfesional == null || cierreProfesional == null || cierreProfesional <= aperturaProfesional) continue;
+    const inicioJornada = Math.max(apertura, aperturaProfesional);
+    const finJornada = Math.min(cierre, cierreProfesional);
+    const pausasProfesional = (profesional.pausas_agenda || [])
+      .filter((pausa) => pausa?.dia === diaSemana)
+      .map((pausa) => [minutosHora(pausa.inicio), minutosHora(pausa.fin)])
+      .filter(([inicio, fin]) => inicio != null && fin != null && fin > inicio);
     const claveNombre = nombreNormalizado(nombre);
     const ocupadas = [];
 
@@ -172,13 +184,14 @@ export function calcularDisponibilidadProfesionales({ horario, citas = [], bloqu
       ocupadas.push([inicio, fin]);
     }
 
-    for (let slot = apertura; slot + minutosDuracion <= cierre; slot += pasoMinutos) {
+    for (let slot = inicioJornada; slot + minutosDuracion <= finJornada; slot += pasoMinutos) {
       const inicio = baseDia + slot;
       const fin = inicio + minutosDuracion;
-      const cruzaPausa = pausaInicio != null && pausaFin != null && slot < pausaFin && slot + minutosDuracion > pausaInicio;
+      const cruzaPausaSede = pausaInicio != null && pausaFin != null && slot < pausaFin && slot + minutosDuracion > pausaInicio;
+      const cruzaPausaProfesional = pausasProfesional.some(([desde, hasta]) => slot < hasta && slot + minutosDuracion > desde);
       const ocupado = ocupadas.some(([a, b]) => intervalosSeSolapan(inicio, fin, a, b));
       const yaPaso = minutoActual != null && slot <= minutoActual;
-      if (!cruzaPausa && !ocupado && !yaPaso) {
+      if (!cruzaPausaSede && !cruzaPausaProfesional && !ocupado && !yaPaso) {
         const hora = `${String(Math.floor(slot / 60)).padStart(2, "0")}:${String(slot % 60).padStart(2, "0")}`;
         disponibilidad.push({ hora, profesional: nombre, profesional_id: profesional.id || null });
       }
