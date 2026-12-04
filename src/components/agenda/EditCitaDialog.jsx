@@ -28,8 +28,18 @@ export default function EditCitaDialog({ cita, open, onClose }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => base44.entities.Cita.delete(cita.id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["citas"] }); onClose(); toast.success("Cita eliminada"); }
+    mutationFn: () => base44.functions.invoke("guardarCitaAgenda", { action: "eliminar", cita_id: cita.id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["citas"] });
+      queryClient.invalidateQueries({ queryKey: ["citas-patient"] });
+      queryClient.invalidateQueries({ queryKey: ["citas_paciente_edit"] });
+      onClose();
+      toast.success("Cita eliminada");
+    },
+    onError: (err) => {
+      const message = err?.response?.data?.error || err?.data?.error || err?.message || "No fue posible eliminar la cita.";
+      toast.error(message);
+    }
   });
 
   const handleSubmit = (e) => {
@@ -82,12 +92,12 @@ export default function EditCitaDialog({ cita, open, onClose }) {
           </div>
           <div><Label>Notas</Label><Input value={form.notas || ""} onChange={e => setForm(p=>({...p, notas: e.target.value}))} className="mt-1 rounded-xl" placeholder="Observaciones..." /></div>
           <div className="flex justify-between pt-1">
-            <Button type="button" variant="outline" onClick={() => { if (confirm("¿Eliminar esta cita?")) deleteMutation.mutate(); }} className="rounded-xl text-red-600 border-red-200 hover:bg-red-50">
+            <Button type="button" variant="outline" onClick={() => { if (window.confirm("¿Confirmas que deseas eliminar esta cita? Esta acción no se puede deshacer.")) deleteMutation.mutate(); }} disabled={deleteMutation.isPending || updateMutation.isPending} className="rounded-xl text-red-600 border-red-200 hover:bg-red-50">
               {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1" />} Eliminar
             </Button>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Cancelar</Button>
-              <Button type="submit" disabled={updateMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+              <Button type="submit" disabled={updateMutation.isPending || deleteMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                 {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Guardar
               </Button>
             </div>
