@@ -154,7 +154,7 @@ export default function BandejaFiltros({ filtros, onChange, canales = [], equipo
             </select>
           </label>
           <div className="col-span-2 flex justify-end">
-            <Button size="sm" variant="ghost" onClick={() => actualizar({ lectura: "Todos", ordenFecha: "Recientes", canal: "Todos", estado: "Todas", responsable: "Todos", esperaMinutos: 0 }) className="text-xs">
+            <Button size="sm" variant="ghost" onClick={() => actualizar({ lectura: "Todos", ordenFecha: "Recientes", canal: "Todos", estado: "Todas", responsable: "Todos", esperaMinutos: 0 })} className="text-xs">
               Limpiar filtros
             </Button>
           </div>
