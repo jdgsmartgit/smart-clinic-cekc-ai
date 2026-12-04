@@ -364,7 +364,7 @@ export async function sendZernioMessage({
         headers: { "Idempotency-Key": key },
         body: JSON.stringify({
           accountId,
-          ...(validacion.text ? { message: validacion.text } : {}),
+          ...(validacion.text && !validacion.interactive ? { message: validacion.text } : {}),
           ...(validacion.interactive ? { interactive: validacion.interactive } : {}),
           ...(validacion.quickReplies ? { quickReplies: validacion.quickReplies } : {}),
           ...(validacion.location ? { location: validacion.location } : {}),
