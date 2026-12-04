@@ -120,6 +120,22 @@ function detectarCaptacionLeadActiva(mensajes) {
   });
 }
 
+function detectarRespuestaFranjaValoracion(mensajes, mensajeActual, tieneLeadVinculado) {
+  if (!tieneLeadVinculado) return "";
+  const consulta = normalizarTexto(mensajeActual);
+  const franja = /\\b(mañana|manana)\\b/.test(consulta) ? "mañana"
+    : /\\b(tarde|por la tarde)\\b/.test(consulta) ? "tarde"
+    : "";
+  if (!franja) return "";
+  const preguntaPendiente = (mensajes || []).some((item) => {
+    const textoMensaje = normalizarTexto(item?.texto || "");
+    return textoMensaje.includes("que franja se ajusta mejor a tu disponibilidad")
+      && (textoMensaje.includes("mañana") || textoMensaje.includes("manana"))
+      && textoMensaje.includes("tarde");
+  });
+  return preguntaPendiente ? franja : "";
+}
+
 function extraerDatosLeadDesdeMensaje(mensaje) {
   const textoMensaje = String(mensaje || "");
   const buscar = (patron) => textoMensaje.match(patron)?.[1]?.trim() || "";
