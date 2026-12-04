@@ -1,0 +1,80 @@
+{
+  "name": "ConfiguracionSLA",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Tenant propietario; el motor exige coincidencia exacta."
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "unidad_tiempo": {
+      "type": "string",
+      "enum": [
+        "SEGUNDOS",
+        "MINUTOS",
+        "HORAS"
+      ],
+      "default": "MINUTOS"
+    },
+    "umbral_verde": {
+      "type": "number",
+      "default": 1,
+      "description": "L\u00edmite superior inclusivo de verde, expresado en unidad_tiempo."
+    },
+    "umbral_naranja": {
+      "type": "number",
+      "default": 2,
+      "description": "L\u00edmite superior inclusivo de naranja; por encima es rojo."
+    },
+    "canales": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "whatsapp",
+          "instagram",
+          "facebook"
+        ]
+      },
+      "description": "Canales cubiertos; vac\u00edo significa todos los canales soportados."
+    },
+    "version_configuracion": {
+      "type": "number",
+      "default": 1
+    },
+    "creado_por": {
+      "type": "string"
+    },
+    "modificado_por": {
+      "type": "string"
+    },
+    "fecha_creacion": {
+      "type": "string"
+    },
+    "fecha_modificacion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "unidad_tiempo",
+    "umbral_verde",
+    "umbral_naranja",
+    "version_configuracion"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
