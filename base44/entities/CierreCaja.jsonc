@@ -46,6 +46,48 @@
     "sede_id": {
       "type": "string",
       "description": "ID de la sede"
+    },
+    "corte_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Instante UTC inmutable del corte f\u00edsico de caja."
+    },
+    "corte_fecha_local": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha y hora local de corte seg\u00fan zona horaria regional."
+    },
+    "conciliacion_estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "CONCILIADO",
+        "PENDIENTE_REVISION",
+        "RECONSTRUIDO",
+        "NO_RECONSTRUIBLE"
+      ]
+    },
+    "conciliacion_version": {
+      "type": "string"
+    },
+    "conciliacion_fecha": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "conciliacion_detalle": {
+      "type": "string"
+    },
+    "movimientos_snapshot": {
+      "type": "string"
+    },
+    "saldo_base_snapshot": {
+      "type": "number"
+    },
+    "entradas_efectivo_snapshot": {
+      "type": "number"
+    },
+    "salidas_efectivo_snapshot": {
+      "type": "number"
     }
   },
   "required": [
@@ -56,7 +98,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -68,7 +110,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -80,7 +122,7 @@
     "update": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -92,7 +134,16 @@
     "delete": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         },
         {
           "user_condition": {
