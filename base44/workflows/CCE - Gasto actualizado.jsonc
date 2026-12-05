@@ -1,0 +1,40 @@
+{
+  "name": "CCE - Gasto actualizado",
+  "description": "Mantiene MovimientoCaja sincronizado con Gasto para el Cash Control Engine.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Gasto"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "cce_gasto_actualizado",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "gestionarCaja",
+            "args": {
+              "event": {
+                "type": "update",
+                "entity_name": "Gasto",
+                "entity_id": "${ .trigger.data.id }"
+              }
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}
