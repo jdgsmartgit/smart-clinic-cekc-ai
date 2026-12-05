@@ -354,6 +354,7 @@ export default async function(req: Request): Promise<Response> {
     if (args?.action === "listar_retiros_caja") {
       const tenantId = asText(membership.tenant_id);
       const role = String(membership.rol || "");
+      if (!["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"].includes(role)) return Response.json({ error: "Membresía no autorizada.", code: "ROLE_FORBIDDEN" }, { status: 403 });
       const empresaId = asText(args?.empresa_id || membership.empresa_id);
       const sedeId = asText(args?.sede_id || membership.sede_id);
       if (!tenantId || !empresaId || !sedeId) return Response.json({ error: "Selecciona una empresa y sede válidas.", code: "SCOPE_REQUIRED" }, { status: 400 });
