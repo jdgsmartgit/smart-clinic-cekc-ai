@@ -242,13 +242,14 @@ export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const payload = await req.json().catch(() => ({}));
-    const suppliedToken = String(payload?.workflow_token || payload?.args?.workflow_token || "");
+    const args = payload?.args || payload;
+    const suppliedToken = String(payload?.workflow_token || args?.workflow_token || "");
     const expectedToken = Deno.env.get(WORKFLOW_SECRET_NAME) || "";
     const trustedWorkflow = safeEqual(suppliedToken, expectedToken);
     const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
     if (!trustedWorkflow && !user) return Response.json({ error: "Autenticación requerida.", status: 401, code: "AUTHENTICATION_REQUIRED" });
 
-    const event = payload?.event || null;
+    const event = payload?.event || args?.event || payload?.trigger?.event || null;
     const isHook = !!event?.entity_name && !!event?.entity_id && ["create", "update"].includes(String(event?.type || ""));
     const isManual = !isHook;
     const db = base44.asServiceRole.entities;
@@ -276,8 +277,8 @@ export default async function(req: Request): Promise<Response> {
       return Response.json(result);
     }
 
-    if (trustedWorkflow && payload?.action === "process_batch" && payload?.batch_id) {
-      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(payload.batch_id) }, undefined, 1);
+    if (trustedWorkflow && args?.action === "process_batch" && args?.batch_id) {
+      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(args.batch_id) }, undefined, 1);
       const batch = batchRows?.[0];
       if (!batch) return Response.json({ error: "Lote no encontrado.", code: "BATCH_NOT_FOUND" }, { status: 404 });
       const result = await processReconciliationBatch(db, batch, {
@@ -285,9 +286,9 @@ export default async function(req: Request): Promise<Response> {
       });
       return Response.json(result);
     }
-    if (trustedWorkflow && payload?.action === "sync_source" && ["TransaccionPago", "Gasto"].includes(String(payload.entity_name || "")) && payload?.entity_id) {
-      const entityName = String(payload.entity_name);
-      const sourceRows = await db[entityName].filter({ id: String(payload.entity_id) }, undefined, 1);
+    if (trustedWorkflow && args?.action === "sync_source" && ["TransaccionPago", "Gasto"].includes(String(args.entity_name || "")) && args?.entity_id) {
+      const entityName = String(args.entity_name);
+      const sourceRows = await db[entityName].filter({ id: String(args.entity_id) }, undefined, 1);
       const source = sourceRows?.[0];
       if (!source) return Response.json({ error: "Registro origen no encontrado.", code: "SOURCE_NOT_FOUND" }, { status: 404 });
       const scope = { tenant_id: source.tenant_id, empresa_id: source.empresa_id, sede_id: source.sede_id };
@@ -306,8 +307,8 @@ export default async function(req: Request): Promise<Response> {
     if (!adminRoles.has(String(membership.rol || "")) && user.role !== "admin") {
       return Response.json({ error: "Operación reservada a administradores.", code: "ADMIN_REQUIRED" }, { status: 403 });
     }
-    if (payload?.action === "process_batch" && payload?.batch_id) {
-      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(payload.batch_id), tenant_id: membership.tenant_id }, undefined, 1);
+    if (args?.action === "process_batch" && args?.batch_id) {
+      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(args.batch_id), tenant_id: membership.tenant_id }, undefined, 1);
       const batch = batchRows?.[0];
       if (!batch) return Response.json({ error: "Lote no encontrado en el tenant autorizado.", code: "BATCH_NOT_FOUND" }, { status: 404 });
       const tenantAdmin = ["superadmin", "admin_tenant"].includes(String(membership.rol || "")) || user.role === "admin";
