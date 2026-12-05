@@ -1160,6 +1160,48 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
   return null;
 }
 
+function seleccionarServicioDesdeRespuestasPersistidas(servicios, registros) {
+  const lista = Array.isArray(registros) ? registros : [];
+  const ahora = Date.now();
+  for (const registro of lista) {
+    if (!registro || registro.estado !== "ENVIADA") continue;
+    const fecha = Date.parse(registro.fecha_creacion || registro.ultimo_intento || "");
+    if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) continue;
+
+    // La respuesta previamente enviada contiene el nombre completo del servicio
+    // que el agente estaba negociando; no dependemos de recuperar todo el chat REST.
+    const servicioEnRespuesta = seleccionarServicioParaNotion(servicios, registro.respuesta);
+    if (servicioEnRespuesta) return servicioEnRespuesta;
+
+    const servicioEnPregunta = seleccionarServicioParaNotion(servicios, registro.mensaje_entrante);
+    if (servicioEnPregunta) return servicioEnPregunta;
+
+    const contexto = normalizarTexto(registro.mensaje_entrante + " " + registro.respuesta)
+      .replace(/costillas/g, "costilla");
+    if (/cierre de costilla/.test(contexto)) {
+      const alias = /\bsilver\b/.test(contexto) ? 10
+        : /\bstart\b/.test(contexto) ? 4
+        : /\bpremium\b/.test(contexto) ? 15
+        : null;
+      if (alias != null) {
+        const candidatos = (Array.isArray(servicios) ? servicios : []).filter((servicio) =>
+          Number(servicio?.numero_sesiones) === alias
+          && /cierre de costilla/.test(normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla"))
+        );
+        if (candidatos.length === 1) return candidatos[0];
+      }
+    }
+  }
+  return null;
+}
+
+function resolverServicioPersistidoCRM(servicios, conversacion) {
+  const id = texto(conversacion?.servicio_interes_actual_id || conversacion?.servicio_interes_inicial_id);
+  if (!id) return null;
+  const servicio = (Array.isArray(servicios) ? servicios : []).find((item) => texto(item?.id) === id);
+  return servicio && texto(servicio.tenant_id) === texto(conversacion?.tenant_id) ? servicio : null;
+}
+
 function reglaAplicable(reglas, mensaje, canal) {
   const buscado = normalizarTexto(mensaje);
   const candidatas = (reglas || [])
@@ -1925,10 +1967,18 @@ async function procesarTenant(base44, config, contexto) {
 
       const seleccionRegla = reglaAplicableConContexto(reglas, mensajes, ultimo.texto, conversacion.canal);
       regla = seleccionRegla.regla;
-      if (!regla && !prioridadCaptacionLead) {
+      const consultaInclusiones = preguntaPorInclusiones(ultimo.texto);
+      if (!regla && !prioridadCaptacionLead && !consultaInclusiones) {
         await registrar({ estado: "OMITIDA", motivo: "Ninguna regla coincide con el mensaje ni existe contexto conversacional suficiente para clasificarlo.", intentos: 0 });
         resumen.omitidas += 1;
         continue;
+      }
+      if (!regla && consultaInclusiones) {
+        regla = {
+          id: "CONSULTA_INCLUSIONES_CONTEXTUAL",
+          nombre: "Consulta contextual de inclusiones",
+          instruccion: "Responde la pregunta de inclusiones usando el servicio recuperado del contexto persistido y la ficha individual del Maestro CEKC en Notion. No reinicies la conversación. Si no hay un servicio único, pregunta cuál plan desea conocer.",
+        };
       }
       if (!regla && prioridadCaptacionLead) {
         regla = { id: "", nombre: "Captación de lead de valoración" };
@@ -1971,9 +2021,11 @@ async function procesarTenant(base44, config, contexto) {
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
       const servicioConversacion = seleccionarServicioParaNotionConContexto(clinica.servicios_para_notion, mensajes, ultimo.texto);
-      // La elección explícita del cliente durante la conversación prevalece sobre
-      // la asociación inicial del anuncio; el anuncio solo actúa como fallback.
-      const servicioParaNotion = servicioConversacion || servicioAnuncioConfirmado;
+      const servicioCRM = resolverServicioPersistidoCRM(clinica.servicios_para_notion, seguimiento || conversacion);
+      const servicioRespuestaAnterior = seleccionarServicioDesdeRespuestasPersistidas(clinica.servicios_para_notion, registros);
+      // Prioridad: selección explícita reciente > interés CRM persistido > última
+      // respuesta comercial enviada > asociación confirmada del anuncio.
+      const servicioParaNotion = servicioConversacion || servicioCRM || servicioRespuestaAnterior || servicioAnuncioConfirmado;
       const fichaNotion = configConversacion.usar_notion
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
