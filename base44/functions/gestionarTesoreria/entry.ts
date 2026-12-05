@@ -91,7 +91,7 @@ export default async function(req: Request): Promise<Response> {
     const db = base44.asServiceRole.entities;
 
     const access = await getScope(db, user, args);
-    if ("error" in access) return responseError(access.error, access.code, access.code === "ROLE_FORBIDDEN" ? 403 : 400);
+    if ("error" in access) return responseError(String(access.error ?? "Acceso denegado."), String(access.code ?? "SCOPE_ERROR"), access.code === "ROLE_FORBIDDEN" ? 403 : 400);
     const { scope, role } = access;
 
     if (action === "listar_cuentas") {
@@ -168,7 +168,7 @@ export default async function(req: Request): Promise<Response> {
       const transactionId = crypto.randomUUID();
       const record = {
         tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: account.sede_id || scope.sede_id,
-        cuenta_financiera_id: account.id, tipo_movimiento: type, direccion, monto: amount,
+        cuenta_financiera_id: account.id, tipo_movimiento: type, direccion: direction, monto: amount,
         moneda: account.moneda || "COP", fecha_operativa: date, ocurrido_en: new Date().toISOString(),
         estado: "CONTABILIZADO", transaction_id: transactionId, idempotency_key: idem,
         origen_tipo: opening ? "APERTURA_CUENTA" : (txt(args.origen_tipo) || "MANUAL"),
