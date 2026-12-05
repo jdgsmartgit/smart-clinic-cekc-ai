@@ -80,6 +80,41 @@
     "movimientos_snapshot": {
       "type": "string"
     },
+    "efectivo_real_original": {
+      "type": "number",
+      "description": "Valor de efectivo real previo a la primera correcci\u00f3n administrativa."
+    },
+    "historial_ediciones_efectivo_real": {
+      "type": "array",
+      "description": "Auditor\u00eda de correcciones administrativas del efectivo real.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "valor_anterior": {
+            "type": "number"
+          },
+          "valor_nuevo": {
+            "type": "number"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "actor_user_id": {
+            "type": "string"
+          },
+          "actor_email": {
+            "type": "string"
+          },
+          "actor_rol": {
+            "type": "string"
+          },
+          "fecha_utc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
     "saldo_base_snapshot": {
       "type": "number"
     },
