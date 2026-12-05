@@ -1104,8 +1104,11 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
     }
   }
 
-  if (!esPreguntaSeguimientoContextual(mensaje)) return null;
-  const historialReverso = historial.reverse();
+  // No exigir una forma gramatical concreta para recuperar el servicio:
+  // el cliente puede escribir con errores, slang, abreviaturas o sin signos.
+  // El último servicio mencionado explícitamente en el historial reciente mantiene
+  // el contexto de la negociación aunque el mensaje actual no contenga palabras clave.
+  const historialReverso = historial.slice().reverse();
   const ahora = Date.now();
   for (const item of historialReverso) {
     if (!item || !texto(item.texto)) continue;
