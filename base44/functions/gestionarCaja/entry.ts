@@ -335,6 +335,6 @@ export default async function(req: Request): Promise<Response> {
     return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED" }, { status: 400 });
   } catch (error) {
     console.error("gestionarCaja:", error);
-    return Response.json({ error: "No fue posible registrar el movimiento de caja." }, { status: 500 });
+    return Response.json({ error: "No fue posible registrar el movimiento de caja.", debug: String((error as Error)?.message || error) }, { status: 500 });
   }
 }
