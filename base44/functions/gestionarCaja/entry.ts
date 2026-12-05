@@ -1,6 +1,14 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 
 const VERSION = "CCE-1.0.0";
+const WORKFLOW_SECRET_NAME = "CCE_CASH_WORKFLOW_TOKEN";
+
+function safeEqual(left: string, right: string) {
+  if (!left || !right || left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < left.length; i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return mismatch === 0;
+}
 const CASH_METHOD = /efectivo/i;
 
 function asText(value: unknown): string {
@@ -233,10 +241,13 @@ async function processReconciliationBatch(db: any, batch: any, scope: any) {
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
-    if (!user) return Response.json({ error: "Autenticación requerida." }, { status: 401 });
-
     const payload = await req.json().catch(() => ({}));
+    const suppliedToken = String(payload?.workflow_token || payload?.args?.workflow_token || "");
+    const expectedToken = Deno.env.get(WORKFLOW_SECRET_NAME) || "";
+    const trustedWorkflow = safeEqual(suppliedToken, expectedToken);
+    const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
+    if (!trustedWorkflow && !user) return Response.json({ error: "Autenticación requerida.", status: 401, code: "AUTHENTICATION_REQUIRED" });
+
     const event = payload?.event || null;
     const isHook = !!event?.entity_name && !!event?.entity_id && ["create", "update"].includes(String(event?.type || ""));
     const isManual = !isHook;
@@ -262,6 +273,16 @@ export default async function(req: Request): Promise<Response> {
       const scope = { tenant_id: source.tenant_id, empresa_id: source.empresa_id, sede_id: source.sede_id };
       const timeZone = await getTimeZone(db, scope);
       const result = await syncSource(db, entityName, source, payload?.old_data || null, timeZone);
+      return Response.json(result);
+    }
+
+    if (trustedWorkflow && payload?.action === "process_batch" && payload?.batch_id) {
+      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(payload.batch_id) }, undefined, 1);
+      const batch = batchRows?.[0];
+      if (!batch) return Response.json({ error: "Lote no encontrado.", code: "BATCH_NOT_FOUND" }, { status: 404 });
+      const result = await processReconciliationBatch(db, batch, {
+        tenant_id: batch.tenant_id, empresa_id: batch.empresa_id, sede_id: batch.sede_id
+      });
       return Response.json(result);
     }
 
