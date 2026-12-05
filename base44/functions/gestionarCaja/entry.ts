@@ -351,6 +351,40 @@ export default async function(req: Request): Promise<Response> {
     }
     const membership = activeMemberships[0];
 
+    if (args?.action === "listar_destinos_retiro") {
+      const tenantId = String(membership.tenant_id || "");
+      const rows = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, "nombre", 200);
+      return Response.json({ success: true, destinos: rows || [] });
+    }
+    if (args?.action === "guardar_destino_retiro" || args?.action === "cambiar_estado_destino_retiro") {
+      if (!["admin_tenant", "superadmin"].includes(String(membership.rol || ""))) return Response.json({ error: "Solo el administrador del tenant puede administrar destinos.", code: "TENANT_ADMIN_REQUIRED" }, { status: 403 });
+      const tenantId = String(membership.tenant_id || "");
+      if (args.action === "guardar_destino_retiro") {
+        const nombre = asText(args?.nombre).trim();
+        const descripcion = asText(args?.descripcion).trim();
+        const id = asText(args?.destino_id);
+        if (nombre.length < 2 || nombre.length > 80) return Response.json({ error: "El nombre debe tener entre 2 y 80 caracteres.", code: "INVALID_NAME" }, { status: 400 });
+        const all = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, undefined, 200);
+        if ((all || []).some((x: any) => String(x.nombre || "").trim().toLowerCase() === nombre.toLowerCase() && String(x.id) !== id)) return Response.json({ error: "Ya existe un destino con ese nombre.", code: "DUPLICATE_NAME" }, { status: 409 });
+        if (id) {
+          const current = (all || []).find((x: any) => String(x.id) === id);
+          if (!current) return Response.json({ error: "Destino no encontrado en el tenant.", code: "DESTINATION_NOT_FOUND" }, { status: 404 });
+          await db.DestinoRetiroCaja.update(id, { nombre, descripcion, updated_by: String(user.id) });
+        } else {
+          await db.DestinoRetiroCaja.create({ tenant_id: tenantId, nombre, descripcion, activo: true, created_by: String(user.id), updated_by: String(user.id) });
+        }
+      } else {
+        const id = asText(args?.destino_id);
+        const currentRows = await db.DestinoRetiroCaja.filter({ id, tenant_id: tenantId }, undefined, 1);
+        const current = currentRows?.[0];
+        if (!current) return Response.json({ error: "Destino no encontrado en el tenant.", code: "DESTINATION_NOT_FOUND" }, { status: 404 });
+        const activo = args?.activo === true;
+        await db.DestinoRetiroCaja.update(id, { activo, updated_by: String(user.id) });
+      }
+      const rows = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, "nombre", 200);
+      return Response.json({ success: true, destinos: rows || [] });
+    }
+
     if (args?.action === "listar_retiros_caja") {
       const tenantId = asText(membership.tenant_id);
       const role = String(membership.rol || "");
@@ -365,27 +399,28 @@ export default async function(req: Request): Promise<Response> {
       const companyRows = await db.Empresa.filter({ id: empresaId, tenant_id: tenantId }, undefined, 1);
       const siteRows = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaId }, undefined, 1);
       if (!companyRows?.length || !siteRows?.length) return Response.json({ error: "Empresa o sede no encontrada en el tenant.", code: "SCOPE_NOT_FOUND" }, { status: 404 });
-      const [members, retiros] = await Promise.all([
+      const [members, retiros, destinos] = await Promise.all([
         db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100),
-        db.RetiroCaja.filter({ tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId }, "-ocurrido_en", 50)
+        db.RetiroCaja.filter({ tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId }, "-ocurrido_en", 50),
+        db.DestinoRetiroCaja.filter({ tenant_id: tenantId, activo: true }, "nombre", 200)
       ]);
       const miembros = (members || []).filter((m: any) =>
         m.user_id && m.user_id !== String(user.id) &&
         (!m.empresa_id || m.empresa_id === empresaId) &&
         (!m.sede_id || m.sede_id === sedeId)
       ).map((m: any) => ({ user_id: m.user_id, nombre: m.nombre || m.email, email: m.email, rol: m.rol }));
-      return Response.json({ success: true, current_user_id: String(user.id), miembros, retiros: retiros || [], scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId } });
+      return Response.json({ success: true, current_user_id: String(user.id), miembros, retiros: retiros || [], destinos: destinos || [], scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId } });
     }
 
     if (args?.action === "registrar_retiro_caja") {
       const amount = Number(args?.monto);
       const motivo = asText(args?.motivo);
-      const tipoDestino = asText(args?.tipo_destino);
+      const destinoId = asText(args?.destino_id);
       const receiverId = asText(args?.recibido_por_user_id);
       const idempotencyKey = asText(args?.idempotency_key);
       if (!Number.isFinite(amount) || amount <= 0) return Response.json({ error: "El monto debe ser mayor que cero.", code: "INVALID_AMOUNT" }, { status: 400 });
       if (motivo.length < 8 || motivo.length > 500) return Response.json({ error: "El motivo debe tener entre 8 y 500 caracteres.", code: "INVALID_REASON" }, { status: 400 });
-      if (!["CONSIGNACION_BANCARIA", "PAGO_PROVEEDOR", "CUSTODIA"].includes(tipoDestino)) return Response.json({ error: "Destino de retiro inválido.", code: "INVALID_DESTINATION" }, { status: 400 });
+      if (!destinoId) return Response.json({ error: "Selecciona un destino válido.", code: "INVALID_DESTINATION" }, { status: 400 });
       if (!receiverId || !idempotencyKey) return Response.json({ error: "Falta receptor o clave de idempotencia.", code: "RECEIVER_AND_KEY_REQUIRED" }, { status: 400 });
       const tenantId = asText(membership.tenant_id);
       const empresaId = asText(membership.empresa_id);
@@ -401,6 +436,9 @@ export default async function(req: Request): Promise<Response> {
       if (!["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"].includes(String(membership.rol || ""))) return Response.json({ error: "Membresía no autorizada.", code: "ROLE_FORBIDDEN" }, { status: 403 });
       if (membership.rol === "admin_sede" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
       if (membership.rol === "operador" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
+      const destinoRows = await db.DestinoRetiroCaja.filter({ id: destinoId, tenant_id: tenantId, activo: true }, undefined, 1);
+      const destino = destinoRows?.[0];
+      if (!destino) return Response.json({ error: "El destino no existe, está inactivo o pertenece a otro tenant.", code: "DESTINATION_NOT_AVAILABLE" }, { status: 400 });
       const receiverRows = await db.UsuarioTenant.filter({ user_id: receiverId, tenant_id: tenantId }, undefined, 10);
       const receiver = (receiverRows || []).find((item: any) => item.activo !== false && (!item.empresa_id || item.empresa_id === empresaFinalId) && (!item.sede_id || item.sede_id === sedeId));
       if (!receiver) return Response.json({ error: "El receptor debe ser un miembro activo autorizado de la misma sede.", code: "RECEIVER_NOT_AUTHORIZED" }, { status: 400 });
@@ -413,7 +451,7 @@ export default async function(req: Request): Promise<Response> {
       const retiro = await db.RetiroCaja.create({
         tenant_id: tenantId, empresa_id: empresaFinalId, sede_id: sedeId,
         monto: amount, fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
-        tipo_destino: tipoDestino, motivo, notas: asText(args?.notas),
+        destino_id: destinoId, destino_nombre_snapshot: String(destino.nombre), tipo_destino: String(destino.nombre), motivo, notas: asText(args?.notas),
         soporte_url: asText(args?.soporte_url),
         entregado_por_user_id: String(user.id), entregado_por_email: asText(user.email),
         recibido_por_user_id: receiverId, recibido_por_email: asText(receiver.email),
@@ -427,7 +465,7 @@ export default async function(req: Request): Promise<Response> {
         metodo_pago: "Efectivo", fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
         precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
         origen_numero: String(retiro.id), idempotency_key: movementKey,
-        estado: "CONTABILIZADO", motivo_revision: "", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
+        estado: "CONTABILIZADO", motivo_revision: "", notas: "Retiro de efectivo: " + String(destino.nombre) + ". " + motivo,
         snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: tipoDestino, receptor_id: receiverId }),
         version_motor: VERSION
       });
