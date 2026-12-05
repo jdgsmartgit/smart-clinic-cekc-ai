@@ -423,6 +423,91 @@ async function sincronizarResumen(db, event, current, zona) {
 }
 
 /**
+ * Procesa una respuesta del Flow CEKC. Solo se invoca después de validar tenant,
+ * cuenta, canal y conversación, y bajo la reclamación con fencing del evento.
+ * El registro Consent conserva la evidencia de aceptación sin duplicar el evento.
+ */
+async function procesarRespuestaWhatsAppFlow(db, event, conversation, flowData, zona) {
+  const value = (key: string, max = 200) => str(flowData?.[key], max);
+  const documentType = value("document_type", 8).toUpperCase();
+  const documentNumber = value("document_number", 30).replace(/[.\\s-]/g, "");
+  const firstName = value("first_name", 100);
+  const lastName = value("last_name", 100);
+  const phone = value("phone", 30).replace(/[\\s()-]/g, "");
+  const email = value("email", 180).toLowerCase();
+  const consent = flowData?.consent === true || String(flowData?.consent ?? "").toLowerCase() === "true";
+
+  if (!["CC", "CE", "TI", "PA", "RC"].includes(documentType)) return { ok: false, code: "FLOW_DOCUMENT_TYPE_INVALID", note: "El Flow devolvió un tipo de documento no admitido." };
+  if (!/^[A-Za-z0-9]{5,20}$/.test(documentNumber)) return { ok: false, code: "FLOW_DOCUMENT_NUMBER_INVALID", note: "El Flow devolvió un número de documento inválido." };
+  if (firstName.length < 2 || lastName.length < 2) return { ok: false, code: "FLOW_NAME_INVALID", note: "El Flow no devolvió nombres y apellidos válidos." };
+  if (!/^\\+?[0-9]{7,15}$/.test(phone)) return { ok: false, code: "FLOW_PHONE_INVALID", note: "El Flow devolvió un celular inválido." };
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return { ok: false, code: "FLOW_EMAIL_INVALID", note: "El Flow devolvió un correo inválido." };
+  if (!consent) return { ok: false, code: "FLOW_CONSENT_MISSING", note: "La respuesta del Flow no acredita la aceptación del tratamiento de datos." };
+
+  const tenantId = str(event.tenant_id, 128);
+  const empresaId = str(conversation.empresa_id || event.empresa_id, 128);
+  const sedeId = str(conversation.sede_id || event.sede_id, 128);
+  if (!tenantId || !empresaId || !sedeId || conversation.tenant_id !== tenantId) {
+    return { ok: false, code: "FLOW_SCOPE_INCOMPLETE", note: "No se pudo verificar el alcance tenant, empresa y sede de la conversación." };
+  }
+
+  const matches = await db.Patient.filter({
+    tenant_id: tenantId,
+    empresa_id: empresaId,
+    document_type: documentType,
+    document_number: documentNumber,
+  }, null, 5);
+  if ((matches || []).length > 1) {
+    return { ok: false, code: "FLOW_PATIENT_AMBIGUOUS", note: "Hay más de un paciente con el mismo documento dentro de la empresa; requiere conciliación manual." };
+  }
+
+  const fullName = [firstName, lastName].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+  const existing = (matches || [])[0] || null;
+  const patientData = {
+    first_name: firstName,
+    last_name: lastName,
+    full_name: fullName,
+    document_type: documentType,
+    document_number: documentNumber,
+    phone,
+    whatsapp: phone,
+    email,
+    status: "Activo",
+    tenant_id: tenantId,
+    empresa_id: empresaId,
+    sede_id: sedeId,
+    estado_relacion: existing?.estado_relacion === "PACIENTE" ? "PACIENTE" : "LEAD",
+  };
+  const patient = existing
+    ? await db.Patient.update(existing.id, patientData)
+    : await db.Patient.create(patientData);
+
+  const consentMarker = `WHATSAPP_FLOW_EVENT:${str(event.event_id, 160)}`;
+  const existingConsent = await db.Consent.filter({
+    tenant_id: tenantId,
+    empresa_id: empresaId,
+    patient_id: patient.id,
+    notes: { $regex: consentMarker.replace(/[.*+?^$()|[\\]\\\\]/g, "\\\\$&") },
+  }, null, 2);
+  if (!(existingConsent || []).length) {
+    await db.Consent.create({
+      patient_id: patient.id,
+      consent_type: "General",
+      consent_date: regionalNow(zona).slice(0, 10),
+      digital_acceptance: true,
+      signature_name: fullName,
+      notes: `${consentMarker} | Versión CEKC-LEAD-2026-12-04 | ${"Autorización de tratamiento de datos para gestionar solicitud, contacto y seguimiento comercial."}`,
+      tenant_id: tenantId,
+      empresa_id: empresaId,
+      sede_id: sedeId,
+    });
+  }
+
+  await db.ZernioConversacion.update(conversation.id, { patient_id: patient.id });
+  return { ok: true, patientId: patient.id, created: !existing };
+}
+
+/**
  * Procesa un evento ya persistido. Devuelve un resultado técnico sin datos sensibles.
  * `event` es el registro leído de ZernioWebhookEvent.
  */
