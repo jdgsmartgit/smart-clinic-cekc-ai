@@ -8,11 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { ArrowDownToLine, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
 
-const DESTINOS = [
-  { value: "CONSIGNACION_BANCARIA", label: "Consignación bancaria" },
-  { value: "PAGO_PROVEEDOR", label: "Pago a proveedor" },
-  { value: "CUSTODIA", label: "Entrega a custodia" },
-];
+const destinoLabel = (retiro) => retiro.destino_nombre_snapshot || retiro.tipo_destino || "Destino no disponible";
 
 const ESTADOS = {
   PENDIENTE_RECEPCION: "Pendiente de recepción",
@@ -29,7 +25,7 @@ export default function RetirosCajaPanel() {
   const { empresa, sede, usuarioTenant } = useTenant();
   const queryClient = useQueryClient();
   const [monto, setMonto] = useState("");
-  const [destino, setDestino] = useState("CUSTODIA");
+  const [destinoId, setDestinoId] = useState("");
   const [receptor, setReceptor] = useState("");
   const [motivo, setMotivo] = useState("");
   const [notas, setNotas] = useState("");
@@ -56,13 +52,14 @@ export default function RetirosCajaPanel() {
     mutationFn: async () => {
       const value = Number(monto);
       if (!Number.isFinite(value) || value <= 0) throw new Error("El monto debe ser mayor que cero.");
+      if (!destinoId) throw new Error("Selecciona un destino configurado.");
       if (!receptor) throw new Error("Selecciona quién recibe el efectivo.");
       if (motivo.trim().length < 8) throw new Error("El motivo debe tener al menos 8 caracteres.");
       const response = await base44.functions.invoke("gestionarCaja", {
         action: "registrar_retiro_caja",
         ...scope,
         monto: value,
-        tipo_destino: destino,
+        destino_id: destinoId,
         recibido_por_user_id: receptor,
         motivo: motivo.trim(),
         notas: notas.trim(),
@@ -74,7 +71,7 @@ export default function RetirosCajaPanel() {
     },
     onSuccess: () => {
       toast.success("Retiro registrado. Falta la confirmación del receptor.");
-      setMonto(""); setMotivo(""); setNotas(""); setReceptor("");
+      setMonto(""); setMotivo(""); setNotas(""); setReceptor(""); setDestinoId("");
       setMostrarFormulario(false);
       queryClient.invalidateQueries({ queryKey: ["retiros_caja"] });
       queryClient.invalidateQueries({ queryKey: ["movimientos_caja"] });
@@ -136,11 +133,7 @@ export default function RetirosCajaPanel() {
             <label className="text-xs font-medium text-slate-600 space-y-1">Monto (COP)
               <Input type="number" min="1" step="1" value={monto} onChange={e => setMonto(e.target.value)} placeholder="Ej. 800000" />
             </label>
-            <label className="text-xs font-medium text-slate-600 space-y-1">Destino
-              <select className="w-full h-10 rounded-md border border-slate-200 bg-white px-3 text-sm" value={destino} onChange={e => setDestino(e.target.value)}>
-                {DESTINOS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
-            </label>
+            <label className="text-xs font-medium text-slate-600 space-y-1">Destino<select className="w-full h-10 rounded-md border border-slate-200 bg-white px-3 text-sm" value={destinoId} onChange={e => setDestinoId(e.target.value)}><option value="">Seleccionar destino...</option>{(data?.destinos || []).map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}</select></label>
             <label className="text-xs font-medium text-slate-600 space-y-1 sm:col-span-2">Recibe el efectivo
               <select className="w-full h-10 rounded-md border border-slate-200 bg-white px-3 text-sm" value={receptor} onChange={e => setReceptor(e.target.value)}>
                 <option value="">Seleccionar receptor...</option>
@@ -174,7 +167,7 @@ export default function RetirosCajaPanel() {
         {retiros.map((r) => (
           <div key={r.id} className="rounded-xl border border-slate-100 p-3 space-y-2">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="font-semibold text-slate-800">{money(r.monto)}</p><p className="text-xs text-slate-500">{DESTINOS.find(d => d.value === r.tipo_destino)?.label || r.tipo_destino} · {r.fecha_operativa}</p></div>
+              <div><p className="font-semibold text-slate-800">{money(r.monto)}</p><p className="text-xs text-slate-500">{destinoLabel(r)} · {r.fecha_operativa}</p></div>
               <span className={`text-[11px] rounded-full px-2 py-1 ${r.estado === "RECIBIDO" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{ESTADOS[r.estado] || r.estado}</span>
             </div>
             <p className="text-sm text-slate-600">{r.motivo}</p>
