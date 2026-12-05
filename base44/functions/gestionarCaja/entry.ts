@@ -351,6 +351,31 @@ export default async function(req: Request): Promise<Response> {
     }
     const membership = activeMemberships[0];
 
+    if (args?.action === "listar_retiros_caja") {
+      const tenantId = asText(membership.tenant_id);
+      const role = String(membership.rol || "");
+      const empresaId = asText(args?.empresa_id || membership.empresa_id);
+      const sedeId = asText(args?.sede_id || membership.sede_id);
+      if (!tenantId || !empresaId || !sedeId) return Response.json({ error: "Selecciona una empresa y sede válidas.", code: "SCOPE_REQUIRED" }, { status: 400 });
+      if (["admin_sede", "operador"].includes(role) && (membership.empresa_id !== empresaId || membership.sede_id !== sedeId)) {
+        return Response.json({ error: "Fuera del ámbito autorizado.", code: "SCOPE_FORBIDDEN" }, { status: 403 });
+      }
+      if (role === "admin_empresa" && membership.empresa_id !== empresaId) return Response.json({ error: "Fuera del ámbito autorizado.", code: "SCOPE_FORBIDDEN" }, { status: 403 });
+      const companyRows = await db.Empresa.filter({ id: empresaId, tenant_id: tenantId }, undefined, 1);
+      const siteRows = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaId }, undefined, 1);
+      if (!companyRows?.length || !siteRows?.length) return Response.json({ error: "Empresa o sede no encontrada en el tenant.", code: "SCOPE_NOT_FOUND" }, { status: 404 });
+      const [members, retiros] = await Promise.all([
+        db.UsuarioTenant.filter({ tenant_id: tenantId, activo: true }, undefined, 100),
+        db.RetiroCaja.filter({ tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId }, "-ocurrido_en", 50)
+      ]);
+      const miembros = (members || []).filter((m: any) =>
+        m.user_id && m.user_id !== String(user.id) &&
+        (!m.empresa_id || m.empresa_id === empresaId) &&
+        (!m.sede_id || m.sede_id === sedeId)
+      ).map((m: any) => ({ user_id: m.user_id, nombre: m.nombre || m.email, email: m.email, rol: m.rol }));
+      return Response.json({ success: true, miembros, retiros: retiros || [], scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId } });
+    }
+
     if (args?.action === "registrar_retiro_caja") {
       const amount = Number(args?.monto);
       const motivo = asText(args?.motivo);
@@ -364,7 +389,14 @@ export default async function(req: Request): Promise<Response> {
       const tenantId = asText(membership.tenant_id);
       const empresaId = asText(membership.empresa_id);
       const sedeId = asText(args?.sede_id || membership.sede_id);
-      if (!tenantId || !empresaId || !sedeId) return Response.json({ error: "La membresía no tiene ámbito completo para registrar el retiro.", code: "SCOPE_INCOMPLETE" }, { status: 403 });
+      const requestedEmpresaId = asText(args?.empresa_id || membership.empresa_id);
+      const empresaFinalId = requestedEmpresaId || empresaId;
+      if (!tenantId || !empresaFinalId || !sedeId) return Response.json({ error: "Selecciona una empresa y sede válidas.", code: "SCOPE_INCOMPLETE" }, { status: 403 });
+      if (["admin_sede", "operador"].includes(String(membership.rol || "")) && (membership.empresa_id !== empresaFinalId || membership.sede_id !== sedeId)) return Response.json({ error: "Fuera del ámbito autorizado.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
+      if (membership.rol === "admin_empresa" && membership.empresa_id !== empresaFinalId) return Response.json({ error: "Fuera del ámbito autorizado.", code: "COMPANY_SCOPE_FORBIDDEN" }, { status: 403 });
+      const companyCheck = await db.Empresa.filter({ id: empresaFinalId, tenant_id: tenantId }, undefined, 1);
+      const siteCheck = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaFinalId }, undefined, 1);
+      if (!companyCheck?.length || !siteCheck?.length) return Response.json({ error: "Empresa o sede no encontrada en el tenant.", code: "SCOPE_NOT_FOUND" }, { status: 404 });
       if (!["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"].includes(String(membership.rol || ""))) return Response.json({ error: "Membresía no autorizada.", code: "ROLE_FORBIDDEN" }, { status: 403 });
       if (membership.rol === "admin_sede" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
       if (membership.rol === "operador" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
@@ -374,7 +406,7 @@ export default async function(req: Request): Promise<Response> {
       const duplicate = await db.RetiroCaja.filter({ tenant_id: tenantId, idempotency_key: idempotencyKey }, undefined, 1);
       if (duplicate?.length) return Response.json({ success: true, duplicate: true, retiro: duplicate[0] });
       const now = new Date();
-      const timeZone = await getTimeZone(db, { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId });
+      const timeZone = await getTimeZone(db, { tenant_id: tenantId, empresa_id: empresaFinalId, sede_id: sedeId });
       const occurredAt = now.toISOString();
       const fechaLocal = localDateFromUtc(occurredAt, timeZone);
       const retiro = await db.RetiroCaja.create({
@@ -394,7 +426,7 @@ export default async function(req: Request): Promise<Response> {
         metodo_pago: "Efectivo", fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
         precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
         origen_numero: String(retiro.id), idempotency_key: movementKey,
-        estado: "CONTABILIZADO", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
+        estado: "PENDIENTE_CONCILIACION", motivo_revision: "Pendiente confirmación de recepción del efectivo.", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
         snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: tipoDestino, receptor_id: receiverId }),
         version_motor: VERSION
       });
@@ -416,6 +448,11 @@ export default async function(req: Request): Promise<Response> {
         estado: "RECIBIDO", recibido_en: now,
         auditoria: [...audit, { accion: "RECEPCION_CONFIRMADA", actor_user_id: String(user.id), actor_email: asText(user.email), fecha_utc: now, detalle: "El receptor confirma la recepción del efectivo." }]
       });
+      if (retiro.movimiento_caja_id) {
+        await db.MovimientoCaja.update(retiro.movimiento_caja_id, {
+          estado: "CONTABILIZADO", motivo_revision: ""
+        });
+      }
       const updated = await db.RetiroCaja.filter({ id: retiroId, tenant_id: membership.tenant_id }, undefined, 1);
       return Response.json({ success: true, retiro: updated?.[0] || retiro });
     }
