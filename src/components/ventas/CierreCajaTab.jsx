@@ -182,14 +182,15 @@ export default function CierreCajaTab() {
   // ── Efectivo esperado ACUMULATIVO CORRECTO ────────────────────────────────
   // Incluye TODOS los movimientos entre el último cierre y hoy, no solo los de hoy.
   // Caso validación: cierre 14may=740050, gastos 15may=739930 → 740050-739930=120 ✅
-  const efectivoEsperado = saldoBase + ventasEfectivoAcumuladas - gastosEfectivoAcumulados;
-  const diferencia = efectivoReal !== "" ? +efectivoReal - efectivoEsperado : null;
+  const efectivoEsperado = saldoBase + entradasEfectivoAcumuladas - gastosEfectivoAcumulados;
+  const efectivoRealNumerico = efectivoReal === "" ? null : Number(String(efectivoReal).replace(/[^\\d-]/g, ""));
+  const diferencia = efectivoRealNumerico !== null ? efectivoRealNumerico - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
   // ── Guardar / actualizar cierre ───────────────────────────────────────────
   const payloadCierre = {
     fecha: todayLocal, cerrado_por: user?.email || "", total_ventas: totalVentas,
-    efectivo_esperado: efectivoEsperado, efectivo_real: +efectivoReal,
+    efectivo_esperado: efectivoEsperado, efectivo_real: efectivoRealNumerico,
     diferencia: diferencia || 0,
     desglose_metodos: JSON.stringify({
       ...desglose,
@@ -224,10 +225,12 @@ export default function CierreCajaTab() {
   };
 
   const guardarMutation = useMutation({
-    mutationFn: () => cierreHoy && isAdmin
-      ? base44.entities.CierreCaja.update(cierreHoy.id, payloadCierre)   // Admin modifica cierre existente
-      : base44.entities.CierreCaja.create(payloadCierre),                 // Nuevo cierre
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); toast.success(cierreHoy ? "Cierre de caja actualizado" : "Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); }
+    mutationFn: () => {
+      if (cierreHoy) throw new Error("El cierre ya está bloqueado. Las correcciones deben registrarse como ajustes auditados.");
+      return base44.entities.CierreCaja.create(payloadCierre);
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["cierres_caja"] }); queryClient.invalidateQueries({ queryKey: ["movimientos_caja"] }); toast.success("Cierre de caja guardado"); setEfectivoReal(""); setNotas(""); },
+    onError: (error) => toast.error(error?.message || "No fue posible guardar el cierre.")
   });
 
 
@@ -240,6 +243,12 @@ export default function CierreCajaTab() {
         <div className="text-sm text-slate-500 bg-slate-50 rounded-xl px-4 py-2">
           Resumen del Día · {new Date().toLocaleDateString("es-CO", { dateStyle: "long", timeZone: tz })}
         </div>
+
+        {movimientosPendientes.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Hay {movimientosPendientes.length} movimiento(s) de efectivo pendiente(s) de conciliación. No se incluyen en el saldo esperado hasta validar su fecha y soporte.
+          </div>
+        )}
 
         {/* Summary cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -262,7 +271,7 @@ export default function CierreCajaTab() {
         {/* Efectivo real */}
         <div className="space-y-2">
           <label className="text-sm font-medium text-slate-700">Efectivo real en caja</label>
-          <Input type="number" value={efectivoReal} onChange={e => setEfectivoReal(e.target.value)} placeholder="Ingresa el monto físico..." className="rounded-xl" />
+          <Input type="text" inputMode="numeric" value={efectivoReal} onChange={e => setEfectivoReal(e.target.value.replace(/[^\\d]/g, ""))} placeholder="Ej. 153000" className="rounded-xl" />
           {diferencia !== null && (
             <div className={`flex items-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm ${estadoCierre === "Cuadre Exacto" ? "bg-green-50 text-green-700" : estadoCierre === "Sobrante" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
               {estadoCierre === "Cuadre Exacto" ? <CheckCircle className="w-5 h-5" /> : estadoCierre === "Sobrante" ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
@@ -272,15 +281,14 @@ export default function CierreCajaTab() {
         </div>
         <div className="space-y-2"><label className="text-sm font-medium text-slate-700">Notas</label><Textarea value={notas} onChange={e => setNotas(e.target.value)} placeholder="Observaciones..." className="rounded-xl" rows={2} /></div>
 
-        {/* Bloqueo si ya existe cierre hoy y el usuario no es admin */}
-        {cierreHoy && !isAdmin ? (
+        {cierreHoy ? (
           <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
             <Lock className="w-4 h-4 shrink-0" />
-            Ya existe un cierre de caja para hoy ({todayLocal}). Solo un administrador puede modificarlo.
+            El cierre de hoy ({todayLocal}) está bloqueado. Cualquier corrección debe registrarse mediante un ajuste auditado; el arqueo original no se sobrescribe.
           </div>
         ) : (
-          <Button onClick={() => guardarMutation.mutate()} disabled={efectivoReal === "" || guardarMutation.isPending} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
-            <Lock className="w-4 h-4 mr-2" /> {cierreHoy && isAdmin ? "Actualizar Cierre de Caja" : "Guardar Cierre de Caja"}
+          <Button onClick={() => guardarMutation.mutate()} disabled={efectivoRealNumerico === null || !Number.isFinite(efectivoRealNumerico) || guardarMutation.isPending} className="w-full rounded-xl bg-teal-500 hover:bg-teal-600 text-white">
+            <Lock className="w-4 h-4 mr-2" /> Guardar Cierre de Caja
           </Button>
         )}
       </div>
