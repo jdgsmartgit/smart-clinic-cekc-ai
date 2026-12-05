@@ -55,6 +55,8 @@ function formatHoraLocal(timestamp, timeZone = "America/Bogota") {
 
 function CierreDetalle({ cierre, consecutivo }) {
   const { config: regionalConfig } = useRegional();
+  let audit = {};
+  try { audit = JSON.parse(cierre.conciliacion_detalle || "{}"); } catch {}
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const estadoColor = cierre.estado === "Cuadre Exacto" ? "text-green-600" : cierre.estado === "Sobrante" ? "text-blue-600" : "text-red-600";
@@ -62,7 +64,7 @@ function CierreDetalle({ cierre, consecutivo }) {
     <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle className="text-teal-700 font-bold">{consecutivo} · Cierre de Caja</DialogTitle>
-        <p className="text-sm text-slate-500">{cierre.fecha} · {formatHoraLocal(cierre.created_date, tz)} · {cierre.cerrado_por}</p>
+        <p className="text-sm text-slate-500">{cierre.fecha} · {formatHoraLocal(cierre.corte_at_utc || cierre.created_date, tz)} · {cierre.cerrado_por}</p>
       </DialogHeader>
       <div className="mt-3 space-y-3 text-sm">
         <div className="grid grid-cols-2 gap-3">
@@ -91,6 +93,28 @@ function CierreDetalle({ cierre, consecutivo }) {
             </p>
           </div>
         </div>
+        <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+          <p className="text-xs text-slate-400 uppercase">Estado de conciliación</p>
+          <p className="font-semibold text-slate-700">{cierre.conciliacion_estado || "Sin conciliar"}</p>
+          {audit.correccion_inferida && (
+            <div className="rounded-lg bg-blue-50 p-2 text-xs text-blue-800">
+              <strong>Corrección reconstruida:</strong> {fmt(audit.correccion_inferida.valor_anterior)} → {fmt(audit.correccion_inferida.valor_corregido)}. {audit.correccion_inferida.criterio}
+            </div>
+          )}
+          {audit.movimientos_pendientes?.length > 0 && (
+            <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+              <strong>{audit.movimientos_pendientes.length} movimiento(s) pendiente(s)</strong>
+              <ul className="mt-1 list-disc pl-4">
+                {audit.movimientos_pendientes.map((m, i) => <li key={m.id || i}>{m.origen_entidad}: {fmt(m.monto)} · {m.motivo_revision}</li>)}
+              </ul>
+            </div>
+          )}
+          {audit.ajuste_propuesto && (
+            <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+              <strong>Ajuste propuesto no contabilizado:</strong> {audit.ajuste_propuesto.direccion} {fmt(audit.ajuste_propuesto.monto)}
+            </div>
+          )}
+        </div>
         {cierre.desglose_metodos && (
           <div className="bg-slate-50 rounded-xl p-3">
             <p className="text-xs text-slate-400 uppercase mb-1">Desglose Métodos</p>
@@ -112,12 +136,13 @@ const ALL_COLUMNS = [
   { key: "efectivo_real", label: "Ef. Real", numeric: true },
   { key: "diferencia", label: "Diferencia", numeric: true },
   { key: "estado", label: "Estado", numeric: false },
+  { key: "conciliacion_estado", label: "Conciliación", numeric: false },
   { key: "notas", label: "Notas", numeric: false },
 ];
 
 function getColValue(c, key, consecutivoMap, timeZone = "America/Bogota") {
   if (key === "consecutivo") return consecutivoMap[c.id] || "";
-  if (key === "fecha") return `${c.fecha} ${formatHoraLocal(c.created_date, timeZone)}`.trim();
+  if (key === "fecha") return `${c.fecha} ${formatHoraLocal(c.corte_at_utc || c.created_date, timeZone)}`.trim();
   return c[key] ?? "";
 }
 
@@ -366,7 +391,7 @@ export default function HistoricoCajaTab() {
                       </td>
                     );
                     if (col.key === "fecha") return (
-                      <td key={col.key} className="px-3 py-3 text-slate-700">{c.fecha} {formatHoraLocal(c.created_date, tz)}</td>
+                      <td key={col.key} className="px-3 py-3 text-slate-700">{c.fecha} {formatHoraLocal(c.corte_at_utc || c.created_date, tz)}</td>
                     );
                     if (col.key === "cerrado_por") return (
                       <td key={col.key} className="px-3 py-3 text-slate-600">{c.cerrado_por}</td>
@@ -389,6 +414,13 @@ export default function HistoricoCajaTab() {
                       <td key={col.key} className="px-3 py-3">
                         <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${c.estado === "Cuadre Exacto" ? "bg-green-100 text-green-700" : c.estado === "Sobrante" ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}>
                           {c.estado === "Cuadre Exacto" ? "✔ " : c.estado === "Sobrante" ? "⬆ " : "⬇ "}{c.estado}
+                        </span>
+                      </td>
+                    );
+                    if (col.key === "conciliacion_estado") return (
+                      <td key={col.key} className="px-3 py-3">
+                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${c.conciliacion_estado === "CONCILIADO" ? "bg-green-100 text-green-700" : c.conciliacion_estado === "RECONSTRUIDO" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-800"}`}>
+                          {c.conciliacion_estado || "Sin conciliar"}
                         </span>
                       </td>
                     );
