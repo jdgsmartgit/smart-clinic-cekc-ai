@@ -1160,20 +1160,19 @@ function reglaAplicable(reglas, mensaje, canal) {
 // Detecta mensajes cuyo significado depende de un referente o tema ya mencionado.
 // Se usa únicamente como fallback cuando el mensaje actual no activó ninguna regla.
 function esPreguntaSeguimientoContextual(mensaje) {
-  // Los acuses conversacionales no deben impedir reconocer la intención real:
-  // "Ok, ¿qué incluye este tratamiento?" equivale a "¿qué incluye este tratamiento?".
-  const buscado = normalizarTexto(mensaje)
-    .replace(/[¿?¡!.,;:]+/g, " ")
+  // La clasificación de seguimiento usa la misma tolerancia lingüística que
+  // la detección de inclusiones: q/ke/k, ausencia de signos, errores y acuses.
+  const buscado = normalizarPreguntaComercial(mensaje)
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^(?:(?:ok(?:ay)?|vale|listo|bueno|bien|perfecto|claro|entiendo|de acuerdo|gracias)\s+)+/, "")
+    .replace(/^(?:(?:ok(?:ay)?|vale|listo|bueno|bien|perfecto|claro|entiendo|de acuerdo|gracias|aja|ajá|sip|dale)\s+)+/, "")
     .trim();
   if (!buscado) return false;
   return /^(?:y\s+)?(?:ese|esa|eso|este|esta|esto|el|la|lo|los|las|aquel|aquella|aquello)\b/.test(buscado)
-    || /^(?:y\s+)?(?:que incluye|que contiene|que trae|que tal|como funciona|como es|cuanto cuesta|cuanto vale|cuantas sesiones|cuanto dura|donde lo realizan|donde lo hacen|sirve para|funciona para|me interesa ese|me interesa esa|quiero ese|quiero esa)\b/.test(buscado)
-    || /^(?:(?:quiero saber|me gustaria saber|quisiera saber|puedes decirme|me puedes decir)\s+)?(?:que incluye|que contiene|que trae|que aparatos|que tecnicas|como funciona)\b/.test(buscado)
-    || /^(?:quiero saber|me gustaria saber|quisiera saber)\s+que\s+(?:incluye|contiene|trae)\s+(?:este|ese|el)\s+(?:servicio|tratamiento|plan)\b/.test(buscado)
-    || /^(?:y\s+)?(?:incluye|contiene|trae|cuantas|cuantos|cuanto|cuando|donde|como)\b/.test(buscado);
+    || /^(?:y\s+)?(?:que incluye|que contiene|que trae|que tiene|que lleva|que viene|que tal|como funciona|como es|cuanto cuesta|cuanto vale|cuantas sesiones|cuanto dura|donde lo realizan|donde lo hacen|sirve para|funciona para|me interesa ese|me interesa esa|quiero ese|quiero esa)\b/.test(buscado)
+    || /^(?:(?:quiero saber|me gustaria saber|quisiera saber|puedes decirme|me puedes decir)\s+)?(?:que incluye|que contiene|que trae|que tiene|que lleva|que aparatos|que tecnicas|como funciona)\b/.test(buscado)
+    || /^(?:y\s+)?(?:incluye|contiene|trae|lleva|aparatos|productos|insumos|aparatologia|tecnicas|componentes|kit|bioseguridad)\b/.test(buscado)
+    || /^(?:que|como|cuanto|cuantos|cuantas|cuando|donde)\b/.test(buscado);
 }
 
 // Recupera la regla del último mensaje del contacto que sí expresó una intención
