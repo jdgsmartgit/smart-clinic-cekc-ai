@@ -350,6 +350,75 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: "Se requiere exactamente una membresía activa.", code: "MEMBERSHIP_SCOPE_INVALID" }, { status: 403 });
     }
     const membership = activeMemberships[0];
+
+    if (args?.action === "registrar_retiro_caja") {
+      const amount = Number(args?.monto);
+      const motivo = asText(args?.motivo);
+      const tipoDestino = asText(args?.tipo_destino);
+      const receiverId = asText(args?.recibido_por_user_id);
+      const idempotencyKey = asText(args?.idempotency_key);
+      if (!Number.isFinite(amount) || amount <= 0) return Response.json({ error: "El monto debe ser mayor que cero.", code: "INVALID_AMOUNT" }, { status: 400 });
+      if (motivo.length < 8 || motivo.length > 500) return Response.json({ error: "El motivo debe tener entre 8 y 500 caracteres.", code: "INVALID_REASON" }, { status: 400 });
+      if (!["CONSIGNACION_BANCARIA", "PAGO_PROVEEDOR", "CUSTODIA"].includes(tipoDestino)) return Response.json({ error: "Destino de retiro inválido.", code: "INVALID_DESTINATION" }, { status: 400 });
+      if (!receiverId || !idempotencyKey) return Response.json({ error: "Falta receptor o clave de idempotencia.", code: "RECEIVER_AND_KEY_REQUIRED" }, { status: 400 });
+      const tenantId = asText(membership.tenant_id);
+      const empresaId = asText(membership.empresa_id);
+      const sedeId = asText(args?.sede_id || membership.sede_id);
+      if (!tenantId || !empresaId || !sedeId) return Response.json({ error: "La membresía no tiene ámbito completo para registrar el retiro.", code: "SCOPE_INCOMPLETE" }, { status: 403 });
+      if (!["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "operador"].includes(String(membership.rol || ""))) return Response.json({ error: "Membresía no autorizada.", code: "ROLE_FORBIDDEN" }, { status: 403 });
+      if (membership.rol === "admin_sede" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
+      if (membership.rol === "operador" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
+      const receiverRows = await db.UsuarioTenant.filter({ user_id: receiverId, tenant_id: tenantId }, undefined, 10);
+      const receiver = (receiverRows || []).find((item: any) => item.activo !== false && (!item.empresa_id || item.empresa_id === empresaId) && (!item.sede_id || item.sede_id === sedeId));
+      if (!receiver) return Response.json({ error: "El receptor debe ser un miembro activo autorizado de la misma sede.", code: "RECEIVER_NOT_AUTHORIZED" }, { status: 400 });
+      const duplicate = await db.RetiroCaja.filter({ tenant_id: tenantId, idempotency_key: idempotencyKey }, undefined, 1);
+      if (duplicate?.length) return Response.json({ success: true, duplicate: true, retiro: duplicate[0] });
+      const now = new Date();
+      const timeZone = await getTimeZone(db, { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId });
+      const occurredAt = now.toISOString();
+      const fechaLocal = localDateFromUtc(occurredAt, timeZone);
+      const retiro = await db.RetiroCaja.create({
+        tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId,
+        monto: amount, fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
+        tipo_destino: tipoDestino, motivo, notas: asText(args?.notas),
+        soporte_url: asText(args?.soporte_url),
+        entregado_por_user_id: String(user.id), entregado_por_email: asText(user.email),
+        recibido_por_user_id: receiverId, recibido_por_email: asText(receiver.email),
+        estado: "PENDIENTE_RECEPCION", idempotency_key: idempotencyKey,
+        auditoria: [{ accion: "RETIRO_REGISTRADO", actor_user_id: String(user.id), actor_email: asText(user.email), fecha_utc: occurredAt, detalle: "Salida de caja registrada; pendiente confirmación del receptor." }]
+      });
+      const movementKey = stableKey(["RETIRO_CAJA", retiro.id, idempotencyKey]);
+      const movement = await ensureMovement(db, {
+        tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId,
+        tipo_movimiento: "RETIRO", direccion: "SALIDA", monto: amount,
+        metodo_pago: "Efectivo", fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
+        precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
+        origen_numero: String(retiro.id), idempotency_key: movementKey,
+        estado: "CONTABILIZADO", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
+        snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: tipoDestino, receptor_id: receiverId }),
+        version_motor: VERSION
+      });
+      await db.RetiroCaja.update(retiro.id, { movimiento_caja_id: movement.id || "" });
+      return Response.json({ success: true, retiro: { ...retiro, movimiento_caja_id: movement.id || "" } });
+    }
+
+    if (args?.action === "confirmar_recepcion_retiro") {
+      const retiroId = asText(args?.retiro_id);
+      const retiroRows = await db.RetiroCaja.filter({ id: retiroId, tenant_id: membership.tenant_id }, undefined, 1);
+      const retiro = retiroRows?.[0];
+      if (!retiro) return Response.json({ error: "Retiro no encontrado en el tenant autorizado.", code: "RETIRO_NOT_FOUND" }, { status: 404 });
+      if (String(retiro.recibido_por_user_id) !== String(user.id)) return Response.json({ error: "Solo el receptor designado puede confirmar la recepción.", code: "RECEIVER_ONLY" }, { status: 403 });
+      if (retiro.estado === "RECIBIDO") return Response.json({ success: true, unchanged: true, retiro });
+      if (retiro.estado !== "PENDIENTE_RECEPCION") return Response.json({ error: "El retiro no está pendiente de recepción.", code: "INVALID_STATUS" }, { status: 409 });
+      const now = new Date().toISOString();
+      const audit = Array.isArray(retiro.auditoria) ? retiro.auditoria : [];
+      await db.RetiroCaja.update(retiroId, {
+        estado: "RECIBIDO", recibido_en: now,
+        auditoria: [...audit, { accion: "RECEPCION_CONFIRMADA", actor_user_id: String(user.id), actor_email: asText(user.email), fecha_utc: now, detalle: "El receptor confirma la recepción del efectivo." }]
+      });
+      const updated = await db.RetiroCaja.filter({ id: retiroId, tenant_id: membership.tenant_id }, undefined, 1);
+      return Response.json({ success: true, retiro: updated?.[0] || retiro });
+    }
     const adminRoles = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
     if (!adminRoles.has(String(membership.rol || "")) && user.role !== "admin") {
       return Response.json({ error: "Operación reservada a administradores.", code: "ADMIN_REQUIRED" }, { status: 403 });
