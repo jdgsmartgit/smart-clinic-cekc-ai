@@ -430,18 +430,18 @@ async function sincronizarResumen(db, event, current, zona) {
 async function procesarRespuestaWhatsAppFlow(db, event, conversation, flowData, zona) {
   const value = (key: string, max = 200) => str(flowData?.[key], max);
   const documentType = value("document_type", 8).toUpperCase();
-  const documentNumber = value("document_number", 30).replace(/[.\\s-]/g, "");
+  const documentNumber = value("document_number", 30).replace(/[.\s-]/g, "");
   const firstName = value("first_name", 100);
   const lastName = value("last_name", 100);
-  const phone = value("phone", 30).replace(/[\\s()-]/g, "");
+  const phone = value("phone", 30).replace(/[\s()-]/g, "");
   const email = value("email", 180).toLowerCase();
   const consent = flowData?.consent === true || String(flowData?.consent ?? "").toLowerCase() === "true";
 
   if (!["CC", "CE", "TI", "PA", "RC"].includes(documentType)) return { ok: false, code: "FLOW_DOCUMENT_TYPE_INVALID", note: "El Flow devolvió un tipo de documento no admitido." };
   if (!/^[A-Za-z0-9]{5,20}$/.test(documentNumber)) return { ok: false, code: "FLOW_DOCUMENT_NUMBER_INVALID", note: "El Flow devolvió un número de documento inválido." };
   if (firstName.length < 2 || lastName.length < 2) return { ok: false, code: "FLOW_NAME_INVALID", note: "El Flow no devolvió nombres y apellidos válidos." };
-  if (!/^\\+?[0-9]{7,15}$/.test(phone)) return { ok: false, code: "FLOW_PHONE_INVALID", note: "El Flow devolvió un celular inválido." };
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return { ok: false, code: "FLOW_EMAIL_INVALID", note: "El Flow devolvió un correo inválido." };
+  if (!/^\+?[0-9]{7,15}$/.test(phone)) return { ok: false, code: "FLOW_PHONE_INVALID", note: "El Flow devolvió un celular inválido." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, code: "FLOW_EMAIL_INVALID", note: "El Flow devolvió un correo inválido." };
   if (!consent) return { ok: false, code: "FLOW_CONSENT_MISSING", note: "La respuesta del Flow no acredita la aceptación del tratamiento de datos." };
 
   const tenantId = str(event.tenant_id, 128);
@@ -461,7 +461,7 @@ async function procesarRespuestaWhatsAppFlow(db, event, conversation, flowData, 
     return { ok: false, code: "FLOW_PATIENT_AMBIGUOUS", note: "Hay más de un paciente con el mismo documento dentro de la empresa; requiere conciliación manual." };
   }
 
-  const fullName = [firstName, lastName].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+  const fullName = [firstName, lastName].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   const existing = (matches || [])[0] || null;
   const patientData = {
     first_name: firstName,
