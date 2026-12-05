@@ -373,7 +373,7 @@ export default async function(req: Request): Promise<Response> {
         (!m.empresa_id || m.empresa_id === empresaId) &&
         (!m.sede_id || m.sede_id === sedeId)
       ).map((m: any) => ({ user_id: m.user_id, nombre: m.nombre || m.email, email: m.email, rol: m.rol }));
-      return Response.json({ success: true, miembros, retiros: retiros || [], scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId } });
+      return Response.json({ success: true, current_user_id: String(user.id), miembros, retiros: retiros || [], scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId } });
     }
 
     if (args?.action === "registrar_retiro_caja") {
@@ -410,7 +410,7 @@ export default async function(req: Request): Promise<Response> {
       const occurredAt = now.toISOString();
       const fechaLocal = localDateFromUtc(occurredAt, timeZone);
       const retiro = await db.RetiroCaja.create({
-        tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId,
+        tenant_id: tenantId, empresa_id: empresaFinalId, sede_id: sedeId,
         monto: amount, fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
         tipo_destino: tipoDestino, motivo, notas: asText(args?.notas),
         soporte_url: asText(args?.soporte_url),
@@ -421,7 +421,7 @@ export default async function(req: Request): Promise<Response> {
       });
       const movementKey = stableKey(["RETIRO_CAJA", retiro.id, idempotencyKey]);
       const movement = await ensureMovement(db, {
-        tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId,
+        tenant_id: tenantId, empresa_id: empresaFinalId, sede_id: sedeId,
         tipo_movimiento: "RETIRO", direccion: "SALIDA", monto: amount,
         metodo_pago: "Efectivo", fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
         precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
