@@ -735,10 +735,27 @@ async function contextoNotion(base44, config) {
   };
 }
 
+function normalizarPreguntaComercial(mensaje) {
+  return normalizarTexto(mensaje)
+    .replace(/[¿?¡!.,;:¡!¿"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    // Abreviaturas y errores frecuentes en mensajería instantánea.
+    .replace(/\bq\b/g, "que")
+    .replace(/\bke\b/g, "que")
+    .replace(/\bk\b/g, "que")
+    .replace(/\bxfa\b/g, "por favor")
+    .replace(/\binkl uye\b/g, "incluye")
+    .replace(/\binkluye\b/g, "incluye")
+    .replace(/\binclulle\b/g, "incluye")
+    .replace(/\binclue\b/g, "incluye")
+    .replace(/\btr ae\b/g, "trae");
+}
+
 function preguntaPorInclusiones(mensaje) {
-  const consulta = normalizarTexto(mensaje);
-  return /\b(que incluye|que contiene|que trae|incluye|contenido|componentes|tecnicas|aparatologia|que aparatos|que equipos)\b/.test(consulta)
-    || /\b(incluye|contiene|trae)\b/.test(consulta);
+  const consulta = normalizarPreguntaComercial(mensaje);
+  return /\b(que (incluye|contiene|trae|tiene|viene)|que me incluye|que trae|que lleva|incluye|contenido|componentes|tecnicas|aparatologia|aparatos|equipos|productos|insumos|kit|bioseguridad)\b/.test(consulta)
+    || /\b(incluye|contiene|trae|lleva)\b/.test(consulta);
 }
 
 function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
@@ -1098,7 +1115,7 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
     // Recupera la elección expresa del cliente (p. ej. "Quiero el Silver")
     // aunque la pregunta posterior solo diga "este tratamiento".
     for (const item of historial.slice().reverse()) {
-      if (!item || item.propio || !texto(item.texto)) continue;
+      if (!item || !texto(item.texto)) continue;
       const seleccionado = resolverAlias(normalizarTexto(item.texto));
       if (seleccionado) return seleccionado;
     }
