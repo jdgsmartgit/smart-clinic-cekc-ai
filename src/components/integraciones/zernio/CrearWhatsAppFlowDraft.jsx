@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardList, Loader2, ExternalLink, X } from "lucide-react";
+import { ClipboardList, Loader2, ExternalLink, X, Send } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 
@@ -7,7 +7,40 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
   const [loading, setLoading] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [diagnostico, setDiagnostico] = useState(null);
+  const [enviandoPrueba, setEnviandoPrueba] = useState(false);
+  const [envioPrueba, setEnvioPrueba] = useState(null);
   if (String(conversacion?.canal || "").toLowerCase() !== "whatsapp") return null;
+
+  const enviarPrueba = async () => {
+    if (enviandoPrueba || !resultado?.flow_id) return;
+    setEnviandoPrueba(true);
+    setEnvioPrueba(null);
+    setDiagnostico(null);
+    try {
+      const response = await base44.functions.invoke("gestionarWhatsAppFlowLead", {
+        action: "enviar_prueba",
+        tenantId,
+        conversationId: conversacion.id,
+        flowId: resultado.flow_id,
+        to: "+573145944620"
+      });
+      const data = response?.data || response;
+      if (!data?.success || data?.status !== "DRAFT_SENT") {
+        const failure = new Error(data?.error || "Zernio no confirmó el envío de prueba.");
+        failure.flowDiagnostic = { code: data?.code || "TEST_SEND_FAILED", status: response?.status || null, details: data?.details || null };
+        throw failure;
+      }
+      setEnvioPrueba(data);
+      toast.success("Flow de prueba enviado al destinatario autorizado.");
+    } catch (error) {
+      const payload = error?.response?.data || error?.data || {};
+      const diagnostic = error?.flowDiagnostic || { code: payload?.code || error?.code || "TEST_SEND_FAILED", status: error?.response?.status || error?.status || null, details: payload?.details || null };
+      setDiagnostico({ message: payload?.error || error?.message || "No fue posible enviar el Flow de prueba.", ...diagnostic });
+      toast.error(payload?.error || error?.message || "No fue posible enviar el Flow de prueba.");
+    } finally {
+      setEnviandoPrueba(false);
+    }
+  };
 
   const crear = async () => {
     if (loading) return;
@@ -74,8 +107,10 @@ export default function CrearWhatsAppFlowDraft({ conversacion, tenantId = "" }) 
               <p className="mt-1 break-all text-xs text-emerald-800">Flow ID: {resultado.flow_id}</p>
               <p className="mt-1 text-xs text-emerald-800">Estado: DRAFT · Sin publicar</p>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              {resultado.preview_url && <a href={resultado.preview_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800">Ver vista previa <ExternalLink className="h-4 w-4" /></a>}
+            {envioPrueba && <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"><p className="font-semibold">Envío de prueba confirmado por Zernio</p><p className="mt-1">Destinatario: {envioPrueba.recipient}</p><p className="mt-1 break-all">Message ID: {envioPrueba.message_id || "No informado"}</p><p className="mt-1">El Flow continúa en estado DRAFT.</p></div>}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={enviarPrueba} disabled={enviandoPrueba || Boolean(envioPrueba)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">{enviandoPrueba ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Enviar prueba a WhatsApp</button>
+              {resultado.preview_url && <a href={resultado.preview_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Ver vista previa <ExternalLink className="h-4 w-4" /></a>}
               <button type="button" onClick={() => setResultado(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cerrar</button>
             </div>
           </div>
