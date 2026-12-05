@@ -91,7 +91,7 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
 
   const oldRows = await db.MovimientoCaja.filter({
     ...scope, origen_entidad: entityName, origen_id: sourceId,
-    tipo_movimiento: { $ne: "REVERSO" }, estado: "CONTABILIZADO"
+    tipo_movimiento: { $ne: "REVERSO" }, estado: { $in: ["CONTABILIZADO", "PENDIENTE_CONCILIACION"] }
   }, "-created_date", 20);
   const active = oldRows?.[0] || null;
 
@@ -103,6 +103,10 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
     const parsed = parseLocalDateTime(record?.fecha);
     if (CASH_METHOD.test(method) && Number.isFinite(amount) && amount > 0 && parsed) {
       const occurredAt = localDateTimeToUtc(record.fecha, timeZone);
+      const recordedAt = asText(record.created_date);
+      const recordedMs = recordedAt ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(recordedAt) ? recordedAt : recordedAt + "Z").getTime() : 0;
+      const occurredMs = occurredAt ? new Date(occurredAt).getTime() : 0;
+      const lateCapture = !!recordedMs && !!occurredMs && recordedMs - occurredMs > 5 * 60 * 1000;
       if (occurredAt) {
         desired = {
           ...scope, tipo_movimiento: "VENTA_EFECTIVO", direccion: "ENTRADA",
@@ -110,8 +114,9 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
           ocurrido_en: occurredAt, precision_temporal: "INSTANTE",
           origen_entidad: entityName, origen_id: sourceId,
           origen_numero: asText(record.factura_numero),
-          estado: "CONTABILIZADO", motivo_revision: "",
-          snapshot_origen: JSON.stringify({ id: sourceId, factura_id: record.factura_id, factura_numero: record.factura_numero, fecha: record.fecha, metodo, monto: amount }),
+          estado: lateCapture ? "PENDIENTE_CONCILIACION" : "CONTABILIZADO",
+          motivo_revision: lateCapture ? "Pago capturado más de cinco minutos después de la hora operativa declarada. Validar que el efectivo ingresó en ese instante." : "",
+          snapshot_origen: JSON.stringify({ id: sourceId, factura_id: record.factura_id, factura_numero: record.factura_numero, fecha: record.fecha, metodo, monto: amount, created_date: record.created_date }),
           version_motor: VERSION
         };
       }
