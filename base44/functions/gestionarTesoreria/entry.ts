@@ -54,16 +54,22 @@ async function getAccount(db: any, scope: any, accountId: string) {
   return account;
 }
 async function getBalance(db: any, account: any) {
-  const rows = await db.MovimientoTesoreria.filter({
-    tenant_id: account.tenant_id, empresa_id: account.empresa_id,
-    cuenta_financiera_id: account.id, estado: "CONTABILIZADO"
-  }, undefined, 500);
-  let entradas = 0, salidas = 0;
-  for (const row of rows || []) {
-    if (row.direccion === "ENTRADA") entradas += Number(row.monto || 0);
-    else if (row.direccion === "SALIDA") salidas += Number(row.monto || 0);
+  const result = await db.MovimientoTesoreria.aggregate({
+    query: {
+      tenant_id: account.tenant_id, empresa_id: account.empresa_id,
+      cuenta_financiera_id: account.id, estado: "CONTABILIZADO"
+    },
+    groupBy: "direccion",
+    sum: ["monto"]
+  });
+  let entradas = 0, salidas = 0, total = 0;
+  for (const row of result?.rows || []) {
+    const amount = Number(row.sum_monto || 0);
+    total += Number(row.count || 0);
+    if (row.direccion === "ENTRADA") entradas += amount;
+    else if (row.direccion === "SALIDA") salidas += amount;
   }
-  return { entradas: money(entradas), salidas: money(salidas), saldo: money(entradas - salidas), movimientos_consultados: (rows || []).length };
+  return { entradas: money(entradas), salidas: money(salidas), saldo: money(entradas - salidas), movimientos_consultados: total };
 }
 async function createMovement(db: any, record: any) {
   const existing = await db.MovimientoTesoreria.filter({
