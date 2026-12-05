@@ -20,12 +20,15 @@ export function useCatalogoPromociones(tenantId) {
     enabled: !!tenantId,
     staleTime: 60000,
     queryFn: async () => {
-      const [servicios, productos, empresas, sedes] = await Promise.all([
+      const [servicios, productosLegacy, inventario, empresas, sedes] = await Promise.all([
         cargarPaginas("Servicio", { tenant_id: tenantId }, "nombre"),
         cargarPaginas("Producto", { tenant_id: tenantId }, "nombre"),
+        cargarPaginas("Inventario", { tenant_id: tenantId, venta_publica: true }, "nombre"),
         cargarPaginas("Empresa", { tenant_id: tenantId }, "nombre"),
         cargarPaginas("Sede", { tenant_id: tenantId }, "nombre"),
       ]);
+      // El selector incluye el catálogo comercial actual (Inventario) y conserva productos legacy.
+      const productos = [...productosLegacy, ...inventario.filter((p) => p.venta_publica === true)];
       const serviciosVisibles = servicios.filter((s) => s.is_invasive !== true && s.archivado !== true && s.tipo_servicio_especial !== "COMODIN_AGENDA");
       const categorias = [...new Set([
         ...serviciosVisibles.map((s) => s.tipo_servicio),
