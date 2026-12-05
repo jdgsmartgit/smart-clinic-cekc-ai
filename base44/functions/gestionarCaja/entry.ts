@@ -242,8 +242,8 @@ export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const payload = await req.json().catch(() => ({}));
-    const args = payload?.args || payload;
-    const suppliedToken = String(payload?.workflow_token || args?.workflow_token || "");
+    const args = payload?.args || payload?.input || payload?.data || payload;
+    const suppliedToken = String(payload?.workflow_token || args?.workflow_token || payload?.input?.workflow_token || payload?.data?.workflow_token || "");
     const expectedToken = Deno.env.get(WORKFLOW_SECRET_NAME) || "";
     const trustedWorkflow = safeEqual(suppliedToken, expectedToken);
     const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
