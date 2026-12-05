@@ -1898,7 +1898,10 @@ async function procesarTenant(base44, config, contexto) {
         contextoClinica(base44, configConversacion, regional, ultimo.texto),
         contextoAgenda(base44, configConversacion, regional, ultimo.texto),
       ]);
-      const servicioParaNotion = servicioAnuncioConfirmado || seleccionarServicioParaNotionConContexto(clinica.servicios_para_notion, mensajes, ultimo.texto);
+      const servicioConversacion = seleccionarServicioParaNotionConContexto(clinica.servicios_para_notion, mensajes, ultimo.texto);
+      // La elección explícita del cliente durante la conversación prevalece sobre
+      // la asociación inicial del anuncio; el anuncio solo actúa como fallback.
+      const servicioParaNotion = servicioConversacion || servicioAnuncioConfirmado;
       const fichaNotion = configConversacion.usar_notion
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
