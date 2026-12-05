@@ -1873,10 +1873,12 @@ async function procesarTenant(base44, config, contexto) {
         }
       }
 
+      // Una sola lectura recupera el registro actual y el historial breve necesario
+      // para agrupar preguntas equivalentes; evita consultas adicionales al backend.
       const registros = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
-        { tenant_id: tenantId, conversacion_id: conversacion.id, mensaje_id: ultimo.id }, null, 5,
+        { tenant_id: tenantId, conversacion_id: conversacion.id }, "-fecha_creacion", 30,
       );
-      registroPrevio = registros?.[0] || null;
+      registroPrevio = (registros || []).find((item) => item.mensaje_id === ultimo.id) || null;
       if (registroPrevio?.estado === "ENVIADA") {
         resumen.ya_enviadas += 1;
         resumen.detalle = "La respuesta de este mensaje ya estaba registrada como enviada; se evitó un segundo envío.";
@@ -2034,10 +2036,7 @@ async function procesarTenant(base44, config, contexto) {
         ? "AGRUPACION:" + texto(servicioParaNotion.id) + ":" + intencionAgrupada
         : "";
       if (claveAgrupacion) {
-        const respuestasRecientes = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
-          { tenant_id: tenantId, conversacion_id: conversacion.id }, "-fecha_creacion", 20,
-        );
-        const respuestaEquivalente = (respuestasRecientes || []).find((item) => {
+        const respuestaEquivalente = (registros || []).find((item) => {
           if (item?.estado !== "ENVIADA" || !texto(item?.motivo).includes(claveAgrupacion)) return false;
           const fecha = Date.parse(item.fecha_creacion || item.ultimo_intento || "");
           return Number.isFinite(fecha) && Date.now() - fecha <= 10 * 60 * 1000;
