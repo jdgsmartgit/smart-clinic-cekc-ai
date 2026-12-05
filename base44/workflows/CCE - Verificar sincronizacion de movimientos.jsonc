@@ -1,6 +1,6 @@
 {
   "name": "CCE - Verificar sincronizacion de movimientos",
-  "description": "Prueba controlada de idempotencia del handler de eventos CCE.",
+  "description": "Prueba controlada de idempotencia del sincronizador de pagos y gastos existentes.",
   "trigger": {
     "condition": null,
     "config": {
@@ -21,7 +21,7 @@
   "definition": {
     "document": {
       "dsl": "1.0.0",
-      "name": "cce_verificar_handler_eventos",
+      "name": "cce_verificar_sincronizacion_movimientos",
       "version": "1.0",
       "namespace": "base44"
     },
@@ -36,16 +36,14 @@
             "function_name": "gestionarCaja",
             "args": {
               "workflow_token": "${ .secrets.CCE_CASH_WORKFLOW_TOKEN }",
-              "event": {
-                "type": "update",
-                "entity_name": "TransaccionPago",
-                "entity_id": "6a61633611254ba06a37b80a"
-              }
+              "action": "sync_source",
+              "entity_name": "TransaccionPago",
+              "entity_id": "6a61633611254ba06a37b80a"
             }
           },
           "then": "probar_gasto",
           "x-base44": {
-            "title": "Probar handler de pago"
+            "title": "Verificar idempotencia de pago"
           }
         }
       },
@@ -56,16 +54,14 @@
             "function_name": "gestionarCaja",
             "args": {
               "workflow_token": "${ .secrets.CCE_CASH_WORKFLOW_TOKEN }",
-              "event": {
-                "type": "update",
-                "entity_name": "Gasto",
-                "entity_id": "6a349205ebda5d3ca8d85213"
-              }
+              "action": "sync_source",
+              "entity_name": "Gasto",
+              "entity_id": "6a349205ebda5d3ca8d85213"
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Probar handler de gasto"
+            "title": "Verificar idempotencia de gasto"
           }
         }
       }

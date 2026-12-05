@@ -50,12 +50,12 @@
     "corte_at_utc": {
       "type": "string",
       "format": "date-time",
-      "description": "Instante UTC del corte f\u00edsico de caja."
+      "description": "Instante UTC inmutable del corte f\u00edsico de caja."
     },
     "corte_fecha_local": {
       "type": "string",
       "format": "date-time",
-      "description": "Fecha y hora local del corte seg\u00fan zona horaria regional."
+      "description": "Fecha y hora local de corte seg\u00fan zona horaria regional."
     },
     "conciliacion_estado": {
       "type": "string",
@@ -88,41 +88,6 @@
     },
     "salidas_efectivo_snapshot": {
       "type": "number"
-    },
-    "efectivo_esperado_original": {
-      "type": "number",
-      "description": "Valor original de efectivo esperado antes de la primera correcci\u00f3n administrativa."
-    },
-    "historial_ediciones_efectivo_esperado": {
-      "type": "array",
-      "description": "Historial inmutable de correcciones administrativas del efectivo esperado.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "valor_anterior": {
-            "type": "number"
-          },
-          "valor_nuevo": {
-            "type": "number"
-          },
-          "motivo": {
-            "type": "string"
-          },
-          "actor_user_id": {
-            "type": "string"
-          },
-          "actor_email": {
-            "type": "string"
-          },
-          "actor_rol": {
-            "type": "string"
-          },
-          "fecha_utc": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      }
     }
   },
   "required": [
@@ -133,7 +98,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -145,7 +110,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}}"
+          "data.tenant_id": "{{user.data.tenant_id}"
         },
         {
           "user_condition": {
@@ -154,7 +119,38 @@
         }
       ]
     },
-    "update": false,
-    "delete": false
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
   }
 }

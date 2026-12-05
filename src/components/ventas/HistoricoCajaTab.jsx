@@ -1,14 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
-import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, Lock, ChevronDown, FileText, ArrowUp, ArrowDown, ArrowUpDown, Filter, GripVertical, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
@@ -55,7 +53,7 @@ function formatHoraLocal(timestamp, timeZone = "America/Bogota") {
   }
 }
 
-function CierreDetalle({ cierre, consecutivo, canEditExpected, onEditExpected }) {
+function CierreDetalle({ cierre, consecutivo }) {
   const { config: regionalConfig } = useRegional();
   let audit = {};
   try { audit = JSON.parse(cierre.conciliacion_detalle || "{}"); } catch {}
@@ -123,27 +121,7 @@ function CierreDetalle({ cierre, consecutivo, canEditExpected, onEditExpected })
             <p className="text-slate-600 text-xs whitespace-pre-line">{cierre.desglose_metodos}</p>
           </div>
         )}
-        {cierre.historial_ediciones_efectivo_esperado?.length > 0 && (
-          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2">
-            <p className="text-xs font-semibold uppercase text-blue-800">Historial de correcciones del efectivo esperado</p>
-            {[...cierre.historial_ediciones_efectivo_esperado].reverse().map((item, index) => (
-              <div key={`${item.fecha_utc || index}-${index}`} className="border-t border-blue-100 pt-2 text-xs text-slate-700">
-                <p className="font-semibold">{fmt(item.valor_anterior)} → {fmt(item.valor_nuevo)}</p>
-                <p>{item.actor_email || item.actor_user_id} · {formatHoraLocal(item.fecha_utc, tz)}</p>
-                <p className="text-slate-500">{item.motivo}</p>
-              </div>
-            ))}
-          </div>
-        )}
         {cierre.notas && <div className="p-3 bg-amber-50 rounded-xl text-slate-600"><strong>Notas:</strong> {cierre.notas}</div>}
-        {canEditExpected && (
-          <div className="pt-2 border-t border-slate-100">
-            <Button onClick={() => onEditExpected(cierre)} className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 text-white">
-              Corregir efectivo esperado
-            </Button>
-            <p className="mt-1 text-[11px] text-slate-400 text-center">Solo administrador del tenant · La corrección queda auditada</p>
-          </div>
-        )}
       </div>
     </DialogContent>
   );
@@ -204,19 +182,11 @@ function FilterDropdown({ column, data, consecutivoMap, timeZone = "America/Bogo
 
 export default function HistoricoCajaTab() {
   const { config: regionalConfig } = useRegional();
-  const { usuarioTenant, isSuperAdmin } = useTenant();
-  const queryClient = useQueryClient();
-  const puedeEditarEfectivoEsperado = isSuperAdmin || ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [selected, setSelected] = useState(null);
-  const [editingCierre, setEditingCierre] = useState(null);
-  const [nuevoEfectivoEsperado, setNuevoEfectivoEsperado] = useState("");
-  const [motivoEdicion, setMotivoEdicion] = useState("");
-  const [savingExpected, setSavingExpected] = useState(false);
-  const [editError, setEditError] = useState("");
   const [sortKey, setSortKey] = useState("consecutivo");
   const [sortDir, setSortDir] = useState("desc");
   const [activeFilters, setActiveFilters] = useState({});
@@ -226,45 +196,6 @@ export default function HistoricoCajaTab() {
   const filterRef = useRef(null);
 
   const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
-
-  const openEditExpected = (cierre) => {
-    setSelected(null);
-    setEditingCierre(cierre);
-    setNuevoEfectivoEsperado(String(cierre.efectivo_esperado ?? 0));
-    setMotivoEdicion("");
-    setEditError("");
-  };
-
-  const saveExpectedEdit = async () => {
-    const value = Number(nuevoEfectivoEsperado);
-    if (nuevoEfectivoEsperado.trim() === "" || !Number.isFinite(value) || value < 0) {
-      setEditError("Ingresa un valor válido mayor o igual a cero.");
-      return;
-    }
-    if (motivoEdicion.trim().length < 8) {
-      setEditError("Explica el motivo de la corrección (mínimo 8 caracteres).");
-      return;
-    }
-    setSavingExpected(true);
-    setEditError("");
-    try {
-      const response = await base44.functions.invoke("gestionarCaja", {
-        action: "editar_efectivo_esperado",
-        cierre_id: editingCierre.id,
-        nuevo_efectivo_esperado: value,
-        motivo: motivoEdicion.trim(),
-      });
-      const result = response?.data ?? response;
-      if (!result?.success) throw new Error(result?.error || "No fue posible guardar la corrección.");
-      await queryClient.invalidateQueries({ queryKey: ["cierres_caja"] });
-      setEditingCierre(null);
-      setMotivoEdicion("");
-    } catch (error) {
-      setEditError(error?.response?.data?.error || error?.message || "Error al guardar la corrección.");
-    } finally {
-      setSavingExpected(false);
-    }
-  };
 
   const sorted_asc = [...cierres].sort((a, b) => (parseServerTimestamp(a.created_date)?.getTime() ?? 0) - (parseServerTimestamp(b.created_date)?.getTime() ?? 0));
   const consecutivoMap = Object.fromEntries(sorted_asc.map((c, i) => [c.id, `CC-${String(i + 1).padStart(4, "0")}`]));
@@ -506,42 +437,7 @@ export default function HistoricoCajaTab() {
       </div>
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
-        {selected && <CierreDetalle cierre={selected} consecutivo={consecutivoMap[selected.id]} canEditExpected={puedeEditarEfectivoEsperado} onEditExpected={openEditExpected} />}
-      </Dialog>
-
-      <Dialog open={!!editingCierre} onOpenChange={(open) => { if (!open && !savingExpected) setEditingCierre(null); }}>
-        {editingCierre && (
-          <DialogContent className="max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-teal-700">Corregir efectivo esperado</DialogTitle>
-              <p className="text-sm text-slate-500">Cierre {editingCierre.fecha} · {editingCierre.cerrado_por}</p>
-            </DialogHeader>
-            <div className="space-y-3 py-2">
-              <div className="rounded-xl bg-slate-50 p-3 text-sm">
-                <p className="text-xs text-slate-500">Valor actual esperado</p>
-                <p className="font-semibold">{fmt(editingCierre.efectivo_esperado)}</p>
-                <p className="mt-2 text-xs text-slate-500">Efectivo real (no se modifica)</p>
-                <p className="font-semibold">{fmt(editingCierre.efectivo_real)}</p>
-              </div>
-              <label className="block space-y-1 text-sm font-medium text-slate-700">
-                Nuevo efectivo esperado (COP)
-                <Input type="number" min="0" step="1" value={nuevoEfectivoEsperado} onChange={e => setNuevoEfectivoEsperado(e.target.value)} className="rounded-xl" />
-              </label>
-              <label className="block space-y-1 text-sm font-medium text-slate-700">
-                Motivo de la corrección (obligatorio)
-                <Textarea value={motivoEdicion} onChange={e => setMotivoEdicion(e.target.value)} maxLength={500} rows={3} placeholder="Ej. Corrección de digitación realizada por la administradora de sede..." />
-                <span className="text-xs font-normal text-slate-400">{motivoEdicion.length}/500 · mínimo 8 caracteres</span>
-              </label>
-              {editError && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{editError}</p>}
-              <div className="flex gap-2 justify-end pt-1">
-                <Button variant="outline" disabled={savingExpected} onClick={() => setEditingCierre(null)}>Cancelar</Button>
-                <Button disabled={savingExpected} onClick={saveExpectedEdit} className="bg-teal-700 hover:bg-teal-800 text-white">
-                  {savingExpected ? "Guardando..." : "Guardar corrección"}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        )}
+        {selected && <CierreDetalle cierre={selected} consecutivo={consecutivoMap[selected.id]} />}
       </Dialog>
     </div>
   );
