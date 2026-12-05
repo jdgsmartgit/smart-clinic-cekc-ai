@@ -9,6 +9,7 @@ import FidelizacionSection from "@/components/configuracion/FidelizacionSection"
 import Promociones from "@/pages/Promociones";
 import ConfigRegionalSection from "@/components/configuracion/ConfigRegionalSection";
 import ConfiguracionDatosClinica from "@/components/configuracion/ConfiguracionDatosClinica";
+import DestinosRetiroCajaSection from "@/components/configuracion/DestinosRetiroCajaSection";
 import ServiciosOperacionSection from "@/components/configuracion/ServiciosOperacionSection";
 import IntegracionesCatalogo from "@/components/integraciones/IntegracionesCatalogo";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ const CATEGORIES = [
       { id: "financiacion_ext", label: "Financiación externa", icon: Landmark },
       { id: "acciones_devolucion", label: "Acciones de devolución", icon: Undo2 },
       { id: "categorias_gasto", label: "Categorías de gasto", icon: Tag },
+      { id: "destinos_retiro_caja", label: "Destinos de retiros de caja", icon: Wallet },
       { id: "categorias_producto", label: "Categorías de productos", icon: Package },
     ]
   },
@@ -252,6 +254,7 @@ export default function Configuracion() {
           {activeTab === "unidades_medida" && <UnidadesMedidaSection />}
           {activeTab === "acciones_devolucion" && <AccionesDevolucionSection />}
           {activeTab === "categorias_gasto" && <CategoriasGastoSection />}
+          {activeTab === "destinos_retiro_caja" && <DestinosRetiroCajaSection />}
           {activeTab === "categorias_producto" && <CategoriasProductoSection />}
           {activeTab === "integraciones" && <IntegracionesSection />}
           {activeTab === "config_colaborador" && <ConfigColaboradorSection />}
@@ -1116,4 +1119,3 @@ function ConfigColaboradorSection() {
     </div>
   );
 }
-
