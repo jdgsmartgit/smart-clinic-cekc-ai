@@ -353,7 +353,18 @@ export default async function(req: Request): Promise<Response> {
 
     if (args?.action === "listar_destinos_retiro") {
       const tenantId = String(membership.tenant_id || "");
-      const rows = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, "nombre", 200);
+      let rows = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, "nombre", 200);
+      if (!rows?.length) {
+        const defaults = [
+          { nombre: "Consignación bancaria", descripcion: "Retiro destinado a consignación en una cuenta bancaria." },
+          { nombre: "Pago a proveedor", descripcion: "Retiro destinado al pago de proveedores." },
+          { nombre: "Entrega a custodia", descripcion: "Efectivo entregado a una persona responsable de su custodia." }
+        ];
+        for (const item of defaults) {
+          await db.DestinoRetiroCaja.create({ tenant_id: tenantId, ...item, activo: true, created_by: String(user.id), updated_by: String(user.id) });
+        }
+        rows = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, "nombre", 200);
+      }
       return Response.json({ success: true, destinos: rows || [] });
     }
     if (args?.action === "guardar_destino_retiro" || args?.action === "cambiar_estado_destino_retiro") {
