@@ -67,11 +67,17 @@ async function validarReferencias(db: any, tenantId: string, d: any): Promise<st
     const reales = filas(await db.Sede.filter({ tenant_id: tenantId, id: { $in: sedes } }, undefined, 200));
     if (reales.length !== sedes.length || reales.some((s: any) => s.empresa_id !== d.empresa_id)) return "Alguna sede no pertenece a la empresa o al tenant.";
   }
-  for (const [entidad, ids, etiqueta] of [["Servicio", d.servicios_ids, "servicios"], ["Producto", d.productos_ids, "productos"]] as any[]) {
-    if (ids?.length) {
-      const reales = filas(await db[entidad].filter({ tenant_id: tenantId, id: { $in: ids } }, undefined, 500));
-      if (reales.length !== ids.length) return `Alguno de los ${etiqueta} seleccionados no pertenece al tenant.`;
-    }
+  if (d.servicios_ids?.length) {
+    const reales = filas(await db.Servicio.filter({ tenant_id: tenantId, id: { $in: d.servicios_ids } }, undefined, 500));
+    if (reales.length !== d.servicios_ids.length) return "Alguno de los servicios seleccionados no pertenece al tenant.";
+  }
+  if (d.productos_ids?.length) {
+    const [productos, inventario] = await Promise.all([
+      filas(await db.Producto.filter({ tenant_id: tenantId, id: { $in: d.productos_ids } }, undefined, 500)),
+      filas(await db.Inventario.filter({ tenant_id: tenantId, id: { $in: d.productos_ids } }, undefined, 500)),
+    ]);
+    const idsValidos = new Set([...productos, ...inventario].map((p: any) => p.id));
+    if (d.productos_ids.some((id: string) => !idsValidos.has(id))) return "Alguno de los productos seleccionados no pertenece al tenant.";
   }
   return "";
 }
@@ -259,9 +265,12 @@ export default async function (req: Request): Promise<Response> {
       const tipo = texto(body.item?.tipo).toUpperCase();
       const itemId = texto(body.item?.id);
       const entidad = tipo === "PRODUCTO" ? "Producto" : "Servicio";
-      const registro = filas(await db[entidad].filter({ id: itemId, tenant_id: tenantId }, undefined, 1))[0];
+      let registro = filas(await db[entidad].filter({ id: itemId, tenant_id: tenantId }, undefined, 1))[0];
+      if (!registro && tipo === "PRODUCTO") {
+        registro = filas(await db.Inventario.filter({ id: itemId, tenant_id: tenantId }, undefined, 1))[0];
+      }
       if (!registro) return falla(404, "El artículo no existe en este tenant.");
-      const precioBase = Number(registro.precio);
+      const precioBase = Number(tipo === "PRODUCTO" ? (registro.precio ?? registro.precio_venta) : registro.precio);
       const cantidad = Math.max(1, Number(body.cantidad) || 1);
       const calculo = calcularPrecioPromocional(borrador, precioBase, cantidad);
       const canal = (borrador.canales_aplicables || [])[0] || "POS";
