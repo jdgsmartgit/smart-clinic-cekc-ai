@@ -162,6 +162,15 @@ export default async function(req: Request): Promise<Response> {
       apiKey
     );
     const previewUrl = txt(preview?.preview_url || preview?.data?.preview_url, 2000);
+    let interactivePreviewUrl = "";
+    if (/^https:\/\//i.test(previewUrl)) {
+      const url = new URL(previewUrl);
+      url.searchParams.set("interactive", "true");
+      url.searchParams.set("flow_action", "navigate");
+      url.searchParams.set("flow_action_payload", JSON.stringify({ screen: "LEAD_FORM" }));
+      url.searchParams.set("debug", "true");
+      interactivePreviewUrl = url.toString();
+    }
     return Response.json({
       success: true,
       flow_id: flowId,
@@ -169,7 +178,9 @@ export default async function(req: Request): Promise<Response> {
       status: "DRAFT",
       created,
       validation_errors: [],
-      preview_url: /^https:\/\//i.test(previewUrl) ? previewUrl : "",
+      preview_url: interactivePreviewUrl,
+      preview_mode: "interactive",
+      preview_debug: true,
       message: "Borrador creado y JSON cargado. El Flow no está publicado ni se ha enviado a ningún contacto."
     });
   } catch (error: any) {
