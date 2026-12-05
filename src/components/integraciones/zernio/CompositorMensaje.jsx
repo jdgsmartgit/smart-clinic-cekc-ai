@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { FileText, Loader2, Paperclip, Plus, Send, Smile, Sparkles, X, PackagePlus, Search } from "lucide-react";
+import { FileText, Loader2, Paperclip, Send, Smile, Sparkles, X, PackagePlus, Search } from "lucide-react";
 
 const EMOJIS = [
   "😀", "😊", "🙂", "😉", "😍", "🤩", "😎", "🤗", "😅", "😂",
@@ -224,15 +224,6 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
             {whatsappFlowTrigger}
             <button
               type="button"
-              onClick={() => inputArchivoRef.current?.click()}
-              disabled={enviando || !puedeAdjuntar}
-              title={puedeAdjuntar ? "Adjuntar imagen JPG/PNG o PDF" : "Solo WhatsApp admite adjuntos"}
-              aria-label="Adjuntar archivo"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
-              <Plus className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
               onClick={() => { setMostrarCatalogo((v) => !v); setMostrarRespuestas(false); setMostrarEmojis(false); setBusqueda(""); }}
               disabled={enviando || (!serviciosComerciales.length && !productosCatalogo.length)}
               title="Adjuntar productos o servicios del catálogo CEKC"
@@ -255,7 +246,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               disabled={enviando || !puedeAdjuntar}
               title="Adjuntar archivo"
               aria-label="Adjuntar archivo"
-              className={`${chip} hidden sm:inline-flex`}>
+              className={`${chip} inline-flex`}>
               <Paperclip className="h-4 w-4" />
             </button>
             <button
