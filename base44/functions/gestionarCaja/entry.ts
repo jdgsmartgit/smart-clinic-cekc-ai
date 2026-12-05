@@ -126,7 +126,7 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
           origen_numero: asText(record.factura_numero),
           estado: lateCapture ? "PENDIENTE_CONCILIACION" : "CONTABILIZADO",
           motivo_revision: lateCapture ? "Pago capturado más de cinco minutos después de la hora operativa declarada. Validar que el efectivo ingresó en ese instante." : "",
-          snapshot_origen: JSON.stringify({ id: sourceId, factura_id: record.factura_id, factura_numero: record.factura_numero, fecha: record.fecha, metodo, monto: amount, created_date: record.created_date }),
+          snapshot_origen: JSON.stringify({ id: sourceId, factura_id: record.factura_id, factura_numero: record.factura_numero, fecha: record.fecha, metodo: method, monto: amount, created_date: record.created_date }),
           version_motor: VERSION
         };
       }
@@ -153,7 +153,7 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
         origen_numero: asText(record.numero),
         estado: exactSameDay ? "CONTABILIZADO" : "PENDIENTE_CONCILIACION",
         motivo_revision: exactSameDay ? "" : "Gasto retroactivo: la fecha operativa difiere de la fecha de registro. Requiere validar el momento real del desembolso.",
-        snapshot_origen: JSON.stringify({ id: sourceId, numero: record.numero, fecha: date, metodo, valor: amount, estado: record.estado, created_date: record.created_date }),
+        snapshot_origen: JSON.stringify({ id: sourceId, numero: record.numero, fecha: date, metodo: method, valor: amount, estado: record.estado, created_date: record.created_date }),
         version_motor: VERSION
       };
     }
