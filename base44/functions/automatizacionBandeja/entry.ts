@@ -2015,6 +2015,7 @@ async function procesarTenant(base44, config, contexto) {
           workflow_token: workflowToken,
           conversationId: conversacion.id,
           servicioId: servicioElegible.id,
+          idempotencyKey: `${clave.slice(0, 150)}.oferta`,
           dias: 7,
           franja: franjaValoracionElegida === "mañana" ? "MANANA" : "TARDE",
           maxOpciones: 5,
