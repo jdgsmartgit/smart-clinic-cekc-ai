@@ -183,7 +183,7 @@ export default function CierreCajaTab() {
   // Incluye TODOS los movimientos entre el último cierre y hoy, no solo los de hoy.
   // Caso validación: cierre 14may=740050, gastos 15may=739930 → 740050-739930=120 ✅
   const efectivoEsperado = saldoBase + entradasEfectivoAcumuladas - gastosEfectivoAcumulados;
-  const efectivoRealNumerico = efectivoReal === "" ? null : Number(String(efectivoReal).replace(/[^\\d-]/g, ""));
+  const efectivoRealNumerico = efectivoReal === "" ? null : Number(String(efectivoReal).replace(/[^\d-]/g, ""));
   const diferencia = efectivoRealNumerico !== null ? efectivoRealNumerico - efectivoEsperado : null;
   const estadoCierre = diferencia === null ? null : diferencia > 0 ? "Sobrante" : diferencia < 0 ? "Faltante" : "Cuadre Exacto";
 
@@ -271,7 +271,7 @@ export default function CierreCajaTab() {
         {/* Efectivo real */}
         <div className="space-y-2">
           <label className="text-sm font-medium text-slate-700">Efectivo real en caja</label>
-          <Input type="text" inputMode="numeric" value={efectivoReal} onChange={e => setEfectivoReal(e.target.value.replace(/[^\\d]/g, ""))} placeholder="Ej. 153000" className="rounded-xl" />
+          <Input type="text" inputMode="numeric" value={efectivoReal} onChange={e => setEfectivoReal(e.target.value.replace(/[^\d]/g, ""))} placeholder="Ej. 153000" className="rounded-xl" />
           {diferencia !== null && (
             <div className={`flex items-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm ${estadoCierre === "Cuadre Exacto" ? "bg-green-50 text-green-700" : estadoCierre === "Sobrante" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
               {estadoCierre === "Cuadre Exacto" ? <CheckCircle className="w-5 h-5" /> : estadoCierre === "Sobrante" ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
