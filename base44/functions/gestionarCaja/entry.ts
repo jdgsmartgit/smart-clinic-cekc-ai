@@ -128,8 +128,11 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
     if (record?.estado === "Pagado" && CASH_METHOD.test(method) && Number.isFinite(amount) && amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const recordedAt = asText(record.created_date);
       const recordedLocalDate = recordedAt ? localDateFromUtc(recordedAt, timeZone) : "";
-      const exactSameDay = recordedLocalDate === date;
-      const occurredAt = exactSameDay && recordedAt
+      const recordedMs = recordedAt ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(recordedAt) ? recordedAt : recordedAt + "Z").getTime() : 0;
+      const sameDateClosures = await db.CierreCaja.filter({ ...scope, fecha: date }, "-created_date", 10);
+      const enteredAfterSameDayClose = (sameDateClosures || []).some((c: any) => recordedMs > new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(c.created_date || "")) ? c.created_date : String(c.created_date || "") + "Z").getTime());
+      const exactSameDay = recordedLocalDate === date && !enteredAfterSameDayClose;
+      const occurredAt = recordedLocalDate === date && recordedAt
         ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(recordedAt) ? recordedAt : recordedAt + "Z").toISOString()
         : localDateTimeToUtc(date + " 12:00", timeZone);
       desired = {
