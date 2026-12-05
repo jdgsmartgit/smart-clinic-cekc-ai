@@ -195,7 +195,17 @@ export default function HistoricoCajaTab() {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const filterRef = useRef(null);
 
-  const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
+  const { data: cierres = [], isLoading: cargandoCierres, isError: errorCierres, error: detalleErrorCierres, refetch: recargarCierres } = useQuery({
+    queryKey: ["cierres_caja"],
+    queryFn: async () => {
+      const response = await base44.functions.invoke("listarHistoricoCaja", {});
+      if (response?.data?.success !== true) {
+        throw new Error(response?.data?.error || "No fue posible cargar el histórico de caja.");
+      }
+      return response.data.items || [];
+    },
+    retry: 1,
+  });
 
   const sorted_asc = [...cierres].sort((a, b) => (parseServerTimestamp(a.created_date)?.getTime() ?? 0) - (parseServerTimestamp(b.created_date)?.getTime() ?? 0));
   const consecutivoMap = Object.fromEntries(sorted_asc.map((c, i) => [c.id, `CC-${String(i + 1).padStart(4, "0")}`]));
