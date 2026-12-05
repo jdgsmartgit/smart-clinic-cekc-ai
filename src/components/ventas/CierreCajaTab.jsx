@@ -10,6 +10,7 @@ import { useRegional } from "@/lib/RegionalContext";
 import { useTenant } from "@/lib/TenantContext";
 import { usePermisos } from "@/lib/PermisosContext";
 import { fmtMonto } from "@/utils/formatDate";
+import RetirosCajaPanel from "@/components/ventas/RetirosCajaPanel";
 
 /**
  * Convierte un timestamp UTC (string ISO o Date) a la clave de fecha local YYYY-MM-DD
@@ -293,6 +294,7 @@ export default function CierreCajaTab() {
         )}
       </div>
 
+      <RetirosCajaPanel />
     </div>
   );
 }
