@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+import { secrets } from "base44:runtime";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { resolverDuracionOferta } from "../../shared/duracionOferta.ts";
@@ -40,17 +41,22 @@ export default async function (req: Request): Promise<Response> {
   if (req.method !== "POST") return fail(405, "Método no permitido.", "METHOD_NOT_ALLOWED");
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
-    if (!user) return fail(401, "Autenticación requerida.", "AUTH_REQUIRED");
-
     const body = await req.json().catch(() => ({}));
     const tenantIdSolicitado = txt(body.tenantId);
-    const ctx = await resolverTenantObjetivo(base44.asServiceRole.entities, user, tenantIdSolicitado);
+    const suppliedWorkflowToken = txt(body.workflow_token);
+    const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
+    const trustedWorkflow = Boolean(expectedWorkflowToken && suppliedWorkflowToken === expectedWorkflowToken
+      && expectedWorkflowTenantId && tenantIdSolicitado === expectedWorkflowTenantId);
+    const user = trustedWorkflow ? null : await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
+    if (!trustedWorkflow && !user) return fail(401, "Autenticación requerida.", "AUTH_REQUIRED");
+
+    const ctx = await resolverTenantObjetivo(base44.asServiceRole.entities, user, tenantIdSolicitado, trustedWorkflow ? expectedWorkflowTenantId : "");
     if (ctx.error) return Response.json(ctx.error.body, { status: ctx.error.status });
     const tenantId = ctx.tenantId;
     const acceso = { platformAdmin: ctx.platformAdmin, membership: ctx.membership };
     const esAdmin = ctx.platformAdmin || ROLES_ADMIN.has(ctx.membership?.rol);
-    if (!esAdmin) {
+    if (!trustedWorkflow && !esAdmin) {
       const roleIds = [...new Set(Array.isArray(user.assigned_roles) ? user.assigned_roles.filter((id: unknown) => typeof id === "string" && id) : [])];
       const roleRows = await Promise.all(roleIds.map((id: string) => base44.asServiceRole.entities.Role.filter({ id }, undefined, 1)));
       const roles = roleRows.flat().filter((role: any) => role?.activo !== false
@@ -240,11 +246,11 @@ export default async function (req: Request): Promise<Response> {
       opciones_json: JSON.stringify(opciones),
       opciones_payload_json: JSON.stringify(opciones.map((o: any) => ({ id: o.opcion_id, title: `${o.fecha} ${o.hora}` }))),
       idempotency_key: crypto.randomUUID(),
-      creada_por_user_id: user.id,
+      creada_por_user_id: user?.id || "workflow:automatizacionBandeja",
       vence_at: vence,
       ultima_verificacion_at: ahora,
       disponibilidad_vigente: true,
-      historial_json: JSON.stringify([{ evento: "BORRADOR_CREADO", at: ahora, actor_id: user.id }]),
+      historial_json: JSON.stringify([{ evento: "BORRADOR_CREADO", at: ahora, actor_id: user?.id || "workflow:automatizacionBandeja" }]),
     });
 
     return Response.json({
