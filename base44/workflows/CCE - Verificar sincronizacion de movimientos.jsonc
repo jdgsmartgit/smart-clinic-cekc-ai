@@ -1,0 +1,70 @@
+{
+  "name": "CCE - Verificar sincronizacion de movimientos",
+  "description": "Prueba controlada de idempotencia del sincronizador de pagos y gastos existentes.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "one_time",
+      "cron_expression": null,
+      "one_time_date": "2099-01-01T00:00:00Z",
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "cce_verificar_sincronizacion_movimientos",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "secrets": [
+      "CCE_CASH_WORKFLOW_TOKEN"
+    ],
+    "do": [
+      {
+        "probar_pago": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "gestionarCaja",
+            "args": {
+              "workflow_token": "${ .secrets.CCE_CASH_WORKFLOW_TOKEN }",
+              "action": "sync_source",
+              "entity_name": "TransaccionPago",
+              "entity_id": "6a61633611254ba06a37b80a"
+            }
+          },
+          "then": "probar_gasto",
+          "x-base44": {
+            "title": "Verificar idempotencia de pago"
+          }
+        }
+      },
+      {
+        "probar_gasto": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "gestionarCaja",
+            "args": {
+              "workflow_token": "${ .secrets.CCE_CASH_WORKFLOW_TOKEN }",
+              "action": "sync_source",
+              "entity_name": "Gasto",
+              "entity_id": "6a349205ebda5d3ca8d85213"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Verificar idempotencia de gasto"
+          }
+        }
+      }
+    ]
+  }
+}
