@@ -389,8 +389,17 @@ export default function HistoricoCajaTab() {
               </DragDropContext>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filtrados.length === 0 && (
-                <tr><td colSpan={orderedCols.length} className="text-center py-10 text-slate-400">No hay registros</td></tr>
+              {cargandoCierres && (
+                <tr><td colSpan={orderedCols.length} className="text-center py-10 text-slate-400">Cargando histórico de caja...</td></tr>
+              )}
+              {errorCierres && (
+                <tr><td colSpan={orderedCols.length} className="text-center py-8 text-red-600">
+                  <p>{detalleErrorCierres?.message || "No fue posible consultar el histórico."}</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => recargarCierres()}>Reintentar</Button>
+                </td></tr>
+              )}
+              {!cargandoCierres && !errorCierres && filtrados.length === 0 && (
+                <tr><td colSpan={orderedCols.length} className="text-center py-10 text-slate-400">No hay registros para el ámbito autorizado.</td></tr>
               )}
               {filtrados.map(c => (
                 <tr key={c.id} className="hover:bg-slate-50">
