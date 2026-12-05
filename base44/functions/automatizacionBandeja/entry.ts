@@ -786,7 +786,7 @@ function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
   if (!servicio) {
     return {
       responder: true,
-      respuesta: "Tenemos varias opciones de Cierre de Costillas. ¿Te refieres al plan de 1 sesión, Start de 4 sesiones, Silver de 10 sesiones o Premium de 15 sesiones? Así te compartimos exactamente lo que incluye cada plan.",
+      respuesta: "¡Claro! ¿De cuál tratamiento o plan te gustaría saber lo que incluye? Así te compartimos la información exacta.",
       motivo: "La pregunta solicita inclusiones, pero el historial no identifica un plan único; se pide aclaración en lugar de omitir la respuesta.",
     };
   }
@@ -1165,7 +1165,7 @@ function seleccionarServicioDesdeRespuestasPersistidas(servicios, registros) {
   const ahora = Date.now();
   for (const registro of lista) {
     if (!registro || registro.estado !== "ENVIADA") continue;
-    const fecha = Date.parse(registro.fecha_creacion || registro.ultimo_intento || "");
+    const fecha = Date.parse(registro.ultimo_intento || registro.created_date || "");
     if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) continue;
 
     // La respuesta previamente enviada contiene el nombre completo del servicio
@@ -2209,7 +2209,7 @@ async function procesarTenant(base44, config, contexto) {
           servicioId: servicioElegible.id,
           idempotencyKey: `${clave.slice(0, 150)}.oferta`,
           dias: 7,
-          franja: franjaValoracionElegida === "mañana" ? "MANANA" : "TARDE",
+          franja: FRANJA_CODIGO[franjaValoracionElegida],
           maxOpciones: 5,
         });
         const generacion = generacionRaw?.data || generacionRaw;
@@ -2217,7 +2217,7 @@ async function procesarTenant(base44, config, contexto) {
           throw new Error(texto(generacion?.error || "No fue posible generar la oferta de horarios."));
         }
         if (generacion.estado === "SIN_DISPONIBILIDAD") {
-          const mensajeSinDisponibilidad = `Por ahora no encontramos horarios disponibles en la franja de la ${franjaValoracionElegida} durante los próximos 7 días. Nuestro equipo puede ayudarte a revisar otras opciones.`;
+          const mensajeSinDisponibilidad = `Por ahora no encontramos horarios disponibles en la franja de la ${franjaValoracionElegida} durante los próximos 7 días. ¿Te gustaría que revisemos otra franja: mañana, tarde o noche?`;
           const envioSinDisponibilidad = await sendZernioMessage({
             db: base44.asServiceRole.entities,
             apiKey: apiKeyZernio,

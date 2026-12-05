@@ -1,6 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 
-const VERSION = "TREASURY-2.2.1";
+const VERSION = "TREASURY-2.2.2";
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa"]);
 const OPERATOR_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "tesoreria"]);
 
@@ -17,6 +17,31 @@ function validDate(value: unknown): boolean {
 }
 function responseError(message: string, code: string, status = 400) {
   return Response.json({ success: false, error: message, code }, { status });
+}
+function asObject(value: unknown): Record<string, any> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+}
+function normalizeInput(payload: any): Record<string, any> {
+  const root = asObject(payload);
+  const data = asObject(root.data);
+  const input = asObject(root.input);
+  const args = asObject(root.args);
+  const rootScope = asObject(root.scope);
+  const dataScope = asObject(data.scope);
+  const inputScope = asObject(input.scope);
+  const argsScope = asObject(args.scope);
+  // Base44 puede envolver el body en args/input/data. Conservamos los campos
+  // del nivel raíz y damos prioridad al contenedor más específico.
+  return {
+    ...root,
+    ...data,
+    ...input,
+    ...args,
+    ...rootScope,
+    ...dataScope,
+    ...inputScope,
+    ...argsScope
+  };
 }
 async function getScope(db: any, user: any, args: any) {
   const tenantId = txt(args.tenant_id);
@@ -100,7 +125,7 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
     if (!user) return responseError("Autenticación requerida.", "AUTH_REQUIRED", 401);
     const payload = await req.json().catch(() => ({}));
-    const args = payload?.args || payload?.input || payload?.data || payload;
+    const args = normalizeInput(payload);
     const action = txt(args.action);
     const db = base44.asServiceRole.entities;
 

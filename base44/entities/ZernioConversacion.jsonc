@@ -260,6 +260,49 @@
         "CONVERTIDO_PACIENTE"
       ],
       "description": "Estado comercial de conversi\u00f3n de esta conversaci\u00f3n; independiente de estado_seguimiento."
+    },
+    "agente_etapa": {
+      "type": "string",
+      "enum": [
+        "SIN_ETAPA",
+        "VALORACION_OFRECIDA",
+        "CAPTURANDO_DATOS",
+        "ESPERANDO_FRANJA",
+        "OFERTA_ENVIADA"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "SIN_ETAPA",
+      "description": "Etapa conversacional vigente del agente autom\u00e1tico en esta conversaci\u00f3n. Se guarda para no deducirla del historial de mensajes."
+    },
+    "agente_etapa_actualizada_at": {
+      "type": "string",
+      "description": "Instante ISO 8601 UTC del \u00faltimo cambio de etapa; pasadas 24 horas la etapa se considera vencida."
+    },
+    "agente_servicio_id": {
+      "type": "string",
+      "description": "\u00daltimo servicio o plan que el contacto eligi\u00f3 expresamente en la conversaci\u00f3n con el agente."
+    },
+    "agente_servicio_nombre": {
+      "type": "string"
+    },
+    "agente_franja": {
+      "type": "string",
+      "enum": [
+        "MANANA",
+        "TARDE",
+        "NOCHE"
+      ],
+      "description": "Franja horaria elegida por el contacto para su valoraci\u00f3n."
+    },
+    "agente_oferta_id": {
+      "type": "string",
+      "description": "ID de la \u00faltima oferta de horarios enviada por el agente."
     }
   },
   "required": [
