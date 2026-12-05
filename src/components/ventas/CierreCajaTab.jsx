@@ -105,6 +105,11 @@ export default function CierreCajaTab() {
     enabled: !!tenantId,
     queryFn: () => base44.entities.Gasto.filter(scopeFiltro, "-created_date"),
   });
+  const { data: movimientosCaja = [] } = useQuery({
+    queryKey: ["movimientos_caja", scopeFiltro],
+    enabled: !!tenantId,
+    queryFn: () => base44.entities.MovimientoCaja.filter(scopeFiltro, "-ocurrido_en"),
+  });
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
   // Fecha local de hoy según zona horaria configurada (ej. "2025-05-19" en Bogotá)
@@ -129,56 +134,50 @@ export default function CierreCajaTab() {
   const corteAnteriorMs = cierreAnterior ? getClosureCutoff(cierreAnterior) : 0;
   const ahoraMs = Date.now();
 
-  // ── Transacciones DESDE el último cierre hasta hoy (inclusive) ────────────
-  // Usa t.fecha (YYYY-MM-DD HH:MM, hora local guardada en el registro) para
-  // la comparación de fechas, igual que los gastos usan g.fecha.
-  // Fallback a created_date convertido a tz si t.fecha no existe.
+  // ── Libro de caja: fuente única para el saldo acumulado ───────────────────
+  // Solo movimientos contabilizados y ocurridos después del último corte.
+  // Los pendientes no alteran el efectivo esperado hasta que se validen.
+  const movimientosAcumulados = movimientosCaja.filter(m => {
+    const instante = parseServerInstant(m.ocurrido_en)?.getTime();
+    return m.estado === "CONTABILIZADO" &&
+      Number.isFinite(instante) &&
+      instante > corteAnteriorMs &&
+      instante <= ahoraMs &&
+      (!m.fecha_operativa || m.fecha_operativa <= todayLocal);
+  });
+  const movimientosPendientes = movimientosCaja.filter(m =>
+    m.estado === "PENDIENTE_CONCILIACION" &&
+    (!fechaUltimoCierre || !m.fecha_operativa || m.fecha_operativa >= fechaUltimoCierre) &&
+    (!m.fecha_operativa || m.fecha_operativa <= todayLocal)
+  );
+  const entradasCaja = movimientosAcumulados.filter(m => m.direccion === "ENTRADA");
+  const salidasCaja = movimientosAcumulados.filter(m => m.direccion === "SALIDA");
+  const ventasEfectivoAcumuladas = entradasCaja
+    .filter(m => ["VENTA_EFECTIVO", "APERTURA"].includes(m.tipo_movimiento))
+    .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const otrosIngresosEfectivo = entradasCaja
+    .filter(m => !["VENTA_EFECTIVO", "APERTURA"].includes(m.tipo_movimiento))
+    .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const gastosEfectivoAcumulados = salidasCaja
+    .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const entradasEfectivoAcumuladas = ventasEfectivoAcumuladas + otrosIngresosEfectivo;
+
+  // Desglose de HOY para mostrar ventas y gastos informativos.
   const getTxDateKey = (t) => {
-    if (t.fecha) return t.fecha.slice(0, 10); // "2026-05-12 19:07" → "2026-05-12"
+    if (t.fecha) return t.fecha.slice(0, 10);
     return getDateKey(t.created_date, tz);
   };
-
-  const transAcumuladas = trans.filter(t => {
-    const fechaTx = getTxDateKey(t);
-    if (!fechaTx || fechaTx > todayLocal) return false;
-    const instanteTx = t.fecha
-      ? localDateTimeToUtc(t.fecha, tz)?.getTime()
-      : parseServerInstant(t.created_date)?.getTime();
-    return Number.isFinite(instanteTx) && instanteTx > corteAnteriorMs && instanteTx <= ahoraMs;
-  });
-
-  // Ventas efectivo acumuladas (solo método "Efectivo")
-  const ventasEfectivoAcumuladas = transAcumuladas
-    .filter(t => t.metodo === "Efectivo")
-    .reduce((s, t) => s + (Number(t.monto) || 0), 0);
-
-  // Desglose de HOY para mostrar en pantalla (no contable, solo informativo)
   const transHoy = trans.filter(t => getTxDateKey(t) === todayLocal);
-  const totalVentas = transHoy.reduce((s, t) => s + (t.monto || 0), 0);
+  const totalVentas = transHoy.reduce((s, t) => s + (Number(t.monto) || 0), 0);
   const desglose = transHoy.reduce((acc, t) => {
-    acc[t.metodo] = (acc[t.metodo] || 0) + t.monto;
+    acc[t.metodo] = (acc[t.metodo] || 0) + (Number(t.monto) || 0);
     return acc;
   }, {});
   const otrosMetodos = totalVentas - (desglose["Efectivo"] || 0);
 
-  // ── Gastos efectivo DESDE el último cierre hasta hoy (inclusive) ──────────
-  // g.fecha es YYYY-MM-DD local guardado por el usuario → comparación directa válida.
-  const gastosAcumulados = gastosHoyData.filter(g => {
-    if (g.estado !== "Pagado" || g.metodo_pago !== "Efectivo") return false;
-    if (!g.fecha || g.fecha > todayLocal) return false;
-    // Gasto solo tiene fecha (sin hora): usamos created_date como instante de
-    // registro y exigimos que pertenezca al periodo posterior al último corte.
-    const registradoMs = parseServerInstant(g.created_date)?.getTime();
-    if (!Number.isFinite(registradoMs) || registradoMs <= corteAnteriorMs || registradoMs > ahoraMs) return false;
-    // No arrastrar automáticamente gastos retroactivos anteriores al último cierre.
-    if (fechaUltimoCierre && g.fecha < fechaUltimoCierre) return false;
-    return true;
-  });
-  const gastosEfectivoAcumulados = gastosAcumulados.reduce((s, g) => s + (Number(g.valor) || 0), 0);
-
   // Gastos de HOY para tarjeta informativa
   const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado === "Pagado");
-  const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
+  const totalGastosHoy = gastosHoy.reduce((s, g) => s + (Number(g.valor) || 0), 0);
 
   // ── Efectivo esperado ACUMULATIVO CORRECTO ────────────────────────────────
   // Incluye TODOS los movimientos entre el último cierre y hoy, no solo los de hoy.
@@ -197,6 +196,7 @@ export default function CierreCajaTab() {
       total_gastos: totalGastosHoy,
       saldo_base: saldoBase,
       ventas_efectivo_acumuladas: ventasEfectivoAcumuladas,
+      otros_ingresos_efectivo: otrosIngresosEfectivo,
       gastos_efectivo_acumulados: gastosEfectivoAcumulados,
       desde: fechaUltimoCierre || "inicio",
     }),
@@ -212,14 +212,14 @@ export default function CierreCajaTab() {
       return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}:${value("second")}`;
     })(),
     saldo_base_snapshot: saldoBase,
-    entradas_efectivo_snapshot: ventasEfectivoAcumuladas,
+    entradas_efectivo_snapshot: entradasEfectivoAcumuladas,
     salidas_efectivo_snapshot: gastosEfectivoAcumulados,
     movimientos_snapshot: JSON.stringify({
-      pagos: transAcumuladas.filter(t => t.metodo === "Efectivo").map(t => t.id),
-      gastos: gastosAcumulados.map(g => g.id),
+      movimientos: movimientosAcumulados.map(m => m.id),
+      pendientes: movimientosPendientes.map(m => m.id),
     }),
     conciliacion_version: "CCE-1.0.0",
-    conciliacion_estado: "PENDIENTE",
+    conciliacion_estado: movimientosPendientes.length || diferencia !== 0 ? "PENDIENTE_REVISION" : "CONCILIADO",
     ...tenantScope,
   };
 
