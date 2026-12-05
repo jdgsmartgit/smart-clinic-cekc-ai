@@ -1,0 +1,68 @@
+{
+  "name": "ReconciliacionCajaBatch",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "PROCESANDO",
+        "COMPLETADO",
+        "ERROR"
+      ]
+    },
+    "total_registros": {
+      "type": "integer"
+    },
+    "procesados": {
+      "type": "integer"
+    },
+    "patches_json": {
+      "type": "string"
+    },
+    "resultado_json": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "version",
+    "estado",
+    "total_registros",
+    "patches_json"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "name": "ZernioOfertaHorarios",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "conversation_id": {
+      "type": "string"
+    },
+    "canal": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "instagram",
+        "facebook"
+      ]
+    },
+    "contact_id": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "BORRADOR",
+        "ENVIADA",
+        "SELECCIONADA",
+        "VENCIDA",
+        "REEMPLAZADA",
+        "CANCELADA"
+      ],
+      "default": "BORRADOR"
+    },
+    "fecha_inicio_busqueda": {
+      "type": "string",
+      "format": "date"
+    },
+    "fecha_fin_busqueda": {
+      "type": "string",
+      "format": "date"
+    },
+    "franja": {
+      "type": "string",
+      "enum": [
+        "MANANA",
+        "TARDE",
+        "NOCHE",
+        "CUALQUIERA"
+      ]
+    },
+    "duracion_minutos": {
+      "type": "number"
+    },
+    "zona_horaria": {
+      "type": "string"
+    },
+    "opciones_json": {
+      "type": "string"
+    },
+    "opciones_payload_json": {
+      "type": "string"
+    },
+    "mensaje_enviado": {
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "creada_por_user_id": {
+      "type": "string"
+    },
+    "enviada_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "vence_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "seleccion_opcion_id": {
+      "type": "string"
+    },
+    "seleccion_fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "seleccion_hora": {
+      "type": "string"
+    },
+    "seleccion_profesional_id": {
+      "type": "string"
+    },
+    "seleccion_profesional_nombre": {
+      "type": "string"
+    },
+    "seleccion_recibida_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ultima_verificacion_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "disponibilidad_vigente": {
+      "type": "boolean",
+      "default": false
+    },
+    "oferta_anterior_id": {
+      "type": "string"
+    },
+    "historial_json": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "profile_id",
+    "account_id",
+    "conversation_id",
+    "canal",
+    "estado",
+    "zona_horaria",
+    "opciones_json"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "name": "MovimientoCaja",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "tipo_movimiento": {
+      "type": "string",
+      "enum": [
+        "VENTA_EFECTIVO",
+        "GASTO_EFECTIVO",
+        "DEVOLUCION_EFECTIVO",
+        "APERTURA",
+        "RETIRO",
+        "AJUSTE_ENTRADA",
+        "AJUSTE_SALIDA",
+        "REVERSO"
+      ]
+    },
+    "direccion": {
+      "type": "string",
+      "enum": [
+        "ENTRADA",
+        "SALIDA"
+      ]
+    },
+    "monto": {
+      "type": "number"
+    },
+    "metodo_pago": {
+      "type": "string"
+    },
+    "fecha_operativa": {
+      "type": "string",
+      "format": "date"
+    },
+    "ocurrido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "precision_temporal": {
+      "type": "string",
+      "enum": [
+        "INSTANTE",
+        "FECHA_SIN_HORA",
+        "DESCONOCIDA"
+      ]
+    },
+    "origen_entidad": {
+      "type": "string",
+      "enum": [
+        "TransaccionPago",
+        "Gasto",
+        "CierreCaja",
+        "Manual"
+      ]
+    },
+    "origen_id": {
+      "type": "string"
+    },
+    "origen_numero": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "CONTABILIZADO",
+        "PENDIENTE_CONCILIACION",
+        "REVERSADO",
+        "ANULADO"
+      ],
+      "default": "CONTABILIZADO"
+    },
+    "motivo_revision": {
+      "type": "string"
+    },
+    "reversa_de_id": {
+      "type": "string"
+    },
+    "cierre_caja_id": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "snapshot_origen": {
+      "type": "string"
+    },
+    "version_motor": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "tipo_movimiento",
+    "direccion",
+    "monto",
+    "fecha_operativa",
+    "origen_entidad",
+    "origen_id",
+    "idempotency_key",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

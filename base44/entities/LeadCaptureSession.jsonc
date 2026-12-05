@@ -1,0 +1,94 @@
+{
+  "name": "LeadCaptureSession",
+  "type": "object",
+  "description": "Sesiones de captura de datos iniciales de leads desde CRM Inbox. No almacenar PII del formulario en esta entidad.",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "conversation_record_id": {
+      "type": "string"
+    },
+    "conversation_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "canal": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "instagram",
+        "facebook"
+      ]
+    },
+    "token_hash": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "PROCESANDO",
+        "COMPLETADA",
+        "VENCIDA",
+        "CANCELADA"
+      ],
+      "default": "PENDIENTE"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consent_version": {
+      "type": "string"
+    },
+    "consent_text": {
+      "type": "string"
+    },
+    "created_by_user_id": {
+      "type": "string"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "patient_id": {
+      "type": "string"
+    },
+    "error_code": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "conversation_record_id",
+    "conversation_id",
+    "profile_id",
+    "account_id",
+    "canal",
+    "token_hash",
+    "estado",
+    "expires_at",
+    "consent_version",
+    "consent_text"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
