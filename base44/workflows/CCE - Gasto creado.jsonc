@@ -29,12 +29,16 @@
                 "type": "create",
                 "entity_name": "Gasto",
                 "entity_id": "${ .trigger.data.id }"
-              }
+              },
+              "workflow_token": "${ .secrets.CCE_CASH_WORKFLOW_TOKEN }"
             }
           },
           "then": "end"
         }
       }
+    ],
+    "secrets": [
+      "CCE_CASH_WORKFLOW_TOKEN"
     ]
   }
 }
