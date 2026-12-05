@@ -37,6 +37,40 @@ function getTodayLocal(tz) {
   return getDateKey(new Date(), tz);
 }
 
+// Convierte una fecha/hora local de negocio a un instante UTC sin depender
+// de la zona horaria configurada en el navegador/dispositivo.
+function localDateTimeToUtc(value, tz) {
+  const match = String(value || "").trim().match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})(?::(\\d{2}))?$/);
+  if (!match) return null;
+  const [year, month, day] = match[1].split("-").map(Number);
+  const [hour, minute] = match[2].split(":").map(Number);
+  const second = Number(match[3] || 0);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, second);
+  let guess = desired;
+  for (let i = 0; i < 3; i++) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(guess));
+    const get = (type) => Number(parts.find(p => p.type === type)?.value || 0);
+    const represented = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+    guess += desired - represented;
+  }
+  return new Date(guess);
+}
+
+function parseServerInstant(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  const normalized = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(text) ? text : `${text}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getClosureCutoff(cierre) {
+  return parseServerInstant(cierre?.corte_at_utc || cierre?.created_date)?.getTime() ?? 0;
+}
+
 export default function CierreCajaTab() {
   const { config: regionalConfig } = useRegional();
   const { tenant, empresa, sede, filtroSede } = useTenant();
@@ -87,12 +121,13 @@ export default function CierreCajaTab() {
   // sin cierre (fin de semana, festivos, etc.). Nunca reinicia a 0.
   const cierreAnterior = cierres
     .filter(c => c.fecha < todayLocal)
-    .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
+    .sort((a, b) => getClosureCutoff(b) - getClosureCutoff(a))[0];
 
-  // Saldo base: efectivo_real del último cierre (0 si no hay ninguno)
+  // El arqueo real del último cierre es el saldo de arranque del siguiente periodo.
   const saldoBase = Number(cierreAnterior?.efectivo_real) || 0;
-  // Fecha desde la que acumular (día siguiente al último cierre, o null si no hay cierre previo)
   const fechaUltimoCierre = cierreAnterior?.fecha || null;
+  const corteAnteriorMs = cierreAnterior ? getClosureCutoff(cierreAnterior) : 0;
+  const ahoraMs = Date.now();
 
   // ── Transacciones DESDE el último cierre hasta hoy (inclusive) ────────────
   // Usa t.fecha (YYYY-MM-DD HH:MM, hora local guardada en el registro) para
@@ -105,9 +140,11 @@ export default function CierreCajaTab() {
 
   const transAcumuladas = trans.filter(t => {
     const fechaTx = getTxDateKey(t);
-    if (!fechaTx) return false;
-    const desdeOk = !fechaUltimoCierre || fechaTx > fechaUltimoCierre;
-    return desdeOk && fechaTx <= todayLocal;
+    if (!fechaTx || fechaTx > todayLocal) return false;
+    const instanteTx = t.fecha
+      ? localDateTimeToUtc(t.fecha, tz)?.getTime()
+      : parseServerInstant(t.created_date)?.getTime();
+    return Number.isFinite(instanteTx) && instanteTx > corteAnteriorMs && instanteTx <= ahoraMs;
   });
 
   // Ventas efectivo acumuladas (solo método "Efectivo")
@@ -127,14 +164,20 @@ export default function CierreCajaTab() {
   // ── Gastos efectivo DESDE el último cierre hasta hoy (inclusive) ──────────
   // g.fecha es YYYY-MM-DD local guardado por el usuario → comparación directa válida.
   const gastosAcumulados = gastosHoyData.filter(g => {
-    if (g.estado === "Anulado" || g.metodo_pago !== "Efectivo") return false;
-    const desdeOk = !fechaUltimoCierre || g.fecha > fechaUltimoCierre;
-    return desdeOk && g.fecha <= todayLocal;
+    if (g.estado !== "Pagado" || g.metodo_pago !== "Efectivo") return false;
+    if (!g.fecha || g.fecha > todayLocal) return false;
+    // Gasto solo tiene fecha (sin hora): usamos created_date como instante de
+    // registro y exigimos que pertenezca al periodo posterior al último corte.
+    const registradoMs = parseServerInstant(g.created_date)?.getTime();
+    if (!Number.isFinite(registradoMs) || registradoMs <= corteAnteriorMs || registradoMs > ahoraMs) return false;
+    // No arrastrar automáticamente gastos retroactivos anteriores al último cierre.
+    if (fechaUltimoCierre && g.fecha < fechaUltimoCierre) return false;
+    return true;
   });
   const gastosEfectivoAcumulados = gastosAcumulados.reduce((s, g) => s + (Number(g.valor) || 0), 0);
 
   // Gastos de HOY para tarjeta informativa
-  const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado !== "Anulado");
+  const gastosHoy = gastosHoyData.filter(g => g.fecha === todayLocal && g.estado === "Pagado");
   const totalGastosHoy = gastosHoy.reduce((s, g) => s + (g.valor || 0), 0);
 
   // ── Efectivo esperado ACUMULATIVO CORRECTO ────────────────────────────────
@@ -158,6 +201,25 @@ export default function CierreCajaTab() {
       desde: fechaUltimoCierre || "inicio",
     }),
     notas, estado: estadoCierre,
+    corte_at_utc: new Date().toISOString(),
+    corte_fecha_local: (() => {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+      }).formatToParts(now);
+      const value = (type) => parts.find(p => p.type === type)?.value || "00";
+      return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}:${value("second")}`;
+    })(),
+    saldo_base_snapshot: saldoBase,
+    entradas_efectivo_snapshot: ventasEfectivoAcumuladas,
+    salidas_efectivo_snapshot: gastosEfectivoAcumulados,
+    movimientos_snapshot: JSON.stringify({
+      pagos: transAcumuladas.filter(t => t.metodo === "Efectivo").map(t => t.id),
+      gastos: gastosAcumulados.map(g => g.id),
+    }),
+    conciliacion_version: "CCE-1.0.0",
+    conciliacion_estado: "PENDIENTE",
     ...tenantScope,
   };
 
