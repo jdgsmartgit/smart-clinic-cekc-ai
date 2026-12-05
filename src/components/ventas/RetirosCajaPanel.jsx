@@ -162,6 +162,10 @@ export default function RetirosCajaPanel() {
         </div>
       )}
 
+      {!scope.empresa_id || !scope.sede_id ? (
+        <p className="text-sm text-amber-700 rounded-lg bg-amber-50 p-3">Selecciona una empresa y una sede para gestionar sus retiros.</p>
+      ) : null}
+
       <div className="space-y-2">
         <div className="flex items-center justify-between"><p className="text-sm font-semibold text-slate-700">Últimos retiros</p><Button size="icon" variant="ghost" onClick={() => refetch()} aria-label="Actualizar"><RefreshCw className="w-4 h-4" /></Button></div>
         {isLoading && <p className="text-sm text-slate-400 py-3">Cargando retiros...</p>}
