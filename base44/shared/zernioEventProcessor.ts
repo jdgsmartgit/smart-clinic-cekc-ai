@@ -483,13 +483,13 @@ async function procesarRespuestaWhatsAppFlow(db, event, conversation, flowData, 
     : await db.Patient.create(patientData);
 
   const consentMarker = `WHATSAPP_FLOW_EVENT:${str(event.event_id, 160)}`;
-  const existingConsent = await db.Consent.filter({
+  const consentRows = await db.Consent.filter({
     tenant_id: tenantId,
     empresa_id: empresaId,
     patient_id: patient.id,
-    notes: { $regex: consentMarker.replace(/[.*+?^$()|[\\]\\\\]/g, "\\\\$&") },
-  }, null, 2);
-  if (!(existingConsent || []).length) {
+  }, "-created_date", 100);
+  const existingConsent = (consentRows || []).some((row: any) => String(row.notes || "").includes(consentMarker));
+  if (!existingConsent) {
     await db.Consent.create({
       patient_id: patient.id,
       consent_type: "General",
@@ -819,6 +819,65 @@ export async function processZernioEvent(db, event, options: any = {}) {
     const scope = conversationScopeMismatch(current, event, resolution === "PLATFORM");
     if (scope) {
       return await terminalFailure(db, event, scope.code, scope.note, zona, token, attempts);
+    }
+
+    let interaction: any = {};
+    try { interaction = JSON.parse(event.mensaje_interaccion_json || "{}"); } catch { interaction = {}; }
+    const interactiveType = str(interaction?.interactiveType).toLowerCase();
+    if (interactiveType === "nfm_reply") {
+      if (canal !== "whatsapp") {
+        return await terminalFailure(db, event, "FLOW_CHANNEL_INVALID", "Se recibió una respuesta nfm_reply fuera del canal WhatsApp.", zona, token, attempts);
+      }
+      const flowData = interaction?.flowResponse;
+      if (!flowData || typeof flowData !== "object" || Array.isArray(flowData)) {
+        return await terminalFailure(db, event, "FLOW_RESPONSE_MISSING", "Zernio notificó nfm_reply, pero no entregó flowResponseData utilizable.", zona, token, attempts);
+      }
+      const ownerFlow = await db.ZernioWebhookEvent.filter({
+        id: event.id, processing_status: "PROCESSING", processor_token: token,
+      }, null, 1);
+      if (!(ownerFlow || []).length) {
+        return { success: false, status: "PROCESSING", reason: "CLAIM_LOST", httpStatus: 202 };
+      }
+      const resultFlow = await procesarRespuestaWhatsAppFlow(db, event, current, flowData, zona);
+      if (!resultFlow.ok) {
+        return await terminalFailure(db, event, resultFlow.code, resultFlow.note, zona, token, attempts);
+      }
+      const cerradoFlow = await finalize(db, event.id, {
+        processing_status: "PROCESSED",
+        processing_note: resultFlow.created
+          ? "WhatsApp Flow completado: se creó el registro Lead y se vinculó con la conversación. Consentimiento digital registrado."
+          : "WhatsApp Flow completado: se actualizó el registro existente y se vinculó con la conversación. Consentimiento digital registrado.",
+        processed_at: nowIso(),
+        next_attempt_at: "",
+        processor_token: "",
+        last_error_code: "",
+      }, ["PROCESSING"], zona, token);
+      if (!cerradoFlow) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+      try {
+        const signalRows = await db.ZernioInboxSignal.filter({ evento_id: event.id }, null, 1);
+        if (!(signalRows || []).length && current.empresa_id) {
+          await db.ZernioInboxSignal.create({
+            tenant_id: str(event.tenant_id, 128),
+            empresa_id: str(current.empresa_id, 128),
+            sede_id: str(current.sede_id || event.sede_id, 128),
+            evento_id: str(event.id, 128),
+            conversation_record_id: str(current.id, 128),
+            conversacion_id: str(current.conversacion_id, 200),
+            canal,
+            tipo_evento: "MENSAJE_RECIBIDO",
+            occurred_at: str(event.mensaje_enviado_en || event.event_timestamp || event.received_at, 64),
+            processing_status: "PENDING",
+            processor_token: "",
+            processing_started_at: "",
+            processing_attempts: 0,
+            processed_at: "",
+            last_error: "",
+          });
+        }
+      } catch (signalError) {
+        console.error("zernio flow inbox signal:", signalError?.message || signalError);
+      }
+      return { success: true, status: "PROCESSED", interaction: "NFM_REPLY", lead: resultFlow.created ? "CREATED" : "UPDATED" };
     }
 
     // Fencing: si otra reclamación tomó el evento, este procesador no escribe nada.
