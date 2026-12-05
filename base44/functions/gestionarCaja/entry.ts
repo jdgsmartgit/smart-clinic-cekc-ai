@@ -307,6 +307,18 @@ export default async function(req: Request): Promise<Response> {
     if (!adminRoles.has(String(membership.rol || "")) && user.role !== "admin") {
       return Response.json({ error: "Operación reservada a administradores.", code: "ADMIN_REQUIRED" }, { status: 403 });
     }
+    if (args?.action === "sync_source" && ["TransaccionPago", "Gasto"].includes(String(args.entity_name || "")) && args?.entity_id) {
+      const entityName = String(args.entity_name);
+      const sourceRows = await db[entityName].filter({ id: String(args.entity_id) }, undefined, 1);
+      const source = sourceRows?.[0];
+      if (!source) return Response.json({ error: "Registro origen no encontrado.", code: "SOURCE_NOT_FOUND" }, { status: 404 });
+      const tenantAdmin = ["superadmin", "admin_tenant"].includes(String(membership.rol || "")) || user.role === "admin";
+      const empresaAdmin = tenantAdmin || (membership.empresa_id === source.empresa_id && membership.rol === "admin_empresa");
+      const sedeAllowed = empresaAdmin || (membership.empresa_id === source.empresa_id && membership.sede_id === source.sede_id && membership.rol === "admin_sede");
+      if (membership.tenant_id !== source.tenant_id || !sedeAllowed) return Response.json({ error: "Registro origen fuera del ámbito autorizado.", code: "SOURCE_SCOPE_FORBIDDEN" }, { status: 403 });
+      const timeZone = await getTimeZone(db, { tenant_id: source.tenant_id, empresa_id: source.empresa_id, sede_id: source.sede_id });
+      return Response.json(await syncSource(db, entityName, source, null, timeZone));
+    }
     if (args?.action === "process_batch" && args?.batch_id) {
       const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(args.batch_id), tenant_id: membership.tenant_id }, undefined, 1);
       const batch = batchRows?.[0];
@@ -320,7 +332,7 @@ export default async function(req: Request): Promise<Response> {
       });
       return Response.json(result);
     }
-    return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED", debug: { payload_keys: Object.keys(payload || {}), args_keys: Object.keys(args || {}), input_keys: Object.keys(payload?.input || {}), data_keys: Object.keys(payload?.data || {}), action: args?.action || null, workflow_token_present: !!suppliedToken, workflow_token_valid: trustedWorkflow } }, { status: 400 });
+    return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED" }, { status: 400 });
   } catch (error) {
     console.error("gestionarCaja:", error);
     return Response.json({ error: "No fue posible registrar el movimiento de caja." }, { status: 500 });
