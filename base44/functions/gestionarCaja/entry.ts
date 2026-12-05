@@ -271,6 +271,19 @@ export default async function(req: Request): Promise<Response> {
     if (!adminRoles.has(String(membership.rol || "")) && user.role !== "admin") {
       return Response.json({ error: "Operación reservada a administradores.", code: "ADMIN_REQUIRED" }, { status: 403 });
     }
+    if (payload?.action === "process_batch" && payload?.batch_id) {
+      const batchRows = await db.ReconciliacionCajaBatch.filter({ id: String(payload.batch_id), tenant_id: membership.tenant_id }, undefined, 1);
+      const batch = batchRows?.[0];
+      if (!batch) return Response.json({ error: "Lote no encontrado en el tenant autorizado.", code: "BATCH_NOT_FOUND" }, { status: 404 });
+      const tenantAdmin = ["superadmin", "admin_tenant"].includes(String(membership.rol || "")) || user.role === "admin";
+      const empresaAdmin = tenantAdmin || (membership.empresa_id === batch.empresa_id && membership.rol === "admin_empresa");
+      const sedeAllowed = empresaAdmin || (membership.empresa_id === batch.empresa_id && membership.sede_id === batch.sede_id && membership.rol === "admin_sede");
+      if (!sedeAllowed) return Response.json({ error: "Lote fuera del ámbito de la membresía.", code: "BATCH_SCOPE_FORBIDDEN" }, { status: 403 });
+      const result = await processReconciliationBatch(db, batch, {
+        tenant_id: batch.tenant_id, empresa_id: batch.empresa_id, sede_id: batch.sede_id
+      });
+      return Response.json(result);
+    }
     return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED" }, { status: 400 });
   } catch (error) {
     console.error("gestionarCaja:", error);
