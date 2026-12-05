@@ -1,6 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 
-const VERSION = "TREASURY-2.2.0";
+const VERSION = "TREASURY-2.2.1";
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa"]);
 const OPERATOR_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "tesoreria"]);
 
@@ -54,20 +54,34 @@ async function getAccount(db: any, scope: any, accountId: string) {
   return account;
 }
 async function getBalance(db: any, account: any) {
-  const result = await db.MovimientoTesoreria.aggregate({
-    query: {
-      tenant_id: account.tenant_id, empresa_id: account.empresa_id,
-      cuenta_financiera_id: account.id, estado: "CONTABILIZADO"
-    },
-    groupBy: "direccion",
-    sum: ["monto"]
-  });
-  let entradas = 0, salidas = 0, total = 0;
-  for (const row of result?.rows || []) {
-    const amount = Number(row.sum_monto || 0);
-    total += Number(row.count || 0);
-    if (row.direccion === "ENTRADA") entradas += amount;
-    else if (row.direccion === "SALIDA") salidas += amount;
+  // Evita aggregate(): no se asume soporte de agregaciones en el SDK de entidades.
+  // Lee por páginas para no truncar silenciosamente el saldo de cuentas con historial extenso.
+  const query = {
+    tenant_id: account.tenant_id,
+    empresa_id: account.empresa_id,
+    cuenta_financiera_id: account.id,
+    estado: "CONTABILIZADO"
+  };
+  const pageSize = 500;
+  let skip = 0;
+  let entradas = 0;
+  let salidas = 0;
+  let total = 0;
+  while (true) {
+    const page = await db.MovimientoTesoreria.filter(query, undefined, pageSize, skip);
+    const rows = Array.isArray(page) ? page : [];
+    for (const row of rows) {
+      const amount = Number(row.monto || 0);
+      if (!Number.isFinite(amount)) {
+        throw new Error("MovimientoTesoreria contiene un monto no numérico; no es posible calcular el saldo.");
+      }
+      if (row.direccion === "ENTRADA") entradas += amount;
+      else if (row.direccion === "SALIDA") salidas += amount;
+      else throw new Error("MovimientoTesoreria contiene una dirección inválida; no es posible calcular el saldo.");
+      total += 1;
+    }
+    if (rows.length < pageSize) break;
+    skip += pageSize;
   }
   return { entradas: money(entradas), salidas: money(salidas), saldo: money(entradas - salidas), movimientos_consultados: total };
 }
