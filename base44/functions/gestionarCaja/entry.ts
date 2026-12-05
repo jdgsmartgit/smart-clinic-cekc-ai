@@ -184,6 +184,48 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
   return { success: true, action: active ? "reversed_and_replaced" : result.action, movement_id: result.id, review_required: desired.estado === "PENDIENTE_CONCILIACION" };
 }
 
+
+async function processReconciliationBatch(db: any, batch: any, scope: any) {
+  if (batch.estado === "COMPLETADO") return { success: true, idempotent: true, procesados: batch.procesados || 0 };
+  if (batch.tenant_id !== scope.tenant_id || batch.empresa_id !== scope.empresa_id || batch.sede_id !== scope.sede_id) {
+    throw new Error("El lote de conciliación está fuera del ámbito autorizado.");
+  }
+  await db.ReconciliacionCajaBatch.update(batch.id, { estado: "PROCESANDO", procesados: 0 });
+  try {
+    const patches = JSON.parse(batch.patches_json || "[]");
+    if (!Array.isArray(patches) || !patches.length || patches.length !== Number(batch.total_registros)) {
+      throw new Error("Lote de conciliación inválido: cantidad de parches inconsistente.");
+    }
+    if (patches.some((item: any) => !item?.id || !item?.patch)) {
+      throw new Error("Lote de conciliación inválido: falta id o patch.");
+    }
+    const ids = patches.map((item: any) => String(item.id));
+    const targetRows = await db.CierreCaja.filter({ id: { $in: ids }, ...scope }, undefined, 100);
+    if ((targetRows || []).length !== patches.length) throw new Error("Uno o más cierres no pertenecen al ámbito autorizado.");
+    let processed = 0;
+    const results = [];
+    for (let i = 0; i < patches.length; i += 6) {
+      const group = patches.slice(i, i + 6);
+      const outcomes = await Promise.allSettled(group.map((item: any) => db.CierreCaja.update(item.id, item.patch)));
+      const failed = outcomes.find((result: any) => result.status === "rejected");
+      if (failed) throw new Error("Falló una actualización de cierre dentro del lote.");
+      processed += outcomes.length;
+      results.push(...group.map((item: any) => ({ id: item.id, ok: true })));
+      await db.ReconciliacionCajaBatch.update(batch.id, { procesados: processed });
+    }
+    await db.ReconciliacionCajaBatch.update(batch.id, {
+      estado: "COMPLETADO", procesados: processed,
+      resultado_json: JSON.stringify(results), error: ""
+    });
+    return { success: true, batch_id: batch.id, procesados: processed };
+  } catch (batchError) {
+    await db.ReconciliacionCajaBatch.update(batch.id, {
+      estado: "ERROR", error: String((batchError as Error)?.message || batchError)
+    });
+    throw batchError;
+  }
+}
+
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -202,40 +244,10 @@ export default async function(req: Request): Promise<Response> {
         const rows = await db.ReconciliacionCajaBatch.filter({ id: String(event.entity_id) }, undefined, 1);
         const batch = rows?.[0];
         if (!batch) return Response.json({ success: false, code: "BATCH_NOT_FOUND" }, { status: 404 });
-        if (batch.estado === "COMPLETADO") return Response.json({ success: true, idempotent: true, procesados: batch.procesados || 0 });
-        const scope = { tenant_id: batch.tenant_id, empresa_id: batch.empresa_id, sede_id: batch.sede_id };
-        await db.ReconciliacionCajaBatch.update(batch.id, { estado: "PROCESANDO", procesados: 0 });
-        try {
-          const patches = JSON.parse(batch.patches_json || "[]");
-          if (!Array.isArray(patches) || !patches.length || patches.length !== Number(batch.total_registros)) {
-            throw new Error("Lote de conciliación inválido: cantidad de parches inconsistente.");
-          }
-          if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id || patches.some((item: any) => !item?.id || !item?.patch)) {
-            throw new Error("Lote de conciliación inválido: falta id, patch o ámbito.");
-          }
-          const ids = patches.map((item: any) => String(item.id));
-          const targetRows = await db.CierreCaja.filter({ id: { $in: ids }, ...scope }, undefined, 100);
-          if ((targetRows || []).length !== patches.length) throw new Error("Uno o más cierres no pertenecen al ámbito autorizado.");
-          let processed = 0;
-          const results = [];
-          for (let i = 0; i < patches.length; i += 6) {
-            const batchResults = await Promise.allSettled(patches.slice(i, i + 6).map((item: any) => db.CierreCaja.update(item.id, item.patch)));
-            const failed = batchResults.find((result: any) => result.status === "rejected");
-            if (failed) throw new Error("Falló una actualización de cierre dentro del lote.");
-            processed += batchResults.length;
-            results.push(...patches.slice(i, i + 6).map((item: any) => ({ id: item.id, ok: true })));
-          }
-          await db.ReconciliacionCajaBatch.update(batch.id, {
-            estado: "COMPLETADO", procesados: processed,
-            resultado_json: JSON.stringify(results), error: ""
-          });
-          return Response.json({ success: true, batch_id: batch.id, procesados: processed });
-        } catch (batchError) {
-          await db.ReconciliacionCajaBatch.update(batch.id, {
-            estado: "ERROR", error: String((batchError as Error)?.message || batchError)
-          });
-          throw batchError;
-        }
+        const result = await processReconciliationBatch(db, batch, {
+          tenant_id: batch.tenant_id, empresa_id: batch.empresa_id, sede_id: batch.sede_id
+        });
+        return Response.json(result);
       }
       if (!["TransaccionPago", "Gasto"].includes(entityName)) {
         return Response.json({ success: true, skipped: true, reason: "Entidad no gestionada." });
