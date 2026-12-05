@@ -1182,27 +1182,44 @@ function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
   if (directa) return { regla: directa, contextual: false };
   if (!esPreguntaSeguimientoContextual(mensaje)) return { regla: null, contextual: false };
 
-  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8).reverse();
+  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-16).reverse();
   const ahora = Date.now();
+  let ultimaRegla = null;
+  let contextoComercialAsistente = false;
   for (const item of historial) {
-    if (!item || item.propio || !texto(item.texto)) continue;
+    if (!item || !texto(item.texto)) continue;
     const fecha = Date.parse(item.fecha || "");
     if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) break;
+    if (item.propio) {
+      const textoAsistente = normalizarPreguntaComercial(item.texto);
+      if (/\b(tratamiento|servicio|plan|sesiones|silver|premium|start|cierre de costilla|incluye|valor normal|promocion)\b/.test(textoAsistente)) {
+        contextoComercialAsistente = true;
+      }
+      continue;
+    }
     const previa = reglaAplicable(reglas, item.texto, canal);
     if (previa) {
-      return {
-        regla: {
-          ...previa,
-          instruccion: [
-            texto(previa.instruccion),
-            "CONTINUIDAD CONTEXTUAL: el mensaje actual es una pregunta de seguimiento. Interprétalo usando el historial reciente, identifica el tratamiento o referente mencionado por el contacto y responde primero a esa pregunta concreta. No reinicies el recorrido ni vuelvas a preguntar datos ya proporcionados. Si el referente no puede identificarse con certeza o falta información autorizada, solicita una aclaración breve; nunca inventes inclusiones, precios, sesiones ni beneficios."
-          ].filter(Boolean).join("\n\n"),
-        },
-        contextual: true,
-      };
+      ultimaRegla = previa;
+      break;
     }
   }
-  return { regla: null, contextual: false };
+
+  // Una pregunta contextual no se descarta porque la selección inicial del
+  // tratamiento no haya coincidido con ninguna palabra clave de reglas.
+  const reglaBase = ultimaRegla || (contextoComercialAsistente
+    ? { id: "CONTEXTO_COMERCIAL", nombre: "Continuidad de conversación comercial", instruccion: "" }
+    : null);
+  if (!reglaBase) return { regla: null, contextual: false };
+  return {
+    regla: {
+      ...reglaBase,
+      instruccion: [
+        texto(reglaBase.instruccion),
+        "CONTINUIDAD CONTEXTUAL: interpreta la pregunta actual con el historial reciente, conserva el tratamiento/plan ya seleccionado y responde la duda concreta. No reinicies la conversación ni solicites que repita información. Si hay varias preguntas diferentes, responde cada intención verificable; si son reformulaciones de la misma duda, responde una sola vez de forma consolidada. Nunca inventes inclusiones, precios, sesiones ni beneficios."
+      ].filter(Boolean).join("\n\n"),
+    },
+    contextual: true,
+  };
 }
 
 function requiereHumano(config, mensaje) {
