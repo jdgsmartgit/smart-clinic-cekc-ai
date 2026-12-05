@@ -320,7 +320,7 @@ export default async function(req: Request): Promise<Response> {
       });
       return Response.json(result);
     }
-    return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED" }, { status: 400 });
+    return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED", debug: { payload_keys: Object.keys(payload || {}), args_keys: Object.keys(args || {}), input_keys: Object.keys(payload?.input || {}), data_keys: Object.keys(payload?.data || {}), action: args?.action || null, workflow_token_present: !!suppliedToken, workflow_token_valid: trustedWorkflow } }, { status: 400 });
   } catch (error) {
     console.error("gestionarCaja:", error);
     return Response.json({ error: "No fue posible registrar el movimiento de caja." }, { status: 500 });
