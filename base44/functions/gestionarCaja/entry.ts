@@ -198,6 +198,32 @@ export default async function(req: Request): Promise<Response> {
 
     if (isHook) {
       const entityName = String(event.entity_name);
+      if (entityName === "ReconciliacionCajaBatch" && event.type === "create") {
+        const rows = await db.ReconciliacionCajaBatch.filter({ id: String(event.entity_id) }, undefined, 1);
+        const batch = rows?.[0];
+        if (!batch) return Response.json({ success: false, code: "BATCH_NOT_FOUND" }, { status: 404 });
+        if (batch.estado === "COMPLETADO") return Response.json({ success: true, idempotent: true, procesados: batch.procesados || 0 });
+        const scope = { tenant_id: batch.tenant_id, empresa_id: batch.empresa_id, sede_id: batch.sede_id };
+        await db.ReconciliacionCajaBatch.update(batch.id, { estado: "PROCESANDO", procesados: 0 });
+        const patches = JSON.parse(batch.patches_json || "[]");
+        let processed = 0;
+        const results = [];
+        for (const item of patches) {
+          if (!item?.id || !item?.patch || !scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
+            throw new Error("Lote de conciliación inválido: falta id, patch o ámbito.");
+          }
+          const targetRows = await db.CierreCaja.filter({ id: String(item.id), ...scope }, undefined, 1);
+          if (!targetRows?.length) throw new Error("Cierre fuera del ámbito autorizado: " + item.id);
+          await db.CierreCaja.update(item.id, item.patch);
+          processed++;
+          results.push({ id: item.id, ok: true });
+        }
+        await db.ReconciliacionCajaBatch.update(batch.id, {
+          estado: "COMPLETADO", procesados: processed,
+          resultado_json: JSON.stringify(results), error: ""
+        });
+        return Response.json({ success: true, batch_id: batch.id, procesados: processed });
+      }
       if (!["TransaccionPago", "Gasto"].includes(entityName)) {
         return Response.json({ success: true, skipped: true, reason: "Entidad no gestionada." });
       }
