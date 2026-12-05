@@ -246,11 +246,12 @@ export default async function(req: Request): Promise<Response> {
     const suppliedToken = String(payload?.workflow_token || args?.workflow_token || payload?.input?.workflow_token || payload?.data?.workflow_token || "");
     const expectedToken = Deno.env.get(WORKFLOW_SECRET_NAME) || "";
     const trustedWorkflow = safeEqual(suppliedToken, expectedToken);
-    const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
-    if (!trustedWorkflow && !user) return Response.json({ error: "Autenticación requerida.", status: 401, code: "AUTHENTICATION_REQUIRED" });
-
     const event = payload?.event || args?.event || payload?.trigger?.event || null;
     const isHook = !!event?.entity_name && !!event?.entity_id && ["create", "update"].includes(String(event?.type || ""));
+    const trustedSourceHook = isHook && ["TransaccionPago", "Gasto"].includes(String(event.entity_name));
+    const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
+    if (!trustedWorkflow && !user && !trustedSourceHook) return Response.json({ error: "Autenticación requerida.", status: 401, code: "AUTHENTICATION_REQUIRED" });
+
     const isManual = !isHook;
     const db = base44.asServiceRole.entities;
 
