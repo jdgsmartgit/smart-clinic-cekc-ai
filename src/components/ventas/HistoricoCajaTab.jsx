@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtMonto } from "@/utils/formatDate";
 import { useRegional } from "@/lib/RegionalContext";
+import { useTenant } from "@/lib/TenantContext";
 import { base44 } from "@/api/base44Client";
 import { Search, Download, Lock, ChevronDown, FileText, ArrowUp, ArrowDown, ArrowUpDown, Filter, GripVertical, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -53,7 +54,7 @@ function formatHoraLocal(timestamp, timeZone = "America/Bogota") {
   }
 }
 
-function CierreDetalle({ cierre, consecutivo }) {
+function CierreDetalle({ cierre, consecutivo, canEditReal, onEditReal }) {
   const { config: regionalConfig } = useRegional();
   let audit = {};
   try { audit = JSON.parse(cierre.conciliacion_detalle || "{}"); } catch {}
@@ -121,6 +122,23 @@ function CierreDetalle({ cierre, consecutivo }) {
             <p className="text-slate-600 text-xs whitespace-pre-line">{cierre.desglose_metodos}</p>
           </div>
         )}
+        {cierre.historial_ediciones_efectivo_real?.length > 0 && (
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <p className="text-xs text-slate-500 uppercase font-semibold">Historial de correcciones del efectivo real</p>
+            {cierre.historial_ediciones_efectivo_real.map((item, index) => (
+              <div key={index} className="text-xs border-t border-slate-100 pt-2">
+                <p className="font-semibold text-slate-700">{fmt(item.valor_anterior)} → {fmt(item.valor_nuevo)}</p>
+                <p className="text-slate-500">{item.motivo}</p>
+                <p className="text-slate-400">{item.actor_email} · {item.actor_rol} · {item.fecha_utc}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {canEditReal && (
+          <Button className="w-full bg-teal-600 hover:bg-teal-700 text-white" onClick={() => onEditReal(cierre)}>
+            Corregir efectivo real
+          </Button>
+        )}
         {cierre.notas && <div className="p-3 bg-amber-50 rounded-xl text-slate-600"><strong>Notas:</strong> {cierre.notas}</div>}
       </div>
     </DialogContent>
@@ -182,6 +200,14 @@ function FilterDropdown({ column, data, consecutivoMap, timeZone = "America/Bogo
 
 export default function HistoricoCajaTab() {
   const { config: regionalConfig } = useRegional();
+  const { usuarioTenant, isSuperAdmin } = useTenant();
+  const queryClient = useQueryClient();
+  const canEditReal = isSuperAdmin || usuarioTenant?.rol === "admin_tenant";
+  const [editingReal, setEditingReal] = useState(null);
+  const [nuevoEfectivoReal, setNuevoEfectivoReal] = useState("");
+  const [motivoEdicionReal, setMotivoEdicionReal] = useState("");
+  const [savingReal, setSavingReal] = useState(false);
+  const [errorEdicionReal, setErrorEdicionReal] = useState("");
   const fmt = (n) => fmtMonto(n, regionalConfig);
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const [search, setSearch] = useState("");
@@ -216,6 +242,38 @@ export default function HistoricoCajaTab() {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  const openEditReal = (cierre) => {
+    setEditingReal(cierre);
+    setNuevoEfectivoReal(String(cierre.efectivo_real ?? 0));
+    setMotivoEdicionReal("");
+    setErrorEdicionReal("");
+  };
+
+  const saveEditReal = async () => {
+    const amount = Number(nuevoEfectivoReal);
+    if (!Number.isFinite(amount) || amount < 0) return setErrorEdicionReal("Ingresa un valor válido mayor o igual a cero.");
+    if (motivoEdicionReal.trim().length < 8) return setErrorEdicionReal("El motivo debe tener al menos 8 caracteres.");
+    setSavingReal(true);
+    setErrorEdicionReal("");
+    try {
+      const response = await base44.functions.invoke("gestionarCaja", {
+        action: "editar_efectivo_real",
+        cierre_id: editingReal.id,
+        nuevo_efectivo_real: amount,
+        motivo: motivoEdicionReal.trim()
+      });
+      if (response?.data?.success !== true) throw new Error(response?.data?.error || "No fue posible corregir el efectivo real.");
+      await queryClient.invalidateQueries({ queryKey: ["cierres_caja"] });
+      const updated = response.data.cierre;
+      if (updated) setSelected(updated);
+      setEditingReal(null);
+    } catch (error) {
+      setErrorEdicionReal(error?.message || "Error al guardar la corrección.");
+    } finally {
+      setSavingReal(false);
+    }
+  };
 
   const handleSort = (key) => {
     if (sortKey === key) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -456,7 +514,32 @@ export default function HistoricoCajaTab() {
       </div>
 
       <Dialog open={!!selected} onOpenChange={o => !o && setSelected(null)}>
-        {selected && <CierreDetalle cierre={selected} consecutivo={consecutivoMap[selected.id]} />}
+        {selected && <CierreDetalle cierre={selected} consecutivo={consecutivoMap[selected.id]} canEditReal={canEditReal} onEditReal={openEditReal} />}
+      </Dialog>
+      <Dialog open={!!editingReal} onOpenChange={o => !o && !savingReal && setEditingReal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-teal-700">Corregir efectivo real</DialogTitle>
+          </DialogHeader>
+          {editingReal && (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-slate-50 p-3 text-sm space-y-1">
+                <p><span className="text-slate-500">Efectivo real registrado:</span> <strong>{fmt(editingReal.efectivo_real)}</strong></p>
+                <p><span className="text-slate-500">Efectivo esperado (solo lectura):</span> <strong>{fmt(editingReal.efectivo_esperado)}</strong></p>
+              </div>
+              <label className="block text-sm font-medium text-slate-700">Nuevo efectivo real (COP)</label>
+              <Input type="number" min="0" step="1" value={nuevoEfectivoReal} onChange={e => setNuevoEfectivoReal(e.target.value)} />
+              <label className="block text-sm font-medium text-slate-700">Motivo obligatorio de la corrección</label>
+              <textarea value={motivoEdicionReal} onChange={e => setMotivoEdicionReal(e.target.value)} maxLength={500} rows={3} placeholder="Describe por qué se corrige el valor digitado..." className="w-full rounded-lg border border-slate-200 p-3 text-sm" />
+              {errorEdicionReal && <p className="text-sm text-red-600">{errorEdicionReal}</p>}
+              <p className="text-xs text-slate-400">La corrección queda auditada. El efectivo esperado y los movimientos de caja no se modifican.</p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" disabled={savingReal} onClick={() => setEditingReal(null)}>Cancelar</Button>
+                <Button disabled={savingReal} onClick={saveEditReal} className="bg-teal-600 hover:bg-teal-700 text-white">{savingReal ? "Guardando..." : "Guardar corrección"}</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
       </Dialog>
     </div>
   );
