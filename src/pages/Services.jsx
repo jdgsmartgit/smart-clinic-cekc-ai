@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
-  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes, Archive, RotateCcw
+  Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ArrowUpDown, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes, Archive, RotateCcw
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -1198,8 +1198,9 @@ export default function Services() {
           <SlidersHorizontal className="w-4 h-4" />
         </Button>
         <Select value={sortServicios} onValueChange={setSortServicios}>
-          <SelectTrigger className="h-9 w-[170px] rounded-xl text-xs" aria-label="Ordenar servicios">
-            <SelectValue placeholder="Ordenar por" />
+          <SelectTrigger className="h-9 w-9 lg:w-[170px] shrink-0 rounded-xl text-xs [&>svg]:shrink-0" aria-label="Ordenar servicios" title="Ordenar servicios">
+            <ArrowUpDown className="h-4 w-4 shrink-0 lg:hidden" aria-hidden="true" />
+            <span className="hidden lg:inline-flex"><SelectValue placeholder="Ordenar por" /></span>
           </SelectTrigger>
           <SelectContent align="end">
             <SelectItem value="nombre_asc">Nombre A–Z</SelectItem>
