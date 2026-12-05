@@ -62,13 +62,13 @@ function CierreDetalle({ cierre, consecutivo, canEditReal, onEditReal }) {
   const tz = regionalConfig?.zona_horaria || "America/Bogota";
   const estadoColor = cierre.estado === "Cuadre Exacto" ? "text-green-600" : cierre.estado === "Sobrante" ? "text-blue-600" : "text-red-600";
   return (
-    <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
+    <DialogContent className="fixed left-1/2 top-1/2 flex w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden max-h-[calc(100dvh-1.5rem)] p-4 sm:p-6">
+      <DialogHeader className="shrink-0 pr-7">
         <DialogTitle className="text-teal-700 font-bold">{consecutivo} · Cierre de Caja</DialogTitle>
-        <p className="text-sm text-slate-500">{cierre.fecha} · {formatHoraLocal(cierre.corte_at_utc || cierre.created_date, tz)} · {cierre.cerrado_por}</p>
+        <p className="text-sm text-slate-500 break-words">{cierre.fecha} · {formatHoraLocal(cierre.corte_at_utc || cierre.created_date, tz)} · {cierre.cerrado_por}</p>
       </DialogHeader>
-      <div className="mt-3 space-y-3 text-sm">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 space-y-3 text-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="bg-slate-50 rounded-xl p-3">
             <p className="text-xs text-slate-400 uppercase">Total Ventas</p>
             <p className="text-xl font-bold text-slate-800">{fmt(cierre.total_ventas)}</p>
@@ -78,7 +78,7 @@ function CierreDetalle({ cierre, consecutivo, canEditReal, onEditReal }) {
             <p className={`font-bold ${estadoColor}`}>{cierre.estado}</p>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="bg-slate-50 rounded-xl p-3">
             <p className="text-xs text-slate-400 uppercase">Ef. Esperado</p>
             <p className="font-semibold text-slate-700">{fmt(cierre.efectivo_esperado)}</p>
@@ -129,7 +129,7 @@ function CierreDetalle({ cierre, consecutivo, canEditReal, onEditReal }) {
               <div key={index} className="text-xs border-t border-slate-100 pt-2">
                 <p className="font-semibold text-slate-700">{fmt(item.valor_anterior)} → {fmt(item.valor_nuevo)}</p>
                 <p className="text-slate-500">{item.motivo}</p>
-                <p className="text-slate-400">{item.actor_email} · {item.actor_rol} · {item.fecha_utc}</p>
+                <p className="text-slate-400 break-words">{item.actor_email} · {item.actor_rol} · {item.fecha_utc}</p>
               </div>
             ))}
           </div>
