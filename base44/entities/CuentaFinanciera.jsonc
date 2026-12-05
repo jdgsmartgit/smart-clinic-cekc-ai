@@ -1,0 +1,85 @@
+{
+  "name": "CuentaFinanciera",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "Vac\u00edo cuando la cuenta es compartida por la empresa."
+    },
+    "codigo": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "CAJA",
+        "BANCO",
+        "CUSTODIA",
+        "OTRO"
+      ]
+    },
+    "moneda": {
+      "type": "string",
+      "default": "COP"
+    },
+    "entidad_financiera": {
+      "type": "string"
+    },
+    "titular": {
+      "type": "string"
+    },
+    "numero_cuenta_enmascarado": {
+      "type": "string",
+      "description": "Solo \u00faltimos cuatro d\u00edgitos; nunca almacenar credenciales ni n\u00famero completo si no es imprescindible."
+    },
+    "fecha_apertura": {
+      "type": "string",
+      "format": "date"
+    },
+    "permite_saldo_negativo": {
+      "type": "boolean",
+      "default": false
+    },
+    "requiere_conciliacion": {
+      "type": "boolean",
+      "default": false
+    },
+    "activa": {
+      "type": "boolean",
+      "default": true
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "updated_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "codigo",
+    "nombre",
+    "tipo",
+    "moneda",
+    "activa"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

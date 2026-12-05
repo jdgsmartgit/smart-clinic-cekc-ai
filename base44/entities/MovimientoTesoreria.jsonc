@@ -1,0 +1,148 @@
+{
+  "name": "MovimientoTesoreria",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "cuenta_financiera_id": {
+      "type": "string"
+    },
+    "tipo_movimiento": {
+      "type": "string",
+      "enum": [
+        "APERTURA",
+        "INGRESO",
+        "EGRESO",
+        "TRANSFERENCIA_ENTRADA",
+        "TRANSFERENCIA_SALIDA",
+        "AJUSTE_ENTRADA",
+        "AJUSTE_SALIDA",
+        "REVERSO"
+      ]
+    },
+    "direccion": {
+      "type": "string",
+      "enum": [
+        "ENTRADA",
+        "SALIDA"
+      ]
+    },
+    "monto": {
+      "type": "number",
+      "minimum": 0
+    },
+    "moneda": {
+      "type": "string",
+      "default": "COP"
+    },
+    "fecha_operativa": {
+      "type": "string",
+      "format": "date"
+    },
+    "ocurrido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "BORRADOR",
+        "PENDIENTE_CONFIRMACION",
+        "CONTABILIZADO",
+        "ANULADO",
+        "REVERSADO"
+      ],
+      "default": "BORRADOR"
+    },
+    "transaction_id": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "origen_tipo": {
+      "type": "string"
+    },
+    "origen_id": {
+      "type": "string"
+    },
+    "tercero_id": {
+      "type": "string"
+    },
+    "tercero_nombre_snapshot": {
+      "type": "string"
+    },
+    "categoria": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "referencia_externa": {
+      "type": "string"
+    },
+    "comprobante_url": {
+      "type": "string"
+    },
+    "transferencia_id": {
+      "type": "string"
+    },
+    "reversa_de_id": {
+      "type": "string"
+    },
+    "conciliacion_estado": {
+      "type": "string",
+      "enum": [
+        "NO_APLICA",
+        "PENDIENTE",
+        "CONCILIADO",
+        "DIFERENCIA"
+      ],
+      "default": "PENDIENTE"
+    },
+    "conciliacion_id": {
+      "type": "string"
+    },
+    "snapshot_origen": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "approved_by": {
+      "type": "string"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "cuenta_financiera_id",
+    "tipo_movimiento",
+    "direccion",
+    "monto",
+    "moneda",
+    "fecha_operativa",
+    "estado",
+    "transaction_id",
+    "idempotency_key",
+    "origen_tipo",
+    "origen_id"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
