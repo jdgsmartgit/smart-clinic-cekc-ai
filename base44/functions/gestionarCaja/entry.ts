@@ -298,6 +298,52 @@ export default async function(req: Request): Promise<Response> {
       return Response.json(result);
     }
 
+    if (args?.action === "editar_efectivo_real") {
+      if (!user) return Response.json({ error: "Autenticación requerida.", code: "AUTH_REQUIRED" }, { status: 401 });
+      const cierreId = String(args?.cierre_id || "").trim();
+      const motivo = String(args?.motivo || "").trim();
+      const nuevoReal = Number(args?.nuevo_efectivo_real);
+      if (!cierreId) return Response.json({ error: "Falta el identificador del cierre.", code: "CIERRE_ID_REQUIRED" }, { status: 400 });
+      if (!Number.isFinite(nuevoReal) || nuevoReal < 0) return Response.json({ error: "El efectivo real debe ser un número válido mayor o igual a cero.", code: "INVALID_AMOUNT" }, { status: 400 });
+      if (motivo.length < 8 || motivo.length > 500) return Response.json({ error: "El motivo debe tener entre 8 y 500 caracteres.", code: "INVALID_REASON" }, { status: 400 });
+
+      const editMemberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
+      const editActive = (editMemberships || []).filter((item: any) => item.activo !== false);
+      if (editActive.length !== 1 || !["admin_tenant", "superadmin"].includes(String(editActive[0]?.rol || ""))) {
+        return Response.json({ error: "Solo el administrador del tenant puede corregir el efectivo real.", code: "TENANT_ADMIN_REQUIRED" }, { status: 403 });
+      }
+      const editMembership = editActive[0];
+      const cierreRows = await db.CierreCaja.filter({ id: cierreId, tenant_id: editMembership.tenant_id }, undefined, 1);
+      const cierre = cierreRows?.[0];
+      if (!cierre) return Response.json({ error: "Cierre no encontrado en el tenant autorizado.", code: "CIERRE_NOT_FOUND" }, { status: 404 });
+
+      const anterior = Number(cierre.efectivo_real ?? 0);
+      if (anterior === nuevoReal) return Response.json({ success: true, unchanged: true, cierre });
+      const esperado = Number(cierre.efectivo_esperado ?? 0);
+      const diferencia = nuevoReal - esperado;
+      const estado = Math.abs(diferencia) < 0.005 ? "Cuadre Exacto" : diferencia > 0 ? "Sobrante" : "Faltante";
+      const historial = Array.isArray(cierre.historial_ediciones_efectivo_real) ? cierre.historial_ediciones_efectivo_real : [];
+      const registro = {
+        valor_anterior: anterior,
+        valor_nuevo: nuevoReal,
+        motivo,
+        actor_user_id: String(user.id),
+        actor_email: String(user.email || ""),
+        actor_rol: String(editMembership.rol || ""),
+        fecha_utc: new Date().toISOString()
+      };
+      const patch: any = {
+        efectivo_real: nuevoReal,
+        diferencia,
+        estado,
+        historial_ediciones_efectivo_real: [...historial, registro]
+      };
+      if (cierre.efectivo_real_original == null) patch.efectivo_real_original = anterior;
+      await db.CierreCaja.update(cierreId, patch);
+      const updatedRows = await db.CierreCaja.filter({ id: cierreId, tenant_id: editMembership.tenant_id }, undefined, 1);
+      return Response.json({ success: true, cierre: updatedRows?.[0] || { ...cierre, ...patch } });
+    }
+
     const memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
     const activeMemberships = (memberships || []).filter((item: any) => item.activo !== false);
     if (activeMemberships.length !== 1) {
