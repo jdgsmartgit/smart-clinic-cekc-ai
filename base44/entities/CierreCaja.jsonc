@@ -50,12 +50,12 @@
     "corte_at_utc": {
       "type": "string",
       "format": "date-time",
-      "description": "Instante UTC inmutable del corte f\u00edsico de caja."
+      "description": "Instante UTC del corte f\u00edsico de caja."
     },
     "corte_fecha_local": {
       "type": "string",
       "format": "date-time",
-      "description": "Fecha y hora local de corte seg\u00fan zona horaria regional."
+      "description": "Fecha y hora local del corte seg\u00fan zona horaria regional."
     },
     "conciliacion_estado": {
       "type": "string",
@@ -98,7 +98,7 @@
     "create": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -110,7 +110,7 @@
     "read": {
       "$or": [
         {
-          "data.tenant_id": "{{user.data.tenant_id}"
+          "data.tenant_id": "{{user.data.tenant_id}}"
         },
         {
           "user_condition": {
@@ -119,38 +119,7 @@
         }
       ]
     },
-    "update": {
-      "$or": [
-        {
-          "data.tenant_id": "{{user.data.tenant_id}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
-    },
-    "delete": {
-      "$or": [
-        {
-          "$and": [
-            {
-              "data.tenant_id": "{{user.data.tenant_id}"
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
-    }
+    "update": false,
+    "delete": false
   }
 }
