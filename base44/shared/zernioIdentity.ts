@@ -192,13 +192,23 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
     .filter((adjunto: AdjuntoEntrante) => adjunto.url_temporal || adjunto.refresh_url || adjunto.media_id);
 
   const interactive = metadata?.interactive && typeof metadata.interactive === "object" ? metadata.interactive : {};
-  const flowResponse = metadata?.flowResponseData || metadata?.flowResponseJson || metadata?.flow_response || null;
+  const rawFlowResponse = metadata?.flowResponseData ?? metadata?.flowResponseJson ?? metadata?.flow_response
+    ?? interactive?.flowResponseData ?? interactive?.flowResponseJson ?? null;
+  let flowResponse: Record<string, unknown> | null = null;
+  if (rawFlowResponse && typeof rawFlowResponse === "object" && !Array.isArray(rawFlowResponse)) {
+    flowResponse = rawFlowResponse;
+  } else if (typeof rawFlowResponse === "string") {
+    try {
+      const parsed = JSON.parse(rawFlowResponse);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) flowResponse = parsed;
+    } catch { /* Se conserva como respuesta ausente; nunca se interpreta texto arbitrario como campos. */ }
+  }
   const contacts = metadata?.contacts || message?.contacts || null;
   const location = metadata?.location || message?.location || null;
   const order = metadata?.order || message?.order || null;
   const reaction = payload?.reaction || message?.reaction || metadata?.reaction || {};
   const interaction = {
-    interactiveType: str(metadata?.interactiveType || metadata?.interactive_type || interactive?.type, 80),
+    interactiveType: str(metadata?.interactiveType || metadata?.interactive_type || interactive?.type, 80).toLowerCase(),
     interactiveId: str(metadata?.interactiveId || metadata?.interactive_id || interactive?.id, 200),
     quickReplyPayload: str(metadata?.quickReplyPayload || metadata?.quick_reply_payload, 1000),
     postbackPayload: str(metadata?.postbackPayload || metadata?.postback_payload, 1000),
