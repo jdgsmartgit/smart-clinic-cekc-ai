@@ -120,7 +120,7 @@ export default function RetirosCajaPanel() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-amber-50 p-3">
-          <p className="text-xs text-amber-800">Pendiente de recepción</p>
+          <p className="text-xs text-amber-800">Pendiente de confirmación</p>
           <p className="text-lg font-bold text-amber-900">{money(totalPendiente)}</p>
         </div>
         <div className="rounded-xl bg-slate-50 p-3">
@@ -158,7 +158,7 @@ export default function RetirosCajaPanel() {
           <div className="flex justify-end">
             <Button disabled={registrar.isPending} onClick={() => { setError(""); registrar.mutate(); }} className="bg-teal-600 hover:bg-teal-700 text-white">{registrar.isPending ? "Registrando..." : "Registrar y solicitar confirmación"}</Button>
           </div>
-          <p className="text-xs text-slate-500">El retiro no afecta el efectivo esperado hasta que el receptor confirme la recepción.</p>
+          <p className="text-xs text-slate-500">El retiro descuenta el efectivo esperado desde que se registra la entrega. La confirmación del receptor completa la trazabilidad.</p>
         </div>
       )}
 
