@@ -109,12 +109,18 @@ export default async function (req: Request): Promise<Response> {
   }
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e: any) =>
+    const body = await req.json().catch(() => ({}));
+    const suppliedWorkflowToken = txt(body.workflow_token);
+    const requestedTenantId = txt(body.tenantId);
+    const expectedWorkflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+    const expectedWorkflowTenantId = secrets.get("AUTO_REPLY_WORKFLOW_TENANT_ID") || "";
+    const trustedWorkflow = Boolean(expectedWorkflowToken && suppliedWorkflowToken === expectedWorkflowToken
+      && expectedWorkflowTenantId && requestedTenantId === expectedWorkflowTenantId);
+    const user = trustedWorkflow ? null : await base44.auth.me().catch((e: any) =>
       e?.status === 401 ? null : Promise.reject(e)
     );
-    if (!user) return fail(401, "Autenticación requerida.", "AUTH_REQUIRED");
+    if (!trustedWorkflow && !user) return fail(401, "Autenticación requerida.", "AUTH_REQUIRED");
 
-    const body = await req.json().catch(() => ({}));
     const ofertaId = txt(body.ofertaId);
     if (!ofertaId) {
       return fail(400, "ofertaId es obligatorio.", "OFFER_REQUIRED");
@@ -123,7 +129,8 @@ export default async function (req: Request): Promise<Response> {
     const ctx = await resolverTenantObjetivo(
       base44.asServiceRole.entities,
       user,
-      txt(body.tenantId),
+      requestedTenantId,
+      trustedWorkflow ? expectedWorkflowTenantId : "",
     );
     if (ctx.error) {
       return Response.json(ctx.error.body, { status: ctx.error.status });
@@ -134,7 +141,7 @@ export default async function (req: Request): Promise<Response> {
       membership: ctx.membership,
     };
     const esAdmin = ctx.platformAdmin || ROLES_ADMIN.has(ctx.membership?.rol);
-    if (!esAdmin) {
+    if (!trustedWorkflow && !esAdmin) {
       const roleIds = [
         ...new Set(
           Array.isArray(user.assigned_roles)
@@ -295,8 +302,8 @@ export default async function (req: Request): Promise<Response> {
         account_id: oferta.account_id,
         canal: oferta.canal,
       },
-      actor: { id: user.id, label: user.full_name || user.email || "Asesor" },
-      origin: "HUMAN",
+      actor: { id: user?.id || "workflow:automatizacionBandeja", label: user?.full_name || user?.email || (trustedWorkflow ? "Agente IA" : "Asesor") },
+      origin: trustedWorkflow ? "AI" : "HUMAN",
       payload: built.payload,
       idempotencyKey: `oferta-horarios:${oferta.id}`,
       requireOpenWindow: true,
@@ -333,7 +340,7 @@ export default async function (req: Request): Promise<Response> {
         historial_json: JSON.stringify([...historial, {
           evento: "OFERTA_ENVIADA",
           at: now,
-          actor_id: user.id,
+          actor_id: user?.id || "workflow:automatizacionBandeja",
           message_id: messageId,
           idempotency_key: `oferta-horarios:${oferta.id}`,
         }]),
