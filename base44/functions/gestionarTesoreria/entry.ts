@@ -138,6 +138,9 @@ export default async function(req: Request): Promise<Response> {
       const accountId = txt(args.cuenta_financiera_id);
       const account = await getAccount(db, scope, accountId);
       if (!account) return responseError("Cuenta financiera no encontrada o fuera del ámbito.", "ACCOUNT_NOT_FOUND", 404);
+      if (["admin_sede", "operador"].includes(role) && (account.tipo !== "CAJA" || account.sede_id !== scope.sede_id)) {
+        return responseError("Este rol solo puede operar la caja asignada a su sede.", "ACCOUNT_SCOPE_FORBIDDEN", 403);
+      }
       const amount = money(args.monto);
       if (!Number.isFinite(amount) || amount <= 0) return responseError("El monto debe ser mayor que cero.", "INVALID_AMOUNT");
       const opening = action === "registrar_apertura";
@@ -213,6 +216,7 @@ export default async function(req: Request): Promise<Response> {
     if (action === "listar_movimientos") {
       const accountId = txt(args.cuenta_financiera_id);
       const query: any = { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id };
+      if (["admin_sede", "operador"].includes(role) || (access.membership as any).sede_id) query.sede_id = scope.sede_id;
       if (accountId) {
         const account = await getAccount(db, scope, accountId);
         if (!account) return responseError("Cuenta no encontrada.", "ACCOUNT_NOT_FOUND", 404);
