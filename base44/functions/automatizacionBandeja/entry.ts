@@ -758,6 +758,29 @@ function preguntaPorInclusiones(mensaje) {
     || /\b(incluye|contiene|trae|lleva)\b/.test(consulta);
 }
 
+function claveIntencionComercial(mensaje) {
+  const consulta = normalizarPreguntaComercial(mensaje);
+  if (/\b(productos?|insumos?)\b/.test(consulta)) return "PRODUCTOS";
+  if (/\b(aparatologia|aparatos|equipos?|maquinas?)\b/.test(consulta)) return "APARATOLOGIA";
+  if (/\b(tecnicas?|procedimientos?)\b/.test(consulta)) return "TECNICAS";
+  if (/\b(kit|bioseguridad|proteccion|desechables?)\b/.test(consulta)) return "BIOSEGURIDAD";
+  if (preguntaPorInclusiones(mensaje)) return "INCLUSIONES";
+  return "";
+}
+
+function contarPreguntasSimilaresRecientes(mensajes, mensaje) {
+  const clave = claveIntencionComercial(mensaje);
+  if (!clave) return 1;
+  const lista = Array.isArray(mensajes) ? mensajes : [];
+  const recientes = lista.slice(-16);
+  const ahora = Date.now();
+  return recientes.filter((item) => {
+    if (!item || item.propio || !texto(item.texto) || claveIntencionComercial(item.texto) !== clave) return false;
+    const fecha = Date.parse(item.fecha || "");
+    return !Number.isFinite(fecha) || ahora - fecha <= 10 * 60 * 1000;
+  }).length || 1;
+}
+
 function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
   if (!preguntaPorInclusiones(mensaje)) return null;
   if (!servicio) {
