@@ -663,6 +663,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
               key={seleccionada.id}
               conversacion={seleccionada}
               tenantId={tenant?.id || ""}
+              empresaId={empresa?.id || ""}
+              sedeId={sede?.id || ""}
               equipo={equipo}
               mensajes={mensajes}
               cargandoMensajes={cargandoMensajes}
