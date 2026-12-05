@@ -106,7 +106,9 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
       const recordedAt = asText(record.created_date);
       const recordedMs = recordedAt ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(recordedAt) ? recordedAt : recordedAt + "Z").getTime() : 0;
       const occurredMs = occurredAt ? new Date(occurredAt).getTime() : 0;
-      const lateCapture = !!recordedMs && !!occurredMs && recordedMs - occurredMs > 5 * 60 * 1000;
+      const sameDateClosures = await db.CierreCaja.filter({ ...scope, fecha: parsed.date }, "-created_date", 10);
+      const sameDateCutoff = (sameDateClosures || []).reduce((latest: number, c: any) => Math.max(latest, new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(c.created_date || "")) ? c.created_date : String(c.created_date || "") + "Z").getTime()), 0);
+      const lateCapture = !!sameDateCutoff && recordedMs > sameDateCutoff && occurredMs <= sameDateCutoff;
       if (occurredAt) {
         desired = {
           ...scope, tipo_movimiento: "VENTA_EFECTIVO", direccion: "ENTRADA",
