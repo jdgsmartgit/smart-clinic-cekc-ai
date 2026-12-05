@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import { invocarPromociones } from "@/lib/promocionesApi";
 import { FileText, Loader2, Paperclip, Send, Smile, Sparkles, X, PackagePlus, Search } from "lucide-react";
 
 const EMOJIS = [
@@ -12,7 +13,7 @@ const EMOJIS = [
 const chip =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40";
 
-export default function CompositorMensaje({ canal, enviando, onEnviar, respuestasRapidas = [], servicios = [], productosCatalogo = [], ofertaHorariosTrigger = null, leadCaptureTrigger = null, whatsappFlowTrigger = null }) {
+export default function CompositorMensaje({ canal, enviando, onEnviar, respuestasRapidas = [], servicios = [], productosCatalogo = [], tenantId = "", empresaId = "", sedeId = "", ofertaHorariosTrigger = null, leadCaptureTrigger = null, whatsappFlowTrigger = null }) {
   const [texto, setTexto] = useState("");
   const [composerMultilinea, setComposerMultilinea] = useState(false);
   const [archivo, setArchivo] = useState(null);
@@ -22,6 +23,8 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
   const [tipoCatalogo, setTipoCatalogo] = useState("servicios");
   const [busqueda, setBusqueda] = useState("");
   const [seleccionCatalogo, setSeleccionCatalogo] = useState([]);
+  const [insertandoCatalogo, setInsertandoCatalogo] = useState(false);
+  const [errorCatalogo, setErrorCatalogo] = useState("");
   const inputArchivoRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -95,26 +98,74 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
       ? prev.filter((entry) => entry.key !== key)
       : [...prev, { key, tipo, item }]);
   };
-  const insertarCatalogo = () => {
-    if (!seleccionCatalogo.length) return;
-    const moneda = (valor) => Number.isFinite(Number(valor))
-      ? `$${Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 })} COP`
-      : "Precio por confirmar";
-    const bloques = seleccionCatalogo.map(({ tipo, item }) => {
-      if (tipo === "servicio") {
-        const lineas = [`✨ *${item.nombre}*`, item.descripcion?.trim(), item.tipo_precio === "GRATUITO" ? "Precio: Gratis" : item.tipo_precio === "POR_DEFINIR" ? "Precio: Por confirmar" : `Valor: ${moneda(item.precio)}`];
-        if (item.numero_sesiones) lineas.push(`Sesiones: ${item.numero_sesiones}${item.sesiones_regalo ? ` + ${item.sesiones_regalo} de regalo` : ""}`);
-        if (item.duracion_minutos) lineas.push(`Duración: ${item.duracion_minutos} minutos`);
-        return lineas.filter(Boolean).join("\n");
+  const insertarCatalogo = async () => {
+    if (!seleccionCatalogo.length || insertandoCatalogo) return;
+    setInsertandoCatalogo(true);
+    setErrorCatalogo("");
+    try {
+      if (!tenantId || !empresaId || !sedeId) {
+        throw new Error("No se pudo determinar el tenant, empresa y sede para validar las promociones.");
       }
-      const disponibilidad = Number(item.stock_actual || 0) > 0 ? "Disponible" : "Agotado temporalmente";
-      return [`🛍️ *${item.nombre}*`, item.descripcion?.trim(), item.codigo ? `Referencia: ${item.codigo}` : "", `Valor: ${moneda(item.precio_venta)}`, `Disponibilidad: ${disponibilidad}`].filter(Boolean).join("\n");
-    });
-    setTexto((prev) => [prev.trim(), bloques.join("\n\n")].filter(Boolean).join("\n\n"));
-    setMostrarCatalogo(false);
-    setMostrarEmojis(false);
-    setBusqueda("");
-    setSeleccionCatalogo([]);
+      const lineasConsulta = seleccionCatalogo.map(({ tipo, item }) => ({
+        tipo: tipo === "servicio" ? "SERVICIO" : "PRODUCTO",
+        id: item.id,
+        cantidad: 1,
+      }));
+      const respuesta = await invocarPromociones("precios", {
+        tenantId, empresa_id: empresaId, sede_id: sedeId, canal: "AGENTE", lineas: lineasConsulta,
+      });
+      const resultados = respuesta?.resultados || [];
+      if (resultados.length !== seleccionCatalogo.length || resultados.some((r) => !r?.ok)) {
+        throw new Error("No fue posible validar el precio de todos los elementos seleccionados. No se insertó el catálogo.");
+      }
+      const porClave = new Map(resultados.map((r) => [`${r.tipo}:${r.id}`, r]));
+      const moneda = (valor) => valor === null || valor === undefined || valor === "" || !Number.isFinite(Number(valor))
+        ? "Precio por confirmar"
+        : `$${Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 })} COP`;
+      const fecha = (valor) => valor ? String(valor).split("-").reverse().join("/") : "";
+      const bloques = seleccionCatalogo.map(({ tipo, item }) => {
+        const clave = `${tipo === "servicio" ? "SERVICIO" : "PRODUCTO"}:${item.id}`;
+        const precio = porClave.get(clave);
+        const lineas = tipo === "servicio"
+          ? [`✨ *${item.nombre}*`, item.descripcion?.trim()]
+          : [`🛍️ *${item.nombre}*`, item.descripcion?.trim(), item.codigo ? `Referencia: ${item.codigo}` : ""];
+        const base = precio?.precio_base ?? (tipo === "servicio" ? item.precio : item.precio_venta);
+        if (tipo === "servicio" && item.tipo_precio === "GRATUITO") {
+          lineas.push("Precio: Gratis");
+        } else if (tipo === "servicio" && item.tipo_precio === "POR_DEFINIR") {
+          lineas.push("Precio: Por confirmar");
+        } else if (precio?.tiene_promocion) {
+          const porcentaje = base > 0 ? Math.round((Number(precio.descuento_unitario || 0) / Number(base)) * 100) : 0;
+          const nombres = (precio.promociones_aplicadas || []).map((p) => p.nombre).filter(Boolean);
+          const fin = precio.promocion_aplicada?.fecha_fin;
+          lineas.push(
+            `Valor normal: ${moneda(base)}`,
+            `Descuento: ${porcentaje}% (${moneda(precio.descuento_unitario)})`,
+            nombres.length ? `Promoción: ${nombres.join(" + ")}` : "",
+            `Valor promocional: ${moneda(precio.precio_final)}`,
+            fin ? `Vigencia hasta: ${fecha(fin)}` : ""
+          );
+        } else {
+          lineas.push(`Valor: ${moneda(base)}`);
+        }
+        if (tipo === "servicio") {
+          if (item.numero_sesiones) lineas.push(`Sesiones: ${item.numero_sesiones}${item.sesiones_regalo ? ` + ${item.sesiones_regalo} de regalo` : ""}`);
+          if (item.duracion_minutos) lineas.push(`Duración: ${item.duracion_minutos} minutos`);
+        } else {
+          lineas.push(`Disponibilidad: ${Number(item.stock_actual || 0) > 0 ? "Disponible" : "Agotado temporalmente"}`);
+        }
+        return lineas.filter(Boolean).join("\n");
+      });
+      setTexto((prev) => [prev.trim(), bloques.join("\n\n")].filter(Boolean).join("\n\n"));
+      setMostrarCatalogo(false);
+      setMostrarEmojis(false);
+      setBusqueda("");
+      setSeleccionCatalogo([]);
+    } catch (error) {
+      setErrorCatalogo(error?.message || "No fue posible validar las promociones.");
+    } finally {
+      setInsertandoCatalogo(false);
+    }
   };
 
   return (
@@ -174,6 +225,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               <button type="button" onClick={() => { setTipoCatalogo("productos"); setBusqueda(""); }} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${tipoCatalogo === "productos" ? "bg-emerald-50 text-emerald-700" : "text-slate-500 hover:bg-slate-50"}`}>Productos ({productosCatalogo.length})</button>
               <div className="relative ml-auto min-w-0 flex-1 max-w-xs"><Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en catálogo..." className="w-full rounded-lg border border-slate-200 py-1.5 pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-emerald-100" /></div>
             </div>
+            {errorCatalogo && <p className="border-b border-rose-100 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{errorCatalogo}</p>}
             <div className="max-h-52 overflow-y-auto p-2">
               {catalogoVisible.map((item) => {
                 const tipo = tipoCatalogo === "servicios" ? "servicio" : "producto";
@@ -189,7 +241,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               })}
               {!catalogoVisible.length && <p className="py-6 text-center text-xs text-slate-400">No hay elementos disponibles para esta búsqueda.</p>}
             </div>
-            <div className="flex items-center justify-between border-t border-slate-100 p-2"><span className="text-[11px] text-slate-500">{seleccionCatalogo.length} elemento(s) seleccionado(s)</span><button type="button" onClick={insertarCatalogo} disabled={!seleccionCatalogo.length} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">Insertar en mensaje</button></div>
+            <div className="flex items-center justify-between border-t border-slate-100 p-2"><span className="text-[11px] text-slate-500">{seleccionCatalogo.length} elemento(s) seleccionado(s)</span><button type="button" onClick={insertarCatalogo} disabled={!seleccionCatalogo.length || insertandoCatalogo} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">{insertandoCatalogo ? "Validando precios..." : "Insertar en mensaje"}</button></div>
           </div>
         )}
 
