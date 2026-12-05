@@ -1880,7 +1880,12 @@ async function procesarTenant(base44, config, contexto) {
       const datosLeadMensaje = continuarCaptacionLead ? extraerDatosLeadDesdeMensaje(ultimo.texto) : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
       const salida = franjaValoracionElegida
-        ? await consultarDisponibilidadFranjaValoracion(base44, configConversacion, regional, mensajes, franjaValoracionElegida)
+        ? {
+          responder: true,
+          respuesta: "Estoy revisando los horarios disponibles para tu valoración.",
+          motivo: "Solicitud de oferta interactiva de horarios de valoración.",
+          tipo_respuesta: "OFERTA_HORARIOS",
+        }
         : iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
@@ -1981,6 +1986,86 @@ async function procesarTenant(base44, config, contexto) {
 
       if (dryRun) {
         resumen.previsualizadas += 1;
+        continue;
+      }
+
+      // Las ofertas de valoración reutilizan los endpoints manuales: mismo motor
+      // de disponibilidad, entidad de ofertas, payload por canal e idempotencia.
+      // El token solo habilita el tenant configurado en AUTO_REPLY_WORKFLOW_TENANT_ID.
+      if (franjaValoracionElegida) {
+        const workflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
+        if (!workflowToken) throw new Error("No está configurado AUTO_REPLY_WORKFLOW_TOKEN; no se generó la oferta.");
+        const serviciosValoracion = await base44.asServiceRole.entities.Servicio.filter({
+          tenant_id: tenantId,
+          empresa_id: configConversacion.empresa_id,
+          sede_id: configConversacion.sede_id,
+          tipo_servicio: "Valoracion",
+          estado_comercial: "ACTIVO",
+        }, "nombre", 100);
+        const servicioElegible = (serviciosValoracion || []).find((servicio) =>
+          servicio?.id && servicio.tipo_servicio_especial !== "COMODIN_AGENDA"
+          && Number.isFinite(Number(servicio.duracion_minutos))
+          && Number(servicio.duracion_minutos) > 0
+        );
+        if (!servicioElegible) {
+          throw new Error("No hay servicios de valoración activos y configurados para generar la oferta.");
+        }
+        const generacionRaw = await base44.asServiceRole.functions.invoke("gestionarOfertasHorarios", {
+          tenantId,
+          workflow_token: workflowToken,
+          conversationId: conversacion.id,
+          servicioId: servicioElegible.id,
+          dias: 7,
+          franja: franjaValoracionElegida === "mañana" ? "MANANA" : "TARDE",
+          maxOpciones: 5,
+        });
+        const generacion = generacionRaw?.data || generacionRaw;
+        if (generacion?.success !== true) {
+          throw new Error(texto(generacion?.error || "No fue posible generar la oferta de horarios."));
+        }
+        if (generacion.estado === "SIN_DISPONIBILIDAD") {
+          const mensajeSinDisponibilidad = `Por ahora no encontramos horarios disponibles en la franja de la ${franjaValoracionElegida} durante los próximos 7 días. Nuestro equipo puede ayudarte a revisar otras opciones.`;
+          const envioSinDisponibilidad = await sendZernioMessage({
+            db: base44.asServiceRole.entities,
+            apiKey: apiKeyZernio,
+            tenant: { tenant_id: tenantId, empresa_id: configConversacion.empresa_id || "", sede_id: configConversacion.sede_id || "", profile_id: workspace.profile_id },
+            conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+            actor: { id: actor, label: "Agente IA" },
+            origin: "AI",
+            payload: { type: "text", text: mensajeSinDisponibilidad },
+            idempotencyKey: `${clave.slice(0, 105)}.sin-horarios`,
+          });
+          await registrar({
+            estado: "ENVIADA",
+            respuesta: mensajeSinDisponibilidad,
+            motivo: `${texto(salida?.motivo)} No se encontraron opciones; se informó al cliente.`,
+            fuentes: [{ tipo: "Agenda", etiqueta: "Disponibilidad verificada" }],
+            modelo: texto(config.modelo),
+            mensaje_salida_id: envioSinDisponibilidad.record?.id || "",
+          });
+          resumen.enviadas += 1;
+          continue;
+        }
+        if (!texto(generacion.oferta_id)) throw new Error("La generación no devolvió un identificador de oferta verificable.");
+        const envioRaw = await base44.asServiceRole.functions.invoke("enviarOfertaHorarios", {
+          tenantId,
+          workflow_token: workflowToken,
+          ofertaId: generacion.oferta_id,
+        });
+        const envio = envioRaw?.data || envioRaw;
+        if (envio?.success !== true || envio.estado !== "ENVIADA") {
+          throw new Error(texto(envio?.error || "Zernio no confirmó el envío de la oferta interactiva."));
+        }
+        const respuestaOferta = `Oferta interactiva enviada con ${Number(envio.opciones_enviadas) || 0} horarios para valoración. La selección del cliente no reserva automáticamente la cita.`;
+        await registrar({
+          estado: "ENVIADA",
+          respuesta: respuestaOferta,
+          motivo: `${texto(salida?.motivo)} Oferta ${generacion.oferta_id} enviada por ${canalConversacion}.`,
+          fuentes: [{ tipo: "Agenda", etiqueta: "Oferta interactiva de horarios" }],
+          modelo: texto(config.modelo),
+          mensaje_salida_id: envio.message_id || "",
+        });
+        resumen.enviadas += 1;
         continue;
       }
 
