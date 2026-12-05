@@ -477,7 +477,7 @@ export default async function(req: Request): Promise<Response> {
         precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
         origen_numero: String(retiro.id), idempotency_key: movementKey,
         estado: "CONTABILIZADO", motivo_revision: "", notas: "Retiro de efectivo: " + String(destino.nombre) + ". " + motivo,
-        snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: tipoDestino, receptor_id: receiverId }),
+        snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: String(destino.nombre), receptor_id: receiverId }),
         version_motor: VERSION
       });
       await db.RetiroCaja.update(retiro.id, { movimiento_caja_id: movement.id || "" });
