@@ -162,6 +162,27 @@ Deno.test("lote: varias líneas con una sola carga y política consistente", asy
   const r = await resolverPreciosLote(db, { tenantId: T, empresa_id: EMP, canal: "POS", lineas: [{ tipo: "SERVICIO", id: SERV, cantidad: 2 }], ahoraMs: utc("2026-11-27T15:00:00Z") });
   igual((r.resultados[0] as any).descuento_total, 228000); igual((r.resultados[0] as any).precio_final_total, 1430000);
 });
+Deno.test("caso CEKC Cierre de Costillas Silver: 20% de descuento ($715.000 → $572.000)", async () => {
+  const servicio = { id: "69dd3712a4fead59989ddcdf", tenant_id: T, empresa_id: EMP, sede_id: SEDE, nombre: "Cierre de Costillas Silver", tipo_precio: "FIJO", precio: 715000, tipo_servicio: "Corporal" };
+  const promo = cekc({
+    id: "promo-cbs20", codigo_promocion: "202612_CBS20OFF", nombre: "CHRISTMAS BEAUTY SALE – CEKC",
+    estado: "PROGRAMADA", activar_automaticamente: true, tipo_aplicacion: "SERVICIO",
+    servicios_ids: [servicio.id], sedes_ids: [SEDE], canales_aplicables: ["POS", "COTIZACION", "AGENTE"],
+    tipo_descuento: "PORCENTAJE", valor_descuento: 20, precio_promocional: null,
+    fecha_inicio: "2026-12-01", fecha_fin: "2026-12-31",
+  });
+  const db = fakeDb({ Servicio: [servicio], PromocionComercial: [promo], ConfiguracionRegional: [{ tenant_id: T, zona_horaria: "America/Bogota" }] });
+  const r: any = await resolverPreciosLote(db, {
+    tenantId: T, empresa_id: EMP, sede_id: SEDE, canal: "AGENTE",
+    lineas: [{ tipo: "SERVICIO", id: servicio.id, cantidad: 1 }],
+    ahoraMs: utc("2026-12-05T15:00:00Z"),
+  });
+  igual(r.resultados[0].ok, true);
+  igual(r.resultados[0].tiene_promocion, true);
+  igual(r.resultados[0].precio_base, 715000);
+  igual(r.resultados[0].descuento_unitario, 143000);
+  igual(r.resultados[0].precio_final, 572000);
+});
 Deno.test("catálogo comercial Inventario: resuelve precio_venta y aplica campaña por id de inventario", async () => {
   const inventario = { id: "inv-1", tenant_id: T, empresa_id: EMP, sede_id: SEDE, nombre: "Kit CEKC", precio_venta: 269900, categoria: "Kit" };
   const promo = cekc({
