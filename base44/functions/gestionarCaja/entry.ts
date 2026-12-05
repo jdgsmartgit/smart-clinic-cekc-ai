@@ -1,0 +1,218 @@
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
+
+const VERSION = "CCE-1.0.0";
+const CASH_METHOD = /efectivo/i;
+
+function asText(value: unknown): string {
+  return String(value ?? "").trim();
+}
+
+function parseLocalDateTime(value: unknown): { date: string; time: string } | null {
+  const match = asText(value).match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/);
+  return match ? { date: match[1], time: match[2] + ":" + (match[3] || "00") } : null;
+}
+
+function localDateTimeToUtc(value: string, timeZone: string): string | null {
+  const parsed = parseLocalDateTime(value);
+  if (!parsed) return null;
+  const [year, month, day] = parsed.date.split("-").map(Number);
+  const [hour, minute, second] = parsed.time.split(":").map(Number);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, second);
+  let guess = desired;
+  for (let i = 0; i < 3; i++) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date(guess));
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value || 0);
+    const represented = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+    guess += desired - represented;
+  }
+  return new Date(guess).toISOString();
+}
+
+function localDateFromUtc(value: string, timeZone: string): string {
+  const date = new Date(value);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(date);
+}
+
+function stableKey(parts: unknown[]): string {
+  return parts.map((part) => encodeURIComponent(String(part ?? ""))).join("|");
+}
+
+function reverseDirection(direction: string): string {
+  return direction === "ENTRADA" ? "SALIDA" : "ENTRADA";
+}
+
+function sameEconomicMovement(a: any, b: any): boolean {
+  return a &&
+    a.direccion === b.direccion &&
+    Number(a.monto) === Number(b.monto) &&
+    a.metodo_pago === b.metodo_pago &&
+    a.fecha_operativa === b.fecha_operativa &&
+    a.ocurrido_en === b.ocurrido_en &&
+    a.estado === b.estado;
+}
+
+async function getTimeZone(db: any, scope: any): Promise<string> {
+  const rows = await db.ConfiguracionRegional.filter({
+    tenant_id: scope.tenant_id,
+    empresa_id: scope.empresa_id,
+    sede_id: scope.sede_id
+  }, "-updated_date", 5);
+  return asText(rows?.[0]?.zona_horaria) || "America/Bogota";
+}
+
+async function ensureMovement(db: any, movement: any): Promise<{ action: string; id?: string }> {
+  const matches = await db.MovimientoCaja.filter({
+    tenant_id: movement.tenant_id,
+    empresa_id: movement.empresa_id,
+    sede_id: movement.sede_id,
+    idempotency_key: movement.idempotency_key
+  }, undefined, 2);
+  if (matches?.length) return { action: "duplicate", id: matches[0].id };
+  const created = await db.MovimientoCaja.create(movement);
+  return { action: "created", id: created?.id };
+}
+
+async function syncSource(db: any, entityName: string, source: any, oldSource: any, timeZone: string) {
+  const scope = {
+    tenant_id: asText(source?.tenant_id || oldSource?.tenant_id),
+    empresa_id: asText(source?.empresa_id || oldSource?.empresa_id),
+    sede_id: asText(source?.sede_id || oldSource?.sede_id)
+  };
+  if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) {
+    return { success: false, code: "SOURCE_SCOPE_INCOMPLETE" };
+  }
+  const sourceId = asText(source?.id || oldSource?.id);
+  if (!sourceId) return { success: false, code: "SOURCE_ID_REQUIRED" };
+
+  const oldRows = await db.MovimientoCaja.filter({
+    ...scope, origen_entidad: entityName, origen_id: sourceId,
+    tipo_movimiento: { $ne: "REVERSO" }, estado: "CONTABILIZADO"
+  }, "-created_date", 20);
+  const active = oldRows?.[0] || null;
+
+  let desired: any = null;
+  const record = source || oldSource;
+  if (entityName === "TransaccionPago") {
+    const method = asText(record?.metodo);
+    const amount = Number(record?.monto);
+    const parsed = parseLocalDateTime(record?.fecha);
+    if (CASH_METHOD.test(method) && Number.isFinite(amount) && amount > 0 && parsed) {
+      const occurredAt = localDateTimeToUtc(record.fecha, timeZone);
+      if (occurredAt) {
+        desired = {
+          ...scope, tipo_movimiento: "VENTA_EFECTIVO", direccion: "ENTRADA",
+          monto: amount, metodo_pago: method, fecha_operativa: parsed.date,
+          ocurrido_en: occurredAt, precision_temporal: "INSTANTE",
+          origen_entidad: entityName, origen_id: sourceId,
+          origen_numero: asText(record.factura_numero),
+          estado: "CONTABILIZADO", motivo_revision: "",
+          snapshot_origen: JSON.stringify({ id: sourceId, factura_id: record.factura_id, factura_numero: record.factura_numero, fecha: record.fecha, metodo, monto: amount }),
+          version_motor: VERSION
+        };
+      }
+    }
+  } else if (entityName === "Gasto") {
+    const method = asText(record?.metodo_pago);
+    const amount = Number(record?.valor);
+    const date = asText(record?.fecha).slice(0, 10);
+    if (record?.estado === "Pagado" && CASH_METHOD.test(method) && Number.isFinite(amount) && amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const recordedAt = asText(record.created_date);
+      const recordedLocalDate = recordedAt ? localDateFromUtc(recordedAt, timeZone) : "";
+      const exactSameDay = recordedLocalDate === date;
+      const occurredAt = exactSameDay && recordedAt
+        ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(recordedAt) ? recordedAt : recordedAt + "Z").toISOString()
+        : localDateTimeToUtc(date + " 12:00", timeZone);
+      desired = {
+        ...scope, tipo_movimiento: "GASTO_EFECTIVO", direccion: "SALIDA",
+        monto: amount, metodo_pago: method, fecha_operativa: date,
+        ocurrido_en: occurredAt, precision_temporal: "FECHA_SIN_HORA",
+        origen_entidad: entityName, origen_id: sourceId,
+        origen_numero: asText(record.numero),
+        estado: exactSameDay ? "CONTABILIZADO" : "PENDIENTE_CONCILIACION",
+        motivo_revision: exactSameDay ? "" : "Gasto retroactivo: la fecha operativa difiere de la fecha de registro. Requiere validar el momento real del desembolso.",
+        snapshot_origen: JSON.stringify({ id: sourceId, numero: record.numero, fecha: date, metodo, valor: amount, estado: record.estado, created_date: record.created_date }),
+        version_motor: VERSION
+      };
+    }
+  }
+
+  const snapshotKey = desired
+    ? stableKey([desired.direccion, desired.monto, desired.metodo_pago, desired.fecha_operativa, desired.ocurrido_en, desired.estado])
+    : "NO_CASH";
+  const desiredKey = stableKey([entityName, sourceId, snapshotKey]);
+
+  if (active && desired && sameEconomicMovement(active, desired)) {
+    return { success: true, action: "unchanged", movement_id: active.id };
+  }
+  if (!active && !desired) return { success: true, action: "no_cash_impact" };
+
+  if (active) {
+    await db.MovimientoCaja.update(active.id, { estado: "REVERSADO" });
+    const reversalKey = stableKey(["REVERSO", active.id, desiredKey]);
+    await ensureMovement(db, {
+      ...scope, tipo_movimiento: "REVERSO",
+      direccion: reverseDirection(active.direccion), monto: Number(active.monto),
+      metodo_pago: active.metodo_pago, fecha_operativa: active.fecha_operativa,
+      ocurrido_en: new Date().toISOString(), precision_temporal: "INSTANTE",
+      origen_entidad: entityName, origen_id: sourceId,
+      origen_numero: active.origen_numero || "",
+      idempotency_key: reversalKey, estado: "CONTABILIZADO",
+      motivo_revision: "Reversión automática por cambio del registro origen.",
+      reversa_de_id: active.id, snapshot_origen: JSON.stringify({ movimiento_revertido: active.id, origen: active.snapshot_origen || "" }),
+      version_motor: VERSION
+    });
+  }
+  if (!desired) return { success: true, action: active ? "reversed" : "no_cash_impact" };
+
+  desired.idempotency_key = desiredKey;
+  const result = await ensureMovement(db, desired);
+  return { success: true, action: active ? "reversed_and_replaced" : result.action, movement_id: result.id, review_required: desired.estado === "PENDIENTE_CONCILIACION" };
+}
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((error: any) => error?.status === 401 ? null : Promise.reject(error));
+    if (!user) return Response.json({ error: "Autenticación requerida." }, { status: 401 });
+
+    const payload = await req.json().catch(() => ({}));
+    const event = payload?.event || null;
+    const isHook = !!event?.entity_name && !!event?.entity_id && ["create", "update"].includes(String(event?.type || ""));
+    const isManual = !isHook;
+    const db = base44.asServiceRole.entities;
+
+    if (isHook) {
+      const entityName = String(event.entity_name);
+      if (!["TransaccionPago", "Gasto"].includes(entityName)) {
+        return Response.json({ success: true, skipped: true, reason: "Entidad no gestionada." });
+      }
+      const sourceRows = await db[entityName].filter({ id: String(event.entity_id) }, undefined, 1);
+      const source = sourceRows?.[0] || null;
+      if (!source) return Response.json({ success: true, skipped: true, reason: "Registro origen no disponible." });
+      const scope = { tenant_id: source.tenant_id, empresa_id: source.empresa_id, sede_id: source.sede_id };
+      const timeZone = await getTimeZone(db, scope);
+      const result = await syncSource(db, entityName, source, payload?.old_data || null, timeZone);
+      return Response.json(result);
+    }
+
+    const memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
+    const activeMemberships = (memberships || []).filter((item: any) => item.activo !== false);
+    if (activeMemberships.length !== 1) {
+      return Response.json({ error: "Se requiere exactamente una membresía activa.", code: "MEMBERSHIP_SCOPE_INVALID" }, { status: 403 });
+    }
+    const membership = activeMemberships[0];
+    const adminRoles = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
+    if (!adminRoles.has(String(membership.rol || "")) && user.role !== "admin") {
+      return Response.json({ error: "Operación reservada a administradores.", code: "ADMIN_REQUIRED" }, { status: 403 });
+    }
+    return Response.json({ error: "Acción manual no implementada.", code: "ACTION_NOT_SUPPORTED" }, { status: 400 });
+  } catch (error) {
+    console.error("gestionarCaja:", error);
+    return Response.json({ error: "No fue posible registrar el movimiento de caja." }, { status: 500 });
+  }
+}
