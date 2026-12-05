@@ -27,12 +27,7 @@
       "format": "date-time"
     },
     "tipo_destino": {
-      "type": "string",
-      "enum": [
-        "CONSIGNACION_BANCARIA",
-        "PAGO_PROVEEDOR",
-        "CUSTODIA"
-      ]
+      "type": "string"
     },
     "motivo": {
       "type": "string"
@@ -102,6 +97,12 @@
           }
         }
       }
+    },
+    "destino_id": {
+      "type": "string"
+    },
+    "destino_nombre_snapshot": {
+      "type": "string"
     }
   },
   "required": [
@@ -111,12 +112,13 @@
     "monto",
     "fecha_operativa",
     "ocurrido_en",
-    "tipo_destino",
     "motivo",
     "entregado_por_user_id",
     "recibido_por_user_id",
     "estado",
-    "idempotency_key"
+    "idempotency_key",
+    "destino_id",
+    "destino_nombre_snapshot"
   ],
   "rls": {
     "read": false,
