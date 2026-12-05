@@ -162,20 +162,24 @@ async function syncSource(db: any, entityName: string, source: any, oldSource: a
   if (!active && !desired) return { success: true, action: "no_cash_impact" };
 
   if (active) {
+    const wasPosted = active.estado === "CONTABILIZADO";
     await db.MovimientoCaja.update(active.id, { estado: "REVERSADO" });
-    const reversalKey = stableKey(["REVERSO", active.id, desiredKey]);
-    await ensureMovement(db, {
-      ...scope, tipo_movimiento: "REVERSO",
-      direccion: reverseDirection(active.direccion), monto: Number(active.monto),
-      metodo_pago: active.metodo_pago, fecha_operativa: active.fecha_operativa,
-      ocurrido_en: new Date().toISOString(), precision_temporal: "INSTANTE",
-      origen_entidad: entityName, origen_id: sourceId,
-      origen_numero: active.origen_numero || "",
-      idempotency_key: reversalKey, estado: "CONTABILIZADO",
-      motivo_revision: "Reversión automática por cambio del registro origen.",
-      reversa_de_id: active.id, snapshot_origen: JSON.stringify({ movimiento_revertido: active.id, origen: active.snapshot_origen || "" }),
-      version_motor: VERSION
-    });
+    // Un movimiento pendiente nunca afectó el saldo: no debe generar una reversa contable.
+    if (wasPosted) {
+      const reversalKey = stableKey(["REVERSO", active.id, desiredKey]);
+      await ensureMovement(db, {
+        ...scope, tipo_movimiento: "REVERSO",
+        direccion: reverseDirection(active.direccion), monto: Number(active.monto),
+        metodo_pago: active.metodo_pago, fecha_operativa: active.fecha_operativa,
+        ocurrido_en: new Date().toISOString(), precision_temporal: "INSTANTE",
+        origen_entidad: entityName, origen_id: sourceId,
+        origen_numero: active.origen_numero || "",
+        idempotency_key: reversalKey, estado: "CONTABILIZADO",
+        motivo_revision: "Reversión automática por cambio del registro origen.",
+        reversa_de_id: active.id, snapshot_origen: JSON.stringify({ movimiento_revertido: active.id, origen: active.snapshot_origen || "" }),
+        version_motor: VERSION
+      });
+    }
   }
   if (!desired) return { success: true, action: active ? "reversed" : "no_cash_impact" };
 
