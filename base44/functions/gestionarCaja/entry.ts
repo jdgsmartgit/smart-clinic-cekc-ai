@@ -298,14 +298,14 @@ export default async function(req: Request): Promise<Response> {
       return Response.json(result);
     }
 
-    if (args?.action === "editar_efectivo_esperado") {
+    if (args?.action === "editar_efectivo_real") {
       if (!user) return Response.json({ error: "Autenticación requerida.", code: "AUTHENTICATION_REQUIRED" }, { status: 401 });
       const cierreId = asText(args?.cierre_id);
       const motivo = asText(args?.motivo);
-      const nuevoEsperado = Number(args?.nuevo_efectivo_esperado);
+      const nuevoReal = Number(args?.nuevo_efectivo_real);
       if (!cierreId) return Response.json({ error: "Falta el identificador del cierre.", code: "CIERRE_ID_REQUIRED" }, { status: 400 });
-      if (args?.nuevo_efectivo_esperado === "" || args?.nuevo_efectivo_esperado === null || args?.nuevo_efectivo_esperado === undefined || !Number.isFinite(nuevoEsperado) || nuevoEsperado < 0) {
-        return Response.json({ error: "El efectivo esperado debe ser un número válido mayor o igual a cero.", code: "INVALID_EXPECTED_CASH" }, { status: 400 });
+      if (args?.nuevo_efectivo_real === "" || args?.nuevo_efectivo_real === null || args?.nuevo_efectivo_real === undefined || !Number.isFinite(nuevoReal) || nuevoReal < 0) {
+        return Response.json({ error: "El efectivo real debe ser un número válido mayor o igual a cero.", code: "INVALID_EXPECTED_CASH" }, { status: 400 });
       }
       if (motivo.length < 8 || motivo.length > 500) {
         return Response.json({ error: "Registra un motivo de mínimo 8 y máximo 500 caracteres.", code: "INVALID_REASON" }, { status: 400 });
