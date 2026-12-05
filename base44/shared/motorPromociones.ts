@@ -417,13 +417,16 @@ export async function resolverPreciosLote(db: any, params: {
   const zonaTenant = resolverZona(regional?.zona_horaria);
   const idsServ = [...new Set(lineas.filter((l) => texto(l.tipo).toUpperCase() === "SERVICIO").map((l) => texto(l.id)).filter(Boolean))];
   const idsProd = [...new Set(lineas.filter((l) => texto(l.tipo).toUpperCase() === "PRODUCTO").map((l) => texto(l.id)).filter(Boolean))];
-  const [servicios, productos] = await Promise.all([
+  const [servicios, productos, inventario] = await Promise.all([
     idsServ.length ? db.Servicio.filter({ tenant_id: params.tenantId, id: { $in: idsServ } }, undefined, 500).then(filas) : [],
     idsProd.length ? db.Producto.filter({ tenant_id: params.tenantId, id: { $in: idsProd } }, undefined, 500).then(filas) : [],
+    idsProd.length && db.Inventario ? db.Inventario.filter({ tenant_id: params.tenantId, id: { $in: idsProd } }, undefined, 500).then(filas) : [],
   ]);
   const porId = new Map<string, any>();
   for (const s of servicios) porId.set(`SERVICIO:${s.id}`, s);
-  for (const p of productos) porId.set(`PRODUCTO:${p.id}`, p);
+  // Compatibilidad: campañas históricas con Producto y catálogo comercial actual con Inventario.
+  for (const p of productos) porId.set(`PRODUCTO:${p.id}`, { ...p, _precio_promocion: p.precio });
+  for (const p of inventario) porId.set(`PRODUCTO:${p.id}`, { ...p, _precio_promocion: p.precio_venta });
   const carrito = lineas.map((l) => ({ tipo: texto(l.tipo).toUpperCase(), id: texto(l.id) }));
 
   const resultados = lineas.map((linea) => {
@@ -437,7 +440,7 @@ export async function resolverPreciosLote(db: any, params: {
     if (params.empresa_id && registro.empresa_id && registro.empresa_id !== params.empresa_id) {
       return { tipo, id, ok: false, error: "ITEM_FUERA_DE_EMPRESA", tiene_promocion: false };
     }
-    const precioBase = Number(registro.precio);
+    const precioBase = Number(registro._precio_promocion ?? registro.precio);
     const cotizable = tipo === "PRODUCTO" ? precioBase > 0 : (registro.tipo_precio === "FIJO" && precioBase > 0);
     if (!cotizable) {
       return { tipo, id, ok: true, nombre: registro.nombre, precio_base: Number.isFinite(precioBase) ? precioBase : null, precio_final: Number.isFinite(precioBase) ? precioBase : null, tiene_promocion: false, estado_vigencia: "PRECIO_NO_COTIZABLE", cantidad };
