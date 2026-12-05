@@ -141,7 +141,7 @@ export default async function(req: Request): Promise<Response> {
       });
       const messageId = txt(sent?.messageId || sent?.data?.messageId, 180);
       if (sent?.success !== true && !messageId) return fail(502, "Zernio no confirmó el envío de prueba.", "FLOW_TEST_SEND_UNCONFIRMED");
-      return Response.json({ success: true, status: "DRAFT_SENT", flow_id: flowIdToSend, message_id: messageId, recipient: recipient.replace(/(?<=^\\+\\d{2})\\d(?=\\d{2}$)/g, "•"), draft: true });
+      return Response.json({ success: true, status: "DRAFT_SENT", flow_id: flowIdToSend, message_id: messageId, recipient: `${recipient.slice(0, 5)}••••${recipient.slice(-2)}`, draft: true });
     }
 
     let flowId = txt(draft?.id, 120);
