@@ -209,9 +209,24 @@ export function extraerMensajeEntrante(payload: any): MensajeEntrante {
   const reaction = payload?.reaction || message?.reaction || metadata?.reaction || {};
   const interaction = {
     interactiveType: str(metadata?.interactiveType || metadata?.interactive_type || interactive?.type, 80).toLowerCase(),
-    interactiveId: str(metadata?.interactiveId || metadata?.interactive_id || interactive?.id, 200),
-    quickReplyPayload: str(metadata?.quickReplyPayload || metadata?.quick_reply_payload, 1000),
-    postbackPayload: str(metadata?.postbackPayload || metadata?.postback_payload, 1000),
+    interactiveId: str(
+      metadata?.interactiveId || metadata?.interactive_id || interactive?.id ||
+      interactive?.button_reply?.id || interactive?.list_reply?.id,
+      200,
+    ),
+    quickReplyPayload: str(
+      metadata?.quickReplyPayload || metadata?.quick_reply_payload ||
+      interactive?.quickReplyPayload || interactive?.payload ||
+      interactive?.button_reply?.id || interactive?.list_reply?.id ||
+      message?.quickReplyPayload || message?.quick_reply_payload,
+      1000,
+    ),
+    postbackPayload: str(
+      metadata?.postbackPayload || metadata?.postback_payload ||
+      interactive?.postbackPayload || message?.postback?.payload ||
+      message?.postbackPayload || message?.postback_payload,
+      1000,
+    ),
     nfmReplyName: str(metadata?.nfmReplyName || metadata?.nfm_reply_name, 120),
     flowResponse: flowResponse && typeof flowResponse === "object" ? flowResponse : null,
     contacts: Array.isArray(contacts) ? contacts.slice(0, 10) : null,
