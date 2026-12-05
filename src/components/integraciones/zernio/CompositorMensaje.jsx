@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { invocarPromociones } from "@/lib/promocionesApi";
-import { FileText, Loader2, Paperclip, Send, Smile, Sparkles, X, PackagePlus, Search } from "lucide-react";
+import { FileText, Loader2, Paperclip, Send, Smile, Sparkles, X, PackagePlus, Search, Stethoscope, Package } from "lucide-react";
 
 const EMOJIS = [
   "😀", "😊", "🙂", "😉", "😍", "🤩", "😎", "🤗", "😅", "😂",
@@ -220,10 +220,14 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               <div><p className="text-sm font-semibold text-slate-800">Catálogo CEKC</p><p className="text-[11px] text-slate-500">Selecciona productos o servicios para insertar en el mensaje</p></div>
               <button type="button" onClick={() => setMostrarCatalogo(false)} aria-label="Cerrar catálogo" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
-            <div className="flex items-center gap-2 border-b border-slate-100 p-2">
-              <button type="button" onClick={() => { setTipoCatalogo("servicios"); setBusqueda(""); }} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${tipoCatalogo === "servicios" ? "bg-emerald-50 text-emerald-700" : "text-slate-500 hover:bg-slate-50"}`}>Servicios ({serviciosComerciales.length})</button>
-              <button type="button" onClick={() => { setTipoCatalogo("productos"); setBusqueda(""); }} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${tipoCatalogo === "productos" ? "bg-emerald-50 text-emerald-700" : "text-slate-500 hover:bg-slate-50"}`}>Productos ({productosCatalogo.length})</button>
-              <div className="relative ml-auto min-w-0 flex-1 max-w-xs"><Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en catálogo..." className="w-full rounded-lg border border-slate-200 py-1.5 pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-emerald-100" /></div>
+            <div className="flex items-center gap-1.5 border-b border-slate-100 p-2">
+              <button type="button" onClick={() => { setTipoCatalogo("servicios"); setBusqueda(""); }} aria-label={`Servicios (${serviciosComerciales.length})`} title="Servicios" className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 text-xs font-medium ${tipoCatalogo === "servicios" ? "bg-emerald-50 text-emerald-700" : "text-slate-500 hover:bg-slate-50"}`}>
+                <Stethoscope className="h-4 w-4" /><span className="hidden sm:inline">Servicios</span><span className="text-[10px] opacity-75">{serviciosComerciales.length}</span>
+              </button>
+              <button type="button" onClick={() => { setTipoCatalogo("productos"); setBusqueda(""); }} aria-label={`Productos (${productosCatalogo.length})`} title="Productos" className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 text-xs font-medium ${tipoCatalogo === "productos" ? "bg-emerald-50 text-emerald-700" : "text-slate-500 hover:bg-slate-50"}`}>
+                <Package className="h-4 w-4" /><span className="hidden sm:inline">Productos</span><span className="text-[10px] opacity-75">{productosCatalogo.length}</span>
+              </button>
+              <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en catálogo..." aria-label="Buscar en catálogo" className="w-full rounded-lg border border-slate-200 py-2 pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-emerald-100" /></div>
             </div>
             {errorCatalogo && <p className="border-b border-rose-100 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{errorCatalogo}</p>}
             <div className="max-h-52 overflow-y-auto p-2">
