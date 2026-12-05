@@ -1074,7 +1074,7 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
   // Resolver nombres cortos de planes solo dentro de una conversación que ya
   // identificó Cierre de Costilla(s), evitando colisiones con otros tratamientos.
   const consultaActual = normalizarTexto(mensaje);
-  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8);
+  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-16);
   const contextoCierre = historial.some((item) =>
     /cierre de costilla/.test(normalizarTexto(item?.texto).replace(/costillas/g, "costilla"))
   );
