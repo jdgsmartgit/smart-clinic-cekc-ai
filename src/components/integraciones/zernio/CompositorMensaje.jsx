@@ -209,10 +209,7 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
           </div>
         )}
 
-        <div className={`flex items-center gap-1.5 border border-slate-200 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.07)] transition-[border-radius] duration-150 ease-out ${composerMultilinea ? "rounded-[28px]" : "rounded-full"}`}>
-          {ofertaHorariosTrigger}
-          {leadCaptureTrigger}
-          {whatsappFlowTrigger}
+        <div className={`rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_4px_16px_rgba(15,23,42,0.07)] transition-[border-radius] duration-150 ease-out ${composerMultilinea ? "sm:rounded-[28px]" : "sm:rounded-full"}`}>
           <input
             ref={inputArchivoRef}
             type="file"
@@ -220,30 +217,20 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
             className="hidden"
             onChange={(event) => seleccionarArchivo(event.target.files?.[0])}
           />
-          <button
-            type="button"
-            onClick={() => inputArchivoRef.current?.click()}
-            disabled={enviando || !puedeAdjuntar}
-            title={puedeAdjuntar ? "Adjuntar imagen JPG/PNG o PDF" : "Solo WhatsApp admite adjuntos"}
-            aria-label="Adjuntar archivo"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
-            <Plus className="h-5 w-5" />
-          </button>
 
-          <span className="h-6 w-px shrink-0 bg-slate-200" />
-
-          <Textarea
-            ref={textareaRef}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Escribe un mensaje..."
-            rows={1}
-            className="min-h-[38px] max-h-[220px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-2 py-2 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
-          />
-
-          <span className="h-6 w-px shrink-0 bg-slate-200" />
-
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5 pb-2">
+            {ofertaHorariosTrigger}
+            {leadCaptureTrigger}
+            {whatsappFlowTrigger}
+            <button
+              type="button"
+              onClick={() => inputArchivoRef.current?.click()}
+              disabled={enviando || !puedeAdjuntar}
+              title={puedeAdjuntar ? "Adjuntar imagen JPG/PNG o PDF" : "Solo WhatsApp admite adjuntos"}
+              aria-label="Adjuntar archivo"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
+              <Plus className="h-5 w-5" />
+            </button>
             <button
               type="button"
               onClick={() => { setMostrarCatalogo((v) => !v); setMostrarRespuestas(false); setMostrarEmojis(false); setBusqueda(""); }}
@@ -287,6 +274,17 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">
               {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
+          </div>
+
+          <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/40 px-2">
+            <Textarea
+              ref={textareaRef}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="Escribe un mensaje..."
+              rows={1}
+              className="min-h-[42px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
           </div>
         </div>
       </div>
