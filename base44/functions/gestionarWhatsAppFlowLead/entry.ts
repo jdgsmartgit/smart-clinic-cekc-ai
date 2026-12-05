@@ -34,7 +34,7 @@ const FLOW_JSON = {
             { id: "RC", title: "Registro civil (RC)" }
           ]
         },
-        { type: "TextInput", name: "document_number", label: "Número de identificación", "input-type": "text", required: true, "max-chars": 20 },
+        { type: "TextInput", name: "document_number", label: "N.º de documento", "input-type": "text", required: true, "max-chars": 20 },
         { type: "TextInput", name: "first_name", label: "Nombres", "input-type": "text", required: true, "max-chars": 80 },
         { type: "TextInput", name: "last_name", label: "Apellidos", "input-type": "text", required: true, "max-chars": 80 },
         { type: "TextInput", name: "phone", label: "Celular", "input-type": "phone", required: true, "max-chars": 20 },
