@@ -126,7 +126,7 @@ function fakeDb(estado: Record<string, any[]>) {
     filter: (q: any, _s?: any, limit = 500, skip = 0) =>
       Promise.resolve((estado[nombre] || []).filter((r) => matches(r, q)).slice(skip, skip + limit)),
   });
-  return { ConfiguracionRegional: tabla("ConfiguracionRegional"), PromocionComercial: tabla("PromocionComercial"), Servicio: tabla("Servicio"), Producto: tabla("Producto") };
+  return { ConfiguracionRegional: tabla("ConfiguracionRegional"), PromocionComercial: tabla("PromocionComercial"), Servicio: tabla("Servicio"), Producto: tabla("Producto"), Inventario: tabla("Inventario") };
 }
 const SERVICIO = { id: SERV, tenant_id: T, empresa_id: EMP, nombre: "Cierre de Costillas Yosag", tipo_precio: "FIJO", precio: 829000, tipo_servicio: "Corporal" };
 
@@ -161,4 +161,22 @@ Deno.test("lote: varias líneas con una sola carga y política consistente", asy
   const db = fakeDb({ Servicio: [SERVICIO], PromocionComercial: [cekc()], ConfiguracionRegional: [] });
   const r = await resolverPreciosLote(db, { tenantId: T, empresa_id: EMP, canal: "POS", lineas: [{ tipo: "SERVICIO", id: SERV, cantidad: 2 }], ahoraMs: utc("2026-11-27T15:00:00Z") });
   igual((r.resultados[0] as any).descuento_total, 228000); igual((r.resultados[0] as any).precio_final_total, 1430000);
+});
+Deno.test("catálogo comercial Inventario: resuelve precio_venta y aplica campaña por id de inventario", async () => {
+  const inventario = { id: "inv-1", tenant_id: T, empresa_id: EMP, sede_id: SEDE, nombre: "Kit CEKC", precio_venta: 269900, categoria: "Kit" };
+  const promo = cekc({
+    tipo_aplicacion: "PRODUCTO", servicios_ids: [], productos_ids: ["inv-1"],
+    tipo_descuento: "PORCENTAJE", valor_descuento: 20, fecha_inicio: "2026-11-01", fecha_fin: "2026-12-31",
+  });
+  const db = fakeDb({ Inventario: [inventario], PromocionComercial: [promo], ConfiguracionRegional: [{ tenant_id: T, zona_horaria: "America/Bogota" }] });
+  const r: any = await resolverPreciosLote(db, {
+    tenantId: T, empresa_id: EMP, sede_id: SEDE, canal: "AGENTE",
+    lineas: [{ tipo: "PRODUCTO", id: "inv-1", cantidad: 1 }],
+    ahoraMs: utc("2026-12-05T15:00:00Z"),
+  });
+  igual(r.resultados[0].ok, true);
+  igual(r.resultados[0].precio_base, 269900);
+  igual(r.resultados[0].tiene_promocion, true);
+  igual(r.resultados[0].precio_final, 215920);
+  igual(r.resultados[0].descuento_unitario, 53980);
 });
