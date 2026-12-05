@@ -1,0 +1,231 @@
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
+
+const VERSION = "TREASURY-2.2.0";
+const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa"]);
+const OPERATOR_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "tesoreria"]);
+
+function txt(value: unknown): string { return String(value ?? "").trim(); }
+function money(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 100) / 100 : NaN;
+}
+function key(parts: unknown[]): string {
+  return parts.map((x) => encodeURIComponent(String(x ?? ""))).join("|");
+}
+function validDate(value: unknown): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(txt(value)) && !Number.isNaN(Date.parse(txt(value) + "T12:00:00Z"));
+}
+function responseError(message: string, code: string, status = 400) {
+  return Response.json({ success: false, error: message, code }, { status });
+}
+async function getScope(db: any, user: any, args: any) {
+  const tenantId = txt(args.tenant_id);
+  const empresaId = txt(args.empresa_id);
+  const sedeId = txt(args.sede_id);
+  if (!tenantId || !empresaId) return { error: "Tenant y empresa son obligatorios.", code: "SCOPE_REQUIRED" };
+  const rows = await db.UsuarioTenant.filter({ user_id: String(user.id), tenant_id: tenantId, activo: true }, undefined, 100);
+  const memberships = (rows || []).filter((m: any) =>
+    (!m.empresa_id || String(m.empresa_id) === empresaId) &&
+    (!m.sede_id || !sedeId || String(m.sede_id) === sedeId)
+  );
+  if (!memberships.length) return { error: "No existe membresía activa para este ámbito.", code: "MEMBERSHIP_REQUIRED" };
+  const membership = memberships.find((m: any) => m.empresa_id === empresaId && (!sedeId || m.sede_id === sedeId)) || memberships[0];
+  const role = txt(membership.rol);
+  if (!OPERATOR_ROLES.has(role) && user.role !== "admin") return { error: "Rol sin acceso a Tesorería.", code: "ROLE_FORBIDDEN" };
+  if (["admin_sede", "operador"].includes(role) && (!sedeId || String(membership.sede_id) !== sedeId)) {
+    return { error: "Fuera del ámbito autorizado.", code: "SITE_SCOPE_FORBIDDEN" };
+  }
+  if (role === "admin_empresa" && String(membership.empresa_id) !== empresaId) {
+    return { error: "Fuera del ámbito autorizado.", code: "COMPANY_SCOPE_FORBIDDEN" };
+  }
+  const companies = await db.Empresa.filter({ id: empresaId, tenant_id: tenantId }, undefined, 1);
+  if (!companies?.length) return { error: "Empresa no encontrada en el tenant.", code: "COMPANY_NOT_FOUND" };
+  if (sedeId) {
+    const sites = await db.Sede.filter({ id: sedeId, tenant_id: tenantId, empresa_id: empresaId }, undefined, 1);
+    if (!sites?.length) return { error: "Sede no encontrada en la empresa.", code: "SITE_NOT_FOUND" };
+  }
+  return { scope: { tenant_id: tenantId, empresa_id: empresaId, sede_id: sedeId }, membership, role };
+}
+async function getAccount(db: any, scope: any, accountId: string) {
+  const rows = await db.CuentaFinanciera.filter({ id: accountId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, activa: true }, undefined, 1);
+  const account = rows?.[0];
+  if (!account) return null;
+  if (account.sede_id && account.sede_id !== scope.sede_id) return null;
+  return account;
+}
+async function getBalance(db: any, account: any) {
+  const rows = await db.MovimientoTesoreria.filter({
+    tenant_id: account.tenant_id, empresa_id: account.empresa_id,
+    cuenta_financiera_id: account.id, estado: "CONTABILIZADO"
+  }, undefined, 500);
+  let entradas = 0, salidas = 0;
+  for (const row of rows || []) {
+    if (row.direccion === "ENTRADA") entradas += Number(row.monto || 0);
+    else if (row.direccion === "SALIDA") salidas += Number(row.monto || 0);
+  }
+  return { entradas: money(entradas), salidas: money(salidas), saldo: money(entradas - salidas), movimientos_consultados: (rows || []).length };
+}
+async function createMovement(db: any, record: any) {
+  const existing = await db.MovimientoTesoreria.filter({
+    tenant_id: record.tenant_id, empresa_id: record.empresa_id, idempotency_key: record.idempotency_key
+  }, undefined, 2);
+  if (existing?.length) return { duplicate: true, movement: existing[0] };
+  const movement = await db.MovimientoTesoreria.create(record);
+  return { duplicate: false, movement };
+}
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
+    if (!user) return responseError("Autenticación requerida.", "AUTH_REQUIRED", 401);
+    const payload = await req.json().catch(() => ({}));
+    const args = payload?.args || payload?.input || payload?.data || payload;
+    const action = txt(args.action);
+    const db = base44.asServiceRole.entities;
+
+    const access = await getScope(db, user, args);
+    if ("error" in access) return responseError(access.error, access.code, access.code === "ROLE_FORBIDDEN" ? 403 : 400);
+    const { scope, role } = access;
+
+    if (action === "listar_cuentas") {
+      const accounts = await db.CuentaFinanciera.filter({
+        tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, activa: true
+      }, "nombre", 200);
+      const visible = (accounts || []).filter((a: any) => !a.sede_id || !scope.sede_id || a.sede_id === scope.sede_id);
+      const result = await Promise.all(visible.map(async (account: any) => ({
+        ...account, ...(await getBalance(db, account))
+      })));
+      return Response.json({ success: true, version: VERSION, cuentas: result });
+    }
+
+    if (action === "crear_cuenta") {
+      if (!ADMIN_ROLES.has(role) && user.role !== "admin") return responseError("Solo administración puede crear cuentas.", "ADMIN_REQUIRED", 403);
+      const codigo = txt(args.codigo).toUpperCase();
+      const nombre = txt(args.nombre);
+      const tipo = txt(args.tipo);
+      const moneda = txt(args.moneda || "COP").toUpperCase();
+      const sedeId = txt(args.sede_id);
+      if (!codigo || codigo.length > 30 || nombre.length < 2 || nombre.length > 100) return responseError("Código o nombre inválido.", "INVALID_ACCOUNT_DATA");
+      if (!["CAJA", "BANCO", "CUSTODIA", "OTRO"].includes(tipo)) return responseError("Tipo de cuenta inválido.", "INVALID_ACCOUNT_TYPE");
+      if (!/^[A-Z]{3}$/.test(moneda)) return responseError("Moneda debe ser un código ISO de tres letras.", "INVALID_CURRENCY");
+      if (sedeId) {
+        if (scope.sede_id && scope.sede_id !== sedeId && role !== "admin_tenant" && role !== "superadmin") return responseError("No puedes crear cuentas para otra sede.", "SITE_SCOPE_FORBIDDEN", 403);
+        const sites = await db.Sede.filter({ id: sedeId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id }, undefined, 1);
+        if (!sites?.length) return responseError("Sede no válida.", "SITE_NOT_FOUND");
+      }
+      const existing = await db.CuentaFinanciera.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, codigo }, undefined, 2);
+      if (existing?.length) return responseError("Ya existe una cuenta con ese código en la empresa.", "DUPLICATE_ACCOUNT_CODE", 409);
+      const account = await db.CuentaFinanciera.create({
+        tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: sedeId,
+        codigo, nombre, tipo, moneda, entidad_financiera: txt(args.entidad_financiera),
+        titular: txt(args.titular), numero_cuenta_enmascarado: txt(args.numero_cuenta_enmascarado),
+        fecha_apertura: validDate(args.fecha_apertura) ? txt(args.fecha_apertura) : new Date().toISOString().slice(0, 10),
+        permite_saldo_negativo: args.permite_saldo_negativo === true,
+        requiere_conciliacion: args.requiere_conciliacion === true,
+        activa: true, descripcion: txt(args.descripcion), created_by: String(user.id), updated_by: String(user.id)
+      });
+      return Response.json({ success: true, cuenta: account });
+    }
+
+    if (action === "registrar_apertura" || action === "registrar_movimiento") {
+      const accountId = txt(args.cuenta_financiera_id);
+      const account = await getAccount(db, scope, accountId);
+      if (!account) return responseError("Cuenta financiera no encontrada o fuera del ámbito.", "ACCOUNT_NOT_FOUND", 404);
+      const amount = money(args.monto);
+      if (!Number.isFinite(amount) || amount <= 0) return responseError("El monto debe ser mayor que cero.", "INVALID_AMOUNT");
+      const opening = action === "registrar_apertura";
+      if (opening && !ADMIN_ROLES.has(role) && user.role !== "admin") return responseError("Solo administración puede registrar aperturas.", "ADMIN_REQUIRED", 403);
+      const direction = opening ? "ENTRADA" : txt(args.direccion);
+      const type = opening ? "APERTURA" : txt(args.tipo_movimiento);
+      if (!["ENTRADA", "SALIDA"].includes(direction)) return responseError("Dirección inválida.", "INVALID_DIRECTION");
+      if (opening && type !== "APERTURA") return responseError("Tipo de apertura inválido.", "INVALID_OPENING");
+      if (!opening && !["INGRESO", "EGRESO", "AJUSTE_ENTRADA", "AJUSTE_SALIDA"].includes(type)) return responseError("Tipo de movimiento no permitido en esta acción.", "INVALID_MOVEMENT_TYPE");
+      if ((type === "INGRESO" || type === "AJUSTE_ENTRADA") && direction !== "ENTRADA") return responseError("El tipo de movimiento requiere dirección de entrada.", "DIRECTION_MISMATCH");
+      if ((type === "EGRESO" || type === "AJUSTE_SALIDA") && direction !== "SALIDA") return responseError("El tipo de movimiento requiere dirección de salida.", "DIRECTION_MISMATCH");
+      if (type.startsWith("AJUSTE_") && !ADMIN_ROLES.has(role) && user.role !== "admin") return responseError("Solo administración puede realizar ajustes.", "ADMIN_REQUIRED", 403);
+      const date = txt(args.fecha_operativa);
+      if (!validDate(date)) return responseError("Fecha operativa inválida (YYYY-MM-DD).", "INVALID_DATE");
+      const idempotency = txt(args.idempotency_key);
+      if (idempotency.length < 12 || idempotency.length > 180) return responseError("Se requiere una clave de idempotencia de 12 a 180 caracteres.", "IDEMPOTENCY_KEY_REQUIRED");
+      const idem = key([scope.tenant_id, scope.empresa_id, account.id, opening ? "APERTURA" : type, idempotency]);
+      const prior = await db.MovimientoTesoreria.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, idempotency_key: idem }, undefined, 1);
+      if (prior?.length) return Response.json({ success: true, duplicate: true, movimiento: prior[0] });
+      const balance = await getBalance(db, account);
+      if (opening && balance.movimientos_consultados > 0) return responseError("La cuenta ya tiene movimientos; no admite otra apertura.", "OPENING_ALREADY_EXISTS", 409);
+      if (direction === "SALIDA" && account.permite_saldo_negativo !== true && balance.saldo + 0.0001 < amount) {
+        return Response.json({ success: false, error: "Saldo insuficiente.", code: "INSUFFICIENT_FUNDS", saldo_disponible: balance.saldo }, { status: 409 });
+      }
+      const transactionId = crypto.randomUUID();
+      const record = {
+        tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: account.sede_id || scope.sede_id,
+        cuenta_financiera_id: account.id, tipo_movimiento: type, direccion, monto: amount,
+        moneda: account.moneda || "COP", fecha_operativa: date, ocurrido_en: new Date().toISOString(),
+        estado: "CONTABILIZADO", transaction_id: transactionId, idempotency_key: idem,
+        origen_tipo: opening ? "APERTURA_CUENTA" : (txt(args.origen_tipo) || "MANUAL"),
+        origen_id: opening ? account.id : (txt(args.origen_id) || transactionId),
+        tercero_id: txt(args.tercero_id), tercero_nombre_snapshot: txt(args.tercero_nombre_snapshot),
+        categoria: txt(args.categoria), descripcion: txt(args.descripcion),
+        referencia_externa: txt(args.referencia_externa), comprobante_url: txt(args.comprobante_url),
+        conciliacion_estado: account.requiere_conciliacion ? "PENDIENTE" : "NO_APLICA",
+        snapshot_origen: JSON.stringify({ version: VERSION, actor_user_id: String(user.id), source: opening ? "opening_balance" : "manual" }),
+        created_by: String(user.id)
+      };
+      const created = await createMovement(db, record);
+      return Response.json({ success: true, duplicate: created.duplicate, movimiento: created.movement, saldo: await getBalance(db, account) });
+    }
+
+    if (action === "reversar_movimiento") {
+      if (!ADMIN_ROLES.has(role) && user.role !== "admin") return responseError("Solo administración puede reversar movimientos.", "ADMIN_REQUIRED", 403);
+      const movementId = txt(args.movimiento_id);
+      const rows = await db.MovimientoTesoreria.filter({
+        id: movementId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id
+      }, undefined, 1);
+      const original = rows?.[0];
+      if (!original) return responseError("Movimiento no encontrado.", "MOVEMENT_NOT_FOUND", 404);
+      if (original.estado === "REVERSADO") return Response.json({ success: true, unchanged: true, movimiento: original });
+      if (original.estado !== "CONTABILIZADO") return responseError("Solo se pueden reversar movimientos contabilizados.", "INVALID_MOVEMENT_STATE", 409);
+      const account = await getAccount(db, scope, String(original.cuenta_financiera_id));
+      if (!account) return responseError("Cuenta fuera del ámbito.", "ACCOUNT_NOT_FOUND", 404);
+      const reversalKey = key(["REVERSO", original.id]);
+      const reversal = await createMovement(db, {
+        tenant_id: original.tenant_id, empresa_id: original.empresa_id, sede_id: original.sede_id,
+        cuenta_financiera_id: original.cuenta_financiera_id,
+        tipo_movimiento: "REVERSO", direccion: original.direccion === "ENTRADA" ? "SALIDA" : "ENTRADA",
+        monto: Number(original.monto), moneda: original.moneda, fecha_operativa: new Date().toISOString().slice(0, 10),
+        ocurrido_en: new Date().toISOString(), estado: "CONTABILIZADO",
+        transaction_id: crypto.randomUUID(), idempotency_key: reversalKey,
+        origen_tipo: "REVERSO", origen_id: String(original.id), reversa_de_id: String(original.id),
+        descripcion: txt(args.motivo) || "Reversión de movimiento", conciliacion_estado: original.conciliacion_estado || "PENDIENTE",
+        snapshot_origen: JSON.stringify({ movimiento_original_id: original.id, actor_user_id: String(user.id), version: VERSION }),
+        created_by: String(user.id)
+      });
+      await db.MovimientoTesoreria.update(original.id, { estado: "REVERSADO" });
+      return Response.json({ success: true, reverso: reversal.movement, movimiento_original: original, saldo: await getBalance(db, account) });
+    }
+
+    if (action === "listar_movimientos") {
+      const accountId = txt(args.cuenta_financiera_id);
+      const query: any = { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id };
+      if (accountId) {
+        const account = await getAccount(db, scope, accountId);
+        if (!account) return responseError("Cuenta no encontrada.", "ACCOUNT_NOT_FOUND", 404);
+        query.cuenta_financiera_id = accountId;
+      }
+      if (args.estado) query.estado = txt(args.estado);
+      if (args.fecha_desde || args.fecha_hasta) {
+        query.fecha_operativa = {};
+        if (validDate(args.fecha_desde)) query.fecha_operativa.$gte = txt(args.fecha_desde);
+        if (validDate(args.fecha_hasta)) query.fecha_operativa.$lte = txt(args.fecha_hasta);
+      }
+      const limit = Math.min(100, Math.max(1, Number(args.limit) || 50));
+      const rows = await db.MovimientoTesoreria.filter(query, "-fecha_operativa", limit);
+      return Response.json({ success: true, movimientos: rows || [], limit });
+    }
+
+    return responseError("Acción no soportada.", "ACTION_NOT_SUPPORTED", 400);
+  } catch (error) {
+    console.error("gestionarTesoreria:", error);
+    return Response.json({ success: false, error: "Error interno del motor de Tesorería.", code: "TREASURY_INTERNAL_ERROR" }, { status: 500 });
+  }
+}
