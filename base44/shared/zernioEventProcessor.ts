@@ -824,6 +824,101 @@ export async function processZernioEvent(db, event, options: any = {}) {
     let interaction: any = {};
     try { interaction = JSON.parse(event.mensaje_interaccion_json || "{}"); } catch { interaction = {}; }
     const interactiveType = str(interaction?.interactiveType).toLowerCase();
+
+    // Selección de una opción de oferta de horarios. Se registra como preferencia
+    // pendiente de confirmación; nunca crea ni reserva una cita automáticamente.
+    const horarioPayload = str(
+      interaction?.quickReplyPayload || interaction?.postbackPayload ||
+      interaction?.interactiveId || event.mensaje_texto,
+      1000,
+    );
+    const horarioMatch = horarioPayload.match(/^HORARIO:([A-Za-z0-9_-]{8,128}):([A-Za-z0-9_-]{8,128})$/);
+    if (horarioMatch) {
+      const ownerHorario = await db.ZernioWebhookEvent.filter({
+        id: event.id, processing_status: "PROCESSING", processor_token: token,
+      }, null, 1);
+      if (!(ownerHorario || []).length) {
+        return { success: false, status: "PROCESSING", reason: "CLAIM_LOST", httpStatus: 202 };
+      }
+      const ofertaId = horarioMatch[1];
+      const opcionId = horarioMatch[2];
+      const ofertas = await db.ZernioOfertaHorarios.filter({
+        id: ofertaId,
+        tenant_id: event.tenant_id,
+      }, null, 1);
+      const oferta = ofertas?.[0] || null;
+      if (!oferta) {
+        return await terminalFailure(db, event, "SCHEDULE_OFFER_NOT_FOUND",
+          "La selección hace referencia a una oferta inexistente o de otro tenant.", zona, token, attempts);
+      }
+      if (str(oferta.conversation_id) !== str(event.conversation_id)
+        || str(oferta.account_id) !== str(event.account_id)
+        || str(oferta.canal).toLowerCase() !== canal
+        || str(oferta.profile_id) !== str(event.profile_id)
+        || str(oferta.empresa_id) !== str(current.empresa_id)
+        || str(oferta.sede_id) !== str(current.sede_id)) {
+        return await terminalFailure(db, event, "SCHEDULE_OFFER_SCOPE_MISMATCH",
+          "La oferta no pertenece a la misma conversación, cuenta, canal, empresa y sede del evento.", zona, token, attempts);
+      }
+      if (oferta.estado !== "ENVIADA" || (oferta.vence_at && Date.parse(oferta.vence_at) <= Date.now())) {
+        return await terminalFailure(db, event, "SCHEDULE_OFFER_NOT_SELECTABLE",
+          "La oferta ya no está vigente o no se encuentra en estado ENVIADA.", zona, token, attempts);
+      }
+      let opcionesOferta: any[] = [];
+      try { opcionesOferta = JSON.parse(String(oferta.opciones_json || "[]")); } catch { opcionesOferta = []; }
+      const opcion = Array.isArray(opcionesOferta)
+        ? opcionesOferta.find((item) => str(item?.opcion_id) === opcionId)
+        : null;
+      if (!opcion || !/^\d{4}-\d{2}-\d{2}$/.test(str(opcion.fecha))
+        || !/^\d{2}:\d{2}$/.test(str(opcion.hora))) {
+        return await terminalFailure(db, event, "SCHEDULE_OPTION_INVALID",
+          "La opción seleccionada no pertenece a la oferta o contiene datos inválidos.", zona, token, attempts);
+      }
+      const seleccionAt = nowIso();
+      const seleccionActualizada = await db.ZernioOfertaHorarios.updateMany({
+        id: oferta.id,
+        tenant_id: event.tenant_id,
+        estado: "ENVIADA",
+      }, {
+        $set: {
+          estado: "SELECCIONADA",
+          seleccion_opcion_id: opcionId,
+          seleccion_fecha: opcion.fecha,
+          seleccion_hora: opcion.hora,
+          seleccion_recibida_at: seleccionAt,
+          disponibilidad_vigente: false,
+          modificado_por: "zernio_webhook",
+          fecha_modificacion: regionalNow(zona),
+        },
+      });
+      if (Number(seleccionActualizada?.updated || 0) !== 1) {
+        const refrescada = (await db.ZernioOfertaHorarios.filter({ id: oferta.id, tenant_id: event.tenant_id }, null, 1))?.[0];
+        if (refrescada?.estado !== "SELECCIONADA" || str(refrescada.seleccion_opcion_id) !== opcionId) {
+          return await terminalFailure(db, event, "SCHEDULE_SELECTION_CONFLICT",
+            "La oferta fue seleccionada o modificada por otra operación; requiere revisión.", zona, token, attempts);
+        }
+      }
+      const cerradoHorario = await finalize(db, event.id, {
+        processing_status: "PROCESSED",
+        processing_note: "Preferencia de horario recibida y registrada. Pendiente de revalidación y confirmación humana; no se creó una cita.",
+        processed_at: nowIso(),
+        next_attempt_at: "",
+        processor_token: "",
+        last_error_code: "",
+      }, ["PROCESSING"], zona, token);
+      if (!cerradoHorario) return { success: false, status: "PROCESSING", reason: "FINALIZE_CONFLICT", httpStatus: 202 };
+      return {
+        success: true,
+        status: "PROCESSED",
+        interaction: "SCHEDULE_OPTION_SELECTED",
+        offer_id: oferta.id,
+        option_id: opcionId,
+        selected_date: opcion.fecha,
+        selected_time: opcion.hora,
+        appointment_created: false,
+      };
+    }
+
     if (interactiveType === "nfm_reply") {
       if (canal !== "whatsapp") {
         return await terminalFailure(db, event, "FLOW_CHANNEL_INVALID", "Se recibió una respuesta nfm_reply fuera del canal WhatsApp.", zona, token, attempts);
