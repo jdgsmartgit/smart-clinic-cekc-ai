@@ -77,7 +77,8 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return fail(401, "Autenticación requerida.", "AUTH_REQUIRED");
 
     const body = await req.json().catch(() => ({}));
-    if (txt(body.action, 40) !== "crear_borrador") return fail(400, "Acción no reconocida.", "ACTION_INVALID");
+    const action = txt(body.action, 40);
+    if (!["crear_borrador", "enviar_prueba"].includes(action)) return fail(400, "Acción no reconocida.", "ACTION_INVALID");
 
     const db = base44.asServiceRole.entities;
     const ctx = await resolverTenantObjetivo(db, user, txt(body.tenantId, 100));
@@ -122,6 +123,26 @@ export default async function(req: Request): Promise<Response> {
     const remoteFlows = Array.isArray(listed?.flows) ? listed.flows : Array.isArray(listed?.data?.flows) ? listed.data.flows : [];
     const draft = remoteFlows.find((f: any) => f?.name === FLOW_NAME && f?.status === "DRAFT");
     const published = remoteFlows.find((f: any) => f?.name === FLOW_NAME && f?.status === "PUBLISHED");
+
+    if (action === "enviar_prueba") {
+      const recipient = txt(body.to, 20).replace(/[\\s()-]/g, "");
+      if (!/^\\+[1-9][0-9]{7,14}$/.test(recipient)) return fail(400, "El destinatario debe estar en formato internacional E.164.", "RECIPIENT_INVALID");
+      const flowIdToSend = txt(body.flowId || draft?.id, 120);
+      if (!flowIdToSend || !draft || String(draft.id) !== flowIdToSend) return fail(409, "No se encontró el borrador vigente de CEKC para esta cuenta. Genera nuevamente el borrador.", "DRAFT_NOT_FOUND");
+      const sent = await zernioJson("/v1/whatsapp/flows/send", apiKey, "POST", {
+        accountId,
+        to: recipient,
+        flow_id: flowIdToSend,
+        flow_cta: "Completar registro",
+        flow_action: "navigate",
+        flow_action_payload: { screen: "LEAD_FORM" },
+        body: "Centro Estético Karo Cruz: completa este formulario para que nuestro equipo pueda continuar atendiéndote.",
+        draft: true
+      });
+      const messageId = txt(sent?.messageId || sent?.data?.messageId, 180);
+      if (sent?.success !== true && !messageId) return fail(502, "Zernio no confirmó el envío de prueba.", "FLOW_TEST_SEND_UNCONFIRMED");
+      return Response.json({ success: true, status: "DRAFT_SENT", flow_id: flowIdToSend, message_id: messageId, recipient: recipient.replace(/(?<=^\\+\\d{2})\\d(?=\\d{2}$)/g, "•"), draft: true });
+    }
 
     let flowId = txt(draft?.id, 120);
     let created = false;
