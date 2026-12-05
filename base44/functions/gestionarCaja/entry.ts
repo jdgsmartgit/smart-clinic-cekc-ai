@@ -285,6 +285,16 @@ export default async function(req: Request): Promise<Response> {
       });
       return Response.json(result);
     }
+    if (trustedWorkflow && payload?.action === "sync_source" && ["TransaccionPago", "Gasto"].includes(String(payload.entity_name || "")) && payload?.entity_id) {
+      const entityName = String(payload.entity_name);
+      const sourceRows = await db[entityName].filter({ id: String(payload.entity_id) }, undefined, 1);
+      const source = sourceRows?.[0];
+      if (!source) return Response.json({ error: "Registro origen no encontrado.", code: "SOURCE_NOT_FOUND" }, { status: 404 });
+      const scope = { tenant_id: source.tenant_id, empresa_id: source.empresa_id, sede_id: source.sede_id };
+      const timeZone = await getTimeZone(db, scope);
+      const result = await syncSource(db, entityName, source, null, timeZone);
+      return Response.json(result);
+    }
 
     const memberships = await db.UsuarioTenant.filter({ user_id: user.id }, undefined, 100);
     const activeMemberships = (memberships || []).filter((item: any) => item.activo !== false);
