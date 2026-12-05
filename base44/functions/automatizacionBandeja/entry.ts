@@ -2023,6 +2023,39 @@ async function procesarTenant(base44, config, contexto) {
         sistema: construirSistema({ config: configConversacion, regla, clinica: [clinica.contenido, agenda.contenido].filter(Boolean).join("\n\n"), conocimiento: conocimientoConversacion, atribucion }),
         mensaje: construirEntrada(mensajes, ultimo.texto),
       });
+      // Agrupar reformulaciones de una misma duda sobre el mismo servicio.
+      // Una pregunta equivalente ya respondida en los últimos 10 minutos no genera
+      // otro mensaje; las dudas de otra categoría conservan su propia respuesta.
+      const intencionAgrupada = claveIntencionComercial(ultimo.texto);
+      const claveAgrupacion = servicioParaNotion?.id && intencionAgrupada
+        ? "AGRUPACION:" + texto(servicioParaNotion.id) + ":" + intencionAgrupada
+        : "";
+      if (claveAgrupacion) {
+        const respuestasRecientes = await base44.asServiceRole.entities.RespuestaAutomatica.filter(
+          { tenant_id: tenantId, conversacion_id: conversacion.id }, "-fecha_creacion", 20,
+        );
+        const respuestaEquivalente = (respuestasRecientes || []).find((item) => {
+          if (item?.estado !== "ENVIADA" || !texto(item?.motivo).includes(claveAgrupacion)) return false;
+          const fecha = Date.parse(item.fecha_creacion || item.ultimo_intento || "");
+          return Number.isFinite(fecha) && Date.now() - fecha <= 10 * 60 * 1000;
+        });
+        if (respuestaEquivalente) {
+          await registrar({
+            estado: "OMITIDA",
+            motivo: "Pregunta repetida agrupada: ya se respondió esta misma intención sobre el mismo tratamiento en los últimos 10 minutos. " + claveAgrupacion,
+            intentos: 0,
+          });
+          resumen.omitidas += 1;
+          continue;
+        }
+        const cantidadAgrupada = contarPreguntasSimilaresRecientes(mensajes, ultimo.texto);
+        if (salida?.motivo && cantidadAgrupada > 1) {
+          salida.motivo += " Se consolidaron " + cantidadAgrupada + " mensajes equivalentes en una sola respuesta. " + claveAgrupacion;
+        } else if (salida) {
+          salida.motivo = texto(salida.motivo) + " " + claveAgrupacion;
+        }
+      }
+
       // El límite configurado en Automatización IA gobierna la longitud real.
       // Se respeta además el máximo del canal/proveedor: Instagram 950 y otros 1900.
       // Aplicar el límite final a TODAS las rutas, incluidas las deterministas.
