@@ -88,6 +88,41 @@
     },
     "salidas_efectivo_snapshot": {
       "type": "number"
+    },
+    "efectivo_esperado_original": {
+      "type": "number",
+      "description": "Valor original de efectivo esperado antes de la primera correcci\u00f3n administrativa."
+    },
+    "historial_ediciones_efectivo_esperado": {
+      "type": "array",
+      "description": "Historial inmutable de correcciones administrativas del efectivo esperado.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "valor_anterior": {
+            "type": "number"
+          },
+          "valor_nuevo": {
+            "type": "number"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "actor_user_id": {
+            "type": "string"
+          },
+          "actor_email": {
+            "type": "string"
+          },
+          "actor_rol": {
+            "type": "string"
+          },
+          "fecha_utc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
     }
   },
   "required": [
