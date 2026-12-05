@@ -1203,8 +1203,6 @@ function esPreguntaSeguimientoContextual(mensaje) {
 function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
   const directa = reglaAplicable(reglas, mensaje, canal);
   if (directa) return { regla: directa, contextual: false };
-  if (!esPreguntaSeguimientoContextual(mensaje)) return { regla: null, contextual: false };
-
   const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-16).reverse();
   const ahora = Date.now();
   let ultimaRegla = null;
@@ -1229,6 +1227,11 @@ function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
 
   // Una pregunta contextual no se descarta porque la selección inicial del
   // tratamiento no haya coincidido con ninguna palabra clave de reglas.
+  const consultaActual = normalizarPreguntaComercial(mensaje);
+  const esSoloAcuse = /^(ok|okay|vale|listo|bueno|bien|perfecto|claro|entiendo|de acuerdo|gracias|aja|sip|dale)$/.test(consultaActual);
+  if ((!esPreguntaSeguimientoContextual(mensaje) && !contextoComercialAsistente) || esSoloAcuse) {
+    return { regla: null, contextual: false };
+  }
   const reglaBase = ultimaRegla || (contextoComercialAsistente
     ? { id: "CONTEXTO_COMERCIAL", nombre: "Continuidad de conversación comercial", instruccion: "" }
     : null);
