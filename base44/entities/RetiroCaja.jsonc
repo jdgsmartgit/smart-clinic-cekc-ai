@@ -1,0 +1,127 @@
+{
+  "name": "RetiroCaja",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "movimiento_caja_id": {
+      "type": "string"
+    },
+    "monto": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fecha_operativa": {
+      "type": "string",
+      "format": "date"
+    },
+    "ocurrido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tipo_destino": {
+      "type": "string",
+      "enum": [
+        "CONSIGNACION_BANCARIA",
+        "PAGO_PROVEEDOR",
+        "CUSTODIA"
+      ]
+    },
+    "motivo": {
+      "type": "string"
+    },
+    "notas": {
+      "type": "string"
+    },
+    "soporte_url": {
+      "type": "string"
+    },
+    "entregado_por_user_id": {
+      "type": "string"
+    },
+    "entregado_por_email": {
+      "type": "string"
+    },
+    "recibido_por_user_id": {
+      "type": "string"
+    },
+    "recibido_por_email": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE_RECEPCION",
+        "RECIBIDO",
+        "RECHAZADO",
+        "REVERSADO"
+      ],
+      "default": "PENDIENTE_RECEPCION"
+    },
+    "recibido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rechazado_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "motivo_rechazo": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "auditoria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "accion": {
+            "type": "string"
+          },
+          "actor_user_id": {
+            "type": "string"
+          },
+          "actor_email": {
+            "type": "string"
+          },
+          "fecha_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detalle": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "sede_id",
+    "monto",
+    "fecha_operativa",
+    "ocurrido_en",
+    "tipo_destino",
+    "motivo",
+    "entregado_por_user_id",
+    "recibido_por_user_id",
+    "estado",
+    "idempotency_key"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
