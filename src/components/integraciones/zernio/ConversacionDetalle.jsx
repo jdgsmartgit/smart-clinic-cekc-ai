@@ -51,7 +51,7 @@ function Burbuja({ mensaje, config, burbujaEnviado = "bg-teal-600 text-white" })
 export default function ConversacionDetalle({
   conversacion, equipo = [], mensajes = [], cargandoMensajes, errorMensajes = "", enviando, onEnviar, onSeguimiento,
   servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onVolver,
-  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0, tenantId = ""
+  hayMasMensajes = false, cargandoMasMensajes = false, onCargarMasMensajes, respuestasRapidas = [], productosCatalogo = [], revisionEnvio = 0, tenantId = "", empresaId = "", sedeId = ""
 }) {
   const { config } = useRegional();
   const listaMensajesRef = useRef(null);
@@ -246,6 +246,9 @@ export default function ConversacionDetalle({
             respuestasRapidas={respuestasRapidas}
             servicios={servicios}
             productosCatalogo={productosCatalogo}
+            tenantId={tenantId}
+            empresaId={empresaId}
+            sedeId={sedeId}
             ofertaHorariosTrigger={<OfertaHorariosDialog conversacion={conversacion} tenantId={tenantId} servicios={servicios} onInteresChange={onInteresChange} />}
             leadCaptureTrigger={<SolicitarDatosLead conversacion={conversacion} tenantId={tenantId} onEnviar={onEnviar} />}
             whatsappFlowTrigger={<CrearWhatsAppFlowDraft conversacion={conversacion} tenantId={tenantId} />} />
