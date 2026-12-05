@@ -27,7 +27,7 @@ function parseServerTimestamp(timestamp) {
   const value = String(timestamp).trim();
   if (!value) return null;
 
-  const hasExplicitTimezone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value);
+  const hasExplicitTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
   const normalized = hasExplicitTimezone ? value : `${value}Z`;
   const date = new Date(normalized);
   return Number.isNaN(date.getTime()) ? null : date;
