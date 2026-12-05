@@ -402,7 +402,7 @@ export default async function(req: Request): Promise<Response> {
       if (membership.rol === "admin_sede" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
       if (membership.rol === "operador" && sedeId !== membership.sede_id) return Response.json({ error: "No puedes registrar retiros de otra sede.", code: "SITE_SCOPE_FORBIDDEN" }, { status: 403 });
       const receiverRows = await db.UsuarioTenant.filter({ user_id: receiverId, tenant_id: tenantId }, undefined, 10);
-      const receiver = (receiverRows || []).find((item: any) => item.activo !== false && (!item.empresa_id || item.empresa_id === empresaId) && (!item.sede_id || item.sede_id === sedeId));
+      const receiver = (receiverRows || []).find((item: any) => item.activo !== false && (!item.empresa_id || item.empresa_id === empresaFinalId) && (!item.sede_id || item.sede_id === sedeId));
       if (!receiver) return Response.json({ error: "El receptor debe ser un miembro activo autorizado de la misma sede.", code: "RECEIVER_NOT_AUTHORIZED" }, { status: 400 });
       const duplicate = await db.RetiroCaja.filter({ tenant_id: tenantId, idempotency_key: idempotencyKey }, undefined, 1);
       if (duplicate?.length) return Response.json({ success: true, duplicate: true, retiro: duplicate[0] });
@@ -427,7 +427,7 @@ export default async function(req: Request): Promise<Response> {
         metodo_pago: "Efectivo", fecha_operativa: fechaLocal, ocurrido_en: occurredAt,
         precision_temporal: "INSTANTE", origen_entidad: "Manual", origen_id: String(retiro.id),
         origen_numero: String(retiro.id), idempotency_key: movementKey,
-        estado: "PENDIENTE_CONCILIACION", motivo_revision: "Pendiente confirmación de recepción del efectivo.", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
+        estado: "CONTABILIZADO", motivo_revision: "", notas: "Retiro de efectivo: " + tipoDestino + ". " + motivo,
         snapshot_origen: JSON.stringify({ retiro_id: retiro.id, destino: tipoDestino, receptor_id: receiverId }),
         version_motor: VERSION
       });
