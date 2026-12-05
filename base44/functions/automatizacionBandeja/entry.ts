@@ -1070,15 +1070,36 @@ function seleccionarServicioParaNotion(servicios, mensaje) {
 function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) {
   const directo = seleccionarServicioParaNotion(servicios, mensaje);
   if (directo) return directo;
+
+  // Resolver nombres cortos de planes solo dentro de una conversación que ya
+  // identificó Cierre de Costilla(s), evitando colisiones con otros tratamientos.
+  const consultaActual = normalizarTexto(mensaje);
+  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8);
+  const contextoCierre = historial.some((item) =>
+    /cierre de costilla/.test(normalizarTexto(item?.texto).replace(/costillas/g, "costilla"))
+  );
+  if (contextoCierre) {
+    const alias = [
+      { nombre: "silver", sesiones: 10 },
+      { nombre: "start", sesiones: 4 },
+      { nombre: "premium", sesiones: 15 },
+    ].find((item) => new RegExp("\\b" + item.nombre + "\\b").test(consultaActual));
+    if (alias) {
+      const candidatos = (Array.isArray(servicios) ? servicios : []).filter((servicio) =>
+        Number(servicio?.numero_sesiones) === alias.sesiones
+        && /cierre de costilla/.test(normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla"))
+      );
+      if (candidatos.length === 1) return candidatos[0];
+    }
+  }
+
   if (!esPreguntaSeguimientoContextual(mensaje)) return null;
-  const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-8).reverse();
+  const historialReverso = historial.reverse();
   const ahora = Date.now();
-  for (const item of historial) {
+  for (const item of historialReverso) {
     if (!item || !texto(item.texto)) continue;
     const fecha = Date.parse(item.fecha || "");
     if (Number.isFinite(fecha) && ahora - fecha > 24 * 60 * 60 * 1000) break;
-    // Se inspeccionan mensajes entrantes Y salientes: la respuesta previa del agente
-    // puede contener el nombre canónico que el contacto luego referencia como "ese".
     const servicio = seleccionarServicioParaNotion(servicios, item.texto);
     if (servicio) return servicio;
   }
@@ -1112,6 +1133,8 @@ function esPreguntaSeguimientoContextual(mensaje) {
   if (!buscado) return false;
   return /^(?:y\s+)?(?:ese|esa|eso|este|esta|esto|el|la|lo|los|las|aquel|aquella|aquello)\b/.test(buscado)
     || /^(?:y\s+)?(?:que incluye|que contiene|que trae|que tal|como funciona|como es|cuanto cuesta|cuanto vale|cuantas sesiones|cuanto dura|donde lo realizan|donde lo hacen|sirve para|funciona para|me interesa ese|me interesa esa|quiero ese|quiero esa)\b/.test(buscado)
+    || /^(?:(?:quiero saber|me gustaria saber|quisiera saber|puedes decirme|me puedes decir)\s+)?(?:que incluye|que contiene|que trae|que aparatos|que tecnicas|como funciona)\b/.test(buscado)
+    || /^(?:quiero saber|me gustaria saber|quisiera saber)\s+que\s+(?:incluye|contiene|trae)\s+(?:este|ese|el)\s+(?:servicio|tratamiento|plan)\b/.test(buscado)
     || /^(?:y\s+)?(?:incluye|contiene|trae|cuantas|cuantos|cuanto|cuando|donde|como)\b/.test(buscado);
 }
 
