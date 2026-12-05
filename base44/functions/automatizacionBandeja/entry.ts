@@ -1079,17 +1079,28 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
     /cierre de costilla/.test(normalizarTexto(item?.texto).replace(/costillas/g, "costilla"))
   );
   if (contextoCierre) {
-    const alias = [
+    const aliasPlan = (textoConsulta) => [
       { nombre: "silver", sesiones: 10 },
       { nombre: "start", sesiones: 4 },
       { nombre: "premium", sesiones: 15 },
-    ].find((item) => new RegExp("\\b" + item.nombre + "\\b").test(consultaActual));
-    if (alias) {
+    ].find((item) => new RegExp("\\b" + item.nombre + "\\b").test(textoConsulta));
+    const resolverAlias = (textoConsulta) => {
+      const alias = aliasPlan(textoConsulta);
+      if (!alias) return null;
       const candidatos = (Array.isArray(servicios) ? servicios : []).filter((servicio) =>
         Number(servicio?.numero_sesiones) === alias.sesiones
         && /cierre de costilla/.test(normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla"))
       );
-      if (candidatos.length === 1) return candidatos[0];
+      return candidatos.length === 1 ? candidatos[0] : null;
+    };
+    const seleccionadoActual = resolverAlias(consultaActual);
+    if (seleccionadoActual) return seleccionadoActual;
+    // Recupera la elección expresa del cliente (p. ej. "Quiero el Silver")
+    // aunque la pregunta posterior solo diga "este tratamiento".
+    for (const item of historial.slice().reverse()) {
+      if (!item || item.propio || !texto(item.texto)) continue;
+      const seleccionado = resolverAlias(normalizarTexto(item.texto));
+      if (seleccionado) return seleccionado;
     }
   }
 
