@@ -125,8 +125,8 @@ export default async function(req: Request): Promise<Response> {
     const published = remoteFlows.find((f: any) => f?.name === FLOW_NAME && f?.status === "PUBLISHED");
 
     if (action === "enviar_prueba") {
-      const recipient = txt(body.to, 20).replace(/[\\s()-]/g, "");
-      if (!/^\\+[1-9][0-9]{7,14}$/.test(recipient)) return fail(400, "El destinatario debe estar en formato internacional E.164.", "RECIPIENT_INVALID");
+      const recipient = txt(body.to, 20).replace(/[\s()-]/g, "");
+      if (!/^\+[1-9][0-9]{7,14}$/.test(recipient)) return fail(400, "El destinatario debe estar en formato internacional E.164.", "RECIPIENT_INVALID");
       const flowIdToSend = txt(body.flowId || draft?.id, 120);
       if (!flowIdToSend || !draft || String(draft.id) !== flowIdToSend) return fail(409, "No se encontró el borrador vigente de CEKC para esta cuenta. Genera nuevamente el borrador.", "DRAFT_NOT_FOUND");
       const sent = await zernioJson("/v1/whatsapp/flows/send", apiKey, "POST", {
