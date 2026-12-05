@@ -227,6 +227,34 @@ export default async function (req: Request): Promise<Response> {
       });
     }
 
+    const idempotencyKey = txt(body.idempotencyKey).slice(0, 180) || crypto.randomUUID();
+    const ofertasPrevias = filas(await base44.asServiceRole.entities.ZernioOfertaHorarios.filter({
+      tenant_id: tenantId,
+      idempotency_key: idempotencyKey,
+    }, "-created_date", 2));
+    const ofertaPrevia = ofertasPrevias.find((item: any) =>
+      item.conversation_id === conversacion.conversacion_id
+      && item.account_id === conversacion.cuenta_id
+      && item.canal === canal
+      && item.empresa_id === scope.empresa_id
+      && item.sede_id === scope.sede_id
+      && ["BORRADOR", "ENVIADA"].includes(item.estado)
+      && (!item.vence_at || Date.parse(item.vence_at) > Date.now())
+    );
+    if (ofertaPrevia) {
+      let opcionesPrevias: any[] = [];
+      try { opcionesPrevias = JSON.parse(String(ofertaPrevia.opciones_json || "[]")); } catch { opcionesPrevias = []; }
+      return Response.json({
+        success: true,
+        duplicate: true,
+        estado: ofertaPrevia.estado,
+        oferta_id: ofertaPrevia.id,
+        opciones: opcionesPrevias,
+        duracion_minutos: ofertaPrevia.duracion_minutos,
+        vence_at: ofertaPrevia.vence_at,
+      });
+    }
+
     const ahora = new Date().toISOString();
     const vence = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const oferta = await base44.asServiceRole.entities.ZernioOfertaHorarios.create({
@@ -245,7 +273,7 @@ export default async function (req: Request): Promise<Response> {
       zona_horaria: zona,
       opciones_json: JSON.stringify(opciones),
       opciones_payload_json: JSON.stringify(opciones.map((o: any) => ({ id: o.opcion_id, title: `${o.fecha} ${o.hora}` }))),
-      idempotency_key: crypto.randomUUID(),
+      idempotency_key: idempotencyKey,
       creada_por_user_id: user?.id || "workflow:automatizacionBandeja",
       vence_at: vence,
       ultima_verificacion_at: ahora,
