@@ -10,10 +10,32 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import ConsecutivoBtn from "./ConsecutivoBtn";
 
+// Base44 created_date/updated_date pueden llegar como ISO sin sufijo de zona
+// (por ejemplo: 2026-12-05T00:48:17.813000). En ese caso el contrato
+// de metadatos del servidor es UTC: se normaliza agregando Z antes de parsear.
+// Si ya incluyen Z u offset explícito, se conserva sin modificar.
+function parseServerTimestamp(timestamp) {
+  if (!timestamp) return null;
+  if (timestamp instanceof Date) {
+    return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+  }
+  if (typeof timestamp === "number") {
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  const value = String(timestamp).trim();
+  if (!value) return null;
+
+  const hasExplicitTimezone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value);
+  const normalized = hasExplicitTimezone ? value : `${value}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function formatHoraLocal(timestamp, timeZone = "America/Bogota") {
-  if (!timestamp) return "";
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "";
+  const date = parseServerTimestamp(timestamp);
+  if (!date) return "";
   try {
     return new Intl.DateTimeFormat("es-CO", {
       timeZone,
@@ -150,7 +172,7 @@ export default function HistoricoCajaTab() {
 
   const { data: cierres = [] } = useQuery({ queryKey: ["cierres_caja"], queryFn: () => base44.entities.CierreCaja.list("-created_date") });
 
-  const sorted_asc = [...cierres].sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+  const sorted_asc = [...cierres].sort((a, b) => (parseServerTimestamp(a.created_date)?.getTime() ?? 0) - (parseServerTimestamp(b.created_date)?.getTime() ?? 0));
   const consecutivoMap = Object.fromEntries(sorted_asc.map((c, i) => [c.id, `CC-${String(i + 1).padStart(4, "0")}`]));
 
   // Close filter on outside click
