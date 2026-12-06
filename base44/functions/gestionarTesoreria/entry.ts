@@ -190,7 +190,7 @@ async function syncRetiroTransfer(db: any, retiro: any) {
   const destinationAccountId = txt(destination?.cuenta_financiera_id);
   if (!destinationAccountId) {
     const error = "El destino del retiro no tiene una cuenta financiera asociada. Configura la cuenta destino y vuelve a procesar el retiro.";
-    await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     return { success: true, action: "pending_configuration", error };
   }
   const sourceRows = await db.CuentaFinanciera.filter({
@@ -198,28 +198,31 @@ async function syncRetiroTransfer(db: any, retiro: any) {
   }, "nombre", 100);
   if ((sourceRows || []).length !== 1) {
     const error = sourceRows?.length ? "Hay más de una cuenta CAJA activa para la sede." : "No existe una cuenta CAJA activa para la sede.";
-    await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     return { success: true, action: "pending_configuration", error };
   }
   const sourceAccount = sourceRows[0];
   const destinationAccount = await getAccount(db, scope, destinationAccountId);
   if (!destinationAccount || destinationAccount.id === sourceAccount.id) {
     const error = "La cuenta destino no es válida o coincide con la cuenta origen.";
-    await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     return { success: true, action: "pending_configuration", error };
   }
   if (txt(destinationAccount.moneda || "COP") !== txt(sourceAccount.moneda || "COP")) {
     const error = "La transferencia requiere cuentas con la misma moneda.";
-    await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     return { success: true, action: "pending_configuration", error };
   }
   const amount = money(retiro.monto);
   if (!Number.isFinite(amount) || amount <= 0 || !validDate(retiro.fecha_operativa)) return { success: false, code: "RETIRO_DATA_INVALID" };
-  const balance = await getBalance(db, sourceAccount);
-  if (sourceAccount.permite_saldo_negativo !== true && balance.saldo + 0.0001 < amount) {
+  const outgoingKey = key(["RETIRO_TRANSFER", retiro.id, "OUT"]);
+  const priorOutgoing = await db.MovimientoTesoreria.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, idempotency_key: outgoingKey }, undefined, 1);
+  const balance = priorOutgoing?.length ? null : await getBalance(db, sourceAccount);
+  if (!priorOutgoing?.length && sourceAccount.permite_saldo_negativo !== true && balance!.saldo + 0.0001 < amount) {
     const error = "Saldo insuficiente en la cuenta CAJA para completar el traslado.";
     await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
-    return { success: true, action: "pending_configuration", error, saldo_disponible: balance.saldo };
+    if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    return { success: true, action: "pending_configuration", error, saldo_disponible: balance!.saldo };
   }
   const transferId = txt(retiro.tesoreria_transferencia_id) || String(retiro.id);
   const occurredAt = txt(retiro.recibido_en || retiro.ocurrido_en) || new Date().toISOString();
@@ -236,7 +239,7 @@ async function syncRetiroTransfer(db: any, retiro: any) {
   const outgoing = await createMovement(db, {
     ...common, sede_id: scope.sede_id, cuenta_financiera_id: sourceAccount.id,
     tipo_movimiento: "TRANSFERENCIA_SALIDA", direccion: "SALIDA",
-    idempotency_key: key(["RETIRO_TRANSFER", retiro.id, "OUT"]),
+    idempotency_key: outgoingKey,
     conciliacion_estado: sourceAccount.requiere_conciliacion ? "PENDIENTE" : "NO_APLICA"
   });
   const incoming = await createMovement(db, {
