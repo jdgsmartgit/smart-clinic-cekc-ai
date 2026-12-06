@@ -119,15 +119,109 @@ async function createMovement(db: any, record: any) {
   return { duplicate: false, movement };
 }
 
+async function syncFinancialSource(db: any, entityName: string, source: any) {
+  const scope = { tenant_id: txt(source.tenant_id), empresa_id: txt(source.empresa_id), sede_id: txt(source.sede_id) };
+  if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id || !source.id) return { success: false, code: "SOURCE_SCOPE_INCOMPLETE" };
+  const isPayment = entityName === "TransaccionPago";
+  const amount = money(isPayment ? source.monto : source.valor);
+  const method = txt(isPayment ? source.metodo : source.metodo_pago);
+  const date = isPayment ? txt(source.fecha).slice(0, 10) : txt(source.fecha).slice(0, 10);
+  const eligible = isPayment ? amount > 0 : source.estado === "Pagado" && amount > 0;
+  if (!eligible) {
+    const nextState = isPayment ? "NO_APLICA" : "PENDIENTE";
+    if (source.tesoreria_estado !== nextState) await db[entityName].update(source.id, { tesoreria_estado: nextState, tesoreria_error: "" });
+    return { success: true, action: "not_eligible" };
+  }
+  if (!validDate(date) || !Number.isFinite(amount)) return { success: false, code: "SOURCE_DATA_INVALID" };
+  const accountRows = await db.CuentaFinanciera.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, activa: true }, "nombre", 200);
+  const visible = (accountRows || []).filter((a: any) => !a.sede_id || a.sede_id === scope.sede_id);
+  let candidates = visible.filter((a: any) => Array.isArray(a.metodos_pago) && a.metodos_pago.includes(method));
+  if (!candidates.length && /^efectivo$/i.test(method)) candidates = visible.filter((a: any) => a.tipo === "CAJA" && a.sede_id === scope.sede_id);
+  if (candidates.length !== 1) {
+    const error = candidates.length ? "Hay más de una cuenta configurada para este método de pago." : "No existe una cuenta financiera vinculada a este método de pago.";
+    if (source.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || source.tesoreria_error !== error) {
+      await db[entityName].update(source.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
+    }
+    return { success: true, action: "pending_configuration", error };
+  }
+  const account = candidates[0];
+  const movementKey = key(["SOURCE", entityName, source.id]);
+  const existing = await db.MovimientoTesoreria.filter({
+    tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, idempotency_key: movementKey
+  }, undefined, 1);
+  if (existing?.length) {
+    if (source.tesoreria_estado !== "CONTABILIZADO" || source.tesoreria_movimiento_id !== existing[0].id) {
+      await db[entityName].update(source.id, { tesoreria_estado: "CONTABILIZADO", tesoreria_movimiento_id: existing[0].id, tesoreria_error: "" });
+    }
+    return { success: true, action: "duplicate", movimiento_id: existing[0].id };
+  }
+  const transactionId = crypto.randomUUID();
+  const direction = isPayment ? "ENTRADA" : "SALIDA";
+  const movement = await createMovement(db, {
+    tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id,
+    cuenta_financiera_id: account.id, tipo_movimiento: isPayment ? "INGRESO" : "EGRESO",
+    direccion: direction, monto: amount, moneda: account.moneda || "COP",
+    fecha_operativa: date, ocurrido_en: isPayment ? undefined : (source.created_date || new Date().toISOString()),
+    estado: "CONTABILIZADO", transaction_id: transactionId, idempotency_key: movementKey,
+    origen_tipo: isPayment ? "POS_PAGO" : "GASTO", origen_id: String(source.id),
+    tercero_id: isPayment ? txt(source.cliente_id) : txt(source.proveedor_id),
+    tercero_nombre_snapshot: isPayment ? txt(source.cliente_nombre) : txt(source.proveedor_nombre),
+    categoria: isPayment ? "Venta POS" : txt(source.categoria),
+    descripcion: isPayment ? ("Pago " + txt(source.factura_numero)) : txt(source.descripcion),
+    referencia_externa: txt(isPayment ? source.referencia : source.numero),
+    comprobante_url: isPayment ? "" : txt(source.comprobante_url),
+    conciliacion_estado: account.requiere_conciliacion ? "PENDIENTE" : "NO_APLICA",
+    snapshot_origen: JSON.stringify({ entity: entityName, source_id: source.id, method, amount, reference: source.referencia || "", version: VERSION }),
+    created_by: "AUTOMATION"
+  });
+  await db[entityName].update(source.id, { tesoreria_estado: "CONTABILIZADO", tesoreria_movimiento_id: movement.movement.id, tesoreria_error: "" });
+  return { success: true, action: movement.duplicate ? "duplicate" : "created", movimiento_id: movement.movement.id };
+}
+
+async function linkCashClosure(db: any, cierre: any) {
+  const scope = { tenant_id: txt(cierre.tenant_id), empresa_id: txt(cierre.empresa_id), sede_id: txt(cierre.sede_id) };
+  if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return { success: false, code: "CLOSURE_SCOPE_INCOMPLETE" };
+  const rows = await db.CuentaFinanciera.filter({ ...scope, tipo: "CAJA", activa: true }, "nombre", 20);
+  const accounts = rows || [];
+  if (accounts.length !== 1) {
+    const state = accounts.length ? "CUENTA_AMBIGUA" : "SIN_CUENTA";
+    await db.CierreCaja.update(cierre.id, { tesoreria_estado: state, tesoreria_cuenta_id: "", tesoreria_saldo_snapshot: 0, tesoreria_diferencia_snapshot: 0 });
+    return { success: true, action: state };
+  }
+  const account = accounts[0];
+  const balance = await getBalance(db, account);
+  const difference = money(balance.saldo - Number(cierre.efectivo_esperado || 0));
+  const state = Math.abs(difference) <= 0.01 ? "VINCULADO" : "DIFERENCIA";
+  await db.CierreCaja.update(cierre.id, {
+    tesoreria_cuenta_id: account.id, tesoreria_saldo_snapshot: balance.saldo,
+    tesoreria_diferencia_snapshot: difference, tesoreria_estado: state
+  });
+  return { success: true, action: state, saldo: balance.saldo, diferencia: difference };
+}
+
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
-    if (!user) return responseError("Autenticación requerida.", "AUTH_REQUIRED", 401);
     const payload = await req.json().catch(() => ({}));
+    const event = payload?.event || payload?.args?.event || payload?.input?.event || null;
+    const entityName = txt(event?.entity_name);
+    const trustedHook = !!event?.entity_id && ["create", "update"].includes(txt(event?.type)) &&
+      ["TransaccionPago", "Gasto", "CierreCaja"].includes(entityName);
+    const user = await base44.auth.me().catch((e: any) => e?.status === 401 ? null : Promise.reject(e));
+    if (!user && !trustedHook) return responseError("Autenticación requerida.", "AUTH_REQUIRED", 401);
     const args = normalizeInput(payload);
     const action = txt(args.action);
     const db = base44.asServiceRole.entities;
+
+    if (trustedHook) {
+      const sourceRows = await db[entityName].filter({ id: String(event.entity_id) }, undefined, 1);
+      const source = sourceRows?.[0];
+      if (!source) return Response.json({ success: true, skipped: true, reason: "Registro origen no disponible." });
+      const result = entityName === "CierreCaja"
+        ? (event.type === "create" ? await linkCashClosure(db, source) : { success: true, skipped: true, reason: "Cierre histórico no se recalcula en actualizaciones." })
+        : await syncFinancialSource(db, entityName, source);
+      return Response.json(result);
+    }
 
     const access = await getScope(db, user, args);
     if ("error" in access) return responseError(String(access.error ?? "Acceso denegado."), String(access.code ?? "SCOPE_ERROR"), access.code === "ROLE_FORBIDDEN" ? 403 : 400);
