@@ -88,6 +88,12 @@ export async function gestionarCitaConversacional({
       if (!actualizado || verificada?.estado !== "Cancelada") {
         return { estado: "ERROR_VERIFICACION", mensaje: "No pudimos verificar la cancelación en la agenda." };
       }
+      const restantes = await db.Cita.filter({ tenant_id: tenantId, paciente_id: crm.patient_id }, "-fecha", 100);
+      const conservaCitaActiva = (restantes || []).some((item: any) => item.id !== actual.id
+        && ESTADOS_ACTIVOS.has(texto(item.estado)) && texto(item.fecha) >= fechaRegional(zonaHoraria));
+      if (!conservaCitaActiva) {
+        await db.ZernioConversacion.update(crm.id, { estado_conversion: "SIN_CITA" });
+      }
       return { estado: "CANCELADA", cita_id: actual.id, fecha: actual.fecha, hora: actual.hora, servicio: actual.servicio };
     }
 
@@ -156,7 +162,11 @@ export async function gestionarCitaConversacional({
       });
       if (bloqueoProfesional) return { estado: "PROFESIONAL_NO_DISPONIBLE", mensaje: "La profesional tiene un bloqueo en ese horario. Indícanos otra opción." };
 
-      const cambios = { fecha, hora, estado: "Confirmada", modificado_por: actor, fecha_modificacion: ahoraRegional || new Date().toISOString() };
+      const cambios = {
+        fecha, hora, estado: "Confirmada", modificado_por: actor,
+        fecha_modificacion: ahoraRegional || new Date().toISOString(),
+        notas: [texto(actual.notas), "Reprogramación conversacional SILOH IA: " + actual.fecha + " " + actual.hora + " → " + fecha + " " + hora + "."].filter(Boolean).join("\\n"),
+      };
       const actualizado = await db.Cita.update(actual.id, cambios);
       const verificada = await db.Cita.get(actual.id);
       if (!actualizado || verificada?.fecha !== fecha || verificada?.hora !== hora) {
