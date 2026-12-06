@@ -6,6 +6,7 @@
  */
 import { calcularDisponibilidadProfesionales, minutosHora } from "./availabilityEngine.ts";
 import { sendZernioMessage } from "./zernioMessageEngine.ts";
+import { ejecutarConBloqueoAgenda } from "./agendaLock.ts";
 
 const txt = (valor: unknown) => String(valor ?? "").trim();
 const ESTADOS_INACTIVOS = ["Cancelada", "Reprogramada"];
@@ -61,6 +62,7 @@ export async function reservarValoracionDesdeSeleccion({ db, apiKey, oferta, opc
     return { estado: "PENDIENTE_DATOS", motivo: "Horario seleccionado; se solicitaron los datos obligatorios antes de reservar." };
   }
 
+  return await ejecutarConBloqueoAgenda(db, tenantId, async () => {
   const previas = await db.Cita.filter({ tenant_id: tenantId, conversacion_id: crm.id, fecha, hora }, null, 5);
   const yaReservada = (previas || []).find((c: any) => !ESTADOS_INACTIVOS.includes(c.estado));
   if (yaReservada) {
@@ -154,4 +156,5 @@ export async function reservarValoracionDesdeSeleccion({ db, apiKey, oferta, opc
     `¡Listo, ${txt(paciente.first_name) || "tu"} valoración quedó confirmada! 💗\n\n📅 ${fechaHumana(fecha, hora, zona)}\n👩‍⚕️ Te atiende ${profesional}${lugar ? `\n📍 ${lugar}` : ""}\n\nSi necesitas cambiar el horario, escríbenos por aquí.`,
     `${clave}-confirmacion`);
   return { estado: "RESERVADA", cita_id: cita.id };
+  });
 }
