@@ -10,7 +10,7 @@ const ITEMS = [
 ];
 
 // Navegación inferior solo-iconos para pantallas pequeñas y móvil.
-export default function InboxNavInferior({ value, onChange, puedeRespuestasRapidas, puedePipeline, puedeNotificaciones, puedeAnuncios, puedeAutomatizacionIA, ocultar }) {
+export default function InboxNavInferior({ value, onChange, puedeRespuestasRapidas, puedePipeline, puedeNotificaciones, notificacionesPendientes = 0, puedeAnuncios, puedeAutomatizacionIA, ocultar }) {
   if (ocultar) return null;
   const permisosVisibles = { bandeja: true, respuestas: puedeRespuestasRapidas, pipeline: puedePipeline, notificaciones: puedeNotificaciones, anuncios: puedeAnuncios, automatizacion: puedeAutomatizacionIA };
   const visibles = ITEMS.filter((item) => permisosVisibles[item.permiso]);
@@ -35,7 +35,7 @@ export default function InboxNavInferior({ value, onChange, puedeRespuestasRapid
                 activo ? "text-teal-700" : "text-slate-400 active:text-slate-600"
               }`}
             >
-              <Icon className={`h-[22px] w-[22px] transition-transform ${activo ? "scale-110" : ""}`} />
+              <span className="relative"><Icon className={`h-[22px] w-[22px] transition-transform ${activo ? "scale-110" : ""}`} />{id === "notificaciones" && notificacionesPendientes > 0 && <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-semibold leading-4 text-white">{notificacionesPendientes > 9 ? "9+" : notificacionesPendientes}</span>}</span>
               <span
                 className={`absolute bottom-1.5 h-1 w-1 rounded-full transition-opacity ${
                   activo ? "bg-teal-600 opacity-100" : "opacity-0"
