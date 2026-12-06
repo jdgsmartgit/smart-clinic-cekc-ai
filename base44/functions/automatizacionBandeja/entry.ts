@@ -2467,9 +2467,26 @@ export default async function (req) {
             : [];
           const patientRows = [...new Map([...(pacientesVinculados || []), ...(pacientesPorIdentidad || [])].map((p) => [p.id, p])).values()];
           const patientIds = [...new Set(patientRows.map((p) => texto(p.id)).filter(Boolean))];
-          const hayDuplicidad = (candidatosCRM || []).length > 1 || patientIds.length > 1;
+
+          // Un paciente archivado sigue siendo un registro histórico válido. Solo se trata
+          // como alias consolidado (sin generar ambigüedad) cuando su nota identifica
+          // explícitamente un paciente maestro que también está presente y activo.
+          const pacientesPorId = new Map((patientRows || []).map((p) => [texto(p.id), p]));
+          const aliasConsolidados = new Map();
+          for (const paciente of patientRows || []) {
+            if (texto(paciente.status).toLowerCase() !== "archivado") continue;
+            const notaConsolidacion = texto(paciente.nota);
+            const matchMaestro = notaConsolidacion.match(/Registro consolidado en paciente maestro .*?\(ID:\s*([a-f0-9]{24})\)/i);
+            const maestroId = texto(matchMaestro?.[1]);
+            const maestro = maestroId ? pacientesPorId.get(maestroId) : null;
+            if (maestro && texto(maestro.status).toLowerCase() !== "archivado") {
+              aliasConsolidados.set(texto(paciente.id), maestroId);
+            }
+          }
+          const patientIdsVigentes = patientIds.filter((id) => !aliasConsolidados.has(id));
+          const hayDuplicidad = (candidatosCRM || []).length > 1 || patientIdsVigentes.length > 1;
           if (hayDuplicidad) {
-            const registrosDetectados = Math.max((candidatosCRM || []).length, patientIds.length);
+            const registrosDetectados = Math.max((candidatosCRM || []).length, patientIdsVigentes.length);
             const dedupeKey = `IDENTIDAD_AMBIGUA:${tenantId}:${senal.canal}:${senal.conversacion_id}`;
             const alertasPrevias = await base44.asServiceRole.entities.AlertaIntegridadPaciente.filter(
               { tenant_id: tenantId, dedupe_key: dedupeKey, estado: { $ne: "RESUELTA" } },
@@ -2525,6 +2542,25 @@ export default async function (req) {
             });
             await cerrarSenal("PROCESSED", `Identidad ambigua: alerta creada/actualizada y respuesta de contención enviada (${envioIdentidad?.record?.id || "envío confirmado"}).`);
             return { signal_id: signalId, estado: "PROCESSED", motivo: "Identidad ambigua; se bloqueó la gestión y se notificó al contacto.", registros_detectados: registrosDetectados };
+          }
+
+          // Si la única coincidencia adicional es un registro archivado ya consolidado
+          // hacia el paciente maestro activo, cerrar la alerta residual de ese mismo hilo.
+          if (aliasConsolidados.size > 0) {
+            const dedupeKeyResuelta = `IDENTIDAD_AMBIGUA:${tenantId}:${senal.canal}:${senal.conversacion_id}`;
+            const alertasAlias = await base44.asServiceRole.entities.AlertaIntegridadPaciente.filter(
+              { tenant_id: tenantId, dedupe_key: dedupeKeyResuelta, estado: { $ne: "RESUELTA" } },
+              null,
+              10,
+            );
+            for (const alerta of alertasAlias || []) {
+              await base44.asServiceRole.entities.AlertaIntegridadPaciente.update(alerta.id, {
+                estado: "RESUELTA",
+                resolved_at: new Date().toISOString(),
+                resolved_by: "Automatización: alias archivado vinculado a paciente maestro activo",
+                detalle: "Alerta cerrada: el registro archivado corresponde a un paciente origen ya consolidado y vinculado al paciente maestro activo.",
+              });
+            }
           }
 
           const forcedConversation = {
