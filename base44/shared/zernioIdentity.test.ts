@@ -24,6 +24,7 @@ function mockDb({ events = [], conversations = [], claimFails = false, hooks = {
     events: events.map((e: any) => ({ ...e })),
     conversations: conversations.map((c: any) => ({ ...c })),
     conversationWrites: [] as any[],
+    inboxSignals: [] as any[],
     filters: 0,
   };
   const db: any = {
@@ -60,6 +61,14 @@ function mockDb({ events = [], conversations = [], claimFails = false, hooks = {
         rows.forEach((row: any) => Object.assign(row, data.$set || {}));
         state.conversationWrites.push({ query, patch: data.$set, matched: rows.length });
         return { success: true, updated: rows.length };
+      },
+    },
+    ZernioInboxSignal: {
+      filter: async (query: any) => state.inboxSignals.filter((row: any) => matches(row, query)).map((row: any) => ({ ...row })),
+      create: async (record: any) => {
+        const row = { id: `signal-${state.inboxSignals.length + 1}`, ...record };
+        state.inboxSignals.push(row);
+        return row;
       },
     },
   };
