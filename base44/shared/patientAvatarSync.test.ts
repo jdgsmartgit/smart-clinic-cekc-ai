@@ -25,7 +25,7 @@ Deno.test("conserva la fotografía manual existente", async () => {
   const result = await sincronizarAvatarPaciente(db, {
     patientId: "p1", avatarUrl: "https://cdn.example/avatar.jpg", tenantId: "t1", empresaId: "e1",
   });
-  if (result.motivo !== "FOTO_EXISTENTE" || writes !== 0) throw new Error("Sobrescribió una fotografía manual");
+  if (result.motivo !== "FOTO_MANUAL_O_NO_CLASIFICADA" || writes !== 0) throw new Error("Sobrescribió una fotografía manual");
 });
 
 Deno.test("actualiza una foto sincronizada previamente desde Zernio", async () => {
