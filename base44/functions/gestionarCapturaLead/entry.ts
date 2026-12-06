@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
+import { emitirSenalLeadRegistrado } from "../../shared/emitirSenalLeadRegistrado.ts";
 
 const filas = (r: any): any[] => Array.isArray(r) ? r : (r?.items ?? []);
 const txt = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -159,24 +160,8 @@ export default async function(req: Request): Promise<Response> {
         patient_id: patient.id,
         error_code: "",
       });
-      // Notifica al CRM abierto para que reconcilie el vínculo Patient sin esperar
-      // una recarga manual. Es una señal informativa: no entra al procesamiento IA.
-      try {
-        await db.ZernioInboxSignal.create({
-          tenant_id: session.tenant_id,
-          empresa_id: session.empresa_id,
-          sede_id: session.sede_id,
-          evento_id: `lead-registrado-${session.id}`,
-          conversation_record_id: conversation.id,
-          conversacion_id: conversation.conversacion_id,
-          canal,
-          tipo_evento: "LEAD_REGISTRADO",
-          occurred_at: new Date().toISOString(),
-          processing_status: "SKIPPED",
-        });
-      } catch (signalError) {
-        console.warn("No fue posible emitir la señal LEAD_REGISTRADO para CRM:", signalError);
-      }
+      // Refresca el vínculo Patient en el CRM abierto mediante Realtime.
+      await emitirSenalLeadRegistrado(db, conversation, patient.id);
       return Response.json({ success: true, message: "Tus datos fueron registrados correctamente." });
     }
 
