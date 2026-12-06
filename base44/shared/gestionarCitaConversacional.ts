@@ -3,9 +3,9 @@ import { ejecutarConBloqueoAgenda } from "./agendaLock.ts";
 const ESTADOS_ACTIVOS = new Set(["Pendiente", "Confirmada"]);
 const texto = (v: unknown) => String(v ?? "").trim();
 
-function fechaBogota() {
+function fechaRegional(zonaHoraria: string) {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit",
+    timeZone: zonaHoraria || "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
 }
 
@@ -26,11 +26,11 @@ function minutos(fecha: string, hora: string) {
 
 export async function gestionarCitaConversacional({
   db, tenantId, conversationRecordId, externalConversationId,
-  operation, appointmentId = "", appointmentDate = "", appointmentTime = "", fecha = "", hora = "", actor = "SILOH IA",
+  operation, appointmentId = "", appointmentDate = "", appointmentTime = "", fecha = "", hora = "", zonaHoraria = "America/Bogota", ahoraRegional = "", actor = "SILOH IA",
 }: {
   db: any; tenantId: string; conversationRecordId: string; externalConversationId: string;
   operation: "CONSULTAR" | "CANCELAR" | "REPROGRAMAR";
-  appointmentId?: string; appointmentDate?: string; appointmentTime?: string; fecha?: string; hora?: string; actor?: string;
+  appointmentId?: string; appointmentDate?: string; appointmentTime?: string; fecha?: string; hora?: string; zonaHoraria?: string; ahoraRegional?: string; actor?: string;
 }) {
   if (!tenantId || !conversationRecordId || !externalConversationId) {
     return { estado: "ERROR", codigo: "CONTEXTO_INCOMPLETO", mensaje: "No se pudo validar la conversación y su tenant." };
@@ -47,7 +47,7 @@ export async function gestionarCitaConversacional({
     tenant_id: tenantId, paciente_id: crm.patient_id,
   }, "-fecha", 100);
   const citas = (rows || [])
-    .filter((c: any) => ESTADOS_ACTIVOS.has(texto(c.estado)) && texto(c.fecha) >= fechaBogota())
+    .filter((c: any) => ESTADOS_ACTIVOS.has(texto(c.estado)) && texto(c.fecha) >= fechaRegional(zonaHoraria))
     .sort((a: any, b: any) => (texto(a.fecha) + texto(a.hora)).localeCompare(texto(b.fecha) + texto(b.hora)));
 
   if (operation === "CONSULTAR") {
@@ -80,7 +80,7 @@ export async function gestionarCitaConversacional({
 
     if (operation === "CANCELAR") {
       const actualizado = await db.Cita.update(actual.id, {
-        estado: "Cancelada", modificado_por: actor, fecha_modificacion: new Date().toISOString(),
+        estado: "Cancelada", modificado_por: actor, fecha_modificacion: ahoraRegional || new Date().toISOString(),
         notas: [texto(actual.notas), "Cancelación solicitada por el contacto mediante WhatsApp y procesada por SILOH IA."]
           .filter(Boolean).join("\n"),
       });
@@ -107,15 +107,21 @@ export async function gestionarCitaConversacional({
       if (!horario?.horario_semanal) {
         return { estado: "HORARIO_NO_CONFIGURADO", mensaje: "No podemos validar el nuevo horario en la agenda de esta sede. Requiere revisión del equipo." };
       }
-      const dia = new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", weekday: "long" }).format(new Date(fecha + "T12:00:00-05:00")).toLowerCase();
+      const dia = new Intl.DateTimeFormat("en-US", { timeZone: zonaHoraria || "America/Bogota", weekday: "long" }).format(new Date(fecha + "T12:00:00")).toLowerCase();
       const diaKey = ({ monday:"lunes", tuesday:"martes", wednesday:"miercoles", thursday:"jueves", friday:"viernes", saturday:"sabado", sunday:"domingo" } as Record<string,string>)[dia];
       const jornada = horario.horario_semanal?.[diaKey];
       if (!jornada?.activo) return { estado: "SEDE_CERRADA", mensaje: "La sede no tiene atención habilitada para esa fecha. Indícanos otra fecha." };
       const inicio = minutos(fecha, hora);
+      const finCita = inicio + duracion;
       const apertura = minutos(fecha, texto(jornada.apertura));
       const cierre = minutos(fecha, texto(jornada.cierre));
-      if (inicio < apertura || inicio + duracion > cierre) {
+      if (inicio < apertura || finCita > cierre) {
         return { estado: "FUERA_DE_JORNADA", mensaje: "La hora solicitada está fuera de la jornada de atención de la sede. Indícanos otra hora." };
+      }
+      const pausaInicio = texto(jornada.pausa_inicio) ? minutos(fecha, texto(jornada.pausa_inicio)) : null;
+      const pausaFin = texto(jornada.pausa_fin) ? minutos(fecha, texto(jornada.pausa_fin)) : null;
+      if (pausaInicio !== null && pausaFin !== null && inicio < pausaFin && pausaInicio < finCita) {
+        return { estado: "FUERA_DE_JORNADA", mensaje: "La hora solicitada coincide con la pausa de atención de la sede. Indícanos otra hora." };
       }
       const excepcion = (horario.excepciones || []).find((e: any) => e.fecha === fecha);
       if (excepcion?.tipo === "CERRADO") return { estado: "SEDE_CERRADA", mensaje: "La sede estará cerrada en esa fecha. Indícanos otra fecha." };
@@ -138,8 +144,19 @@ export async function gestionarCitaConversacional({
         return inicio < otroInicio + otraDuracion && otroInicio < inicio + duracion;
       });
       if (conflicto) return { estado: "HORARIO_OCUPADO", mensaje: "Ese horario ya no está disponible para la profesional asignada. Indícanos otra opción." };
+      const bloqueos = await db.BloqueoDisponibilidad.filter({ tenant_id: tenantId, empresa_id: actual.empresa_id, sede_id: actual.sede_id, estado: "ACTIVO" });
+      const bloqueoProfesional = (bloqueos || []).some((b: any) => {
+        if (texto(b.colaborador_nombre).trim().toLowerCase() !== texto(actual.profesional).trim().toLowerCase()) return false;
+        const inicioBloqueo = String(b.fecha_inicio || "").replace(" ", "T");
+        const finBloqueo = String(b.fecha_fin || "").replace(" ", "T");
+        const fechaInicio = inicioBloqueo.slice(0, 10), fechaFin = finBloqueo.slice(0, 10);
+        const horaInicio = inicioBloqueo.slice(11, 16), horaFin = finBloqueo.slice(11, 16);
+        if (!fechaInicio || !fechaFin || !horaInicio || !horaFin) return false;
+        return inicio < minutos(fechaFin, horaFin) && minutos(fechaInicio, horaInicio) < finCita;
+      });
+      if (bloqueoProfesional) return { estado: "PROFESIONAL_NO_DISPONIBLE", mensaje: "La profesional tiene un bloqueo en ese horario. Indícanos otra opción." };
 
-      const cambios = { fecha, hora, estado: "Confirmada", modificado_por: actor, fecha_modificacion: new Date().toISOString() };
+      const cambios = { fecha, hora, estado: "Confirmada", modificado_por: actor, fecha_modificacion: ahoraRegional || new Date().toISOString() };
       const actualizado = await db.Cita.update(actual.id, cambios);
       const verificada = await db.Cita.get(actual.id);
       if (!actualizado || verificada?.fecha !== fecha || verificada?.hora !== hora) {
