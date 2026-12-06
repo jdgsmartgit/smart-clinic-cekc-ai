@@ -74,6 +74,21 @@ function isDue(value) {
   return !Number.isFinite(ts) || ts <= Date.now();
 }
 
+function resolverSeleccionHorarioTexto(mensaje, opciones) {
+  const normal = str(mensaje, 300).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9: ]/g, " ").replace(/\\s+/g, " ").trim();
+  const meses = { ene: 1, enero: 1, feb: 2, febrero: 2, mar: 3, marzo: 3, abr: 4, abril: 4, may: 5, mayo: 5, jun: 6, junio: 6, jul: 7, julio: 7, ago: 8, agosto: 8, sep: 9, sept: 9, septiembre: 9, oct: 10, octubre: 10, nov: 11, noviembre: 11, dic: 12, diciembre: 12 };
+  const match = normal.match(/\\b(\\d{1,2})\\s+(ene|enero|feb|febrero|mar|marzo|abr|abril|may|mayo|jun|junio|jul|julio|ago|agosto|sep|sept|septiembre|oct|octubre|nov|noviembre|dic|diciembre)\\s+(?:de\\s+\\d{4}\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(a|p|am|pm)?\\b/);
+  if (!match) return null;
+  const dia = Number(match[1]), mes = meses[match[2]], hh = Number(match[3]), mm = Number(match[4] || 0);
+  const sufijo = match[5] || "";
+  const hora24 = (sufijo.startsWith("p") ? (hh % 12) + 12 : sufijo.startsWith("a") ? hh % 12 : hh);
+  return (Array.isArray(opciones) ? opciones : []).find((op) => {
+    const [anio, mesOp, diaOp] = str(op?.fecha).split("-").map(Number);
+    const [horaOp, minutoOp] = str(op?.hora).split(":").map(Number);
+    return diaOp === dia && mesOp === mes && horaOp === hora24 && minutoOp === mm;
+  }) || null;
+}
+
 /** Solo RECEIVED/PENDING pueden entrar al ciclo automático. FAILED requiere revisión manual. */
 export function isRecoveryEligibleStatus(status: unknown): boolean {
   return status === "RECEIVED" || status === "PENDING";
@@ -834,7 +849,27 @@ export async function processZernioEvent(db, event, options: any = {}) {
       interaction?.interactiveId || event.mensaje_texto,
       1000,
     );
-    const horarioMatch = horarioPayload.match(/^HORARIO:([A-Za-z0-9_-]{8,128}):([A-Za-z0-9_-]{8,128})$/);
+    let horarioMatch = horarioPayload.match(/^HORARIO:([A-Za-z0-9_-]{8,128}):([A-Za-z0-9_-]{8,128})$/);
+    if (!horarioMatch && canal === "whatsapp" && str(event.mensaje_texto)) {
+      // El contacto puede responder escribiendo "10 dic 11:00a" en vez de pulsar
+      // el botón/lista. Resolver solo contra opciones reales de la oferta vigente.
+      const ofertasTexto = await db.ZernioOfertaHorarios.filter({
+        tenant_id: event.tenant_id,
+        conversation_id: event.conversation_id,
+        account_id: event.account_id,
+        canal,
+        estado: "ENVIADA",
+      }, "-created_date", 5);
+      for (const ofertaTexto of ofertasTexto || []) {
+        let opcionesTexto = [];
+        try { opcionesTexto = JSON.parse(String(ofertaTexto.opciones_json || "[]")); } catch { opcionesTexto = []; }
+        const opcionTexto = resolverSeleccionHorarioTexto(event.mensaje_texto, opcionesTexto);
+        if (opcionTexto?.opcion_id) {
+          horarioMatch = [String(event.mensaje_texto), str(ofertaTexto.id), str(opcionTexto.opcion_id)];
+          break;
+        }
+      }
+    }
     if (horarioMatch) {
       const ownerHorario = await db.ZernioWebhookEvent.filter({
         id: event.id, processing_status: "PROCESSING", processor_token: token,
