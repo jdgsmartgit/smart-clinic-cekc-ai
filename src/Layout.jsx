@@ -59,7 +59,6 @@ export default function Layout({ children, currentPageName }) {
   const { hasPermiso, isAdmin } = usePermisos();
   const { usuarioTenant, isSuperAdmin } = useTenant();
   const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
-  const puedeMensajeria = hasPermiso("marketing:mensajeria");
 
   useEffect(() => {
     const loadUser = async () => {
