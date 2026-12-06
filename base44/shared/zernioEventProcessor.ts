@@ -22,6 +22,7 @@ import { resolverConversacion } from "./zernioInbox.ts";
 import { aplicarEstadoMensajeSaliente } from "./zernioMessageEngine.ts";
 import { registrarEntradaSLA, cerrarCicloSLA } from "./slaConversacion.ts";
 import { reservarValoracionDesdeSeleccion } from "./reservaValoracion.ts";
+import { estadoInicialSenalInbox } from "./zernioInboxSignal.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
@@ -673,12 +674,10 @@ export async function processZernioEvent(db, event, options: any = {}) {
                 canal,
                 tipo_evento: "ESTADO_MENSAJE_ACTUALIZADO",
                 occurred_at: str(event.event_timestamp || event.received_at || nowIso(), 64),
-                processing_status: "PENDING",
+                ...estadoInicialSenalInbox("ESTADO_MENSAJE_ACTUALIZADO", nowIso()),
                 processor_token: "",
                 processing_started_at: "",
                 processing_attempts: 0,
-                processed_at: "",
-                last_error: "",
               });
             }
           }
@@ -1172,12 +1171,10 @@ export async function processZernioEvent(db, event, options: any = {}) {
             canal,
             tipo_evento: tipoSenal,
             occurred_at: str(event.mensaje_enviado_en || event.event_timestamp || event.received_at, 64),
-            processing_status: "PENDING",
+            ...estadoInicialSenalInbox(tipoSenal, nowIso()),
             processor_token: "",
             processing_started_at: "",
             processing_attempts: 0,
-            processed_at: "",
-            last_error: "",
           });
         }
       } catch (signalError) {
