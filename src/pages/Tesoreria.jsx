@@ -20,7 +20,7 @@ const money = (n, currency = "COP") => new Intl.NumberFormat("es-CO", { style: "
 const unwrap = (r) => r?.data ?? r;
 
 export default function Tesoreria() {
-  const { tenant, empresa, sede } = useTenant();
+  const { tenant, empresa, sede, usuarioTenant } = useTenant();
   const { hasPermiso, loading: permissionsLoading } = usePermisos();
   const { config } = useRegional();
   const qc = useQueryClient();
@@ -33,7 +33,7 @@ export default function Tesoreria() {
   const scope = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id || "" };
   const enabled = Boolean(scope.tenant_id && scope.empresa_id);
   const canView = hasPermiso("tesoreria:ver") || hasPermiso("tesoreria:administrar");
-  const canManage = hasPermiso("tesoreria:administrar") || hasPermiso("tesoreria:movimientos") || ["admin_tenant", "admin_empresa", "tesoreria"].includes(tenant?.rol);
+  const canManage = hasPermiso("tesoreria:administrar") || hasPermiso("tesoreria:movimientos") || ["admin_tenant", "admin_empresa", "tesoreria"].includes(usuarioTenant?.rol);
 
   const invoke = async (payload) => {
     const result = unwrap(await base44.functions.invoke("gestionarTesoreria", { ...scope, ...payload }));
@@ -64,7 +64,7 @@ export default function Tesoreria() {
   const createAccount = useMutation({
     mutationFn: () => invoke({ action: "crear_cuenta", ...accountForm, sede_id: accountForm.sede_id || undefined }),
     onSuccess: () => { toast.success("Cuenta financiera creada."); setShowAccountForm(false); setAccountForm({ codigo: "", nombre: "", tipo: "BANCO", moneda: "COP", entidad_financiera: "", titular: "", numero_cuenta_enmascarado: "", requiere_conciliacion: true, permite_saldo_negativo: false, sede_id: "" }); refresh(); },
-    onError: e => toast.error(e.message),
+    onError: e => { if (e.message !== "Operación cancelada.") toast.error(e.message); },
   });
   const createMovement = useMutation({
     mutationFn: () => invoke({ action: "registrar_movimiento", ...movementForm, monto: Number(movementForm.monto), idempotency_key: movementForm.idempotency_key || crypto.randomUUID() }),
@@ -77,7 +77,7 @@ export default function Tesoreria() {
     onError: e => toast.error(e.message),
   });
   const reverseMovement = useMutation({
-    mutationFn: (m) => invoke({ action: "reversar_movimiento", movimiento_id: m.id, motivo: window.prompt("Motivo del reverso:") || "" }),
+    mutationFn: (m) => { const motivo = window.prompt("Motivo del reverso:"); if (motivo === null) throw new Error("Operación cancelada."); return invoke({ action: "reversar_movimiento", movimiento_id: m.id, motivo: motivo.trim() }); },
     onSuccess: r => { toast.success(r.duplicate ? "El reverso ya existía." : "Reverso contabilizado."); refresh(); },
     onError: e => toast.error(e.message),
   });
