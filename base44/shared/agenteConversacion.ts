@@ -37,11 +37,11 @@ export function esAfirmacion(mensaje) {
 
 function detectarFranjaSolicitada(mensaje) {
   const consulta = normalizarTexto(mensaje);
-  if (/\bfranja_noche\b|\bnoche\b/.test(consulta)) return "noche";
-  if (/\bfranja_tarde\b/.test(consulta)) return "tarde";
+  if (consulta.includes("franja_noche") || /\bnoche\b/.test(consulta)) return "noche";
+  if (consulta.includes("franja_tarde")) return "tarde";
   if (/\bmas tarde\b/.test(consulta)) return "";
   if (/\btarde\b/.test(consulta)) return "tarde";
-  return /\bfranja_manana\b|\bmanana\b/.test(consulta) ? "mañana" : "";
+  return consulta.includes("franja_manana") || /\bmanana\b/.test(consulta) ? "mañana" : "";
 }
 
 // La franja solo se acepta cuando el agente la está esperando: por etapa guardada
