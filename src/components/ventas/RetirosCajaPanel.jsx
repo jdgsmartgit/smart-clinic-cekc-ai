@@ -80,7 +80,25 @@ export default function RetirosCajaPanel() {
     onError: (e) => setError(e?.message || "No fue posible registrar el retiro."),
   });
 
-  const confirmar = useMutation({
+  const procesarTesoreria = useMutation({
+    mutationFn: async (retiroId) => {
+      const response = await base44.functions.invoke("gestionarTesoreria", {
+        action: "procesar_retiro", ...scope, tenant_id: usuarioTenant?.tenant_id, retiro_id: retiroId,
+      });
+      const result = response?.data ?? response;
+      if (!result?.success) throw new Error(result?.error || "No fue posible contabilizar el traslado en Tesorería.");
+      if (result.action === "pending_configuration") throw new Error(result.error || "Falta configurar las cuentas del traslado.");
+      return result;
+    },
+    onSuccess: () => {
+      toast.success("Traslado contabilizado en Tesorería.");
+      queryClient.invalidateQueries({ queryKey: ["retiros_caja"] });
+      queryClient.invalidateQueries({ queryKey: ["tesoreria_cuentas_destinos"] });
+    },
+    onError: (e) => toast.error(e?.message || "No fue posible procesar el traslado."),
+  });
+
+  const confirmar = new useMutation({
     mutationFn: async (retiroId) => {
       const response = await base44.functions.invoke("gestionarCaja", {
         action: "confirmar_recepcion_retiro", retiro_id: retiroId,
@@ -175,7 +193,9 @@ export default function RetirosCajaPanel() {
             {r.estado === "PENDIENTE_RECEPCION" && r.recibido_por_user_id === userId && (
               <Button size="sm" disabled={confirmar.isPending} onClick={() => confirmar.mutate(r.id)} className="bg-teal-600 hover:bg-teal-700 text-white"><CheckCircle2 className="w-4 h-4 mr-1" /> Confirmar recepción</Button>
             )}
-            {r.estado === "PENDIENTE_RECEPCION" && <p className="text-xs text-amber-700 flex items-center gap-1"><Clock3 className="w-3 h-3" /> No afecta aún el efectivo esperado.</p>}
+            {r.estado === "PENDIENTE_RECEPCION" && <p className="text-xs text-amber-700 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Pendiente de recepción. El saldo de Tesorería aún no se traslada.</p>}
+            {r.estado === "RECIBIDO" && r.tesoreria_estado !== "CONTABILIZADO" && <div className="space-y-1"><p className="text-xs text-amber-700">Tesorería: {r.tesoreria_estado || "PENDIENTE"} · {r.tesoreria_error || "Pendiente de contabilizar"}</p>{usuarioTenant?.rol && ["superadmin", "admin_tenant", "admin_empresa"].includes(usuarioTenant.rol) && <Button size="sm" variant="outline" disabled={procesarTesoreria.isPending} onClick={() => procesarTesoreria.mutate(r.id)}>{procesarTesoreria.isPending ? "Procesando..." : "Reintentar contabilización"}</Button>}</div>}
+            {r.tesoreria_estado === "CONTABILIZADO" && <p className="text-xs text-green-700">Traslado contabilizado en Tesorería · {r.tesoreria_transferencia_id}</p>}
           </div>
         ))}
       </div>
