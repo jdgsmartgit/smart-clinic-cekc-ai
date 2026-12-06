@@ -92,7 +92,7 @@ export async function gestionarCitaConversacional({
     }
 
     if (operation === "REPROGRAMAR") {
-      if (!validarFechaHora(fecha, hora) || fecha < fechaBogota()) {
+      if (!validarFechaHora(fecha, hora) || fecha < fechaRegional(zonaHoraria)) {
         return { estado: "REQUIERE_FECHA_HORA", mensaje: "Indícanos la nueva fecha y hora que prefieres." };
       }
       const duracion = Number(actual.duracion);
