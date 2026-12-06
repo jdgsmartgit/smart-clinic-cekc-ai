@@ -133,7 +133,18 @@ export function normalizarConversacion(fila) {
     cuenta_id: String(fila?.accountId || ""),
     cuenta_nombre: fila?.accountUsername || "",
     contacto_nombre: String(fila?.participantName || fila?.whatsappUsername || fila?.participantId || "Contacto"),
-    contacto_avatar: fila?.participantPicture || "",
+    // Zernio puede exponer el avatar con distintos nombres según el objeto de Inbox.
+    // Se aceptan únicamente URLs HTTPS; nunca se interpreta texto arbitrario como imagen.
+    contacto_avatar: (() => {
+      const candidatos = [
+        fila?.participantPicture, fila?.participantPictureUrl,
+        fila?.participant_picture, fila?.participant_picture_url,
+        fila?.avatarUrl, fila?.avatar, fila?.profilePictureUrl, fila?.profile_picture_url,
+        fila?.contact?.participantPicture, fila?.contact?.avatarUrl, fila?.contact?.profilePictureUrl,
+      ];
+      const valor = candidatos.find((item) => typeof item === "string" && /^https:\/\//i.test(item.trim()));
+      return valor ? valor.trim().slice(0, 2000) : "";
+    })(),
     contacto_telefono: phoneDirecto,
     contacto_email: emailDirecto,
     ultimo_mensaje: String(fila?.lastMessage || ""),
