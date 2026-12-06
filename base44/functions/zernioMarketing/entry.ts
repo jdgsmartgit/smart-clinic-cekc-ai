@@ -546,9 +546,9 @@ export default async function (req) {
           if (typeof child === "string" && /(avatar|picture|photo|image|profile)/i.test(key)) {
             candidates.push({
               path: nextPath,
-              is_https: /^https:\\/\\//i.test(child.trim()),
+              is_https: child.trim().toLowerCase().startsWith("https://"),
               length: child.length,
-              url: /^https:\\/\\//i.test(child.trim()) ? child.trim().slice(0, 2000) : "",
+              url: child.trim().toLowerCase().startsWith("https://") ? child.trim().slice(0, 2000) : "",
             });
           } else if (child && typeof child === "object") visit(child, nextPath, depth + 1);
         }
