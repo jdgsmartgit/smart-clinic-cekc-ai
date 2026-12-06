@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, History, Mail, Megaphone, Phone, Sparkles, Target, UserRound } from "lucide-react";
+import { ExternalLink, FileText, History, Mail, Megaphone, Phone, Sparkles, Target, UserRound } from "lucide-react";
 import SeccionColapsable from "./SeccionColapsable";
 import SelectorBuscable from "./SelectorBuscable";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
@@ -61,8 +61,14 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
   const atribucion = conversacion.atribucion_meta || {};
   const tieneAtribucionMeta = Boolean(conversacion.meta_ad_id || atribucion.meta_ad_id);
   const nombre = conversacion.contacto_nombre || conversacion.nombre || conversacion.contact?.name || "Contacto sin nombre";
-  const telefono = conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number;
-  const correo = conversacion.contacto_email || conversacion.email || conversacion.contact?.email;
+  // Zernio tiene prioridad; Patient completa únicamente los datos ausentes.
+  // No se reemplazan datos del proveedor con valores de la ficha clínica.
+  const telefonoZernio = conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number;
+  const correoZernio = conversacion.contacto_email || conversacion.email || conversacion.contact?.email;
+  const telefono = telefonoZernio || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
+  const correo = correoZernio || pacienteVinculado?.email || "";
+  const identificacion = [pacienteVinculado?.document_type, pacienteVinculado?.document_number]
+    .filter(Boolean).join(" ");
 
   useEffect(() => {
     setTipoOrigen(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
@@ -104,10 +110,11 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
           </div>
         </div>
         <div className="space-y-2.5">
-          <DatoFila icon={Phone} label="Celular" value={telefono} href={telefono ? `tel:${telefono}` : null} />
-          <DatoFila icon={Mail} label="Correo" value={correo} href={correo ? `mailto:${correo}` : null} />
+          <DatoFila icon={Phone} label="Celular" value={telefono || "No disponible"} href={telefono ? `tel:${telefono}` : null} />
+          <DatoFila icon={Mail} label="Correo" value={correo || "No disponible"} href={correo ? `mailto:${correo}` : null} />
+          <DatoFila icon={FileText} label="Identificación" value={identificacion || "No disponible"} />
         </div>
-        {!telefono && !correo && <p className="text-xs text-slate-400">No hay más datos de contacto disponibles.</p>}
+        {patientId && pacienteVinculado && <p className="text-[10px] text-slate-400">Datos complementados desde la ficha de Smart Clinik.</p>}
       </SeccionColapsable>
 
       {conversacion.atribucion_meta &&
