@@ -1542,8 +1542,8 @@ async function procesarTenant(base44, config, contexto) {
         const resultadoCita = await gestionarCitaConversacional({
           db: base44.asServiceRole.entities,
           tenantId,
-          conversationRecordId: conversacion.id,
-          externalConversationId: conversacion.conversacion_id,
+          conversationRecordId: seguimiento.id,
+          externalConversationId: conversacion.id,
           operation: operacionCita,
           appointmentDate: operacionCita !== "REPROGRAMAR" ? fechaObjetivo : "",
           appointmentTime: operacionCita !== "REPROGRAMAR" ? horaObjetivo : "",
