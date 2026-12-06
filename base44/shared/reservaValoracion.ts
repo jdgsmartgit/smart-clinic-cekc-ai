@@ -32,7 +32,7 @@ async function enviar(db: any, apiKey: string, oferta: any, crm: any, texto: str
     db, apiKey,
     tenant: { tenant_id: oferta.tenant_id, empresa_id: oferta.empresa_id, sede_id: oferta.sede_id, profile_id: oferta.profile_id },
     conversation: { id: oferta.conversation_id, account_id: oferta.account_id, canal: oferta.canal },
-    actor: { id: "workflow:reserva-valoracion", label: "Agente IA" },
+    actor: { id: "workflow:reserva-valoracion", label: "SILOH IA" },
     origin: "AI",
     payload: { type: "text", text: texto },
     idempotencyKey: clave,
