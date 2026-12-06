@@ -71,6 +71,12 @@ function mockDb({ events = [], conversations = [], claimFails = false, hooks = {
         return row;
       },
     },
+    ConfiguracionSLA: { filter: async () => [] },
+    CicloAtencionSLA: {
+      filter: async () => [],
+      create: async (record: any) => ({ id: "sla-test", ...record }),
+      updateMany: async () => ({ success: true, updated: 0 }),
+    },
   };
   return { db, state };
 }
