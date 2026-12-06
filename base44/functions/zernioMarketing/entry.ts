@@ -2409,6 +2409,7 @@ export default async function (req) {
       const registro = deduplicarIndiceConversaciones(filasIndice || [])[0] || null;
       const conversacion = {
         ...resolucion.conversacion,
+        contacto_avatar: resolucion.conversacion.contacto_avatar || registro?.contacto_avatar || "",
         ...seguimientoDesdeIndice(registro, resolucion.conversacion),
       };
       return json({ conversation: conversacion, zona_horaria: zonaHoraria });
@@ -2473,6 +2474,7 @@ export default async function (req) {
       const conversaciones = filtrarConversaciones(
         pagina.map((conversacion) => ({
           ...conversacion,
+          contacto_avatar: conversacion.contacto_avatar || mapa.get(conversacion.id)?.contacto_avatar || "",
           ...seguimientoDesdeIndice(mapa.get(conversacion.id), conversacion),
           sla_pendiente: ciclosPorConversacion.get([String(conversacion.id), String(conversacion.account_id || conversacion.cuenta_id || ""), String(conversacion.canal || "").toLowerCase()].join("|")) || null,
         })),
