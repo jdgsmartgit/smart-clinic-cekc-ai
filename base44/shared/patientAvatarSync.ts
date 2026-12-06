@@ -35,10 +35,18 @@ export async function sincronizarAvatarPaciente(
   }
 
   const paciente = pacientes[0];
-  if (String(paciente.profile_photo || "").trim()) {
-    return { estado: "CONSERVADO", motivo: "FOTO_EXISTENTE" };
+  const fotoActual = String(paciente.profile_photo || "").trim();
+  const origenActual = String(paciente.profile_photo_source || "").trim().toUpperCase();
+  if (fotoActual && origenActual !== "ZERNIO") {
+    return { estado: "CONSERVADO", motivo: "FOTO_MANUAL_O_NO_CLASIFICADA" };
+  }
+  if (fotoActual === avatarUrl && origenActual === "ZERNIO") {
+    return { estado: "SIN_CAMBIOS", motivo: "AVATAR_YA_SINCRONIZADO" };
   }
 
-  await db.Patient.update(patientId, { profile_photo: avatarUrl });
+  await db.Patient.update(patientId, {
+    profile_photo: avatarUrl,
+    profile_photo_source: "ZERNIO",
+  });
   return { estado: "SINCRONIZADO" };
 }
