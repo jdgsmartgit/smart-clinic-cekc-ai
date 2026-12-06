@@ -770,12 +770,14 @@ function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
   // tratamiento no haya coincidido con ninguna palabra clave de reglas.
   const consultaActual = normalizarPreguntaComercial(mensaje);
   const esSoloAcuse = /^(ok|okay|vale|listo|bueno|bien|perfecto|claro|entiendo|de acuerdo|gracias|aja|sip|dale)$/.test(consultaActual);
-  if ((!esPreguntaSeguimientoContextual(mensaje) && !contextoComercialAsistente) || esSoloAcuse) {
+  if ((!esPreguntaSeguimientoContextual(mensaje) && !contextoComercialAsistente && !seleccionPlan) || esSoloAcuse) {
     return { regla: null, contextual: false };
   }
-  const reglaBase = ultimaRegla || (contextoComercialAsistente
-    ? { id: "CONTEXTO_COMERCIAL", nombre: "Continuidad de conversación comercial", instruccion: "" }
-    : null);
+  const reglaBase = ultimaRegla || (seleccionPlan
+    ? { id: "SELECCION_PLAN_CONTEXTUAL", nombre: "Selección contextual de plan", instruccion: "El contacto acaba de seleccionar un plan que el agente ofreció en el mensaje anterior. Confirma la selección, recupera la ficha exacta del servicio y responde con sus detalles y precio vigente; no vuelvas a listar todos los planes." }
+    : contextoComercialAsistente
+      ? { id: "CONTEXTO_COMERCIAL", nombre: "Continuidad de conversación comercial", instruccion: "" }
+      : null);
   if (!reglaBase) return { regla: null, contextual: false };
   return {
     regla: {
