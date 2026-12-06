@@ -707,6 +707,7 @@ function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
 function requiereHumano(config, mensaje) {
   const buscado = normalizarTexto(mensaje);
   return (Array.isArray(config?.palabras_escalamiento) ? config.palabras_escalamiento : [])
+    .filter((p) => !["confirmar cita", "confirmar reserva", "formalizar cita", "formalizar reserva"].includes(normalizarTexto(p)))
     .map(normalizarTexto)
     .filter((palabra) => palabra.length >= 3)
     .some((palabra) => buscado.includes(palabra));
@@ -833,7 +834,12 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
     );
   }
   if (texto(config?.instrucciones)) {
-    bloques.push(`Indicaciones permanentes de la clínica:\n${texto(config.instrucciones)}`);
+    const instruccionesVigentes = texto(config.instrucciones)
+      .replace(
+        "6. Conduce al siguiente paso lógico: valoración gratuita cuando esté configurada como tal, e invita a consultar disponibilidad o continuar por el canal humano autorizado. No afirmes que una reserva quedó creada ni confirmada.",
+        "6. Conduce al siguiente paso lógico según la intención del contacto: consulta de disponibilidad, creación, edición o cancelación de citas cuando la operación correspondiente esté disponible en Smart Clinik. La IA no sustituye al motor de agenda ni puede declarar una operación ejecutada por sí sola."
+      );
+    bloques.push(`Indicaciones permanentes de la clínica:\n${instruccionesVigentes}`);
   }
   if (clinica) bloques.push(`INFORMACIÓN DE LA CLÍNICA (única fuente válida):\n${clinica}`);
   if (conocimiento) bloques.push(`BASE DE CONOCIMIENTO (Notion):\n${conocimiento}`);
@@ -842,7 +848,7 @@ function construirSistema({ config, regla, clinica, conocimiento, atribucion }) 
     [
       "Reglas de decisión:",
       "- CAPTACIÓN DE LEADS: el envío automático de WhatsApp Flow aún no está conectado al motor principal de automatizacionBandeja. Hasta integrar y verificar ese envío, utiliza siempre el plan B operativo por texto (también para Instagram): solicita en un solo mensaje tipo de documento, número de identificación, nombres y apellidos completos, celular y correo electrónico. Si el cliente envía datos parciales, conserva los campos válidos del historial y pide en un solo mensaje únicamente los faltantes. Nunca reinicies la captación ni vuelvas a pedir datos ya entregados. No inventes datos ni uses el nombre visible del perfil como sustituto. No declares el lead registrado hasta recibir confirmación de la escritura y vínculo con Patient/CRM. El texto es el fallback operativo vigente para Instagram y para cualquier fallo/no disponibilidad del Flow; no dejes al cliente sin una vía para completar el registro.",
-      "- RESERVA: el agente no crea citas directamente ni afirma que una cita está confirmada antes de recibir el resultado del motor de reserva. Cuando el cliente elige una opción de la oferta interactiva generada por el agente, el backend revalida la disponibilidad y ejecuta la reserva automática vinculada al lead. Solo comunica confirmación cuando el motor devuelve RESERVADA. Si la reserva no puede completarse, informa que el horario requiere nueva validación y ofrece consultar otra opción; nunca afirmes una reserva inexistente.",
+      "- GESTIÓN DE CITAS: atiende solicitudes de creación, edición y cancelación. Ejecuta únicamente operaciones que Smart Clinik exponga mediante el motor de agenda; nunca simules una escritura ni afirmes que una cita fue creada, modificada o cancelada por una intención, una respuesta de IA o una solicitud aún no confirmada por el backend. Comunica el resultado solo después de verificar la respuesta exitosa y los datos persistidos. Si una operación no está disponible, falla o queda pendiente, explica el estado real y no la confirmes.",
       "- Usa únicamente la información anterior. Nunca inventes precios, horarios, disponibilidad, promociones ni diagnósticos.",
       "- Para disponibilidad y para cualquier consulta de horario asociada a una fecha concreta, usa exclusivamente el bloque AGENDA/JORNADA FECHA generado desde HorarioAtencion. El horario semanal de INFORMACIÓN DE LA CLÍNICA es solo referencia general y nunca prevalece sobre la jornada validada para una fecha. Si JORNADA FECHA indica CERRADA, informa cierre aunque el horario semanal diga que normalmente abre. Si no existe JORNADA FECHA VERIFICADA, no afirmes horarios para esa fecha.",
       "- Nunca recomiendes ni ofrezcas otra sede como alternativa para una fecha concreta a menos que exista un bloque de validación explícita de esa misma sede y fecha. El directorio solo confirma existencia, dirección y configuración general; no acredita que la sede esté abierta ese día.",
