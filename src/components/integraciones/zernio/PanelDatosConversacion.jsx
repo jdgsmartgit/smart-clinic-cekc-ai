@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
+import PhotoLightbox from "@/components/ui/PhotoLightbox";
 import { ExternalLink, FileText, History, Mail, Megaphone, Phone, Sparkles, Target, UserRound } from "lucide-react";
 import SeccionColapsable from "./SeccionColapsable";
 import SelectorBuscable from "./SelectorBuscable";
@@ -100,7 +101,7 @@ export default function PanelDatosConversacion({ conversacion, mensajes = [], eq
       <SeccionColapsable sectionId="crm-section-contacto" icon={UserRound} titulo="Datos del contacto">
         <div className="flex items-center gap-2.5 min-w-0">
           {conversacion.contacto_avatar ?
-            <img src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 rounded-full object-cover border border-sage-200 shrink-0" /> :
+            <PhotoLightbox src={conversacion.contacto_avatar} alt={nombre} className="w-10 h-10 border border-sage-200" imageClassName="w-full h-full rounded-full object-cover" /> :
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-slate-800 leading-snug truncate">{nombre}</p>
