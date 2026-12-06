@@ -36,6 +36,74 @@ const PRESUPUESTO_MS = 220000;
 
 const texto = (valor) => String(valor ?? "").trim();
 
+function normalizarTelefonoIdentidad(valor) {
+  return String(valor ?? "").replace(/\\D/g, "");
+}
+
+function normalizarDocumentoIdentidad(valor) {
+  return String(valor ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+// Vincula solo una coincidencia exacta y única dentro del tenant y empresa.
+// Nunca crea pacientes, modifica datos clínicos ni reemplaza un vínculo existente.
+async function reconciliarPacienteConversacion(db, conversacion, datosLead) {
+  if (!conversacion?.id || !conversacion?.tenant_id || !conversacion?.empresa_id) {
+    return { estado: "OMITIDO", motivo: "SCOPE_INCOMPLETO" };
+  }
+  if (texto(conversacion.patient_id)) return { estado: "YA_VINCULADO" };
+
+  const documento = normalizarDocumentoIdentidad(datosLead?.document_number);
+  const tipoDocumento = texto(datosLead?.document_type).toUpperCase();
+  const telefono = normalizarTelefonoIdentidad(datosLead?.phone || conversacion.contacto_telefono);
+  const correo = texto(datosLead?.email || conversacion.contacto_email).toLowerCase();
+
+  const criterios = [];
+  if (documento.length >= 5 && documento.length <= 20 && ["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) {
+    criterios.push({ document_type: tipoDocumento, document_number: texto(datosLead?.document_number) });
+    criterios.push({ document_type: tipoDocumento, document_number: documento });
+  }
+  if (telefono.length >= 7 && telefono.length <= 15) {
+    criterios.push({ phone: texto(datosLead?.phone || conversacion.contacto_telefono) });
+    criterios.push({ whatsapp: texto(datosLead?.phone || conversacion.contacto_telefono) });
+    criterios.push({ phone: telefono });
+    criterios.push({ whatsapp: telefono });
+  }
+  if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(correo)) {
+    criterios.push({ email: correo });
+  }
+  if (!criterios.length) return { estado: "OMITIDO", motivo: "IDENTIDAD_INSUFICIENTE" };
+
+  const filasPacientes = await db.Patient.filter({
+    tenant_id: conversacion.tenant_id,
+    empresa_id: conversacion.empresa_id,
+    $or: criterios,
+  }, null, 100);
+
+  const candidatos = (Array.isArray(filasPacientes) ? filasPacientes : (filasPacientes?.items || []))
+    .filter((p) => p?.tenant_id === conversacion.tenant_id && p?.empresa_id === conversacion.empresa_id)
+    .filter((p) => {
+      const coincideDocumento = documento.length >= 5
+        && tipoDocumento === texto(p.document_type).toUpperCase()
+        && documento === normalizarDocumentoIdentidad(p.document_number);
+      const coincideTelefono = telefono.length >= 7
+        && telefono === normalizarTelefonoIdentidad(p.phone)
+          || telefono.length >= 7 && telefono === normalizarTelefonoIdentidad(p.whatsapp);
+      const coincideCorreo = Boolean(correo) && correo === texto(p.email).toLowerCase();
+      return coincideDocumento || coincideTelefono || coincideCorreo;
+    });
+
+  const unicos = [...new Map(candidatos.map((p) => [texto(p.id), p])).values()].filter((p) => texto(p.id));
+  if (unicos.length !== 1) {
+    return { estado: unicos.length > 1 ? "AMBIGUO" : "SIN_COINCIDENCIA", candidatos: unicos.length };
+  }
+
+  const paciente = unicos[0];
+  await db.ZernioConversacion.update(conversacion.id, { patient_id: paciente.id });
+  const conversacionActualizada = { ...conversacion, patient_id: paciente.id };
+  await emitirSenalLeadRegistrado(db, conversacionActualizada, paciente.id);
+  return { estado: "VINCULADO", patient_id: paciente.id };
+}
+
 // Allowlist temporal fail-closed para dos conversaciones de prueba de WhatsApp.
 // Cada entrada conserva la validación exacta de tenant, empresa, sede, cuenta,
 // conversación externa y registro CRM. No habilita otras conversaciones.
@@ -1365,6 +1433,30 @@ async function procesarTenant(base44, config, contexto) {
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailContacto)) datosContacto.lead_email = emailContacto;
         if (Object.keys(datosContacto).length) {
           await base44.asServiceRole.entities.ZernioConversacion.update(crmRecordIdDatos, datosContacto);
+          const conversacionParaReconciliar = {
+            ...(seguimiento || conversacion),
+            id: crmRecordIdDatos,
+            tenant_id: tenantId,
+            empresa_id: config.empresa_id,
+            patient_id: seguimiento?.patient_id || conversacion.patient_id || "",
+          };
+          const reconciliacion = await reconciliarPacienteConversacion(
+            base44.asServiceRole.entities,
+            conversacionParaReconciliar,
+            {
+              document_type: datosContacto.lead_document_type || datosLeadPersistibles.document_type,
+              document_number: datosContacto.lead_document_number || datosLeadPersistibles.document_number,
+              phone: datosContacto.lead_phone || datosLeadPersistibles.phone,
+              email: datosContacto.lead_email || datosLeadPersistibles.email,
+            },
+          );
+          if (reconciliacion.estado === "AMBIGUO") {
+            console.warn("Reconciliación CRM omitida por coincidencias múltiples:", {
+              conversation_record_id: crmRecordIdDatos,
+              tenant_id: tenantId,
+              candidatos: reconciliacion.candidatos,
+            });
+          }
         }
       }
 
