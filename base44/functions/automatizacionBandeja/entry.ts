@@ -20,6 +20,7 @@ import { filtrarServiciosElegibles } from "../../shared/elegibilidadServicio.ts"
 import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from "../../shared/motorPromociones.ts";
 import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
+import { reservarValoracionDesdeSeleccion } from "../../shared/reservaValoracion.ts";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -1868,12 +1869,48 @@ export default async function (req) {
         patient_id: paciente.id,
         estado_conversion: crm.estado_conversion === "CONVERTIDO_PACIENTE" ? "CONVERTIDO_PACIENTE" : "SIN_CITA",
       });
+      // Si el cliente ya había elegido un horario, completar ahora la reserva:
+      // primero se registra/vincula el lead y luego se revalida el cupo y se confirma.
+      let reservaValoracion = null;
+      const ofertasSeleccionadas = await db.ZernioOfertaHorarios.filter({
+        tenant_id: tenantId,
+        conversation_id: conversationId,
+        estado: "SELECCIONADA",
+      }, "-created_date", 5);
+      const ofertaPendiente = (ofertasSeleccionadas || []).find((o: any) =>
+        String(o.account_id || "") === String(crm.cuenta_id || "")
+        && String(o.canal || "").toLowerCase() === String(crm.canal || "").toLowerCase()
+        && String(o.profile_id || "") === String(crm.profile_id || "")
+        && String(o.empresa_id || "") === String(crm.empresa_id || "")
+        && String(o.sede_id || "") === String(crm.sede_id || "")
+        && String(o.creada_por_user_id || "").startsWith("workflow:")
+      );
+      if (ofertaPendiente?.seleccion_opcion_id) {
+        let opciones = [];
+        try { opciones = JSON.parse(String(ofertaPendiente.opciones_json || "[]")); } catch { opciones = []; }
+        const opcion = Array.isArray(opciones)
+          ? opciones.find((item: any) => String(item?.opcion_id || "") === String(ofertaPendiente.seleccion_opcion_id))
+          : null;
+        if (!opcion) return json({ error: "El horario seleccionado no se encontró en la oferta vigente.", code: "SELECTED_SLOT_NOT_FOUND" }, 409);
+        const apiKey = secrets.get("ZERNIO_API_KEY") || "";
+        if (!apiKey) return json({ error: "Falta configurar ZERNIO_API_KEY; el lead se guardó, pero la reserva queda pendiente.", code: "BOOKING_API_KEY_MISSING", patient_id: paciente.id }, 424);
+        reservaValoracion = await reservarValoracionDesdeSeleccion({
+          db, apiKey, oferta: ofertaPendiente, opcion,
+          crm: { ...conversacionActualizada, patient_id: paciente.id },
+          ahoraRegional: fechaHoraRegional((await cargarConfigRegional(base44, tenantId))?.zona_horaria || "America/Bogota"),
+        });
+        if (reservaValoracion?.estado === "ERROR") {
+          return json({ success: true, patient_id: paciente.id, booking_status: "PENDING_RETRY", booking_error: reservaValoracion.motivo }, 202);
+        }
+      }
       return json({
         success: true,
         patient_id: paciente.id,
         conversation_record_id: conversacionActualizada.id,
         estado_relacion: paciente.estado_relacion || "LEAD",
         reused_existing_patient: Boolean(existente),
+        booking_status: reservaValoracion?.estado || "NOT_REQUESTED",
+        cita_id: reservaValoracion?.cita_id || "",
       });
     }
 
