@@ -136,6 +136,10 @@ function seguimientoDesdeIndice(registro, base) {
     servicio_interes_actual_nombre: registro?.servicio_interes_actual_nombre || "",
     notas_internas: Array.isArray(registro?.notas_internas) ? registro.notas_internas : [],
     etiquetas: Array.isArray(registro?.etiquetas) ? registro.etiquetas : [],
+    lead_phone: registro?.lead_phone || "",
+    lead_email: registro?.lead_email || "",
+    lead_document_type: registro?.lead_document_type || "",
+    lead_document_number: registro?.lead_document_number || "",
     // El vínculo con Patient debe viajar en todas las lecturas del inbox; sin él,
     // el panel no puede consultar estado_relacion de la ficha registrada.
     patient_id: registro?.patient_id || base?.patient_id || "",
