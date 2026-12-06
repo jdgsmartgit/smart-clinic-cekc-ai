@@ -23,6 +23,7 @@ import { aplicarEstadoMensajeSaliente } from "./zernioMessageEngine.ts";
 import { registrarEntradaSLA, cerrarCicloSLA } from "./slaConversacion.ts";
 import { reservarValoracionDesdeSeleccion } from "./reservaValoracion.ts";
 import { estadoInicialSenalInbox } from "./zernioInboxSignal.ts";
+import { sincronizarAvatarPaciente } from "./patientAvatarSync.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
@@ -521,6 +522,12 @@ async function procesarRespuestaWhatsAppFlow(db, event, conversation, flowData, 
   }
 
   await db.ZernioConversacion.update(conversation.id, { patient_id: patient.id });
+  await sincronizarAvatarPaciente(db, {
+    patientId: patient.id,
+    avatarUrl: conversation.contacto_avatar,
+    tenantId,
+    empresaId,
+  });
   return { ok: true, patientId: patient.id, created: !existing };
 }
 
