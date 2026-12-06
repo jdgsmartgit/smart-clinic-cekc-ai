@@ -1,0 +1,73 @@
+{
+  "name": "ConciliacionTesoreria",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "cuenta_financiera_id": {
+      "type": "string"
+    },
+    "movimiento_id": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "CONCILIADO",
+        "DIFERENCIA"
+      ]
+    },
+    "fecha_extracto": {
+      "type": "string",
+      "format": "date"
+    },
+    "monto_extracto": {
+      "type": "number"
+    },
+    "monto_movimiento": {
+      "type": "number"
+    },
+    "diferencia": {
+      "type": "number"
+    },
+    "referencia_externa": {
+      "type": "string"
+    },
+    "observacion": {
+      "type": "string"
+    },
+    "conciliado_por": {
+      "type": "string"
+    },
+    "conciliado_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "cuenta_financiera_id",
+    "movimiento_id",
+    "estado",
+    "fecha_extracto",
+    "monto_extracto",
+    "monto_movimiento",
+    "diferencia",
+    "conciliado_por",
+    "conciliado_en"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
