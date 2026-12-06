@@ -1606,7 +1606,20 @@ async function procesarTenant(base44, config, contexto) {
           throw new Error("El registro de lead no confirmó una escritura válida en Smart Clinik.");
         }
         salida.motivo = `${texto(salida.motivo)} Lead de valoración registrado y vinculado al CRM (Patient ${resultadoLead.patient_id}).`.trim();
-        respuesta = "¡Gracias! Tu información quedó registrada correctamente para la valoración. " + PREGUNTA_FRANJA;
+        if (resultadoLead.booking_status === "RESERVADA") {
+          // La confirmación ya fue enviada por el motor de reserva con fecha, hora,
+          // profesional y sede. No enviar un segundo mensaje comercial redundante.
+          await registrar({
+            estado: "ENVIADA",
+            motivo: "Lead registrado y cita de valoración reservada y confirmada por el motor de agenda.",
+            intentos: 1,
+          });
+          resumen.enviadas += 1;
+          continue;
+        }
+        respuesta = resultadoLead.booking_status === "PENDING_RETRY"
+          ? "Tus datos quedaron registrados. Estamos verificando el horario seleccionado y te confirmaremos apenas termine la validación."
+          : "¡Gracias! Tus datos quedaron registrados correctamente para la valoración. " + PREGUNTA_FRANJA;
         leadRegistrado = true;
       }
 
