@@ -1005,6 +1005,39 @@ export async function processZernioEvent(db, event, options: any = {}) {
       if (!resultFlow.ok) {
         return await terminalFailure(db, event, resultFlow.code, resultFlow.note, zona, token, attempts);
       }
+      // Si el Flow completa la captación después de elegir horario, continuar la reserva.
+      let reservaFlow: any = null;
+      const ofertasFlow = await db.ZernioOfertaHorarios.filter({
+        tenant_id: event.tenant_id,
+        conversation_id: event.conversation_id,
+        account_id: event.account_id,
+        canal,
+        estado: "SELECCIONADA",
+      }, "-created_date", 5);
+      const ofertaFlow = (ofertasFlow || []).find((o: any) =>
+        String(o.profile_id || "") === str(event.profile_id)
+        && String(o.empresa_id || "") === str(current.empresa_id)
+        && String(o.sede_id || "") === str(current.sede_id)
+        && String(o.creada_por_user_id || "").startsWith("workflow:")
+      );
+      if (ofertaFlow?.seleccion_opcion_id) {
+        let opcionesFlow: any[] = [];
+        try { opcionesFlow = JSON.parse(String(ofertaFlow.opciones_json || "[]")); } catch { opcionesFlow = []; }
+        const opcionFlow = opcionesFlow.find((o: any) => str(o?.opcion_id) === str(ofertaFlow.seleccion_opcion_id));
+        if (!opcionFlow) {
+          return await retryOrFail(db, event, attempts, "BOOKING_SELECTED_SLOT_MISSING",
+            "El horario seleccionado no se encontró en la oferta; requiere recuperación.", zona, token);
+        }
+        reservaFlow = await reservarValoracionDesdeSeleccion({
+          db, apiKey, oferta: ofertaFlow, opcion: opcionFlow,
+          crm: { ...current, patient_id: resultFlow.patientId },
+          ahoraRegional: regionalNow(zona),
+        });
+        if (reservaFlow?.estado === "ERROR") {
+          return await retryOrFail(db, event, attempts, "BOOKING_FAILED",
+            reservaFlow.motivo || "No fue posible completar la reserva tras el Flow.", zona, token);
+        }
+      }
       const cerradoFlow = await finalize(db, event.id, {
         processing_status: "PROCESSED",
         processing_note: resultFlow.created
