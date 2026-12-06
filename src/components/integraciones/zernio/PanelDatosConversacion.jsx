@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, History, Mail, Megaphone, Phone, Sparkles, Target, UserRound } from "lucide-react";
 import SeccionColapsable from "./SeccionColapsable";
@@ -35,6 +38,14 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
   const [historialInteres, setHistorialInteres] = useState([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
 
+  const patientId = conversacion.patient_id || conversacion.paciente_id || conversacion.patient?.id || "";
+  const { data: pacienteVinculado } = useQuery({
+    queryKey: ["crm-conversation-patient", conversacion.tenant_id, patientId],
+    queryFn: () => base44.entities.Patient.get(patientId),
+    enabled: Boolean(patientId),
+    staleTime: 30000,
+  });
+  const estadoCliente = pacienteVinculado?.estado_relacion || conversacion.estado_relacion || "";
   const { nombre: canal, Icon: IconoCanal } = canalInfo(conversacion.canal);
   const atribucion = conversacion.atribucion_meta || {};
   const tieneAtribucionMeta = Boolean(conversacion.meta_ad_id || atribucion.meta_ad_id);
@@ -76,6 +87,15 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
             <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
               <IconoCanal className="w-3 h-3 shrink-0" /> {canal}
             </p>
+          </div>
+        </div>
+        <div className="rounded-lg border border-sage-200 bg-white px-3 py-2.5 space-y-1.5">
+          <p className="text-[10px] uppercase tracking-wide text-slate-400">Estado del cliente</p>
+          <div className="flex items-center gap-2">
+            <Badge className={estadoCliente === "PACIENTE" ? "bg-teal-100 text-teal-800 hover:bg-teal-100" : estadoCliente === "LEAD" ? "bg-blue-100 text-blue-800 hover:bg-blue-100" : "bg-slate-100 text-slate-600 hover:bg-slate-100"}>
+              {estadoCliente || (patientId ? "Sin clasificar" : "Sin ficha vinculada")}
+            </Badge>
+            {patientId && <span className="text-[10px] text-slate-400">Ficha vinculada</span>}
           </div>
         </div>
         <div className="space-y-2.5">
