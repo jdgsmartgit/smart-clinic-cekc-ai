@@ -37,7 +37,7 @@ const PRESUPUESTO_MS = 220000;
 const texto = (valor) => String(valor ?? "").trim();
 
 function normalizarTelefonoIdentidad(valor) {
-  return String(valor ?? "").replace(/\\D/g, "");
+  return Array.from(String(valor ?? "")).filter((ch) => ch >= "0" && ch <= "9").join("");
 }
 
 function normalizarDocumentoIdentidad(valor) {
@@ -68,7 +68,7 @@ async function reconciliarPacienteConversacion(db, conversacion, datosLead) {
     criterios.push({ phone: telefono });
     criterios.push({ whatsapp: telefono });
   }
-  if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(correo)) {
+  if (correo.includes("@") && correo.split("@")[1]?.includes(".") && !correo.includes(" ")) {
     criterios.push({ email: correo });
   }
   if (!criterios.length) return { estado: "OMITIDO", motivo: "IDENTIDAD_INSUFICIENTE" };
@@ -1421,7 +1421,7 @@ async function procesarTenant(base44, config, contexto) {
       // Persistir datos parciales expresamente compartidos por el contacto,
       // incluso si los envía fuera de una captación formal. Nunca inferir del perfil.
       const crmRecordIdDatos = texto(seguimiento?.id || conversacion.crm_record_id);
-      if (datosLeadPersistibles && Object.values(datosLeadPersistibles).some(Boolean) && crmRecordIdDatos && !dryRun) {
+      if (crmRecordIdDatos && !dryRun) {
         const datosContacto = {};
         const tipoDocumento = texto(datosLeadPersistibles.document_type).toUpperCase();
         const numeroDocumento = texto(datosLeadPersistibles.document_number).replace(/[^a-zA-Z0-9]/g, "");
@@ -1433,30 +1433,30 @@ async function procesarTenant(base44, config, contexto) {
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailContacto)) datosContacto.lead_email = emailContacto;
         if (Object.keys(datosContacto).length) {
           await base44.asServiceRole.entities.ZernioConversacion.update(crmRecordIdDatos, datosContacto);
-          const conversacionParaReconciliar = {
-            ...(seguimiento || conversacion),
-            id: crmRecordIdDatos,
+        }
+        const conversacionParaReconciliar = {
+          ...(seguimiento || conversacion),
+          id: crmRecordIdDatos,
+          tenant_id: tenantId,
+          empresa_id: config.empresa_id,
+          patient_id: seguimiento?.patient_id || conversacion.patient_id || "",
+        };
+        const reconciliacion = await reconciliarPacienteConversacion(
+          base44.asServiceRole.entities,
+          conversacionParaReconciliar,
+          {
+            document_type: datosContacto.lead_document_type || datosLeadPersistibles?.document_type,
+            document_number: datosContacto.lead_document_number || datosLeadPersistibles?.document_number,
+            phone: datosContacto.lead_phone || datosLeadPersistibles?.phone,
+            email: datosContacto.lead_email || datosLeadPersistibles?.email,
+          },
+        );
+        if (reconciliacion.estado === "AMBIGUO") {
+          console.warn("Reconciliación CRM omitida por coincidencias múltiples:", {
+            conversation_record_id: crmRecordIdDatos,
             tenant_id: tenantId,
-            empresa_id: config.empresa_id,
-            patient_id: seguimiento?.patient_id || conversacion.patient_id || "",
-          };
-          const reconciliacion = await reconciliarPacienteConversacion(
-            base44.asServiceRole.entities,
-            conversacionParaReconciliar,
-            {
-              document_type: datosContacto.lead_document_type || datosLeadPersistibles.document_type,
-              document_number: datosContacto.lead_document_number || datosLeadPersistibles.document_number,
-              phone: datosContacto.lead_phone || datosLeadPersistibles.phone,
-              email: datosContacto.lead_email || datosLeadPersistibles.email,
-            },
-          );
-          if (reconciliacion.estado === "AMBIGUO") {
-            console.warn("Reconciliación CRM omitida por coincidencias múltiples:", {
-              conversation_record_id: crmRecordIdDatos,
-              tenant_id: tenantId,
-              candidatos: reconciliacion.candidatos,
-            });
-          }
+            candidatos: reconciliacion.candidatos,
+          });
         }
       }
 
