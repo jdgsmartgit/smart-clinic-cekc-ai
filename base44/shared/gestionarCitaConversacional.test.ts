@@ -66,7 +66,7 @@ Deno.test("consulta separa citas futuras e históricas pendientes", async () => 
   if (result.citasHistoricasPendientes?.length !== 1 || result.citasHistoricasPendientes[0].id !== "past-pending") {
     throw new Error("No se clasificó correctamente la cita histórica pendiente.");
   }
-  if (result.totalRegistros !== 3 || result.hayRegistros !== true) {
+  if (result.registrosConsultados !== 3 || result.hayRegistros !== true) {
     throw new Error("No se informó el total de registros.");
   }
 });
@@ -81,7 +81,7 @@ Deno.test("consulta distingue un historial completamente vacío", async () => {
     db, tenantId: "tenant-1", conversationRecordId: "crm-1",
     externalConversationId: "zernio-1", operation: "CONSULTAR",
   });
-  if (result.estado !== "CONSULTADAS" || result.totalRegistros !== 0 || result.hayRegistros !== false) {
+  if (result.estado !== "CONSULTADAS" || result.registrosConsultados !== 0 || result.hayRegistros !== false) {
     throw new Error("El historial vacío no se identificó correctamente.");
   }
   if (result.citas?.length !== 0 || result.citasHistoricasPendientes?.length !== 0) {
