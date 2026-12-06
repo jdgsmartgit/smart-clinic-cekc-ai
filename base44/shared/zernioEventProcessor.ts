@@ -861,7 +861,10 @@ export async function processZernioEvent(db, event, options: any = {}) {
         return await terminalFailure(db, event, "SCHEDULE_OFFER_SCOPE_MISMATCH",
           "La oferta no pertenece a la misma conversación, cuenta, canal, empresa y sede del evento.", zona, token, attempts);
       }
-      if (oferta.estado !== "ENVIADA" || (oferta.vence_at && Date.parse(oferta.vence_at) <= Date.now())) {
+      const seleccionReintentable = oferta.estado === "SELECCIONADA"
+        && str(oferta.seleccion_opcion_id) === opcionId;
+      if ((!seleccionReintentable && oferta.estado !== "ENVIADA")
+        || (!seleccionReintentable && oferta.vence_at && Date.parse(oferta.vence_at) <= Date.now())) {
         return await terminalFailure(db, event, "SCHEDULE_OFFER_NOT_SELECTABLE",
           "La oferta ya no está vigente o no se encuentra en estado ENVIADA.", zona, token, attempts);
       }
@@ -876,23 +879,25 @@ export async function processZernioEvent(db, event, options: any = {}) {
           "La opción seleccionada no pertenece a la oferta o contiene datos inválidos.", zona, token, attempts);
       }
       const seleccionAt = nowIso();
-      const seleccionActualizada = await db.ZernioOfertaHorarios.updateMany({
-        id: oferta.id,
-        tenant_id: event.tenant_id,
-        estado: "ENVIADA",
-      }, {
-        $set: {
-          estado: "SELECCIONADA",
-          seleccion_opcion_id: opcionId,
-          seleccion_fecha: opcion.fecha,
-          seleccion_hora: opcion.hora,
-          seleccion_recibida_at: seleccionAt,
-          disponibilidad_vigente: false,
-          modificado_por: "zernio_webhook",
-          fecha_modificacion: regionalNow(zona),
-        },
-      });
-      if (Number(seleccionActualizada?.updated || 0) !== 1) {
+      const seleccionActualizada = seleccionReintentable
+        ? { updated: 0, already_selected: true }
+        : await db.ZernioOfertaHorarios.updateMany({
+          id: oferta.id,
+          tenant_id: event.tenant_id,
+          estado: "ENVIADA",
+        }, {
+          $set: {
+            estado: "SELECCIONADA",
+            seleccion_opcion_id: opcionId,
+            seleccion_fecha: opcion.fecha,
+            seleccion_hora: opcion.hora,
+            seleccion_recibida_at: seleccionAt,
+            disponibilidad_vigente: false,
+            modificado_por: "zernio_webhook",
+            fecha_modificacion: regionalNow(zona),
+          },
+        });
+      if (!seleccionReintentable && Number(seleccionActualizada?.updated || 0) !== 1) {
         const refrescada = (await db.ZernioOfertaHorarios.filter({ id: oferta.id, tenant_id: event.tenant_id }, null, 1))?.[0];
         if (refrescada?.estado !== "SELECCIONADA" || str(refrescada.seleccion_opcion_id) !== opcionId) {
           return await terminalFailure(db, event, "SCHEDULE_SELECTION_CONFLICT",
@@ -903,7 +908,7 @@ export async function processZernioEvent(db, event, options: any = {}) {
       // las enviadas manualmente por el equipo siguen pendientes de confirmación humana.
       let reserva: any = null;
       const ofertaDelAgente = str(oferta.creada_por_user_id).startsWith("workflow:");
-      if (ofertaDelAgente && Number(seleccionActualizada?.updated || 0) === 1) {
+      if (ofertaDelAgente && (Number(seleccionActualizada?.updated || 0) === 1 || seleccionReintentable)) {
         try {
           reserva = await reservarValoracionDesdeSeleccion({
             db, apiKey, oferta, opcion, crm: current, ahoraRegional: regionalNow(zona),
@@ -912,6 +917,15 @@ export async function processZernioEvent(db, event, options: any = {}) {
           reserva = { estado: "ERROR", motivo: str(error?.message, 160) };
           console.error("No se pudo reservar la valoración elegida:", reserva.motivo);
         }
+      }
+      // Un lead todavía no registrado o un fallo técnico NO cierran el evento.
+      // Queda PENDING para reintentar la misma selección, incluso con oferta SELECCIONADA.
+      if (ofertaDelAgente && ["SIN_LEAD", "ERROR"].includes(str(reserva?.estado))) {
+        const resultadoReintento = await retryOrFail(
+          db, event, attempts, reserva.estado === "SIN_LEAD" ? "BOOKING_LEAD_MISSING" : "BOOKING_FAILED",
+          reserva.motivo || "No fue posible completar la reserva automática.", zona, token,
+        );
+        return { ...resultadoReintento, interaction: "SCHEDULE_OPTION_SELECTED", offer_id: oferta.id, option_id: opcionId, booking_status: reserva.estado };
       }
       const cerradoHorario = await finalize(db, event.id, {
         processing_status: "PROCESSED",
