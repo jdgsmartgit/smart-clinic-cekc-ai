@@ -37,6 +37,21 @@
       "type": "number",
       "description": "N\u00famero de secuencia del pago para esta factura"
     },
+    "tesoreria_estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "CONTABILIZADO",
+        "PENDIENTE_CONFIGURACION",
+        "NO_APLICA"
+      ]
+    },
+    "tesoreria_movimiento_id": {
+      "type": "string"
+    },
+    "tesoreria_error": {
+      "type": "string"
+    },
     "tenant_id": {
       "type": "string",
       "description": "ID del tenant"
