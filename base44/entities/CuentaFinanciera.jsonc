@@ -53,6 +53,13 @@
       "type": "boolean",
       "default": false
     },
+    "metodos_pago": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "M\u00e9todos POS que se depositan o liquidan en esta cuenta. Se compara por nombre exacto con MetodoPago."
+    },
     "activa": {
       "type": "boolean",
       "default": true
