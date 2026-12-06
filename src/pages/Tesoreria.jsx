@@ -27,7 +27,7 @@ export default function Tesoreria() {
   const [accountId, setAccountId] = useState("all");
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [showMovementForm, setShowMovementForm] = useState(false);
-  const [accountForm, setAccountForm] = useState({ codigo: "", nombre: "", tipo: "BANCO", moneda: "COP", entidad_financiera: "", titular: "", numero_cuenta_enmascarado: "", requiere_conciliacion: true, permite_saldo_negativo: false, sede_id: "" });
+  const [accountForm, setAccountForm] = useState({ codigo: "", nombre: "", tipo: "BANCO", moneda: "COP", entidad_financiera: "", titular: "", numero_cuenta_enmascarado: "", requiere_conciliacion: true, permite_saldo_negativo: false, sede_id: "", metodos_pago_text: "" });
   const [movementForm, setMovementForm] = useState({ cuenta_financiera_id: "", tipo_movimiento: "INGRESO", direccion: "ENTRADA", monto: "", fecha_operativa: today(config?.zona_horaria || "America/Bogota"), categoria: "", tercero_id: "", tercero_nombre_snapshot: "", referencia_externa: "", descripcion: "", comprobante_url: "", idempotency_key: "" });
   const [openingAmount, setOpeningAmount] = useState("");
   const scope = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id || "" };
@@ -71,8 +71,8 @@ export default function Tesoreria() {
     qc.invalidateQueries({ queryKey: ["tesoreria-movimientos"] });
   };
   const createAccount = useMutation({
-    mutationFn: () => invoke({ action: "crear_cuenta", ...accountForm, sede_id: accountForm.sede_id || undefined }),
-    onSuccess: () => { toast.success("Cuenta financiera creada."); setShowAccountForm(false); setAccountForm({ codigo: "", nombre: "", tipo: "BANCO", moneda: "COP", entidad_financiera: "", titular: "", numero_cuenta_enmascarado: "", requiere_conciliacion: true, permite_saldo_negativo: false, sede_id: "" }); refresh(); },
+    mutationFn: () => { const { metodos_pago_text, ...data } = accountForm; return invoke({ action: "crear_cuenta", ...data, metodos_pago: metodos_pago_text.split(",").map(x => x.trim()).filter(Boolean), sede_id: accountForm.sede_id || undefined }); },
+    onSuccess: () => { toast.success("Cuenta financiera creada."); setShowAccountForm(false); setAccountForm({ codigo: "", nombre: "", tipo: "BANCO", moneda: "COP", entidad_financiera: "", titular: "", numero_cuenta_enmascarado: "", requiere_conciliacion: true, permite_saldo_negativo: false, sede_id: "", metodos_pago_text: "" }); refresh(); },
     onError: e => { if (e.message !== "Operación cancelada.") toast.error(e.message); },
   });
   const createMovement = useMutation({
