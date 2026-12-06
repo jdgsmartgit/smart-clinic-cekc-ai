@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ClipboardList, FileSearch, ShieldAlert, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { Button } from "@/components/ui/button";
+import { usePermisos } from "@/lib/PermisosContext";
 
 const RELATIONS = [
   ["Cita", "paciente_id", "Citas"],
@@ -79,6 +79,7 @@ function PatientComparison({ patient, counts }) {
 
 export default function ConsolidacionPacientes() {
   const { tenant, empresa, sede } = useTenant();
+  const { hasPermiso, isAdmin, loading: permissionsLoading } = usePermisos();
   const [selectedAlertId, setSelectedAlertId] = useState("");
 
   const { data: alerts = [], isLoading, error } = useQuery({
@@ -132,6 +133,9 @@ export default function ConsolidacionPacientes() {
     },
     staleTime: 30000,
   });
+
+  if (permissionsLoading) return <div className="p-8 text-sm text-slate-500">Validando permisos…</div>;
+  if (!isAdmin && !hasPermiso("paciente:editar")) return <div className="max-w-2xl mx-auto mt-10 rounded-2xl border border-red-200 bg-red-50 p-6"><h1 className="font-semibold text-red-900">Acceso restringido</h1><p className="text-sm text-red-800 mt-2">Necesitas el permiso de edición de pacientes para revisar y gestionar alertas de integridad.</p></div>;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
