@@ -22,7 +22,7 @@ import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from 
 import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 import { reservarValoracionDesdeSeleccion } from "../../shared/reservaValoracion.ts";
 import { gestionarCitaConversacional } from "../../shared/gestionarCitaConversacional.ts";
-import { esSenalInformativa, NOTA_SENAL_INFORMATIVA } from "../../shared/zernioInboxSignal.ts";
+import { esSenalInformativa, NOTA_SENAL_INFORMATIVA, normalizarSenalesInformativasPendientes } from "../../shared/zernioInboxSignal.ts";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -2418,36 +2418,14 @@ export default async function (req) {
 
       // La recuperación también normaliza señales informativas históricas. Este paso no
       // requiere proveedor IA ni API de Zernio y nunca toca MENSAJE_RECIBIDO.
-      let senalesInformativasNormalizadas = 0;
-      if (action === "recuperar_senales") {
-        const informativasPendientes = await base44.asServiceRole.entities.ZernioInboxSignal.filter({
-          tenant_id: tenantId,
-          empresa_id: config.empresa_id,
-          tipo_evento: { $in: ["ATRIBUCION_ACTUALIZADA", "ESTADO_MENSAJE_ACTUALIZADO"] },
-          processing_status: "PENDING",
-        }, "created_date", 100);
-        for (const senal of informativasPendientes || []) {
-          const cierre = await base44.asServiceRole.entities.ZernioInboxSignal.updateMany(
-            {
-              id: senal.id,
-              tenant_id: tenantId,
-              empresa_id: config.empresa_id,
-              tipo_evento: senal.tipo_evento,
-              processing_status: "PENDING",
-            },
-            {
-              $set: {
-                processing_status: "SKIPPED",
-                processor_token: "",
-                processing_started_at: "",
-                processed_at: new Date().toISOString(),
-                last_error: NOTA_SENAL_INFORMATIVA,
-              },
-            },
-          );
-          senalesInformativasNormalizadas += Number(cierre?.updated || 0);
-        }
-      }
+      const senalesInformativasNormalizadas = action === "recuperar_senales"
+        ? await normalizarSenalesInformativasPendientes(
+          base44.asServiceRole.entities,
+          tenantId,
+          config.empresa_id,
+          100,
+        )
+        : 0;
 
       const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
       if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY.", senalesInformativasNormalizadas }, 424);
