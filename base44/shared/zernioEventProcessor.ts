@@ -943,7 +943,11 @@ export async function processZernioEvent(db, event, options: any = {}) {
       // Las ofertas creadas por el agente reservan la valoración al elegir el contacto;
       // las enviadas manualmente por el equipo siguen pendientes de confirmación humana.
       let reserva: any = null;
-      const ofertaDelAgente = str(oferta.creada_por_user_id).startsWith("workflow:");
+      // Base44 puede guardar el usuario de servicio en creada_por_user_id incluso
+      // cuando la oferta fue generada por el agente. La relación autoritativa es
+      // agente_oferta_id en ESTA conversación, además del fallback histórico workflow:.
+      const ofertaDelAgente = str(current.agente_oferta_id) === str(oferta.id)
+        || str(oferta.creada_por_user_id).startsWith("workflow:");
       if (ofertaDelAgente && (Number(seleccionActualizada?.updated || 0) === 1 || seleccionReintentable)) {
         try {
           reserva = await reservarValoracionDesdeSeleccion({
@@ -966,7 +970,11 @@ export async function processZernioEvent(db, event, options: any = {}) {
       const cerradoHorario = await finalize(db, event.id, {
         processing_status: "PROCESSED",
         processing_note: reserva
-          ? `Horario elegido en oferta del agente. Reserva: ${reserva.estado}${reserva.motivo ? ` (${reserva.motivo})` : ""}.`
+          ? reserva.estado === "PENDIENTE_DATOS"
+            ? "Horario elegido en oferta del agente. Solicitud de datos enviada por mensaje; reserva pendiente de captación del lead."
+            : reserva.estado === "RESERVADA"
+              ? `Horario elegido y cita confirmada. Cita: ${reserva.cita_id || "existente"}.`
+              : `Horario elegido en oferta del agente. Reserva: ${reserva.estado}${reserva.motivo ? ` (${reserva.motivo})` : ""}.`
           : "Preferencia de horario recibida y registrada. Pendiente de revalidación y confirmación humana; no se creó una cita.",
         processed_at: nowIso(),
         next_attempt_at: "",
