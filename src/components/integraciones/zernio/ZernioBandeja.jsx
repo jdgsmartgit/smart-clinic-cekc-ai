@@ -8,6 +8,7 @@ import { formatearFechaHora } from "@/utils/fechaRegional";
 import BandejaFiltros from "./BandejaFiltros";
 import ConversacionItem from "./ConversacionItem";
 import ConversacionDetalle from "./ConversacionDetalle";
+import AlertasIntegridadPaciente from "./AlertasIntegridadPaciente";
 
 const FILTROS_INICIALES = { canal: "Todos", estado: "Todas", responsable: "Todos", lectura: "Todos", ordenFecha: "Recientes", esperaMinutos: 0 };
 
@@ -614,6 +615,8 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
           </p>
         }
       </div>
+
+      <AlertasIntegridadPaciente />
 
       {error &&
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
