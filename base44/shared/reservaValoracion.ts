@@ -58,7 +58,7 @@ export async function reservarValoracionDesdeSeleccion({ db, apiKey, oferta, opc
     const sedePrevia = sedesPrevias?.[0];
     const lugarPrevio = [txt(sedePrevia?.nombre), txt(sedePrevia?.direccion), txt(sedePrevia?.ciudad)].filter(Boolean).join(", ");
     await enviar(db, apiKey, oferta, crm,
-      `¡Listo, ${txt(paciente.first_name) || "tu"} valoración quedó confirmada! 💗\\n\\n📅 ${fechaHumana(fecha, hora, zona)}\\n👩‍⚕️ Te atiende ${txt(yaReservada.profesional)}${lugarPrevio ? `\\n📍 ${lugarPrevio}` : ""}\\n\\nSi necesitas cambiar el horario, escríbenos por aquí.`,
+      `¡Listo, ${txt(paciente.first_name) || "tu"} valoración quedó confirmada! 💗\n\n📅 ${fechaHumana(fecha, hora, zona)}\n👩‍⚕️ Te atiende ${txt(yaReservada.profesional)}${lugarPrevio ? `\n📍 ${lugarPrevio}` : ""}\n\nSi necesitas cambiar el horario, escríbenos por aquí.`,
       `valoracion-cita-${oferta.id}-confirmacion`);
     return { estado: "RESERVADA", cita_id: yaReservada.id, repetida: true };
   }
