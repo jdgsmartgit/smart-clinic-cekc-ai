@@ -262,6 +262,7 @@ export default async function(req: Request): Promise<Response> {
         fecha_apertura: validDate(args.fecha_apertura) ? txt(args.fecha_apertura) : new Date().toISOString().slice(0, 10),
         permite_saldo_negativo: args.permite_saldo_negativo === true,
         requiere_conciliacion: args.requiere_conciliacion === true,
+        metodos_pago: Array.isArray(args.metodos_pago) ? [...new Set(args.metodos_pago.map((x: any) => txt(x)).filter(Boolean))] : [],
         activa: true, descripcion: txt(args.descripcion), created_by: String(user.id), updated_by: String(user.id)
       });
       return Response.json({ success: true, cuenta: account });
