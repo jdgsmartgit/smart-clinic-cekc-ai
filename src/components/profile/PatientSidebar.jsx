@@ -108,7 +108,12 @@ export default function PatientSidebar({
                     </>
                   )}
                 </div>
-                <Badge variant="secondary" className={cn("mt-1 text-xs", patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600")}>
+                <Badge
+                  variant="secondary"
+                  title={patient.estado_relacion === "PACIENTE" ? "Paciente: realizó una compra efectiva de un servicio o tratamiento." : patient.estado_relacion === "LEAD" ? "Lead: contacto registrado que aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Estado comercial sin clasificar. Se actualizará cuando se determine su relación comercial."}
+                  aria-label={`Estado comercial: ${patient.estado_relacion || "Sin clasificar"}. ${patient.estado_relacion === "PACIENTE" ? "Realizó una compra efectiva de un servicio o tratamiento." : patient.estado_relacion === "LEAD" ? "Aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Sin clasificación comercial."}`}
+                  className={cn("mt-1 text-xs cursor-help", patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600")}
+                >
                   {patient.estado_relacion || "Sin clasificar"}
                 </Badge>
                 <Badge 
