@@ -313,25 +313,34 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
               className={chip}>
               <Smile className="h-4 w-4" />
             </button>
+          </div>
+
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/40 px-2">
+              <Textarea
+                ref={textareaRef}
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && e.ctrlKey) {
+                    e.preventDefault();
+                    enviar();
+                  }
+                }}
+                placeholder="Escribe un mensaje..."
+                rows={1}
+                className="min-h-[42px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
+            </div>
             <button
               type="submit"
               disabled={enviando || (!texto.trim() && !archivo)}
-              title="Enviar"
+              title="Enviar (Ctrl + Enter)"
               aria-label="Enviar mensaje"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">
+              className="mb-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400"
+            >
               {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
-          </div>
-
-          <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/40 px-2">
-            <Textarea
-              ref={textareaRef}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder="Escribe un mensaje..."
-              rows={1}
-              className="min-h-[42px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
-            />
           </div>
         </div>
       </div>
