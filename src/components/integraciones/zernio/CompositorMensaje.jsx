@@ -171,6 +171,19 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); enviar(); }}
+      onKeyDownCapture={(e) => {
+        if (
+          e.target instanceof HTMLTextAreaElement &&
+          e.key === "Enter" &&
+          e.ctrlKey &&
+          !e.shiftKey &&
+          !e.altKey
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.requestSubmit();
+        }
+      }}
       className="px-2.5 py-2.5 sm:px-3 border-t border-slate-100 shrink-0 bg-white">
       {archivo && (
         <div className="mb-2 flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50/70 px-3 py-1.5 text-xs text-slate-700">
@@ -321,12 +334,6 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
                 ref={textareaRef}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && e.ctrlKey) {
-                    e.preventDefault();
-                    enviar();
-                  }
-                }}
                 placeholder="Escribe un mensaje..."
                 rows={1}
                 className="min-h-[42px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
