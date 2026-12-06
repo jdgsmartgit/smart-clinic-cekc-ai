@@ -77,7 +77,22 @@ export default function IntegracionesCatalogo() {
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><Settings2 className="h-3.5 w-3.5"/> Modalidad: <b className="text-slate-700">{item.method}</b></div>
         <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Configuración requerida</p><ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">{item.requirements.map(x=><li key={x}>{x}</li>)}</ul></div>
         <p className="text-xs leading-relaxed text-slate-500">{item.note}</p>
-        {item.live && <Button size="sm" onClick={()=>setShowZernio(v=>!v)} className="rounded-lg bg-teal-700 text-white hover:bg-teal-800">{showZernio ? "Ocultar configuración" : "Abrir configuración de canales"}</Button>}
+        {item.live && (
+          <div className="space-y-3">
+            <Button size="sm" onClick={()=>setShowZernio(v=>!v)} aria-expanded={showZernio} className="rounded-lg bg-teal-700 text-white hover:bg-teal-800">
+              {showZernio ? "Ocultar configuración" : "Abrir configuración de canales"}
+            </Button>
+            {showZernio && (
+              <section className="scroll-mt-4 space-y-3 rounded-xl border border-teal-200 bg-white p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-slate-800">Zernio · Configuración de canales</h3>
+                  <Button size="sm" variant="ghost" onClick={()=>setShowZernio(false)}>Cerrar</Button>
+                </div>
+                <ZernioMarketing view="channels"/>
+              </section>
+            )}
+          </div>
+        )}
       </div>}
     </article>;
   };
@@ -96,6 +111,5 @@ export default function IntegracionesCatalogo() {
     </div>
     {grouped ? categories.map(category => { const Meta=CATEGORY_META[category] || {icon:Plug,description:""}; const Icon=Meta.icon; return <section key={category} className="space-y-2"><div className="flex items-center gap-2 border-b border-slate-200 pb-2"><Icon className="h-4 w-4 text-teal-700"/><div className="flex-1"><h3 className="font-semibold text-slate-800">{category}</h3><p className="text-xs text-slate-500">{Meta.description}</p></div><span className="text-xs text-slate-400">{filtered.filter(x=>x.category===category).length}</span></div><div className="space-y-2">{filtered.filter(x=>x.category===category).map(renderCard)}</div></section>; }) : <section className="space-y-2">{filtered.map(renderCard)}</section>}
     {!filtered.length && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No se encontraron integraciones.</p>}
-    {showZernio && <div className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4"><div className="flex items-center justify-between"><h3 className="font-semibold text-slate-800">Zernio · Configuración de canales</h3><Button size="sm" variant="ghost" onClick={()=>setShowZernio(false)}>Cerrar</Button></div><ZernioMarketing view="channels"/></div>}
   </div>;
 }
