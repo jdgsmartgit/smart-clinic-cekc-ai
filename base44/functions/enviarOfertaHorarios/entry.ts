@@ -63,8 +63,9 @@ function construirPayload(canal: string, oferta: any, opciones: any[]) {
       hora: txt(opcion.hora),
     };
   });
-  const mensaje =
-    "Estos son algunos horarios disponibles para tu servicio. Selecciona una opción para indicarnos cuál prefieres. Esta selección no reserva la cita.";
+  const mensaje = txt(oferta.creada_por_user_id).startsWith("workflow:")
+    ? "Estos son los horarios disponibles para tu valoración. Elige el que prefieras y lo reservamos para ti."
+    : "Estos son algunos horarios disponibles para tu servicio. Selecciona una opción para indicarnos cuál prefieres. Esta selección no reserva la cita.";
   if (canal === "whatsapp") {
     return {
       payload: {
@@ -266,11 +267,11 @@ export default async function (req: Request): Promise<Response> {
       );
     }
     if (
-      !Array.isArray(opciones) || opciones.length < 3 || opciones.length > 5
+      !Array.isArray(opciones) || opciones.length < 1 || opciones.length > 5
     ) {
       return fail(
         409,
-        "La oferta debe contener entre 3 y 5 opciones.",
+        "La oferta debe contener entre 1 y 5 opciones.",
         "OFFER_OPTIONS_INVALID",
       );
     }

@@ -21,6 +21,7 @@ import { zonaHorariaTenant } from "./zernioWorkspace.ts";
 import { resolverConversacion } from "./zernioInbox.ts";
 import { aplicarEstadoMensajeSaliente } from "./zernioMessageEngine.ts";
 import { registrarEntradaSLA, cerrarCicloSLA } from "./slaConversacion.ts";
+import { reservarValoracionDesdeSeleccion } from "./reservaValoracion.ts";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_INDEX_WAITS = 12;
@@ -898,9 +899,25 @@ export async function processZernioEvent(db, event, options: any = {}) {
             "La oferta fue seleccionada o modificada por otra operación; requiere revisión.", zona, token, attempts);
         }
       }
+      // Las ofertas creadas por el agente reservan la valoración al elegir el contacto;
+      // las enviadas manualmente por el equipo siguen pendientes de confirmación humana.
+      let reserva: any = null;
+      const ofertaDelAgente = str(oferta.creada_por_user_id).startsWith("workflow:");
+      if (ofertaDelAgente && Number(seleccionActualizada?.updated || 0) === 1) {
+        try {
+          reserva = await reservarValoracionDesdeSeleccion({
+            db, apiKey, oferta, opcion, crm: current, ahoraRegional: regionalNow(zona),
+          });
+        } catch (error: any) {
+          reserva = { estado: "ERROR", motivo: str(error?.message, 160) };
+          console.error("No se pudo reservar la valoración elegida:", reserva.motivo);
+        }
+      }
       const cerradoHorario = await finalize(db, event.id, {
         processing_status: "PROCESSED",
-        processing_note: "Preferencia de horario recibida y registrada. Pendiente de revalidación y confirmación humana; no se creó una cita.",
+        processing_note: reserva
+          ? `Horario elegido en oferta del agente. Reserva: ${reserva.estado}${reserva.motivo ? ` (${reserva.motivo})` : ""}.`
+          : "Preferencia de horario recibida y registrada. Pendiente de revalidación y confirmación humana; no se creó una cita.",
         processed_at: nowIso(),
         next_attempt_at: "",
         processor_token: "",
@@ -915,7 +932,8 @@ export async function processZernioEvent(db, event, options: any = {}) {
         option_id: opcionId,
         selected_date: opcion.fecha,
         selected_time: opcion.hora,
-        appointment_created: false,
+        appointment_created: reserva?.estado === "RESERVADA",
+        booking_status: reserva?.estado || "NOT_ATTEMPTED",
       };
     }
 

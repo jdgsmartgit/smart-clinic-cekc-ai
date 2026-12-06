@@ -1556,7 +1556,7 @@ async function procesarTenant(base44, config, contexto) {
         if (envio?.success !== true || envio.estado !== "ENVIADA") {
           throw new Error(texto(envio?.error || "Zernio no confirmó el envío de la oferta interactiva."));
         }
-        const respuestaOferta = `Oferta interactiva enviada con ${Number(envio.opciones_enviadas) || 0} horarios para valoración. La selección del cliente no reserva automáticamente la cita.`;
+        const respuestaOferta = `Oferta interactiva enviada con ${Number(envio.opciones_enviadas) || 0} horarios para valoración. Al elegir el contacto, la cita se reserva y confirma automáticamente.`;
         await registrar({
           estado: "ENVIADA",
           respuesta: respuestaOferta,
@@ -1586,12 +1586,9 @@ async function procesarTenant(base44, config, contexto) {
         && texto(leadDatos.phone)
         && texto(leadDatos.email);
       const crmRecordIdLead = texto(seguimiento?.id || conversacion.crm_record_id);
-      const esWhatsAppPruebaLead = canalConversacion === "whatsapp"
-        && tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
-        && conversacion.id === WHATSAPP_TEST_ALLOWLIST.conversationId
-        && conversacion.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
-        && crmRecordIdLead === WHATSAPP_TEST_ALLOWLIST.conversationRecordId;
-      if (leadCompleto && esWhatsAppPruebaLead) {
+      // El alcance ya está validado arriba (conversación autorizada del tenant); el upsert
+      // exige además que el registro CRM pertenezca al mismo tenant y conversación.
+      if (leadCompleto && crmRecordIdLead && !dryRun) {
         const workflowToken = secrets.get("AUTO_REPLY_WORKFLOW_TOKEN") || Deno.env.get("AUTO_REPLY_WORKFLOW_TOKEN") || "";
         if (!workflowToken) throw new Error("No está configurado AUTO_REPLY_WORKFLOW_TOKEN; no se registró el lead.");
         const registroLead = await base44.asServiceRole.functions.invoke("automatizacionBandeja", {
@@ -1825,22 +1822,15 @@ export default async function (req) {
         || phone.replace(/\D/g, "").length < 7 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({ error: "Datos incompletos o inválidos para registrar el lead.", code: "LEAD_DATA_INVALID" }, 400);
       }
-      const permitido = tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
-        && crmRecordId === WHATSAPP_TEST_ALLOWLIST.conversationRecordId
-        && conversationId === WHATSAPP_TEST_ALLOWLIST.conversationId;
-      if (!permitido) return json({ error: "La operación de valoración no está habilitada para esta conversación.", code: "LEAD_SCOPE_DENIED" }, 403);
+      if (!tenantId) return json({ error: "La operación de valoración requiere un tenant.", code: "LEAD_SCOPE_DENIED" }, 403);
       const db = base44.asServiceRole.entities;
       const crmRows = await db.ZernioConversacion.filter({
         id: crmRecordId,
-        tenant_id: WHATSAPP_TEST_ALLOWLIST.tenantId,
-        empresa_id: WHATSAPP_TEST_ALLOWLIST.empresaId,
-        sede_id: WHATSAPP_TEST_ALLOWLIST.sedeId,
-        conversacion_id: WHATSAPP_TEST_ALLOWLIST.conversationId,
-        cuenta_id: WHATSAPP_TEST_ALLOWLIST.accountId,
-        canal: "whatsapp",
+        tenant_id: tenantId,
+        conversacion_id: conversationId,
       }, null, 1);
       const crm = crmRows?.[0];
-      if (!crm) return json({ error: "No se encontró el registro CRM exacto autorizado.", code: "CRM_RECORD_NOT_FOUND" }, 404);
+      if (!crm) return json({ error: "No se encontró el registro CRM de esta conversación en el tenant.", code: "CRM_RECORD_NOT_FOUND" }, 404);
       const personas = await db.Patient.filter({
         tenant_id: tenantId,
         document_type: documentType,
@@ -1855,8 +1845,8 @@ export default async function (req) {
       const existente = personas?.[0] || null;
       const payloadLead = {
         tenant_id: tenantId,
-        empresa_id: WHATSAPP_TEST_ALLOWLIST.empresaId,
-        sede_id: WHATSAPP_TEST_ALLOWLIST.sedeId,
+        empresa_id: crm.empresa_id || "",
+        sede_id: crm.sede_id || "",
         first_name: firstName,
         last_name: lastName,
         full_name: fullName,

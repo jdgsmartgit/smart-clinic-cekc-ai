@@ -110,7 +110,7 @@ export default async function (req: Request): Promise<Response> {
     if (!["MANANA", "TARDE", "NOCHE", "CUALQUIERA"].includes(franja)) {
       return fail(400, "Franja horaria inválida.", "TIME_BAND_INVALID");
     }
-    const maxOpciones = Math.min(5, Math.max(3, Number(body.maxOpciones) || 5));
+    const maxOpciones = Math.min(5, Math.max(1, Number(body.maxOpciones) || 5));
 
     // El servicio seleccionado se recibe explícitamente desde el diálogo. El fallback
     // mantiene compatibilidad con clientes anteriores que solo envían la conversación.
