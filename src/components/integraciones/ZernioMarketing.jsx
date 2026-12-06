@@ -636,7 +636,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
               {puedeBandeja && <TabsTrigger value="respuestas" className="gap-2"><MessageSquareText className="w-4 h-4" /> Respuestas rápidas</TabsTrigger>}
               {puedePipeline && <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>}
-              {puedeNotificaciones && <TabsTrigger value="notificaciones" className="gap-2"><Bell className="w-4 h-4" /> Notificaciones{notificacionesPendientes > 0 && <span className="ml-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{notificacionesPendientes > 99 ? "99+" : notificacionesPendientes}</span>}</TabsTrigger>
+              {puedeNotificaciones && <TabsTrigger value="notificaciones" className="gap-2"><Bell className="w-4 h-4" /> Notificaciones{notificacionesPendientes > 0 && <span className="ml-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{notificacionesPendientes > 99 ? "99+" : notificacionesPendientes}</span>}</TabsTrigger>}
               {puedeAnuncios && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
               {puedeAutomatizacionIA && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
             </TabsList>
