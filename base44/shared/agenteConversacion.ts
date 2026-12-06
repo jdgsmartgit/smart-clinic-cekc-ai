@@ -127,9 +127,10 @@ export function extraerDatosLeadDesdeMensaje(mensaje) {
 
 // Reúne los datos que el contacto ha compartido en sus mensajes recientes, sin
 // guardarlos fuera del historial: el último valor de cada campo prevalece.
-export function acumularDatosLead(mensajes) {
+export function acumularDatosLead(mensajes, limite = 10) {
   const acumulado = { document_type: "", document_number: "", full_name: "", phone: "", email: "" };
-  for (const item of (mensajes || []).slice(-10)) {
+  const cantidad = Math.max(1, Number(limite) || 10);
+  for (const item of (mensajes || []).slice(-cantidad)) {
     if (!item?.texto || item.propio || normalizarTexto(item.texto).includes("en un solo mensaje")) continue;
     const datos = extraerDatosLeadDesdeMensaje(item.texto);
     for (const campo of Object.keys(acumulado)) if (datos[campo]) acumulado[campo] = datos[campo];
