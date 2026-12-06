@@ -581,7 +581,7 @@ export default function ZernioBandeja({ invoke, onVistaChatChange }) {
     : "sin sincronizar";
 
   return (
-    <section className="crm-inbox-container flex-1 min-h-0 flex flex-col bg-white p-0 space-y-0 border-0 rounded-none overflow-hidden lg:p-3 lg:space-y-3 lg:border lg:rounded-2xl lg:border-slate-200">
+    <section className="crm-inbox-container min-h-[580px] lg:h-[calc(100vh-10rem)] flex flex-col bg-white p-0 space-y-0 border-0 rounded-none overflow-hidden lg:p-3 lg:space-y-3 lg:border lg:rounded-2xl lg:border-slate-200">
       <style>{`
         .crm-inbox-container { container-type: inline-size; }
         @container (max-width: 1200px) {

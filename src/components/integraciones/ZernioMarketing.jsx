@@ -79,7 +79,6 @@ export default function ZernioMarketing({ view = "all" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [seccionInbox, setSeccionInbox] = useState("bandeja");
-  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
   const [chatMovil, setChatMovil] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditResult, setAuditResult] = useState(null);
@@ -273,24 +272,6 @@ export default function ZernioMarketing({ view = "all" }) {
     if (usuarioTenant?.tenant_id && esAdminMarketing) refresh(false);
   }, [usuarioTenant?.tenant_id, esAdminMarketing, refresh]);
 
-  useEffect(() => {
-    if (!puedeNotificaciones) return undefined;
-    let activo = true;
-    const cargar = async () => {
-      try {
-        const response = await base44.functions.invoke("gestionarSeguimientosComerciales", { action: "notificaciones" });
-        const data = response?.data ?? response;
-        if (activo) setNotificacionesPendientes(Number(data?.pendientes || 0));
-      } catch (e) {
-        console.warn("No se pudo actualizar el contador de notificaciones:", e?.message || e);
-      }
-    };
-    cargar();
-    const intervalId = window.setInterval(cargar, 60000);
-    window.addEventListener("focus", cargar);
-    return () => { activo = false; window.clearInterval(intervalId); window.removeEventListener("focus", cargar); };
-  }, [puedeNotificaciones]);
-
   const ejecutarVerificacionJuliana = async () => {
     setJulianaVerifyLoading(true);
     setJulianaVerifyError("");
@@ -434,7 +415,7 @@ export default function ZernioMarketing({ view = "all" }) {
   const connectedIds = new Set(accounts.map((a) => a.platform).filter(Boolean));
 
   return (
-    <div className={view === "inbox" ? "h-full min-h-0 overflow-hidden" : "space-y-6"}>
+    <div className="space-y-6">
       {view === "channels" && <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">Zernio · Plataforma de marketing</h2>
@@ -503,7 +484,7 @@ export default function ZernioMarketing({ view = "all" }) {
       }
 
       {view === "inbox" &&
-      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className={`h-full min-h-0 flex flex-col space-y-0 ${chatMovil ? "pb-0" : "pb-14 lg:pb-0"}`}>
+      <Tabs value={seccionInbox} onValueChange={setSeccionInbox} className={`space-y-4 ${chatMovil ? "pb-0" : "pb-14 lg:pb-0"}`}>
           {view === "inbox" && esAdminMarketing && seccionInbox === "automatizacion" && (
             <details className="order-last shrink-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
               <summary className="cursor-pointer select-none text-sm font-semibold text-amber-950">
@@ -636,7 +617,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
               {puedeBandeja && <TabsTrigger value="respuestas" className="gap-2"><MessageSquareText className="w-4 h-4" /> Respuestas rápidas</TabsTrigger>}
               {puedePipeline && <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>}
-              {puedeNotificaciones && <TabsTrigger value="notificaciones" className="gap-2"><Bell className="w-4 h-4" /> Notificaciones{notificacionesPendientes > 0 && <span className="ml-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{notificacionesPendientes > 99 ? "99+" : notificacionesPendientes}</span>}</TabsTrigger>}
+              {puedeNotificaciones && <TabsTrigger value="notificaciones" className="gap-2"><Bell className="w-4 h-4" /> Notificaciones</TabsTrigger>}
               {puedeAnuncios && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
               {puedeAutomatizacionIA && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
             </TabsList>
@@ -647,7 +628,6 @@ export default function ZernioMarketing({ view = "all" }) {
             puedeRespuestasRapidas={puedeBandeja}
             puedePipeline={puedePipeline}
             puedeNotificaciones={puedeNotificaciones}
-            notificacionesPendientes={notificacionesPendientes}
             puedeAnuncios={puedeAnuncios}
             puedeAutomatizacionIA={puedeAutomatizacionIA}
             ocultar={chatMovil}
@@ -658,7 +638,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <RespuestasRapidasPanel tenantId={tenantId} />
             </div>
           )}
-          {seccionInbox === "notificaciones" && puedeNotificaciones && <NotificacionesPanel onOpenConversation={() => setSeccionInbox("bandeja")} />}
+          {seccionInbox === "notificaciones" && puedeNotificaciones && <NotificacionesPanel />}
           {seccionInbox === "pipeline" && puedePipeline && (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
               <div className="mx-auto flex min-h-[360px] max-w-3xl flex-col items-center justify-center text-center">

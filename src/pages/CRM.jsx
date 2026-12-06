@@ -3,7 +3,7 @@ import { MessageCircle } from "lucide-react";
 
 export default function CRM() {
   return (
-    <div className="h-full min-h-0 overflow-hidden">
+    <div className="space-y-4">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between hidden">
         <div className="flex items-center gap-3">
           <div className="rounded-2xl bg-teal-50 p-3 text-teal-700">
