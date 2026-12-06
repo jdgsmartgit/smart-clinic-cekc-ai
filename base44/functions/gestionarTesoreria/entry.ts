@@ -222,6 +222,7 @@ export default async function(req: Request): Promise<Response> {
         : await syncFinancialSource(db, entityName, source);
       return Response.json(result);
     }
+    if (!user) return responseError("Autenticación requerida.", "AUTH_REQUIRED", 401);
 
     const access = await getScope(db, user, args);
     if ("error" in access) return responseError(String(access.error ?? "Acceso denegado."), String(access.code ?? "SCOPE_ERROR"), access.code === "ROLE_FORBIDDEN" ? 403 : 400);
