@@ -1,6 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 
-const VERSION = "TREASURY-2.2.3";
+const VERSION = "TREASURY-2.3.0";
 const ADMIN_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa"]);
 const OPERATOR_ROLES = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede", "tesoreria"]);
 
