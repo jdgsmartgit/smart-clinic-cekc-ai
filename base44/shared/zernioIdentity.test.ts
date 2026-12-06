@@ -301,7 +301,7 @@ Deno.test("13. espera agotada pasa a fallo definitivo sin reintentos", async () 
 Deno.test("4. coincidencia ambigua no atribuye", async () => {
   const { db, state } = mockDb({
     events: [eventRecord()],
-    conversations: [conversationRecord(), conversationRecord({ id: "conv-2" })],
+    conversations: [conversationRecord({ asignado_user_id: "user-A" }), conversationRecord({ id: "conv-2", asignado_user_id: "user-B" })],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
   expect(result.reason === "AMBIGUOUS_CONVERSATION", "Debe rechazar coincidencias ambiguas");
@@ -311,7 +311,7 @@ Deno.test("4. coincidencia ambigua no atribuye", async () => {
 Deno.test("14. un error definitivo no se reintenta automáticamente", async () => {
   const { db, state } = mockDb({
     events: [eventRecord()],
-    conversations: [conversationRecord(), conversationRecord({ id: "conv-2" })],
+    conversations: [conversationRecord({ asignado_user_id: "user-A" }), conversationRecord({ id: "conv-2", asignado_user_id: "user-B" })],
   });
   await processZernioEvent(db, state.events[0]);
   expect(state.events[0].processing_status === "FAILED", "Debe quedar FAILED");
@@ -376,7 +376,7 @@ Deno.test("8b. cuenta incorrecta no atribuye aunque el id coincida", async () =>
     conversations: [conversationRecord()],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
-  expect(result.reason === "CONVERSATION_ACCOUNT_MISMATCH", "Debe validar el ámbito de cuenta");
+  expect(result.status === "PENDING" && result.reason === "CONVERSATION_NOT_FOUND", "Una cuenta distinta no debe coincidir; queda pendiente de indexación correcta");
   expect(state.conversationWrites.length === 0, "No debe atribuir fuera de la cuenta del evento");
 });
 
@@ -386,7 +386,7 @@ Deno.test("8c. canal distinto no atribuye", async () => {
     conversations: [conversationRecord({ canal: "instagram" })],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
-  expect(result.reason === "CONVERSATION_CHANNEL_MISMATCH" && state.conversationWrites.length === 0, "Debe validar el canal");
+  expect(result.status === "PENDING" && result.reason === "CONVERSATION_NOT_FOUND" && state.conversationWrites.length === 0, "Un canal distinto no debe coincidir ni recibir escrituras");
 });
 
 Deno.test("8d. la alternativa por plataforma exige cuenta verificable", async () => {
@@ -395,7 +395,7 @@ Deno.test("8d. la alternativa por plataforma exige cuenta verificable", async ()
     conversations: [conversationIG()],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
-  expect(result.reason === "CONVERSATION_ACCOUNT_MISMATCH" && state.conversationWrites.length === 0, "Una coincidencia de id no basta");
+  expect(result.status === "PENDING" && result.reason === "CONVERSATION_NOT_FOUND" && state.conversationWrites.length === 0, "Una coincidencia de id sin la cuenta correcta no basta");
 });
 
 Deno.test("sin identificador de conversación no agota reintentos", async () => {
