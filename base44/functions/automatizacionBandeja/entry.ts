@@ -1564,14 +1564,32 @@ async function procesarTenant(base44, config, contexto) {
           actor: "SILOH IA",
         });
         const citasListado = Array.isArray(resultadoCita.citas) ? resultadoCita.citas : [];
+        const citasHistoricasPendientes = Array.isArray(resultadoCita.citasHistoricasPendientes)
+          ? resultadoCita.citasHistoricasPendientes
+          : [];
+        const formatearCita = (c: any) =>
+          "• " + (c.servicio || "Cita") + ": " + c.fecha + " a las " + c.hora
+          + (c.profesional ? " · " + c.profesional : "") + " (" + c.estado + ")";
+        const bloqueHistoricasPendientes = citasHistoricasPendientes.length
+          ? "\n\nTambién encontramos citas anteriores con estado Pendiente:\n"
+            + citasHistoricasPendientes.map(formatearCita).join("\n")
+            + "\nLa fecha de estas citas ya pasó. Nuestro equipo debe revisar el registro y confirmar su estado; no las consideres citas próximas."
+          : "";
+        const respuestaConsulta = citasListado.length
+          ? "Estas son tus próximas citas:\n" + citasListado.map(formatearCita).join("\n") + bloqueHistoricasPendientes
+          : citasHistoricasPendientes.length
+            ? "No encontramos citas futuras activas. Sin embargo, en tu historial aparecen citas con fecha pasada y estado Pendiente:\n"
+              + citasHistoricasPendientes.map(formatearCita).join("\n")
+              + "\nLa fecha ya pasó. Nuestro equipo debe revisar esos registros y confirmar su estado."
+            : resultadoCita.hayRegistros === false || Number(resultadoCita.totalRegistros) === 0
+              ? "No encontramos citas registradas para tu paciente en Smart Clinik. Si esperabas tener una cita, nuestro equipo puede verificar tus datos."
+              : "No encontramos citas futuras activas ni citas históricas con estado Pendiente. Sí existen otros registros de citas en tu historial.";
         const respuestaCita = resultadoCita.estado === "CANCELADA"
           ? "Listo. Tu cita de " + (resultadoCita.servicio || "servicio") + " del " + resultadoCita.fecha + " a las " + resultadoCita.hora + " quedó cancelada en nuestra agenda."
           : resultadoCita.estado === "REPROGRAMADA"
             ? "Tu cita quedó reprogramada y confirmada para el " + resultadoCita.fecha + " a las " + resultadoCita.hora + ". Conservamos el servicio " + (resultadoCita.servicio || "") + " y la profesional asignada."
             : resultadoCita.estado === "CONSULTADAS"
-              ? citasListado.length
-                ? "Estas son tus próximas citas:\n" + citasListado.map((c: any) => "• " + (c.servicio || "Cita") + ": " + c.fecha + " a las " + c.hora + " (" + c.estado + ")").join("\n")
-                : "No encontramos citas futuras activas asociadas a esta conversación."
+              ? respuestaConsulta
               : resultadoCita.estado === "REQUIERE_SELECCION"
                 ? "Encontramos más de una cita activa. Indícanos la fecha y hora de la cita que deseas gestionar:\n" + citasListado.map((c: any) => "• " + (c.servicio || "Cita") + ": " + c.fecha + " a las " + c.hora).join("\n")
                 : resultadoCita.estado === "REQUIERE_FECHA_HORA"
