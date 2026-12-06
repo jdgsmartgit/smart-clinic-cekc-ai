@@ -33,7 +33,8 @@ export default function Tesoreria() {
   const scope = { tenant_id: tenant?.id, empresa_id: empresa?.id, sede_id: sede?.id || "" };
   const enabled = Boolean(scope.tenant_id && scope.empresa_id);
   const canView = hasPermiso("tesoreria:ver") || hasPermiso("tesoreria:administrar");
-  const canManage = hasPermiso("tesoreria:administrar") || hasPermiso("tesoreria:movimientos") || ["admin_tenant", "admin_empresa", "tesoreria"].includes(usuarioTenant?.rol);
+  const canAdmin = hasPermiso("tesoreria:administrar") || ["admin_tenant", "admin_empresa"].includes(usuarioTenant?.rol);
+  const canManage = canAdmin || hasPermiso("tesoreria:movimientos") || ["admin_sede", "tesoreria"].includes(usuarioTenant?.rol);
 
   const invoke = async (payload) => {
     const result = unwrap(await base44.functions.invoke("gestionarTesoreria", { ...scope, ...payload }));
@@ -89,7 +90,7 @@ export default function Tesoreria() {
     <div className="min-h-screen bg-slate-50 p-4 md:p-7 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><div className="flex items-center gap-2 text-teal-700"><Landmark className="h-5 w-5"/><span className="text-xs font-semibold uppercase tracking-wider">Finanzas</span></div><h1 className="mt-1 text-2xl font-bold text-slate-900">Tesorería</h1><p className="text-sm text-slate-500">{empresa?.nombre || "Empresa"}{sede?.nombre ? " · " + sede.nombre : " · Todas las sedes"}</p></div>
-        <div className="flex gap-2"><Button variant="outline" onClick={refresh}><RefreshCw className="mr-2 h-4 w-4"/>Actualizar</Button>{canManage && <Button onClick={() => setShowAccountForm(true)} className="bg-teal-600 hover:bg-teal-700"><Plus className="mr-2 h-4 w-4"/>Nueva cuenta</Button>}</div>
+        <div className="flex gap-2"><Button variant="outline" onClick={refresh}><RefreshCw className="mr-2 h-4 w-4"/>Actualizar</Button>{canAdmin && <Button onClick={() => setShowAccountForm(true)} className="bg-teal-600 hover:bg-teal-700"><Plus className="mr-2 h-4 w-4"/>Nueva cuenta</Button>}</div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -104,7 +105,7 @@ export default function Tesoreria() {
         {accountsQuery.isLoading ? <p className="py-8 text-center text-sm text-slate-400">Cargando cuentas…</p> : accounts.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No hay cuentas financieras creadas para este ámbito.</p> :
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{accounts.map(a => <div key={a.id} className={"rounded-xl border p-4 " + (accountId === a.id ? "border-teal-300 bg-teal-50/40" : "border-slate-200")}>
             <button className="w-full text-left" onClick={() => setAccountId(a.id === accountId ? "all" : a.id)}><div className="flex items-start justify-between gap-2"><div><p className="font-semibold text-slate-800">{a.nombre}</p><p className="text-xs text-slate-500">{a.codigo} · {a.tipo}{a.sede_id ? " · Sede" : " · Empresa"}</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{a.moneda}</span></div><p className="mt-4 text-xl font-bold text-slate-900">{money(a.saldo, a.moneda)}</p><p className="mt-1 text-xs text-slate-500">{a.movimientos_consultados || 0} movimientos</p></button>
-            {canManage && Number(a.movimientos_consultados || 0) === 0 && <div className="mt-3 flex items-end gap-2 border-t pt-3"><div className="flex-1"><Label className="text-xs">Saldo inicial</Label><Input type="number" min="0.01" value={accountId === a.id ? openingAmount : ""} onChange={e => {setAccountId(a.id);setOpeningAmount(e.target.value);}} placeholder="0"/></div><Button size="sm" disabled={!openingAmount || Number(openingAmount) <= 0 || registerOpening.isPending} onClick={() => registerOpening.mutate(a)}>Registrar</Button></div>}
+            {canAdmin && Number(a.movimientos_consultados || 0) === 0 && <div className="mt-3 flex items-end gap-2 border-t pt-3"><div className="flex-1"><Label className="text-xs">Saldo inicial</Label><Input type="number" min="0.01" value={accountId === a.id ? openingAmount : ""} onChange={e => {setAccountId(a.id);setOpeningAmount(e.target.value);}} placeholder="0"/></div><Button size="sm" disabled={!openingAmount || Number(openingAmount) <= 0 || registerOpening.isPending} onClick={() => registerOpening.mutate(a)}>Registrar</Button></div>}
           </div>)}</div>}
       </section>
 
