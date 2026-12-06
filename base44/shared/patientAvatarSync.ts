@@ -1,6 +1,6 @@
 /**
- * Copia el avatar del contacto de Zernio a Patient.profile_photo únicamente
- * cuando la ficha no tiene una fotografía propia. La identidad se valida
+ * Copia el avatar del contacto de Zernio a Patient.profile_photo cuando la ficha
+ * no tiene foto o cuando ya administra una foto sincronizada por Zernio. La identidad se valida
  * por patient_id + tenant_id + empresa_id; nunca se busca por nombre.
  */
 export async function sincronizarAvatarPaciente(
