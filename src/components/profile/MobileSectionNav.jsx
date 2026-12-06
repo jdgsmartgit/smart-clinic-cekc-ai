@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import PhotoLightbox from "@/components/ui/PhotoLightbox";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
@@ -100,12 +101,15 @@ export default function MobileSectionNav({
                 
                 {patient && (
                   <div className="flex items-center gap-3">
-                    <Avatar className="h-12 w-12 shadow-md">
-                      <AvatarImage src={patient.profile_photo} />
-                      <AvatarFallback className="bg-gradient-to-br from-teal-100 to-rose-100 text-slate-700 font-semibold">
-                        {patient.first_name?.charAt(0)}{patient.last_name?.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
+                    {patient.profile_photo ? (
+                      <PhotoLightbox src={patient.profile_photo} alt={`${patient.first_name || ""} ${patient.last_name || ""}`.trim()} className="h-12 w-12 shadow-md" />
+                    ) : (
+                      <Avatar className="h-12 w-12 shadow-md">
+                        <AvatarFallback className="bg-gradient-to-br from-teal-100 to-rose-100 text-slate-700 font-semibold">
+                          {patient.first_name?.charAt(0)}{patient.last_name?.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
                     <div className="flex-1 min-w-0 text-left">
                       <SheetTitle className="text-base truncate">
                         {patient.first_name} {patient.last_name}
@@ -172,12 +176,15 @@ export default function MobileSectionNav({
 
           {patient && (
             <div className="flex items-center gap-2">
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={patient.profile_photo} />
-                <AvatarFallback className="bg-gradient-to-br from-teal-100 to-rose-100 text-slate-700 text-xs font-semibold">
-                  {patient.first_name?.charAt(0)}{patient.last_name?.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
+              {patient.profile_photo ? (
+                <PhotoLightbox src={patient.profile_photo} alt={`${patient.first_name || ""} ${patient.last_name || ""}`.trim()} className="h-8 w-8" />
+              ) : (
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="bg-gradient-to-br from-teal-100 to-rose-100 text-slate-700 text-xs font-semibold">
+                    {patient.first_name?.charAt(0)}{patient.last_name?.charAt(0)}
+                  </AvatarFallback>
+                </Avatar>
+              )}
               <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-800 truncate max-w-[150px]">
                   {patient.first_name} {patient.last_name}
