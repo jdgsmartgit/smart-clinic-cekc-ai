@@ -2451,7 +2451,22 @@ export default async function (req) {
             null,
             20,
           );
-          const patientIds = [...new Set((candidatosCRM || []).map((r) => texto(r.patient_id)).filter(Boolean))];
+          const patientIdsVinculados = [...new Set((candidatosCRM || []).map((r) => texto(r.patient_id)).filter(Boolean))];
+          const pacientesVinculados = patientIdsVinculados.length
+            ? await base44.asServiceRole.entities.Patient.filter({ tenant_id: tenantId, id: { $in: patientIdsVinculados } }, null, 20)
+            : [];
+          const pacienteReferencia = pacientesVinculados?.[0] || null;
+          const criteriosIdentidad = pacienteReferencia ? [
+            ...(texto(pacienteReferencia.document_number) ? [{ document_number: texto(pacienteReferencia.document_number) }] : []),
+            ...(texto(pacienteReferencia.phone) ? [{ phone: texto(pacienteReferencia.phone) }] : []),
+            ...(texto(pacienteReferencia.whatsapp) ? [{ whatsapp: texto(pacienteReferencia.whatsapp) }] : []),
+            ...(texto(pacienteReferencia.email) ? [{ email: texto(pacienteReferencia.email).toLowerCase() }] : []),
+          ] : [];
+          const pacientesPorIdentidad = criteriosIdentidad.length
+            ? await base44.asServiceRole.entities.Patient.filter({ tenant_id: tenantId, $or: criteriosIdentidad }, null, 50)
+            : [];
+          const patientRows = [...new Map([...(pacientesVinculados || []), ...(pacientesPorIdentidad || [])].map((p) => [p.id, p])).values()];
+          const patientIds = [...new Set(patientRows.map((p) => texto(p.id)).filter(Boolean))];
           const hayDuplicidad = (candidatosCRM || []).length > 1 || patientIds.length > 1;
           if (hayDuplicidad) {
             const registrosDetectados = Math.max((candidatosCRM || []).length, patientIds.length);
@@ -2462,9 +2477,6 @@ export default async function (req) {
               1,
             );
             const ahora = new Date().toISOString();
-            const patientRows = patientIds.length
-              ? await base44.asServiceRole.entities.Patient.filter({ tenant_id: tenantId, id: { $in: patientIds } }, null, 20)
-              : [];
             const nombres = [...new Set((patientRows || []).map((p) => texto(p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" "))).filter(Boolean))];
             const detalle = `Se detectaron ${registrosDetectados} registros vinculados al mismo hilo externo. El agente bloqueó la consulta y gestión de citas hasta que el equipo consolide o corrija la identidad.`;
             if (alertasPrevias?.[0]?.id) {
