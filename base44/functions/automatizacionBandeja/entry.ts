@@ -614,6 +614,22 @@ function seleccionarServicioParaNotionConContexto(servicios, mensajes, mensaje) 
   // identificó Cierre de Costilla(s), evitando colisiones con otros tratamientos.
   const consultaActual = normalizarTexto(mensaje);
   const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-16);
+  const aliasSeleccionado = consultaActual.replace(/[^a-z0-9]/g, "");
+  if (["start", "silver", "premium", "x15"].includes(aliasSeleccionado)) {
+    const ofertaPrevia = historial.some((item) => {
+      const textoPrevio = normalizarTexto(item?.texto).replace(/costillas/g, "costilla");
+      return textoPrevio.includes("reductor " + aliasSeleccionado)
+        || textoPrevio.includes("cierre de costilla " + aliasSeleccionado);
+    });
+    if (ofertaPrevia) {
+      const candidatosAlias = (Array.isArray(servicios) ? servicios : []).filter((servicio) => {
+        const nombre = normalizarTexto(servicio?.nombre).replace(/costillas/g, "costilla");
+        return nombre.includes(aliasSeleccionado)
+          && (/reductor|cierre de costilla/.test(nombre));
+      });
+      if (candidatosAlias.length === 1) return candidatosAlias[0];
+    }
+  }
   const contextoCierre = historial.some((item) =>
     /cierre de costilla/.test(normalizarTexto(item?.texto).replace(/costillas/g, "costilla"))
   );
