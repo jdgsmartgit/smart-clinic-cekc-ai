@@ -1346,7 +1346,26 @@ async function procesarTenant(base44, config, contexto) {
         ? (enCaptura ? acumularDatosLead(mensajes) : datosLeadEntrantes)
         : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
-      let salida = franjaValoracionElegida
+
+      // Las intenciones explícitas de agenda se resuelven de forma determinista.
+      // No deben depender de que el proveedor IA decida responder o escalar.
+      const mensajeOperacion = String(ultimo.texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const solicitaCancelarCita = /\b(cancelar|cancela|anular|anula)\b/.test(mensajeOperacion)
+        && /\b(cita|reserva|turno)\b/.test(mensajeOperacion);
+      const solicitaReprogramarCita = /\b(reprogramar|reprograma|cambiar|mover|trasladar)\b/.test(mensajeOperacion)
+        && /\b(cita|reserva|turno|horario|fecha)\b/.test(mensajeOperacion);
+      const solicitaConsultarCita = /\b(cuando es mi cita|cuando tengo cita|a que hora es mi cita|que dia tengo cita|consultar mi cita|ver mi cita|mis citas)\b/.test(mensajeOperacion);
+      const operacionCita = solicitaCancelarCita ? "CANCELAR"
+        : solicitaReprogramarCita ? "REPROGRAMAR"
+        : solicitaConsultarCita ? "CONSULTAR" : "";
+
+      let salida = operacionCita
+        ? {
+          responder: true,
+          respuesta: "Consulta de agenda en curso.",
+          motivo: "La intención de gestión de cita se resolverá mediante el módulo determinista de agenda.",
+        }
+        : franjaValoracionElegida
         ? {
           responder: true,
           respuesta: "Estoy revisando los horarios disponibles para tu valoración.",
@@ -1508,16 +1527,6 @@ async function procesarTenant(base44, config, contexto) {
 
       // Gestión conversacional explícita de citas. Solo se ejecuta ante una solicitud
       // inequívoca del contacto; el backend resuelve paciente/cita dentro del tenant.
-      const mensajeOperacion = String(ultimo.texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-      const solicitaCancelarCita = /\b(cancelar|cancela|anular|anula)\b/.test(mensajeOperacion)
-        && /\b(cita|reserva|turno)\b/.test(mensajeOperacion);
-      const solicitaReprogramarCita = /\b(reprogramar|reprograma|cambiar|mover|trasladar)\b/.test(mensajeOperacion)
-        && /\b(cita|reserva|turno|horario|fecha)\b/.test(mensajeOperacion);
-      const solicitaConsultarCita = /\b(cuando es mi cita|cuando tengo cita|a que hora es mi cita|que dia tengo cita|consultar mi cita|ver mi cita|mis citas)\b/.test(mensajeOperacion);
-      const operacionCita = solicitaCancelarCita ? "CANCELAR"
-        : solicitaReprogramarCita ? "REPROGRAMAR"
-        : solicitaConsultarCita ? "CONSULTAR" : "";
-
       if (operacionCita) {
         const extraerFecha = () => {
           const iso = mensajeOperacion.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
