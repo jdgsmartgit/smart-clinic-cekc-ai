@@ -160,10 +160,12 @@ export function normalizarPreguntaComercial(mensaje) {
     .replace(/\bke\b/g, "que")
     .replace(/\bk\b/g, "que")
     .replace(/\bxfa\b/g, "por favor")
-    .replace(/\binkl uye\b/g, "incluye")
+    .replace(/\binkl\s*uye\b/g, "incluye")
+    .replace(/\binkluy?e\b/g, "incluye")
     .replace(/\binkluye\b/g, "incluye")
+    .replace(/\binklulle\b/g, "incluye")
     .replace(/\binclulle\b/g, "incluye")
-    .replace(/\binclue\b/g, "incluye")
+    .replace(/\bincluee?\b/g, "incluye")
     .replace(/\btr ae\b/g, "trae");
 }
 
