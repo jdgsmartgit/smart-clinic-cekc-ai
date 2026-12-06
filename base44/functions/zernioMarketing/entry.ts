@@ -523,6 +523,49 @@ export default async function (req) {
     }
     let workspace = resolucionWorkspace.workspace || null;
 
+    if (action === "inbox.contact_avatar_diag") {
+      if (!esAdmin) return json({ error: "Diagnóstico reservado a administradores." }, 403);
+      const TARGET_TENANT = "69cfb3cd04d115e0f255f6a2";
+      const TARGET_PROFILE = "6ae5156621eb1b7583509b0d";
+      const TARGET_CONTACT = "6afcc779766e6d5dcfd1ab21";
+      if (tenantId !== TARGET_TENANT || workspace?.profile_id !== TARGET_PROFILE) {
+        return json({ read_only: true, verified: false, code: "SCOPE_MISMATCH", mutations: 0 }, 403);
+      }
+      const data = await zernioRequest(
+        `/v1/contacts/${encodeURIComponent(TARGET_CONTACT)}`,
+        apiKey,
+      );
+      const root = data && typeof data === "object" ? data : {};
+      const candidates = [];
+      const seen = new Set();
+      const visit = (value, path = "", depth = 0) => {
+        if (!value || typeof value !== "object" || depth > 4 || seen.has(value)) return;
+        seen.add(value);
+        for (const [key, child] of Object.entries(value)) {
+          const nextPath = path ? `${path}.${key}` : key;
+          if (typeof child === "string" && /(avatar|picture|photo|image|profile)/i.test(key)) {
+            candidates.push({
+              path: nextPath,
+              is_https: /^https:\\/\\//i.test(child.trim()),
+              length: child.length,
+              url: /^https:\\/\\//i.test(child.trim()) ? child.trim().slice(0, 2000) : "",
+            });
+          } else if (child && typeof child === "object") visit(child, nextPath, depth + 1);
+        }
+      };
+      visit(root);
+      return json({
+        read_only: true,
+        verified: true,
+        endpoint: "GET /v1/contacts/{contactId}",
+        contact_id: TARGET_CONTACT,
+        response_root_keys: Object.keys(root).sort(),
+        candidate_count: candidates.length,
+        candidates,
+        mutations: 0,
+      });
+    }
+
     const datosCuentas = async () => cuentasDelPerfil(apiKey, workspace.profile_id);
 
     if (action === "initialize") {
