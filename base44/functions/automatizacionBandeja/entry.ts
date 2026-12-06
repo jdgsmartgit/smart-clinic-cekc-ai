@@ -79,15 +79,18 @@ async function reconciliarPacienteConversacion(db, conversacion, datosLead) {
     $or: criterios,
   }, null, 100);
 
-  const candidatos = (Array.isArray(filasPacientes) ? filasPacientes : (filasPacientes?.items || []))
+  const filasEncontradas = Array.isArray(filasPacientes) ? filasPacientes : (filasPacientes?.items || []);
+  if (filasEncontradas.length >= 100) return { estado: "AMBIGUO", candidatos: "LIMITE_RESULTADOS" };
+  const candidatos = filasEncontradas
     .filter((p) => p?.tenant_id === conversacion.tenant_id && p?.empresa_id === conversacion.empresa_id)
     .filter((p) => {
       const coincideDocumento = documento.length >= 5
         && tipoDocumento === texto(p.document_type).toUpperCase()
         && documento === normalizarDocumentoIdentidad(p.document_number);
-      const coincideTelefono = telefono.length >= 7
-        && telefono === normalizarTelefonoIdentidad(p.phone)
-          || telefono.length >= 7 && telefono === normalizarTelefonoIdentidad(p.whatsapp);
+      const coincideTelefono = telefono.length >= 7 && (
+        telefono === normalizarTelefonoIdentidad(p.phone)
+        || telefono === normalizarTelefonoIdentidad(p.whatsapp)
+      );
       const coincideCorreo = Boolean(correo) && correo === texto(p.email).toLowerCase();
       return coincideDocumento || coincideTelefono || coincideCorreo;
     });
@@ -1423,10 +1426,10 @@ async function procesarTenant(base44, config, contexto) {
       const crmRecordIdDatos = texto(seguimiento?.id || conversacion.crm_record_id);
       if (crmRecordIdDatos && !dryRun) {
         const datosContacto = {};
-        const tipoDocumento = texto(datosLeadPersistibles.document_type).toUpperCase();
-        const numeroDocumento = texto(datosLeadPersistibles.document_number).replace(/[^a-zA-Z0-9]/g, "");
-        const celular = texto(datosLeadPersistibles.phone).replace(/[^\d+]/g, "");
-        const emailContacto = texto(datosLeadPersistibles.email).toLowerCase();
+        const tipoDocumento = texto(datosLeadPersistibles?.document_type).toUpperCase();
+        const numeroDocumento = texto(datosLeadPersistibles?.document_number).replace(/[^a-zA-Z0-9]/g, "");
+        const celular = texto(datosLeadPersistibles?.phone).replace(/[^\d+]/g, "");
+        const emailContacto = texto(datosLeadPersistibles?.email).toLowerCase();
         if (["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) datosContacto.lead_document_type = tipoDocumento;
         if (numeroDocumento.length >= 5 && numeroDocumento.length <= 20) datosContacto.lead_document_number = numeroDocumento;
         if (celular.replace(/\D/g, "").length >= 7 && celular.replace(/\D/g, "").length <= 15) datosContacto.lead_phone = celular;
