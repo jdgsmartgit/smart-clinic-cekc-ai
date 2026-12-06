@@ -231,11 +231,24 @@ export default async function(req: Request): Promise<Response> {
       }, undefined, 1);
       const original = rows?.[0];
       if (!original) return responseError("Movimiento no encontrado.", "MOVEMENT_NOT_FOUND", 404);
-      if (original.estado === "REVERSADO") return Response.json({ success: true, unchanged: true, movimiento: original });
       if (original.estado !== "CONTABILIZADO") return responseError("Solo se pueden reversar movimientos contabilizados.", "INVALID_MOVEMENT_STATE", 409);
+      if (original.tipo_movimiento === "REVERSO" || original.reversa_de_id) {
+        return responseError("No se permite reversar una contrapartida de reverso.", "REVERSAL_OF_REVERSAL_FORBIDDEN", 409);
+      }
       const account = await getAccount(db, scope, String(original.cuenta_financiera_id));
       if (!account) return responseError("Cuenta fuera del ámbito.", "ACCOUNT_NOT_FOUND", 404);
       const reversalKey = key(["REVERSO", original.id]);
+      const existingReversal = await db.MovimientoTesoreria.filter({
+        tenant_id: original.tenant_id, empresa_id: original.empresa_id,
+        cuenta_financiera_id: original.cuenta_financiera_id, reversa_de_id: String(original.id),
+        idempotency_key: reversalKey, estado: "CONTABILIZADO"
+      }, undefined, 1);
+      if (existingReversal?.length) {
+        return Response.json({
+          success: true, duplicate: true, reverso: existingReversal[0],
+          movimiento_original: original, saldo: await getBalance(db, account)
+        });
+      }
       const reversal = await createMovement(db, {
         tenant_id: original.tenant_id, empresa_id: original.empresa_id, sede_id: original.sede_id,
         cuenta_financiera_id: original.cuenta_financiera_id,
@@ -248,8 +261,12 @@ export default async function(req: Request): Promise<Response> {
         snapshot_origen: JSON.stringify({ movimiento_original_id: original.id, actor_user_id: String(user.id), version: VERSION }),
         created_by: String(user.id)
       });
-      await db.MovimientoTesoreria.update(original.id, { estado: "REVERSADO" });
-      return Response.json({ success: true, reverso: reversal.movement, movimiento_original: original, saldo: await getBalance(db, account) });
+      // El movimiento original permanece CONTABILIZADO como evidencia histórica.
+      // El efecto neto se compensa con la contrapartida contabilizada.
+      return Response.json({
+        success: true, duplicate: reversal.duplicate, reverso: reversal.movement,
+        movimiento_original: original, saldo: await getBalance(db, account)
+      });
     }
 
     if (action === "listar_movimientos") {
