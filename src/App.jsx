@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import PageNotFound from './lib/PageNotFound';
 import PatientProfile from './pages/PatientProfile';
+import ConsolidacionPacientes from './pages/ConsolidacionPacientes';
 import Services from './pages/Services';
 import CostosCabina from './pages/CostosCabina';
 import ConfiguracionCosteoGastos from './pages/ConfiguracionCosteoGastos';
@@ -97,6 +98,7 @@ const AppRoutes = () => (
   <Routes>
     <Route path="/Onboarding" element={<Onboarding />} />
     <Route path="/PatientProfile" element={<PatientProfile />} />
+    <Route path="/ConsolidacionPacientes" element={<LayoutWrapper currentPageName="ConsolidacionPacientes"><ConsolidacionPacientes /></LayoutWrapper>} />
     <Route path="/Services" element={<LayoutWrapper currentPageName="Services"><Services /></LayoutWrapper>} />
     <Route path="/CostosCabina" element={<LayoutWrapper currentPageName="CostosCabina"><CostosCabina /></LayoutWrapper>} />
     <Route path="/ConfiguracionCosteoGastos" element={<LayoutWrapper currentPageName="ConfiguracionCosteoGastos"><ConfiguracionCosteoGastos /></LayoutWrapper>} />
