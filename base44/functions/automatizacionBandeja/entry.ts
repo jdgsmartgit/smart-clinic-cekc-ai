@@ -21,6 +21,7 @@ import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from "../../shared/motorPromociones.ts";
 import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 import { reservarValoracionDesdeSeleccion } from "../../shared/reservaValoracion.ts";
+import { gestionarCitaConversacional } from "../../shared/gestionarCitaConversacional.ts";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -1501,6 +1502,86 @@ async function procesarTenant(base44, config, contexto) {
 
       if (dryRun) {
         resumen.previsualizadas += 1;
+        continue;
+      }
+
+      // Gestión conversacional explícita de citas. Solo se ejecuta ante una solicitud
+      // inequívoca del contacto; el backend resuelve paciente/cita dentro del tenant.
+      const mensajeOperacion = String(ultimo.texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const solicitaCancelarCita = /\b(cancelar|cancela|anular|anula)\b/.test(mensajeOperacion)
+        && /\b(cita|reserva|turno)\b/.test(mensajeOperacion);
+      const solicitaReprogramarCita = /\b(reprogramar|reprograma|cambiar|mover|trasladar)\b/.test(mensajeOperacion)
+        && /\b(cita|reserva|turno|horario|fecha)\b/.test(mensajeOperacion);
+      const solicitaConsultarCita = /\b(cuando es mi cita|cuando tengo cita|a que hora es mi cita|que dia tengo cita|consultar mi cita|ver mi cita|mis citas)\b/.test(mensajeOperacion);
+      const operacionCita = solicitaCancelarCita ? "CANCELAR"
+        : solicitaReprogramarCita ? "REPROGRAMAR"
+        : solicitaConsultarCita ? "CONSULTAR" : "";
+
+      if (operacionCita) {
+        const extraerFecha = () => {
+          const iso = mensajeOperacion.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+          if (iso) return iso[0];
+          const local = mensajeOperacion.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})\b/);
+          if (local) return local[3] + "-" + local[2].padStart(2, "0") + "-" + local[1].padStart(2, "0");
+          return "";
+        };
+        const extraerHora = () => {
+          const match = mensajeOperacion.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/)
+            || mensajeOperacion.match(/\ba las?\s+(\d{1,2})\s*(am|pm)\b/);
+          if (!match) return "";
+          let h = Number(match[1]);
+          const m = Number(match[2] || 0);
+          const meridiano = match[3] || "";
+          if (meridiano === "pm" && h < 12) h += 12;
+          if (meridiano === "am" && h === 12) h = 0;
+          if (h > 23 || m > 59) return "";
+          return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+        };
+        const fechaObjetivo = extraerFecha();
+        const horaObjetivo = extraerHora();
+        const resultadoCita = await gestionarCitaConversacional({
+          db: base44.asServiceRole.entities,
+          tenantId,
+          conversationRecordId: conversacion.id,
+          externalConversationId: conversacion.conversacion_id,
+          operation: operacionCita,
+          appointmentDate: operacionCita !== "REPROGRAMAR" ? fechaObjetivo : "",
+          appointmentTime: operacionCita !== "REPROGRAMAR" ? horaObjetivo : "",
+          fecha: operacionCita === "REPROGRAMAR" ? fechaObjetivo : "",
+          hora: operacionCita === "REPROGRAMAR" ? horaObjetivo : "",
+          actor: "SILOH IA",
+        });
+        const citasListado = Array.isArray(resultadoCita.citas) ? resultadoCita.citas : [];
+        const respuestaCita = resultadoCita.estado === "CANCELADA"
+          ? "Listo. Tu cita de " + (resultadoCita.servicio || "servicio") + " del " + resultadoCita.fecha + " a las " + resultadoCita.hora + " quedó cancelada en nuestra agenda."
+          : resultadoCita.estado === "REPROGRAMADA"
+            ? "Tu cita quedó reprogramada y confirmada para el " + resultadoCita.fecha + " a las " + resultadoCita.hora + ". Conservamos el servicio " + (resultadoCita.servicio || "") + " y la profesional asignada."
+            : resultadoCita.estado === "CONSULTADAS"
+              ? citasListado.length
+                ? "Estas son tus próximas citas:\n" + citasListado.map((c: any) => "• " + (c.servicio || "Cita") + ": " + c.fecha + " a las " + c.hora + " (" + c.estado + ")").join("\n")
+                : "No encontramos citas futuras activas asociadas a esta conversación."
+              : resultadoCita.estado === "REQUIERE_SELECCION"
+                ? "Encontramos más de una cita activa. Indícanos la fecha y hora de la cita que deseas gestionar:\n" + citasListado.map((c: any) => "• " + (c.servicio || "Cita") + ": " + c.fecha + " a las " + c.hora).join("\n")
+                : resultadoCita.estado === "REQUIERE_FECHA_HORA"
+                  ? "Claro. ¿Qué nueva fecha y hora te gustaría para tu cita? La verificaré antes de realizar el cambio."
+                  : String(resultadoCita.mensaje || "No pudimos completar la gestión de tu cita. No se realizó ningún cambio confirmado; podemos revisar otra opción.");
+        const envioCita = await sendZernioMessage({
+          db: base44.asServiceRole.entities,
+          apiKey: apiKeyZernio,
+          tenant: { tenant_id: tenantId, empresa_id: configConversacion.empresa_id || "", sede_id: configConversacion.sede_id || "", profile_id: workspace.profile_id },
+          conversation: { id: conversacion.id, account_id: conversacion.cuenta_id, canal: canalConversacion },
+          actor: { id: actor, label: "SILOH IA" },
+          origin: "AI",
+          payload: { type: "text", text: respuestaCita },
+          idempotencyKey: clave.slice(0, 110) + ".cita-" + operacionCita.toLowerCase(),
+        });
+        await registrar({
+          estado: "ENVIADA", respuesta: respuestaCita,
+          motivo: "Gestión de cita " + operacionCita + ": " + resultadoCita.estado + ". Mensaje enviado después de procesar el resultado del Agenda Engine.",
+          fuentes: [{ tipo: "Agenda", etiqueta: resultadoCita.estado }],
+          modelo: texto(config.modelo), mensaje_salida_id: envioCita.record?.id || "",
+        });
+        resumen.enviadas += 1;
         continue;
       }
 
