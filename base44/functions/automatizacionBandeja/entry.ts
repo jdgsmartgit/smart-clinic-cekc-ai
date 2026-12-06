@@ -757,9 +757,25 @@ function esPreguntaSeguimientoContextual(mensaje) {
 
 // Recupera la regla del último mensaje del contacto que sí expresó una intención
 // reconocible. Limita la búsqueda a los últimos 8 mensajes y 24 horas cuando hay fechas.
+function detectarSeleccionPlanContextual(mensajes, mensaje) {
+  const alias = normalizarTexto(mensaje).replace(/[^a-z0-9]/g, "");
+  const planes = {
+    start: /\b(?:reductor|cierre de costilla)\s+start\b/i,
+    silver: /\b(?:reductor|cierre de costilla)\s+silver\b/i,
+    premium: /\b(?:reductor|cierre de costilla)\s+premium\b/i,
+    x15: /\b(?:reductor|cierre de costilla)\s+x15\b/i,
+  };
+  const patron = planes[alias];
+  if (!patron) return false;
+  return (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-12).some((item) =>
+    item?.propio === true && patron.test(String(item.texto || ""))
+  );
+}
+
 function reglaAplicableConContexto(reglas, mensajes, mensaje, canal) {
   const directa = reglaAplicable(reglas, mensaje, canal);
   if (directa) return { regla: directa, contextual: false };
+  const seleccionPlan = detectarSeleccionPlanContextual(mensajes, mensaje);
   const historial = (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-16).reverse();
   const ahora = Date.now();
   let ultimaRegla = null;
