@@ -278,77 +278,77 @@ export default function CompositorMensaje({ canal, enviando, onEnviar, respuesta
           </div>
         )}
 
-        <div className={`rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_4px_16px_rgba(15,23,42,0.07)] transition-[border-radius] duration-150 ease-out ${composerMultilinea ? "sm:rounded-[28px]" : "sm:rounded-full"}`}>
-          <input
-            ref={inputArchivoRef}
-            type="file"
-            accept="image/jpeg,image/png,application/pdf,.pdf"
-            className="hidden"
-            onChange={(event) => seleccionarArchivo(event.target.files?.[0])}
-          />
+        <input
+          ref={inputArchivoRef}
+          type="file"
+          accept="image/jpeg,image/png,application/pdf,.pdf"
+          className="hidden"
+          onChange={(event) => seleccionarArchivo(event.target.files?.[0])}
+        />
 
-          <div className="flex flex-wrap items-center gap-1.5 pb-2">
-            {ofertaHorariosTrigger}
-            {leadCaptureTrigger}
-            {whatsappFlowTrigger}
-            <button
-              type="button"
-              onClick={() => { setMostrarCatalogo((v) => !v); setMostrarRespuestas(false); setMostrarEmojis(false); setBusqueda(""); }}
-              disabled={enviando || (!serviciosComerciales.length && !productosCatalogo.length)}
-              title="Adjuntar productos o servicios del catálogo CEKC"
-              aria-label="Adjuntar productos o servicios del catálogo"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
-              <PackagePlus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMostrarRespuestas((v) => !v); setMostrarEmojis(false); setMostrarCatalogo(false); }}
-              disabled={!respuestasRapidas.length || enviando}
-              title="Insertar respuesta rápida"
-              aria-label="Insertar respuesta rápida"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
-              <Sparkles className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => inputArchivoRef.current?.click()}
-              disabled={enviando || !puedeAdjuntar}
-              title="Adjuntar archivo"
-              aria-label="Adjuntar archivo"
-              className={`${chip} inline-flex`}>
-              <Paperclip className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMostrarEmojis((v) => !v); setMostrarRespuestas(false); }}
-              title="Emojis"
-              aria-label="Insertar emoji"
-              className={chip}>
-              <Smile className="h-4 w-4" />
-            </button>
-          </div>
+        {/* Panel de herramientas del compositor (contenedor independiente alineado a la derecha) */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 pb-2 px-1">
+          {ofertaHorariosTrigger}
+          {leadCaptureTrigger}
+          {whatsappFlowTrigger}
+          <button
+            type="button"
+            onClick={() => { setMostrarCatalogo((v) => !v); setMostrarRespuestas(false); setMostrarEmojis(false); setBusqueda(""); }}
+            disabled={enviando || (!serviciosComerciales.length && !productosCatalogo.length)}
+            title="Adjuntar productos o servicios del catálogo CEKC"
+            aria-label="Adjuntar productos o servicios del catálogo"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
+            <PackagePlus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMostrarRespuestas((v) => !v); setMostrarEmojis(false); setMostrarCatalogo(false); }}
+            disabled={!respuestasRapidas.length || enviando}
+            title="Insertar respuesta rápida"
+            aria-label="Insertar respuesta rápida"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40">
+            <Sparkles className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => inputArchivoRef.current?.click()}
+            disabled={enviando || !puedeAdjuntar}
+            title="Adjuntar archivo"
+            aria-label="Adjuntar archivo"
+            className={`${chip} inline-flex`}>
+            <Paperclip className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMostrarEmojis((v) => !v); setMostrarRespuestas(false); }}
+            title="Emojis"
+            aria-label="Insertar emoji"
+            className={chip}>
+            <Smile className="h-4 w-4" />
+          </button>
+        </div>
 
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/40 px-2">
-              <Textarea
-                ref={textareaRef}
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                placeholder="Escribe un mensaje..."
-                rows={1}
-                className="min-h-[42px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={enviando || (!texto.trim() && !archivo)}
-              title="Enviar (Ctrl + Enter)"
-              aria-label="Enviar mensaje"
-              className="mb-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400"
-            >
-              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </button>
+        {/* Contenedor que cubre únicamente el textbox del compositor y el botón de enviar */}
+        <div className="flex items-end gap-2">
+          <div className={`min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 py-1 shadow-[0_2px_12px_rgba(15,23,42,0.06)] transition-[border-radius] duration-150 ease-out focus-within:border-emerald-300 focus-within:ring-2 focus-within:ring-emerald-100/60 ${composerMultilinea ? "sm:rounded-[24px]" : "sm:rounded-full"}`}>
+            <Textarea
+              ref={textareaRef}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="Escribe un mensaje..."
+              rows={1}
+              className="min-h-[40px] max-h-[220px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-1 py-2 text-sm leading-5 shadow-none transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
           </div>
+          <button
+            type="submit"
+            disabled={enviando || (!texto.trim() && !archivo)}
+            title="Enviar (Ctrl + Enter)"
+            aria-label="Enviar mensaje"
+            className="mb-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400"
+          >
+            {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </button>
         </div>
       </div>
     </form>

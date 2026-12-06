@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "CONSOLIDACION_PACIENTE"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "PREPARADA",
+        "EJECUTADA",
+        "REVERSADA",
+        "ERROR"
+      ]
+    },
+    "paciente_maestro_id": {
+      "type": "string"
+    },
+    "paciente_maestro_nombre": {
+      "type": "string"
+    },
+    "paciente_origen_id": {
+      "type": "string"
+    },
+    "paciente_origen_nombre": {
+      "type": "string"
+    },
+    "motivo": {
+      "type": "string"
+    },
+    "autorizado_por": {
+      "type": "string"
+    },
+    "autorizado_en": {
+      "type": "string"
+    },
+    "ejecutado_en": {
+      "type": "string"
+    },
+    "ejecutado_por": {
+      "type": "string"
+    },
+    "snapshot_json": {
+      "type": "string"
+    },
+    "migraciones_json": {
+      "type": "string"
+    },
+    "verificacion_json": {
+      "type": "string"
+    },
+    "reversado_en": {
+      "type": "string"
+    },
+    "reversado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "tipo",
+    "estado",
+    "paciente_maestro_id",
+    "paciente_origen_id",
+    "snapshot_json"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  },
+  "name": "CasoConsolidacionPaciente"
+}
