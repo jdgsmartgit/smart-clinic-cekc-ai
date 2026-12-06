@@ -1549,6 +1549,8 @@ async function procesarTenant(base44, config, contexto) {
           appointmentTime: operacionCita !== "REPROGRAMAR" ? horaObjetivo : "",
           fecha: operacionCita === "REPROGRAMAR" ? fechaObjetivo : "",
           hora: operacionCita === "REPROGRAMAR" ? horaObjetivo : "",
+          zonaHoraria: regional?.zona_horaria || "America/Bogota",
+          ahoraRegional: fechaHoraRegional(regional?.zona_horaria || "America/Bogota"),
           actor: "SILOH IA",
         });
         const citasListado = Array.isArray(resultadoCita.citas) ? resultadoCita.citas : [];
