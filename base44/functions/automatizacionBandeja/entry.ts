@@ -768,7 +768,7 @@ function detectarSeleccionPlanContextual(mensajes, mensaje) {
   const patron = planes[alias];
   if (!patron) return false;
   return (Array.isArray(mensajes) ? mensajes : []).slice(0, -1).slice(-12).some((item) =>
-    item?.propio === true && patron.test(String(item.texto || ""))
+    patron.test(String(item?.texto || ""))
   );
 }
 
@@ -1441,6 +1441,17 @@ async function procesarTenant(base44, config, contexto) {
       // respuesta comercial enviada > asociación confirmada del anuncio.
       const servicioEstado = (clinica.servicios_para_notion || []).find((item) => item.id === texto(seguimiento?.agente_servicio_id)) || null;
       const servicioParaNotion = servicioConversacion || servicioEstado || servicioCRM || servicioRespuestaAnterior || servicioAnuncioConfirmado;
+      const seleccionPlanContextual = detectarSeleccionPlanContextual(mensajes, ultimo.texto);
+      if (seleccionPlanContextual && servicioConversacion && seguimiento?.id && !dryRun) {
+        await base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
+          servicio_interes_actual_id: servicioConversacion.id,
+          servicio_interes_actual_nombre: servicioConversacion.nombre,
+          agente_servicio_id: servicioConversacion.id,
+          agente_servicio_nombre: servicioConversacion.nombre,
+          modificado_por: actor,
+          fecha_modificacion: fechaHoraRegional(zonaHoraria),
+        });
+      }
       const fichaNotion = configConversacion.usar_notion
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
