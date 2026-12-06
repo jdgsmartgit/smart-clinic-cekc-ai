@@ -6,6 +6,7 @@
 
 import { zernioRequest, getRows, normalizarConversacion, fechaHoraRegional } from "./zernioApi.ts";
 import { normalizarInstante } from "./zernioIdentity.ts";
+import { sincronizarAvatarPaciente } from "./patientAvatarSync.ts";
 
 export const FRESCURA_INDICE_MS = 30 * 60_000;
 const MAX_PAGINAS_VALIDACION = 3;
@@ -449,6 +450,14 @@ export async function sincronizarIndice({
               });
               actualizadas++;
             }
+          }
+          if (patientIdVinculado) {
+            await sincronizarAvatarPaciente(db, {
+              patientId: patientIdVinculado,
+              avatarUrl: conversacion.contacto_avatar || actual?.contacto_avatar,
+              tenantId,
+              empresaId: actual?.empresa_id || membership?.empresa_id || "",
+            });
           }
         } catch {
           errores++;
