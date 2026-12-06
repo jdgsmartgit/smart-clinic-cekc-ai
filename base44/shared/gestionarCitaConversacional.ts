@@ -43,18 +43,31 @@ export async function gestionarCitaConversacional({
     return { estado: "SIN_PACIENTE_VINCULADO", mensaje: "Para gestionar una cita primero debemos identificar el registro del paciente." };
   }
 
+  const fechaHoy = fechaRegional(zonaHoraria);
   const rows = await db.Cita.filter({
     tenant_id: tenantId, paciente_id: crm.patient_id,
-  }, "-fecha", 100);
-  const citas = (rows || [])
-    .filter((c: any) => ESTADOS_ACTIVOS.has(texto(c.estado)) && texto(c.fecha) >= fechaRegional(zonaHoraria))
+  }, "-fecha", 500);
+  const registros = rows || [];
+  const proyectarCita = (c: any) => ({
+    id: c.id, servicio: c.servicio, fecha: c.fecha, hora: c.hora,
+    profesional: c.profesional, sede_id: c.sede_id, estado: c.estado,
+  });
+  const citas = registros
+    .filter((c: any) => ESTADOS_ACTIVOS.has(texto(c.estado)) && texto(c.fecha) >= fechaHoy)
     .sort((a: any, b: any) => (texto(a.fecha) + texto(a.hora)).localeCompare(texto(b.fecha) + texto(b.hora)));
+  const citasHistoricasPendientes = registros
+    .filter((c: any) => texto(c.estado) === "Pendiente" && texto(c.fecha) && texto(c.fecha) < fechaHoy)
+    .sort((a: any, b: any) => (texto(b.fecha) + texto(b.hora)).localeCompare(texto(a.fecha) + texto(a.hora)));
 
   if (operation === "CONSULTAR") {
-    return { estado: "CONSULTADAS", citas: citas.map((c: any) => ({
-      id: c.id, servicio: c.servicio, fecha: c.fecha, hora: c.hora,
-      profesional: c.profesional, sede_id: c.sede_id, estado: c.estado,
-    })) };
+    return {
+      estado: "CONSULTADAS",
+      citas: citas.map(proyectarCita),
+      citasHistoricasPendientes: citasHistoricasPendientes.map(proyectarCita),
+      totalRegistros: registros.length,
+      hayRegistros: registros.length > 0,
+      fechaConsulta: fechaHoy,
+    };
   }
 
   let cita = appointmentId ? citas.find((c: any) => c.id === appointmentId) : null;
