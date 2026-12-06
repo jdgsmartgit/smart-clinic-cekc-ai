@@ -25,13 +25,15 @@ import {
   Megaphone,
   GitBranch,
   Bot,
-  MessageSquareText } from
+  MessageSquareText,
+  Bell } from
 "lucide-react";
 import ZernioBandeja from "@/components/integraciones/zernio/ZernioBandeja";
 import RespuestasRapidasPanel from "@/components/integraciones/zernio/auto/RespuestasRapidasPanel";
 import AutoRespuestaPanel from "@/components/integraciones/zernio/auto/AutoRespuestaPanel";
 import CatalogoAnuncios from "@/components/integraciones/zernio/CatalogoAnuncios";
 import InboxNavInferior from "@/components/integraciones/zernio/InboxNavInferior";
+import NotificacionesPanel from "@/components/integraciones/zernio/NotificacionesPanel";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
@@ -67,6 +69,7 @@ export default function ZernioMarketing({ view = "all" }) {
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || "";
   const esAdminMarketing = isAdmin || ROLES_ADMIN.includes(usuarioTenant?.rol);
   const puedeBandeja = esAdminMarketing || hasPermiso("marketing:mensajeria");
+  const puedeNotificaciones = puedeBandeja;
   const puedePipeline = esAdminMarketing || hasPermiso("marketing:pipeline");
   const puedeAnuncios = esAdminMarketing || hasPermiso("marketing:anuncios");
   const puedeAutomatizacionIA = esAdminMarketing || hasPermiso("marketing:automatizacion_ia");
@@ -614,6 +617,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <TabsTrigger value="bandeja" className="gap-2"><MessageCircle className="w-4 h-4" /> Inbox</TabsTrigger>
               {puedeBandeja && <TabsTrigger value="respuestas" className="gap-2"><MessageSquareText className="w-4 h-4" /> Respuestas rápidas</TabsTrigger>}
               {puedePipeline && <TabsTrigger value="pipeline" className="gap-2"><GitBranch className="w-4 h-4" /> Pipeline</TabsTrigger>}
+              {puedeNotificaciones && <TabsTrigger value="notificaciones" className="gap-2"><Bell className="w-4 h-4" /> Notificaciones</TabsTrigger>}
               {puedeAnuncios && <TabsTrigger value="anuncios" className="gap-2"><Megaphone className="w-4 h-4" /> Catálogo de anuncios</TabsTrigger>}
               {puedeAutomatizacionIA && <TabsTrigger value="automatizacion" className="gap-2"><Bot className="w-4 h-4" /> Automatización IA</TabsTrigger>}
             </TabsList>
@@ -623,6 +627,7 @@ export default function ZernioMarketing({ view = "all" }) {
             onChange={setSeccionInbox}
             puedeRespuestasRapidas={puedeBandeja}
             puedePipeline={puedePipeline}
+            puedeNotificaciones={puedeNotificaciones}
             puedeAnuncios={puedeAnuncios}
             puedeAutomatizacionIA={puedeAutomatizacionIA}
             ocultar={chatMovil}
@@ -633,6 +638,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <RespuestasRapidasPanel tenantId={tenantId} />
             </div>
           )}
+          {seccionInbox === "notificaciones" && puedeNotificaciones && <NotificacionesPanel />}
           {seccionInbox === "pipeline" && puedePipeline && (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
               <div className="mx-auto flex min-h-[360px] max-w-3xl flex-col items-center justify-center text-center">
