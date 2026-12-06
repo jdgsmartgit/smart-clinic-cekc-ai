@@ -101,6 +101,9 @@ export default function ZernioMarketing({ view = "all" }) {
   const [indexAuditLoading, setIndexAuditLoading] = useState(false);
   const [indexAuditResult, setIndexAuditResult] = useState(null);
   const [indexAuditError, setIndexAuditError] = useState("");
+  const [contactAvatarDiagLoading, setContactAvatarDiagLoading] = useState(false);
+  const [contactAvatarDiagResult, setContactAvatarDiagResult] = useState(null);
+  const [contactAvatarDiagError, setContactAvatarDiagError] = useState("");
 
   const invoke = useCallback(async (action, extra = {}) => {
     const response = await base44.functions.invoke("zernioMarketing", { action, ...extra });
@@ -324,6 +327,26 @@ export default function ZernioMarketing({ view = "all" }) {
       toast.error(message);
     } finally {
       setJulianaRecoveryLoading(false);
+    }
+  };
+
+  const ejecutarDiagnosticoFotoContacto = async () => {
+    setContactAvatarDiagLoading(true);
+    setContactAvatarDiagError("");
+    setContactAvatarDiagResult(null);
+    try {
+      const result = await invoke("inbox.contact_avatar_diag");
+      if (!result || result.read_only !== true || result.mutations !== 0) {
+        throw new Error(result?.error || result?.code || "La respuesta no cumple el contrato de diagnóstico de solo lectura.");
+      }
+      setContactAvatarDiagResult(result);
+      toast.success("Consulta del contacto en Zernio completada.");
+    } catch (e) {
+      const message = mensajeError(e);
+      setContactAvatarDiagError(message);
+      toast.error(message);
+    } finally {
+      setContactAvatarDiagLoading(false);
     }
   };
 
@@ -654,13 +677,21 @@ export default function ZernioMarketing({ view = "all" }) {
                 {julianaRecoveryLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <RefreshCw className="w-4 h-4 mr-2 shrink-0" />}
                 Recuperar dos eventos
               </Button>
+              <Button size="sm" variant="outline" onClick={ejecutarDiagnosticoFotoContacto} disabled={contactAvatarDiagLoading} className="w-full justify-start bg-white whitespace-normal text-left">
+                {contactAvatarDiagLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <ShieldAlert className="w-4 h-4 mr-2 shrink-0" />}
+                {contactAvatarDiagLoading ? "Consultando contacto..." : "Diagnosticar foto de John D"}
+              </Button>
               <Button size="sm" variant="outline" onClick={ejecutarAuditoriaIndice} disabled={indexAuditLoading} className="w-full justify-start bg-white whitespace-normal text-left">
                 {indexAuditLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : <ShieldAlert className="w-4 h-4 mr-2 shrink-0" />}
                 {indexAuditLoading ? "Conciliando inventarios..." : "Auditar inventario global"}
               </Button>
             </div>
           </details>
-          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
+          {contactAvatarDiagError && <p className="text-xs text-red-700">{contactAvatarDiagError}</p>}
+          {contactAvatarDiagResult && (
+            <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(contactAvatarDiagResult, null, 2)}</pre>
+          )}
+          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>
           {julianaVerifyResult && (
             <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
           )}
