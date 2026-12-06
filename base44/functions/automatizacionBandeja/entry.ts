@@ -1581,7 +1581,7 @@ async function procesarTenant(base44, config, contexto) {
             ? "No encontramos citas futuras activas. Sin embargo, en tu historial aparecen citas con fecha pasada y estado Pendiente:\n"
               + citasHistoricasPendientes.map(formatearCita).join("\n")
               + "\nLa fecha ya pasó. Nuestro equipo debe revisar esos registros y confirmar su estado."
-            : resultadoCita.hayRegistros === false || Number(resultadoCita.totalRegistros) === 0
+            : resultadoCita.hayRegistros === false || Number(resultadoCita.registrosConsultados) === 0
               ? "No encontramos citas registradas para tu paciente en Smart Clinik. Si esperabas tener una cita, nuestro equipo puede verificar tus datos."
               : "No encontramos citas futuras activas ni citas históricas con estado Pendiente. Sí existen otros registros de citas en tu historial.";
         const respuestaCita = resultadoCita.estado === "CANCELADA"
