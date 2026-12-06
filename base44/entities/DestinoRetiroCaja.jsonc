@@ -11,6 +11,10 @@
     "descripcion": {
       "type": "string"
     },
+    "cuenta_financiera_id": {
+      "type": "string",
+      "description": "Cuenta destino de Tesorer\u00eda para contabilizar el traslado al confirmar recepci\u00f3n."
+    },
     "activo": {
       "type": "boolean",
       "default": true
