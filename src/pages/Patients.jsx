@@ -84,12 +84,12 @@ export default function Patients() {
   const paginatedPatients = filteredPatients.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="space-y-6 max-lg:space-y-3">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden gap-3 lg:gap-4">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 max-lg:gap-2 max-lg:justify-end">
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 max-lg:gap-2 max-lg:justify-end shrink-0">
         
         <div className="max-lg:hidden">
           <h1 className="text-2xl md:text-3xl font-bold text-slate-800">
@@ -145,7 +145,7 @@ export default function Patients() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="flex flex-row gap-2 max-lg:gap-2">
+        className="flex flex-row gap-2 max-lg:gap-2 shrink-0">
         
         <div className="flex-1">
           <SearchBar
@@ -212,76 +212,72 @@ export default function Patients() {
         </div>
       </motion.div>
 
-      {/* Patient List */}
-      {isLoading ?
-      <div className="grid gap-4">
-          {[...Array(5)].map((_, i) =>
-        <Skeleton key={i} className="h-24 rounded-2xl" />
-        )}
-        </div> :
-      filteredPatients.length === 0 ?
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white rounded-2xl p-12 text-center shadow-sm border border-slate-100">
-        
-          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-            <Users className="w-8 h-8 text-slate-400" />
-          </div>
-          <h3 className="text-lg font-semibold text-slate-800 mb-2">
-            {searchQuery || statusFilter !== "all" ?
-          "No se encontraron pacientes" :
-          "Aún no tienes pacientes"}
-          </h3>
-          <p className="text-slate-500 mb-6 max-w-sm mx-auto">
-            {searchQuery || statusFilter !== "all" ?
-          "Intenta con otros términos de búsqueda o filtros" :
-          "Comienza registrando tu primer paciente para crear su historia clínica"}
-          </p>
-          {!searchQuery && statusFilter === "all" &&
-        <Link to={createPageUrl("NewPatient")}>
-              <Button className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
-                <UserPlus className="w-4 h-4 mr-2" />
-                Registrar Paciente
-              </Button>
-            </Link>
-        }
-        </motion.div> :
-
-      <>
+      {/* Área desplazable del listado: encabezado, búsqueda y paginación permanecen visibles */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+        {isLoading ? (
           <div className="grid gap-4">
-            {paginatedPatients.map((patient, index) =>
-          <PatientCard key={patient.id} patient={patient} index={(page - 1) * PAGE_SIZE + index} />
-          )}
+            {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
-
-          {/* Pagination */}
-          {totalPages > 1 &&
-        <div className="flex items-center justify-between pt-2">
-              <p className="text-sm text-slate-500">
-                Página {page} de {totalPages} · mostrando {paginatedPatients.length} de {filteredPatients.length}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
-                  <ChevronLeft className="w-4 h-4" />
-                </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-              const start = Math.max(1, Math.min(page - 2, totalPages - 4));
-              const p = start + i;
-              return (
-                <Button key={p} size="sm" variant={p === page ? "default" : "outline"} className="rounded-xl w-9" onClick={() => setPage(p)}>
-                      {p}
-                    </Button>);
-
-            })}
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
+        ) : filteredPatients.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-2xl p-12 text-center shadow-sm border border-slate-100">
+            <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+              <Users className="w-8 h-8 text-slate-400" />
             </div>
-        }
-        </>
-      }
+            <h3 className="text-lg font-semibold text-slate-800 mb-2">
+              {searchQuery || statusFilter !== "all" ? "No se encontraron pacientes" : "Aún no tienes pacientes"}
+            </h3>
+            <p className="text-slate-500 mb-6 max-w-sm mx-auto">
+              {searchQuery || statusFilter !== "all"
+                ? "Intenta con otros términos de búsqueda o filtros"
+                : "Comienza registrando tu primer paciente para crear su historia clínica"}
+            </p>
+            {!searchQuery && statusFilter === "all" && (
+              <Link to={createPageUrl("NewPatient")}>
+                <Button className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  <UserPlus className="w-4 h-4 mr-2" />Registrar Paciente
+                </Button>
+              </Link>
+            )}
+          </motion.div>
+        ) : (
+          <div className="grid gap-4 pb-2">
+            {paginatedPatients.map((patient, index) => (
+              <PatientCard key={patient.id} patient={patient} index={(page - 1) * PAGE_SIZE + index} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Pie fijo: indicador y controles siempre visibles */}
+      {!isLoading && filteredPatients.length > 0 && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white/95 py-2">
+          <p className="text-xs sm:text-sm text-slate-500">
+            Página {page} de {Math.max(totalPages, 1)} · mostrando {paginatedPatients.length} de {filteredPatients.length}
+          </p>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} aria-label="Página anterior">
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+                const p = start + i;
+                return (
+                  <Button key={p} size="sm" variant={p === page ? "default" : "outline"} className="rounded-xl w-8 sm:w-9" onClick={() => setPage(p)}>
+                    {p}
+                  </Button>
+                );
+              })}
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label="Página siguiente">
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>);
 
 }
