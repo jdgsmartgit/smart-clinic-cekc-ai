@@ -21,6 +21,7 @@ import Reportes from './pages/Reportes';
 import Configuracion from './pages/Configuracion';
 import Ventas from './pages/Ventas';
 import Gastos from './pages/Gastos';
+import Tesoreria from './pages/Tesoreria';
 import Compras from './pages/Compras';
 import FinanciacionExterna from './pages/FinanciacionExterna';
 import TransaccionesProducto from './pages/TransaccionesProducto';
@@ -113,6 +114,7 @@ const AppRoutes = () => (
     <Route path="/Configuracion" element={<LayoutWrapper currentPageName="Configuracion"><Configuracion /></LayoutWrapper>} />
     <Route path="/Ventas" element={<LayoutWrapper currentPageName="Ventas"><Ventas /></LayoutWrapper>} />
     <Route path="/Gastos" element={<LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper>} />
+    <Route path="/Tesoreria" element={<LayoutWrapper currentPageName="Tesoreria"><Tesoreria /></LayoutWrapper>} />
     <Route path="/Compras" element={<LayoutWrapper currentPageName="Compras"><Compras /></LayoutWrapper>} />
     <Route path="/FinanciacionExterna" element={<LayoutWrapper currentPageName="FinanciacionExterna"><FinanciacionExterna /></LayoutWrapper>} />
     <Route path="/TransaccionesProducto" element={<TransaccionesProducto />} />
