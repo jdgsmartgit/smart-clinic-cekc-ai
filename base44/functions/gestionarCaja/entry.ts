@@ -373,16 +373,21 @@ export default async function(req: Request): Promise<Response> {
       if (args.action === "guardar_destino_retiro") {
         const nombre = asText(args?.nombre).trim();
         const descripcion = asText(args?.descripcion).trim();
+        const cuentaFinancieraId = asText(args?.cuenta_financiera_id);
         const id = asText(args?.destino_id);
+        if (cuentaFinancieraId) {
+          const accountRows = await db.CuentaFinanciera.filter({ id: cuentaFinancieraId, tenant_id: tenantId, activa: true }, undefined, 1);
+          if (!accountRows?.length) return Response.json({ error: "La cuenta financiera seleccionada no existe o está inactiva en este tenant.", code: "INVALID_FINANCIAL_ACCOUNT" }, { status: 400 });
+        }
         if (nombre.length < 2 || nombre.length > 80) return Response.json({ error: "El nombre debe tener entre 2 y 80 caracteres.", code: "INVALID_NAME" }, { status: 400 });
         const all = await db.DestinoRetiroCaja.filter({ tenant_id: tenantId }, undefined, 200);
         if ((all || []).some((x: any) => String(x.nombre || "").trim().toLowerCase() === nombre.toLowerCase() && String(x.id) !== id)) return Response.json({ error: "Ya existe un destino con ese nombre.", code: "DUPLICATE_NAME" }, { status: 409 });
         if (id) {
           const current = (all || []).find((x: any) => String(x.id) === id);
           if (!current) return Response.json({ error: "Destino no encontrado en el tenant.", code: "DESTINATION_NOT_FOUND" }, { status: 404 });
-          await db.DestinoRetiroCaja.update(id, { nombre, descripcion, updated_by: String(user.id) });
+          await db.DestinoRetiroCaja.update(id, { nombre, descripcion, cuenta_financiera_id: cuentaFinancieraId, updated_by: String(user.id) });
         } else {
-          await db.DestinoRetiroCaja.create({ tenant_id: tenantId, nombre, descripcion, activo: true, created_by: String(user.id), updated_by: String(user.id) });
+          await db.DestinoRetiroCaja.create({ tenant_id: tenantId, nombre, descripcion, cuenta_financiera_id: cuentaFinancieraId, activo: true, created_by: String(user.id), updated_by: String(user.id) });
         }
       } else {
         const id = asText(args?.destino_id);
