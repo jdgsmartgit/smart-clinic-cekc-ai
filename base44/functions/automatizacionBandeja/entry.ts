@@ -1348,16 +1348,17 @@ async function procesarTenant(base44, config, contexto) {
         ? (enCaptura ? acumularDatosLead(mensajes) : datosLeadEntrantes)
         : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
+      const datosLeadPersistibles = enCaptura ? acumularDatosLead(mensajes) : datosLeadEntrantes;
 
-      // Persistir datos parciales expresamente compartidos por el contacto.
-      // Solo se guardan valores validados; nunca se infieren del perfil.
+      // Persistir datos parciales expresamente compartidos por el contacto,
+      // incluso si los envía fuera de una captación formal. Nunca inferir del perfil.
       const crmRecordIdDatos = texto(seguimiento?.id || conversacion.crm_record_id);
-      if (continuarCaptacionLead && datosLeadMensaje && crmRecordIdDatos && !dryRun) {
+      if (datosLeadPersistibles && Object.values(datosLeadPersistibles).some(Boolean) && crmRecordIdDatos && !dryRun) {
         const datosContacto = {};
-        const tipoDocumento = texto(datosLeadMensaje.document_type).toUpperCase();
-        const numeroDocumento = texto(datosLeadMensaje.document_number).replace(/[^a-zA-Z0-9]/g, "");
-        const celular = texto(datosLeadMensaje.phone).replace(/[^\d+]/g, "");
-        const emailContacto = texto(datosLeadMensaje.email).toLowerCase();
+        const tipoDocumento = texto(datosLeadPersistibles.document_type).toUpperCase();
+        const numeroDocumento = texto(datosLeadPersistibles.document_number).replace(/[^a-zA-Z0-9]/g, "");
+        const celular = texto(datosLeadPersistibles.phone).replace(/[^\d+]/g, "");
+        const emailContacto = texto(datosLeadPersistibles.email).toLowerCase();
         if (["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) datosContacto.lead_document_type = tipoDocumento;
         if (numeroDocumento.length >= 5 && numeroDocumento.length <= 20) datosContacto.lead_document_number = numeroDocumento;
         if (celular.replace(/\D/g, "").length >= 7 && celular.replace(/\D/g, "").length <= 15) datosContacto.lead_phone = celular;
