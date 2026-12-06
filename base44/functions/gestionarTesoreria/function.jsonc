@@ -1,0 +1,35 @@
+{
+  "name": "gestionarTesoreria",
+  "entry": "entry.ts",
+  "automations": [
+    {
+      "name": "Contabilizar pagos POS en Tesorería",
+      "type": "entity",
+      "entity_name": "TransaccionPago",
+      "event_types": [
+        "create",
+        "update"
+      ],
+      "is_active": true
+    },
+    {
+      "name": "Contabilizar gastos pagados en Tesorería",
+      "type": "entity",
+      "entity_name": "Gasto",
+      "event_types": [
+        "create",
+        "update"
+      ],
+      "is_active": true
+    },
+    {
+      "name": "Vincular cierres de caja con Tesorería",
+      "type": "entity",
+      "entity_name": "CierreCaja",
+      "event_types": [
+        "create"
+      ],
+      "is_active": true
+    }
+  ]
+}
