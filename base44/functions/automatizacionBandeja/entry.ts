@@ -52,24 +52,28 @@ async function reconciliarPacienteConversacion(db, conversacion, datosLead) {
   }
   if (texto(conversacion.patient_id)) return { estado: "YA_VINCULADO" };
 
-  const documento = normalizarDocumentoIdentidad(datosLead?.document_number);
-  const tipoDocumento = texto(datosLead?.document_type).toUpperCase();
-  const telefono = normalizarTelefonoIdentidad(datosLead?.phone || conversacion.contacto_telefono);
-  const correo = texto(datosLead?.email || conversacion.contacto_email).toLowerCase();
+  const numeroDocumentoFuente = datosLead?.document_number || conversacion.lead_document_number;
+  const tipoDocumento = texto(datosLead?.document_type || conversacion.lead_document_type).toUpperCase();
+  const documento = normalizarDocumentoIdentidad(numeroDocumentoFuente);
+  const telefonoFuente = datosLead?.phone || conversacion.lead_phone || conversacion.contacto_telefono;
+  const telefono = normalizarTelefonoIdentidad(telefonoFuente);
+  const correoFuente = datosLead?.email || conversacion.lead_email || conversacion.contacto_email;
+  const correo = texto(correoFuente).toLowerCase();
 
   const criterios = [];
   if (documento.length >= 5 && documento.length <= 20 && ["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) {
-    criterios.push({ document_type: tipoDocumento, document_number: texto(datosLead?.document_number) });
+    criterios.push({ document_type: tipoDocumento, document_number: texto(numeroDocumentoFuente) });
     criterios.push({ document_type: tipoDocumento, document_number: documento });
   }
   if (telefono.length >= 7 && telefono.length <= 15) {
-    criterios.push({ phone: texto(datosLead?.phone || conversacion.contacto_telefono) });
-    criterios.push({ whatsapp: texto(datosLead?.phone || conversacion.contacto_telefono) });
+    criterios.push({ phone: texto(telefonoFuente) });
+    criterios.push({ whatsapp: texto(telefonoFuente) });
     criterios.push({ phone: telefono });
     criterios.push({ whatsapp: telefono });
   }
   if (correo.includes("@") && correo.split("@")[1]?.includes(".") && !correo.includes(" ")) {
     criterios.push({ email: correo });
+    if (texto(correoFuente) !== correo) criterios.push({ email: texto(correoFuente) });
   }
   if (!criterios.length) return { estado: "OMITIDO", motivo: "IDENTIDAD_INSUFICIENTE" };
 
