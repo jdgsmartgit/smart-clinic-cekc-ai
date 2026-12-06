@@ -41,28 +41,30 @@ export async function normalizarSenalesInformativasPendientes(
     processing_status: "PENDING",
   }, "created_date", Math.max(1, Math.min(100, limit)));
 
-  let normalizadas = 0;
-  for (const senal of pendientes || []) {
-    if (!esSenalInformativa(senal?.tipo_evento)) continue;
-    const cierre = await db.ZernioInboxSignal.updateMany(
-      {
-        id: senal.id,
-        tenant_id: tenantId,
-        empresa_id: empresaId,
-        tipo_evento: senal.tipo_evento,
-        processing_status: "PENDING",
+  const ids = (pendientes || [])
+    .filter((senal: any) => esSenalInformativa(senal?.tipo_evento) && Boolean(senal?.id))
+    .map((senal: any) => senal.id);
+  if (!ids.length) return 0;
+
+  // Una sola escritura condicional por lote evita consumir el límite de 50
+  // entity_update_bulk/minuto que afectó al workflow de recuperación.
+  const cierre = await db.ZernioInboxSignal.updateMany(
+    {
+      id: { $in: ids },
+      tenant_id: tenantId,
+      empresa_id: empresaId,
+      tipo_evento: { $in: [...TIPOS_SENAL_INFORMATIVA] },
+      processing_status: "PENDING",
+    },
+    {
+      $set: {
+        processing_status: "SKIPPED",
+        processor_token: "",
+        processing_started_at: "",
+        processed_at: fecha,
+        last_error: NOTA_SENAL_INFORMATIVA,
       },
-      {
-        $set: {
-          processing_status: "SKIPPED",
-          processor_token: "",
-          processing_started_at: "",
-          processed_at: fecha,
-          last_error: NOTA_SENAL_INFORMATIVA,
-        },
-      },
-    );
-    normalizadas += Number(cierre?.updated || 0);
-  }
-  return normalizadas;
+    },
+  );
+  return Number(cierre?.updated || 0);
 }
