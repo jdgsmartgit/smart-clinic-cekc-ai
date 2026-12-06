@@ -2856,6 +2856,36 @@ export default async function (req) {
       if (resolucion.error) {
         return json({ error: "La conversación no pertenece al perfil de este tenant.", code: resolucion.error }, 403);
       }
+
+      // Diagnóstico temporal del endpoint de detalle invocado por inbox.messages.
+      // Solo inspecciona estructura y metadatos de URL; nunca registra datos personales.
+      if (action === "inbox.messages" && conversationId === "6afcc77c766e6d5dcfd1ab63") {
+        const raw = resolucion.raw && typeof resolucion.raw === "object" ? resolucion.raw : {};
+        const candidatePaths = [
+          "participantPicture", "participantPictureUrl", "participant_picture",
+          "participant_picture_url", "avatarUrl", "avatar", "profilePictureUrl",
+          "profile_picture_url", "contact.participantPicture", "contact.avatarUrl",
+          "contact.profilePictureUrl", "participant.picture", "participant.avatar",
+          "contact.picture", "contact.profilePicture",
+        ];
+        const inspect = (path) => {
+          const value = path.split(".").reduce((obj, key) => obj?.[key], raw);
+          return {
+            path,
+            present: value !== undefined && value !== null && value !== "",
+            type: Array.isArray(value) ? "array" : typeof value,
+            isHttps: typeof value === "string" && /^https:\/\//i.test(value.trim()),
+            length: typeof value === "string" ? value.length : undefined,
+          };
+        };
+        console.info("[ZERNIO_AVATAR_DIAG_DETAIL]", JSON.stringify({
+          rootKeys: Object.keys(raw).sort(),
+          contactKeys: raw.contact && typeof raw.contact === "object" ? Object.keys(raw.contact).sort() : [],
+          participantKeys: raw.participant && typeof raw.participant === "object" ? Object.keys(raw.participant).sort() : [],
+          candidates: candidatePaths.map(inspect),
+        }));
+      }
+
       const accountId = String(resolucion.cuentaId || "");
       if (!accountId) {
         return json({ error: "No se pudo identificar la cuenta vinculada a esta conversación." }, 422);
