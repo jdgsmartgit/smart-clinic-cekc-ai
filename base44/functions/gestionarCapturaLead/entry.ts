@@ -1,6 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
 import { emitirSenalLeadRegistrado } from "../../shared/emitirSenalLeadRegistrado.ts";
+import { sincronizarAvatarPaciente } from "../../shared/patientAvatarSync.ts";
 
 const filas = (r: any): any[] => Array.isArray(r) ? r : (r?.items ?? []);
 const txt = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -154,6 +155,12 @@ export default async function(req: Request): Promise<Response> {
         patient = await db.Patient.create({ ...patientData, estado_relacion: "LEAD" });
       }
       await db.ZernioConversacion.update(conversation.id, { patient_id: patient.id });
+      await sincronizarAvatarPaciente(db, {
+        patientId: patient.id,
+        avatarUrl: conversation.contacto_avatar,
+        tenantId: session.tenant_id,
+        empresaId: session.empresa_id,
+      });
       await db.LeadCaptureSession.update(session.id, {
         estado: "COMPLETADA",
         submitted_at: new Date().toISOString(),
