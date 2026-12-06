@@ -51,7 +51,17 @@ export async function reservarValoracionDesdeSeleccion({ db, apiKey, oferta, opc
 
   const previas = await db.Cita.filter({ tenant_id: tenantId, conversacion_id: crm.id, fecha, hora }, null, 5);
   const yaReservada = (previas || []).find((c: any) => !ESTADOS_INACTIVOS.includes(c.estado));
-  if (yaReservada) return { estado: "RESERVADA", cita_id: yaReservada.id, repetida: true };
+  if (yaReservada) {
+    // Si la creación de la cita se completó pero falló el envío de confirmación,
+    // el reintento vuelve a emitir el mismo mensaje con la misma clave idempotente.
+    const sedesPrevias = await db.Sede.filter({ id: oferta.sede_id, tenant_id: tenantId }, null, 1);
+    const sedePrevia = sedesPrevias?.[0];
+    const lugarPrevio = [txt(sedePrevia?.nombre), txt(sedePrevia?.direccion), txt(sedePrevia?.ciudad)].filter(Boolean).join(", ");
+    await enviar(db, apiKey, oferta, crm,
+      `¡Listo, ${txt(paciente.first_name) || "tu"} valoración quedó confirmada! 💗\\n\\n📅 ${fechaHumana(fecha, hora, zona)}\\n👩‍⚕️ Te atiende ${txt(yaReservada.profesional)}${lugarPrevio ? `\\n📍 ${lugarPrevio}` : ""}\\n\\nSi necesitas cambiar el horario, escríbenos por aquí.`,
+      `valoracion-cita-${oferta.id}-confirmacion`);
+    return { estado: "RESERVADA", cita_id: yaReservada.id, repetida: true };
+  }
 
   const ambito = { tenant_id: tenantId, empresa_id: oferta.empresa_id, sede_id: oferta.sede_id };
   const [servicios, horarios, profesionales, citas, bloqueos, sedes] = await Promise.all([
