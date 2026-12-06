@@ -44,7 +44,7 @@ const WHATSAPP_TEST_ALLOWLIST = [
     sedeId: "69f6d2dd16061566f59a2d42",
     accountId: "6afcc752f863b15e49527e3d",
     conversationId: "6afcc77c766e6d5dcfd1ab63",
-    conversationRecordId: "6afcc780acd90d44180aab53",
+    conversationRecordId: "6b0f57a3437b7dde436cdaad",
   },
   {
     tenantId: "69cfb3cd04d115e0f255f6a2",
@@ -1151,29 +1151,29 @@ async function procesarTenant(base44, config, contexto) {
 
     try {
       const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
-      ultimo = mensajes[mensajes.length - 1];
-      if (!ultimo || ultimo.propio || !texto(ultimo.texto)) { resumen.omitidas += 1; continue; }
+      ultimo = mensajes[mensajes.length - 1] || null;
       if (triggerEvent) {
-        const coincideEventoREST = Boolean(
+        const coincideEventoREST = Boolean(ultimo && (
           (triggerEvent.zernio_message_id && (ultimo.zernioMessageId === triggerEvent.zernio_message_id || ultimo.id === triggerEvent.zernio_message_id)) ||
           (triggerEvent.platform_message_id && ultimo.platformMessageId === triggerEvent.platform_message_id) ||
           (triggerEvent.message_id_source === "ZERNIO" && triggerEvent.message_id && ultimo.id === triggerEvent.message_id) ||
           (triggerEvent.message_id_source === "PLATFORM" && triggerEvent.message_id && ultimo.platformMessageId === triggerEvent.message_id)
-        );
+        ));
         const crmTimestamp = Date.parse(forcedConversation?.ultimo_mensaje_enviado_en || "");
         const eventoTimestamp = Date.parse(triggerEvent.mensaje_enviado_en || "");
-        const restTimestamp = Date.parse(ultimo.fecha || "");
+        const restTimestamp = Date.parse(ultimo?.fecha || "");
+        const restNoEsPosterior = !ultimo || (Number.isFinite(restTimestamp) && Number.isFinite(eventoTimestamp) && restTimestamp <= eventoTimestamp);
         const coincideResumenCRM = Boolean(
           !coincideEventoREST &&
           triggerEvent.mensaje_direccion === "incoming" &&
           triggerEvent.mensaje_texto_presente === true &&
+          texto(triggerEvent.mensaje_texto) &&
           texto(triggerEvent.platform_message_id) &&
           texto(forcedConversation?.ultimo_mensaje_id) === texto(triggerEvent.platform_message_id) &&
           Number.isFinite(crmTimestamp) &&
           Number.isFinite(eventoTimestamp) &&
           crmTimestamp === eventoTimestamp &&
-          Number.isFinite(restTimestamp) &&
-          restTimestamp <= eventoTimestamp &&
+          restNoEsPosterior &&
           texto(forcedConversation?.ultimo_mensaje) === texto(triggerEvent.mensaje_texto)
         );
         if (coincideResumenCRM) {
@@ -1197,6 +1197,7 @@ async function procesarTenant(base44, config, contexto) {
           continue;
         }
       }
+      if (!ultimo || ultimo.propio || !texto(ultimo.texto)) { resumen.omitidas += 1; continue; }
 
       // Una sola lectura recupera el registro actual y el historial breve necesario
       // para agrupar preguntas equivalentes; evita consultas adicionales al backend.
@@ -2440,6 +2441,78 @@ export default async function (req) {
           if (!conversacionCRM || conversacionCRM.cuenta_id !== evento.account_id || conversacionCRM.canal !== senal.canal) {
             await cerrarSenal("SKIPPED", "El registro CRM de conversación no coincide con el evento y la cuenta de origen.");
             return { signal_id: signalId, estado: "SKIPPED", motivo: "Identidad de conversación no validada." };
+          }
+
+          // Un mismo hilo externo no puede apuntar a más de un registro CRM/paciente.
+          // Ante ambigüedad se detiene el agente, se genera una alerta visible y se informa
+          // al contacto sin revelar nombres, documentos ni datos de terceros.
+          const candidatosCRM = await base44.asServiceRole.entities.ZernioConversacion.filter(
+            { tenant_id: tenantId, empresa_id: config.empresa_id, conversacion_id: senal.conversacion_id, canal: senal.canal, cuenta_id: evento.account_id },
+            null,
+            20,
+          );
+          const patientIds = [...new Set((candidatosCRM || []).map((r) => texto(r.patient_id)).filter(Boolean))];
+          const hayDuplicidad = (candidatosCRM || []).length > 1 || patientIds.length > 1;
+          if (hayDuplicidad) {
+            const registrosDetectados = Math.max((candidatosCRM || []).length, patientIds.length);
+            const dedupeKey = `IDENTIDAD_AMBIGUA:${tenantId}:${senal.canal}:${senal.conversacion_id}`;
+            const alertasPrevias = await base44.asServiceRole.entities.AlertaIntegridadPaciente.filter(
+              { tenant_id: tenantId, dedupe_key: dedupeKey, estado: { $ne: "RESUELTA" } },
+              null,
+              1,
+            );
+            const ahora = new Date().toISOString();
+            const patientRows = patientIds.length
+              ? await base44.asServiceRole.entities.Patient.filter({ tenant_id: tenantId, id: { $in: patientIds } }, null, 20)
+              : [];
+            const nombres = [...new Set((patientRows || []).map((p) => texto(p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" "))).filter(Boolean))];
+            const detalle = `Se detectaron ${registrosDetectados} registros vinculados al mismo hilo externo. El agente bloqueó la consulta y gestión de citas hasta que el equipo consolide o corrija la identidad.`;
+            if (alertasPrevias?.[0]?.id) {
+              await base44.asServiceRole.entities.AlertaIntegridadPaciente.update(alertasPrevias[0].id, {
+                last_detected_at: ahora,
+                occurrences: (Number(alertasPrevias[0].occurrences) || 1) + 1,
+                registros_detectados: registrosDetectados,
+                conversation_record_ids: (candidatosCRM || []).map((r) => r.id),
+                patient_ids: patientIds,
+                patient_names: nombres,
+                detalle,
+                source_event_id: evento.id,
+              });
+            } else {
+              await base44.asServiceRole.entities.AlertaIntegridadPaciente.create({
+                tenant_id: tenantId,
+                empresa_id: config.empresa_id,
+                sede_id: config.sede_id || "",
+                tipo: patientIds.length > 1 ? "IDENTIDAD_AMBIGUA" : "CONVERSACION_DUPLICADA",
+                estado: "ABIERTA",
+                prioridad: "ALTA",
+                dedupe_key: dedupeKey,
+                canal: senal.canal,
+                conversacion_id: senal.conversacion_id,
+                conversation_record_ids: (candidatosCRM || []).map((r) => r.id),
+                patient_ids: patientIds,
+                patient_names: nombres,
+                registros_detectados: registrosDetectados,
+                detalle,
+                source_event_id: evento.id,
+                first_detected_at: ahora,
+                last_detected_at: ahora,
+                occurrences: 1,
+              });
+            }
+            const respuestaIdentidad = `Para continuar, necesitamos revisar tu registro en nuestro sistema. Detectamos ${registrosDetectados} registros asociados a esta conversación y debemos unificarlos o corregirlos antes de consultar o gestionar tu cita. Nuestro equipo ya recibió una alerta y te ayudará a resolverlo.`;
+            const envioIdentidad = await sendZernioMessage({
+              db: base44.asServiceRole.entities,
+              apiKey: apiKeyZernio,
+              tenant: { tenant_id: tenantId, empresa_id: config.empresa_id, sede_id: config.sede_id || "", profile_id: evento.profile_id },
+              conversation: { id: senal.conversacion_id, account_id: evento.account_id, canal: senal.canal },
+              actor: { id: "Sistema · Integridad de pacientes", label: "SILOH IA" },
+              origin: "AI",
+              payload: { type: "text", text: respuestaIdentidad },
+              idempotencyKey: `identity-conflict:${tenantId}:${evento.platform_message_id || evento.event_id}`,
+            });
+            await cerrarSenal("PROCESSED", `Identidad ambigua: alerta creada/actualizada y respuesta de contención enviada (${envioIdentidad?.record?.id || "envío confirmado"}).`);
+            return { signal_id: signalId, estado: "PROCESSED", motivo: "Identidad ambigua; se bloqueó la gestión y se notificó al contacto.", registros_detectados: registrosDetectados };
           }
 
           const forcedConversation = {
