@@ -65,10 +65,11 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
   // No se reemplazan datos del proveedor con valores de la ficha clínica.
   const telefonoZernio = conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number;
   const correoZernio = conversacion.contacto_email || conversacion.email || conversacion.contact?.email;
-  const telefono = telefonoZernio || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
-  const correo = correoZernio || pacienteVinculado?.email || "";
-  const identificacion = [pacienteVinculado?.document_type, pacienteVinculado?.document_number]
-    .filter(Boolean).join(" ");
+  const telefono = telefonoZernio || conversacion.lead_phone || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
+  const correo = correoZernio || conversacion.lead_email || pacienteVinculado?.email || "";
+  const tipoIdentificacion = conversacion.lead_document_type || pacienteVinculado?.document_type || "";
+  const numeroIdentificacion = conversacion.lead_document_number || pacienteVinculado?.document_number || "";
+  const identificacion = [tipoIdentificacion, numeroIdentificacion].filter(Boolean).join(" ");
 
   useEffect(() => {
     setTipoOrigen(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
@@ -114,7 +115,7 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
           <DatoFila icon={Mail} label="Correo" value={correo || "No disponible"} href={correo ? `mailto:${correo}` : null} />
           <DatoFila icon={FileText} label="Identificación" value={identificacion || "No disponible"} />
         </div>
-        {patientId && pacienteVinculado && <p className="text-[10px] text-slate-400">Datos complementados desde la ficha de Smart Clinik.</p>}
+        {(conversacion.lead_phone || conversacion.lead_email || conversacion.lead_document_number || (patientId && pacienteVinculado)) && <p className="text-[10px] text-slate-400">Datos completados con información compartida en el chat y/o la ficha de Smart Clinik.</p>}
       </SeccionColapsable>
 
       {conversacion.atribucion_meta &&
