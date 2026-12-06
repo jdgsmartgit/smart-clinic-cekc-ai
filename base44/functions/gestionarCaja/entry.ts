@@ -298,6 +298,8 @@ export default async function(req: Request): Promise<Response> {
       return Response.json(result);
     }
 
+    if (!user) return Response.json({ error: "Autenticación requerida.", code: "AUTH_REQUIRED" }, { status: 401 });
+
     if (args?.action === "editar_efectivo_real") {
       if (!user) return Response.json({ error: "Autenticación requerida.", code: "AUTH_REQUIRED" }, { status: 401 });
       const cierreId = String(args?.cierre_id || "").trim();
