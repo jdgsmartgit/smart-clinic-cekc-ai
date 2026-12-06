@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { User, MapPin, Briefcase, Heart, Phone, Building2, StickyNote, AtSign } from "lucide-react";
+import { User, MapPin, Briefcase, Heart, Phone, Building2, StickyNote, AtSign, BadgeCheck } from "lucide-react";
 import { differenceInYears, format } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -36,6 +36,19 @@ export default function GeneralDataSection({ patient }) {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+        <h3 className="text-lg font-semibold text-slate-800 mb-6 flex items-center gap-2">
+          <BadgeCheck className="w-5 h-5 text-teal-600" />
+          Estado del cliente
+        </h3>
+        <div className="flex flex-wrap items-center gap-3 mb-2">
+          <span className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold ${patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
+            {patient.estado_relacion || "Sin clasificar"}
+          </span>
+          <span className="text-xs text-slate-500">Estado comercial de la persona</span>
+        </div>
+      </div>
+
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <h3 className="text-lg font-semibold text-slate-800 mb-6 flex items-center gap-2">
           <User className="w-5 h-5 text-teal-600" />
