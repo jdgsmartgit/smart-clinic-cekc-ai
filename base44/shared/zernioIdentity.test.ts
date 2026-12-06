@@ -304,7 +304,7 @@ Deno.test("4. coincidencia ambigua no atribuye", async () => {
     conversations: [conversationRecord({ asignado_user_id: "user-A" }), conversationRecord({ id: "conv-2", asignado_user_id: "user-B" })],
   });
   const result: any = await processZernioEvent(db, state.events[0]);
-  expect(result.reason === "AMBIGUOUS_CONVERSATION", "Debe rechazar coincidencias ambiguas");
+  expect(result.reason === "AMBIGUOUS_CONVERSATION_ASSIGNMENT", "Debe rechazar conversaciones con responsables incompatibles");
   expect(state.conversationWrites.length === 0, "No debe atribuir con ambigüedad");
 });
 
@@ -317,7 +317,7 @@ Deno.test("14. un error definitivo no se reintenta automáticamente", async () =
   expect(state.events[0].processing_status === "FAILED", "Debe quedar FAILED");
 
   const reintento: any = await processZernioEvent(db, state.events[0]);
-  expect(reintento.status === "FAILED" && reintento.reason === "AMBIGUOUS_CONVERSATION", "Un FAILED no se reprocesa");
+  expect(reintento.status === "FAILED" && reintento.reason === "AMBIGUOUS_CONVERSATION_ASSIGNMENT", "Un FAILED no se reprocesa");
   expect(state.conversationWrites.length === 0 && !state.events[0].next_attempt_at, "Sin escrituras ni nueva espera");
 });
 
