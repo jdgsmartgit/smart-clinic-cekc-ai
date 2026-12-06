@@ -4,6 +4,7 @@ import { formatearHora } from "@/utils/fechaRegional";
 import { ArrowLeft, CheckCircle2, Check, CheckCheck, AlertCircle, Clock, Loader2, ChevronLeft, ChevronRight, UserRound, Target, Sparkles, CalendarClock, MessageSquareText, Tag } from "lucide-react";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import PanelDatosConversacion from "./PanelDatosConversacion";
+import PhotoLightbox from "@/components/ui/PhotoLightbox";
 import AdjuntoMensaje from "./AdjuntoMensaje";
 import CompositorMensaje from "./CompositorMensaje";
 import OfertaHorariosDialog from "./OfertaHorariosDialog";
@@ -160,7 +161,7 @@ export default function ConversacionDetalle({
                 <ArrowLeft className="w-5 h-5" />
               </button>
               <div className="flex items-center gap-2.5 min-w-0">
-                {conversacion.contacto_avatar ? <img src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 rounded-full object-cover border border-slate-100 shrink-0" /> :
+                {conversacion.contacto_avatar ? <PhotoLightbox src={conversacion.contacto_avatar} alt={nombre} className="w-9 h-9 border border-slate-100" imageClassName="w-full h-full rounded-full object-cover" /> :
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-800 truncate">{nombre}</p>
