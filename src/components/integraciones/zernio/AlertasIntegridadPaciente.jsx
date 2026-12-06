@@ -18,7 +18,6 @@ export default function AlertasIntegridadPaciente() {
 
   useEffect(() => {
     if (!tenant?.id) return undefined;
-    let activo = true;
     const refrescar = async () => {
       try {
         await cargar();
@@ -32,7 +31,6 @@ export default function AlertasIntegridadPaciente() {
     });
     const intervalId = window.setInterval(refrescar, 60000);
     return () => {
-      activo = false;
       window.clearInterval(intervalId);
       unsubscribe?.();
     };
