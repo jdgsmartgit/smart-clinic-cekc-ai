@@ -43,7 +43,7 @@ Deno.test("la normalización histórica solo cierra señales informativas PENDIN
       },
       updateMany: async (query: unknown, update: unknown) => {
         updates.push({ query, update });
-        return { updated: 1 };
+        return { updated: 2 };
       },
     },
   };
@@ -57,12 +57,14 @@ Deno.test("la normalización histórica solo cierra señales informativas PENDIN
   assert(filterQuery.empresa_id === "company-1", "Debe limitar por empresa");
   assert(filterQuery.processing_status === "PENDING", "Debe seleccionar solo PENDING");
   assert(sort === "created_date" && limit === 100, "Debe respetar orden y límite de lote");
-  assert(updates.length === 2, "Debe cerrar ambas señales informativas");
-  for (const item of updates as Array<{query: Record<string, unknown>; update: any}>) {
-    assert(item.query.processing_status === "PENDING", "La actualización debe ser condicional al estado PENDING");
-    assert(item.update.$set.processing_status === "SKIPPED", "Debe cerrar como SKIPPED");
-    assert(item.update.$set.processor_token === "", "Debe limpiar el fencing token");
-  }
+  assert(updates.length === 1, "Debe ejecutar una sola escritura masiva por lote");
+  const item = updates[0] as {query: Record<string, any>; update: any};
+  assert(item.query.tenant_id === "tenant-1", "La escritura debe limitarse al tenant");
+  assert(item.query.empresa_id === "company-1", "La escritura debe limitarse a la empresa");
+  assert(item.query.processing_status === "PENDING", "La actualización debe ser condicional al estado PENDING");
+  assert(item.query.id.$in.length === 2, "Debe restringir la escritura a los IDs consultados");
+  assert(item.update.$set.processing_status === "SKIPPED", "Debe cerrar como SKIPPED");
+  assert(item.update.$set.processor_token === "", "Debe limpiar el fencing token");
 });
 
 Deno.test("la normalización no ejecuta escrituras si falta el alcance tenant/empresa", async () => {
