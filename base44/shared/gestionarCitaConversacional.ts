@@ -26,11 +26,11 @@ function minutos(fecha: string, hora: string) {
 
 export async function gestionarCitaConversacional({
   db, tenantId, conversationRecordId, externalConversationId,
-  operation, appointmentId = "", fecha = "", hora = "", actor = "SILOH IA",
+  operation, appointmentId = "", appointmentDate = "", appointmentTime = "", fecha = "", hora = "", actor = "SILOH IA",
 }: {
   db: any; tenantId: string; conversationRecordId: string; externalConversationId: string;
   operation: "CONSULTAR" | "CANCELAR" | "REPROGRAMAR";
-  appointmentId?: string; fecha?: string; hora?: string; actor?: string;
+  appointmentId?: string; appointmentDate?: string; appointmentTime?: string; fecha?: string; hora?: string; actor?: string;
 }) {
   if (!tenantId || !conversationRecordId || !externalConversationId) {
     return { estado: "ERROR", codigo: "CONTEXTO_INCOMPLETO", mensaje: "No se pudo validar la conversación y su tenant." };
@@ -58,7 +58,11 @@ export async function gestionarCitaConversacional({
   }
 
   let cita = appointmentId ? citas.find((c: any) => c.id === appointmentId) : null;
-  if (!appointmentId && citas.length === 1) cita = citas[0];
+  if (!cita && (appointmentDate || appointmentTime)) {
+    const candidatas = citas.filter((c: any) => (!appointmentDate || c.fecha === appointmentDate) && (!appointmentTime || c.hora === appointmentTime));
+    if (candidatas.length === 1) cita = candidatas[0];
+  }
+  if (!appointmentId && !appointmentDate && !appointmentTime && citas.length === 1) cita = citas[0];
   if (!cita && citas.length > 1) {
     return { estado: "REQUIERE_SELECCION", citas: citas.map((c: any) => ({
       id: c.id, servicio: c.servicio, fecha: c.fecha, hora: c.hora,
