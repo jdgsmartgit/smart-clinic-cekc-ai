@@ -303,7 +303,7 @@ export default async function (req: Request): Promise<Response> {
         account_id: oferta.account_id,
         canal: oferta.canal,
       },
-      actor: { id: user?.id || "workflow:automatizacionBandeja", label: user?.full_name || user?.email || (trustedWorkflow ? "Agente IA" : "Asesor") },
+      actor: { id: user?.id || "workflow:automatizacionBandeja", label: user?.full_name || user?.email || (trustedWorkflow ? "SILOH IA" : "Asesor") },
       origin: trustedWorkflow ? "AI" : "HUMAN",
       payload: built.payload,
       idempotencyKey: `oferta-horarios:${oferta.id}`,
