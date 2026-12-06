@@ -269,6 +269,78 @@ export default async function(req: Request): Promise<Response> {
       });
     }
 
+    if (action === "listar_catalogos") {
+      const [categoryRows, supplierRows] = await Promise.all([
+        db.CategoriaGasto.filter({ tenant_id: scope.tenant_id }, "nombre", 500),
+        db.Proveedor.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id }, "nombre", 500)
+      ]);
+      const categorias = (categoryRows || []).filter((x: any) =>
+        x.activa !== false && (!x.empresa_id || x.empresa_id === scope.empresa_id) &&
+        (!x.sede_id || !scope.sede_id || x.sede_id === scope.sede_id)
+      );
+      const terceros = (supplierRows || []).filter((x: any) =>
+        x.activo !== false && (!x.sede_id || !scope.sede_id || x.sede_id === scope.sede_id)
+      );
+      return Response.json({ success: true, categorias, terceros });
+    }
+
+    if (action === "registrar_conciliacion") {
+      if (!OPERATOR_ROLES.has(role) && user.role !== "admin") {
+        return responseError("Rol sin permiso para conciliar movimientos.", "RECONCILIATION_FORBIDDEN", 403);
+      }
+      const movementId = txt(args.movimiento_id);
+      const movementRows = await db.MovimientoTesoreria.filter({
+        id: movementId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id
+      }, undefined, 1);
+      const movement = movementRows?.[0];
+      if (!movement || movement.estado !== "CONTABILIZADO") {
+        return responseError("Movimiento contabilizado no encontrado en el ámbito.", "MOVEMENT_NOT_FOUND", 404);
+      }
+      const account = await getAccount(db, scope, String(movement.cuenta_financiera_id));
+      if (!account || account.requiere_conciliacion !== true) {
+        return responseError("La cuenta no requiere conciliación o está fuera del ámbito.", "RECONCILIATION_NOT_REQUIRED", 409);
+      }
+      if (movement.conciliacion_estado === "CONCILIADO") {
+        return responseError("El movimiento ya está conciliado. No se permite sobrescribir la evidencia.", "ALREADY_RECONCILED", 409);
+      }
+      const statementDate = txt(args.fecha_extracto);
+      const statementAmount = money(args.monto_extracto);
+      if (!validDate(statementDate) || !Number.isFinite(statementAmount) || statementAmount < 0) {
+        return responseError("Fecha o monto del extracto inválido.", "INVALID_STATEMENT_DATA");
+      }
+      const difference = money(statementAmount - Number(movement.monto));
+      const state = Math.abs(difference) <= 0.01 ? "CONCILIADO" : "DIFERENCIA";
+      const reconciliation = await db.ConciliacionTesoreria.create({
+        tenant_id: scope.tenant_id, empresa_id: scope.empresa_id,
+        sede_id: movement.sede_id || account.sede_id || scope.sede_id,
+        cuenta_financiera_id: account.id, movimiento_id: movement.id,
+        estado: state, fecha_extracto: statementDate, monto_extracto: statementAmount,
+        monto_movimiento: Number(movement.monto), diferencia: difference,
+        referencia_externa: txt(args.referencia_externa),
+        observacion: txt(args.observacion),
+        conciliado_por: String(user.id), conciliado_en: new Date().toISOString()
+      });
+      await db.MovimientoTesoreria.update(movement.id, {
+        conciliacion_estado: state, conciliacion_id: reconciliation.id
+      });
+      return Response.json({ success: true, conciliacion: reconciliation, movimiento_id: movement.id });
+    }
+
+    if (action === "listar_conciliaciones") {
+      const accountId = txt(args.cuenta_financiera_id);
+      const query: any = { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id };
+      if (accountId) {
+        const account = await getAccount(db, scope, accountId);
+        if (!account) return responseError("Cuenta no encontrada.", "ACCOUNT_NOT_FOUND", 404);
+        query.cuenta_financiera_id = accountId;
+      }
+      if (["admin_sede", "operador"].includes(role) || (access.membership as any).sede_id) {
+        query.sede_id = scope.sede_id;
+      }
+      const rows = await db.ConciliacionTesoreria.filter(query, "-conciliado_en", Math.min(100, Math.max(1, Number(args.limit) || 50)));
+      return Response.json({ success: true, conciliaciones: rows || [] });
+    }
+
     if (action === "listar_movimientos") {
       const accountId = txt(args.cuenta_financiera_id);
       const query: any = { tenant_id: scope.tenant_id, empresa_id: scope.empresa_id };
