@@ -408,8 +408,10 @@ export async function sincronizarIndice({
             if ((actual.contacto_nombre || "") !== (conversacion.contacto_nombre || "")) {
               cambios.contacto_nombre = conversacion.contacto_nombre || actual.contacto_nombre || "Contacto";
             }
-            if ((actual.contacto_avatar || "") !== (conversacion.contacto_avatar || "")) {
-              cambios.contacto_avatar = conversacion.contacto_avatar || "";
+            // Una respuesta del proveedor sin avatar no debe borrar una foto ya válida.
+            if (conversacion.contacto_avatar && /^https:\/\//i.test(conversacion.contacto_avatar) &&
+                actual.contacto_avatar !== conversacion.contacto_avatar) {
+              cambios.contacto_avatar = conversacion.contacto_avatar;
             }
             if (tel && !actual.contacto_telefono) {
               cambios.contacto_telefono = tel;
