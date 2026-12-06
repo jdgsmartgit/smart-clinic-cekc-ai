@@ -95,12 +95,12 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-100 to-teal-100 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">{inicialDe(nombre)}</div>}
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-slate-800 leading-snug truncate">{nombre}</p>
-            <span className={`mt-1 inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${estadoClienteClass}`}>
-              {estadoCliente}
-            </span>
             <p className="mt-1 text-[11px] text-slate-500 flex items-center gap-1 truncate">
               <IconoCanal className="w-3 h-3 shrink-0" /> {canal}
             </p>
+            <span className={`mt-1 inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${estadoClienteClass}`}>
+              {estadoCliente}
+            </span>
           </div>
         </div>
         <div className="space-y-2.5">
