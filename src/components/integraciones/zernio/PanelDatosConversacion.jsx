@@ -8,7 +8,7 @@ import SelectorBuscable from "./SelectorBuscable";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import NotasEtiquetas from "./NotasEtiquetas";
 import SeguimientosComerciales from "./SeguimientosComerciales";
-import { acumularDatosLead } from "@/shared/agenteConversacion";
+import { acumularDatosLead } from "../../../../base44/shared/agenteConversacion.ts";
 
 const campoClass =
   "w-full h-9 rounded-lg border border-sage-300 bg-white px-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sage-200 disabled:bg-sage-50 disabled:text-slate-400";
