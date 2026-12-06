@@ -8,6 +8,7 @@ import SelectorBuscable from "./SelectorBuscable";
 import { canalInfo, inicialDe } from "@/components/integraciones/zernio/canales.jsx";
 import NotasEtiquetas from "./NotasEtiquetas";
 import SeguimientosComerciales from "./SeguimientosComerciales";
+import { acumularDatosLead } from "@/shared/agenteConversacion";
 
 const campoClass =
   "w-full h-9 rounded-lg border border-sage-300 bg-white px-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sage-200 disabled:bg-sage-50 disabled:text-slate-400";
@@ -28,7 +29,7 @@ function DatoFila({ icon: Icon, label, value, href }) {
   );
 }
 
-export default function PanelDatosConversacion({ conversacion, equipo = [], servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onSeguimientosCountChange }) {
+export default function PanelDatosConversacion({ conversacion, mensajes = [], equipo = [], servicios = [], onInteresChange, onOrigenChange, onHistorialInteres, onAgregarNota, onEliminarNota, onAgregarEtiqueta, onQuitarEtiqueta, onSeguimientosCountChange }) {
   const [tipoOrigen, setTipoOrigen] = useState(conversacion.origen_lead_tipo || (conversacion.atribucion_meta ? "PAGADO" : "NO_IDENTIFICADO"));
   const [subtipoOrigen, setSubtipoOrigen] = useState(conversacion.origen_lead_subtipo || (conversacion.atribucion_meta ? "ANUNCIO" : "NO_IDENTIFICADO"));
   const [notasOrigen, setNotasOrigen] = useState(conversacion.origen_lead_notas || "");
@@ -65,10 +66,11 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
   // No se reemplazan datos del proveedor con valores de la ficha clínica.
   const telefonoZernio = conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number;
   const correoZernio = conversacion.contacto_email || conversacion.email || conversacion.contact?.email;
-  const telefono = telefonoZernio || conversacion.lead_phone || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
-  const correo = correoZernio || conversacion.lead_email || pacienteVinculado?.email || "";
-  const tipoIdentificacion = conversacion.lead_document_type || pacienteVinculado?.document_type || "";
-  const numeroIdentificacion = conversacion.lead_document_number || pacienteVinculado?.document_number || "";
+  const datosDesdeMensajes = acumularDatosLead(mensajes);
+  const telefono = telefonoZernio || conversacion.lead_phone || datosDesdeMensajes.phone || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
+  const correo = correoZernio || conversacion.lead_email || datosDesdeMensajes.email || pacienteVinculado?.email || "";
+  const tipoIdentificacion = conversacion.lead_document_type || datosDesdeMensajes.document_type || pacienteVinculado?.document_type || "";
+  const numeroIdentificacion = conversacion.lead_document_number || datosDesdeMensajes.document_number || pacienteVinculado?.document_number || "";
   const identificacion = [tipoIdentificacion, numeroIdentificacion].filter(Boolean).join(" ");
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export default function PanelDatosConversacion({ conversacion, equipo = [], serv
           <DatoFila icon={Mail} label="Correo" value={correo || "No disponible"} href={correo ? `mailto:${correo}` : null} />
           <DatoFila icon={FileText} label="Identificación" value={identificacion || "No disponible"} />
         </div>
-        {(conversacion.lead_phone || conversacion.lead_email || conversacion.lead_document_number || (patientId && pacienteVinculado)) && <p className="text-[10px] text-slate-400">Datos completados con información compartida en el chat y/o la ficha de Smart Clinik.</p>}
+        {(conversacion.lead_phone || conversacion.lead_email || conversacion.lead_document_number || Object.values(datosDesdeMensajes).some(Boolean) || (patientId && pacienteVinculado)) && <p className="text-[10px] text-slate-400">Datos complementados desde Zernio, mensajes de la conversación y/o la ficha de Smart Clinik.</p>}
       </SeccionColapsable>
 
       {conversacion.atribucion_meta &&
