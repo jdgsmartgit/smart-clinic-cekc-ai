@@ -97,6 +97,7 @@ function CierreDetalle({ cierre, consecutivo, canEditReal, onEditReal }) {
         <div className="rounded-xl border border-slate-200 p-3 space-y-2">
           <p className="text-xs text-slate-400 uppercase">Estado de conciliación</p>
           <p className="font-semibold text-slate-700">{cierre.conciliacion_estado || "Sin conciliar"}</p>
+          {cierre.tesoreria_estado && <div className="mt-2 rounded-lg border border-slate-200 p-2 text-xs"><p className="font-semibold text-slate-700">Vínculo con Tesorería: {cierre.tesoreria_estado}</p><p className="text-slate-500">Saldo libro: {fmt(cierre.tesoreria_saldo_snapshot)} · Diferencia vs. efectivo esperado: {fmt(cierre.tesoreria_diferencia_snapshot)}</p></div>}
           {audit.correccion_inferida && (
             <div className="rounded-lg bg-blue-50 p-2 text-xs text-blue-800">
               <strong>Corrección reconstruida:</strong> {fmt(audit.correccion_inferida.valor_anterior)} → {fmt(audit.correccion_inferida.valor_corregido)}. {audit.correccion_inferida.criterio}
