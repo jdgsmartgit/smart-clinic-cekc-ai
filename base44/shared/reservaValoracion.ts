@@ -56,7 +56,7 @@ export async function reservarValoracionDesdeSeleccion({ db, apiKey, oferta, opc
       fecha_modificacion: ahoraRegional,
     });
     await enviar(db, apiKey, oferta, crm,
-      "¡Perfecto! 💗 Tengo seleccionado el horario que elegiste. Para registrar tus datos y confirmar la valoración, compárteme por favor en un solo mensaje:\\n\\n• Tipo de documento (CC, CE, TI, PA o RC)\\n• Número de identificación\\n• Nombres y apellidos completos\\n• Número de celular\\n• Correo electrónico",
+      "¡Perfecto! 💗 Tengo seleccionado el horario que elegiste. Para registrar tus datos y confirmar la valoración, compárteme por favor en un solo mensaje:\n\n• Tipo de documento (CC, CE, TI, PA o RC)\n• Número de identificación\n• Nombres y apellidos completos\n• Número de celular\n• Correo electrónico",
       `valoracion-cita-${oferta.id}-solicitud-datos`);
     return { estado: "PENDIENTE_DATOS", motivo: "Horario seleccionado; se solicitaron los datos obligatorios antes de reservar." };
   }
