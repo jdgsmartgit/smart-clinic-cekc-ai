@@ -2468,7 +2468,41 @@ export default async function (req) {
         return zernioRequest(`/v1/inbox/conversations?${params.toString()}`, apiKey);
       });
 
-      const pagina = getRows(data, "conversations").map(normalizarConversacion).filter((c) => c.id);
+      const filasRemotas = getRows(data, "conversations");
+
+      // Diagnóstico temporal y acotado: inbox.list es la ruta real usada al abrir
+      // conversaciones desde la lista. Inspecciona solo la estructura del contacto
+      // de prueba; nunca registra valores personales, mensajes ni URLs completas.
+      const filaPrueba = filasRemotas.find((fila) =>
+        String(fila?._id || fila?.id || fila?.conversationId || "") === "6afcc77c766e6d5dcfd1ab63"
+      );
+      if (filaPrueba) {
+        const candidatePaths = [
+          "participantPicture", "participantPictureUrl", "participant_picture",
+          "participant_picture_url", "avatarUrl", "avatar", "profilePictureUrl",
+          "profile_picture_url", "contact.participantPicture", "contact.avatarUrl",
+          "contact.profilePictureUrl", "participant.picture", "participant.avatar",
+          "contact.picture", "contact.profilePicture",
+        ];
+        const inspect = (path) => {
+          const value = path.split(".").reduce((obj, key) => obj?.[key], filaPrueba);
+          return {
+            path,
+            present: value !== undefined && value !== null && value !== "",
+            type: Array.isArray(value) ? "array" : typeof value,
+            isHttps: typeof value === "string" && /^https:\/\//i.test(value.trim()),
+            length: typeof value === "string" ? value.length : undefined,
+          };
+        };
+        console.info("[ZERNIO_AVATAR_DIAG_LIST]", JSON.stringify({
+          rootKeys: Object.keys(filaPrueba).sort(),
+          contactKeys: filaPrueba.contact && typeof filaPrueba.contact === "object" ? Object.keys(filaPrueba.contact).sort() : [],
+          participantKeys: filaPrueba.participant && typeof filaPrueba.participant === "object" ? Object.keys(filaPrueba.participant).sort() : [],
+          candidates: candidatePaths.map(inspect),
+        }));
+      }
+
+      const pagina = filasRemotas.map(normalizarConversacion).filter((c) => c.id);
       const ids = pagina.map((c) => c.id);
       const [indice, equipo, servicios, ciclosSLA] = await Promise.all([
         ids.length
