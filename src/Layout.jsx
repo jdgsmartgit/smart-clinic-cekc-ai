@@ -20,7 +20,8 @@ import {
   ShoppingBag,
   MessageCircle,
   Bell,
-  ShieldCheck
+  ShieldCheck,
+  Landmark
 } from "lucide-react";
 import SedeSelector from "@/components/layout/SedeSelector";
 import ContextoClinica from "@/components/layout/ContextoClinica";
@@ -48,6 +49,7 @@ const navItems = [
   { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
   { name: "Compras", icon: ShoppingBag, page: "Compras", permisoRequerido: "compras:ver" },
   { name: "Gastos", icon: Receipt, page: "Gastos", permisoRequerido: "gastos:ver" },
+  { name: "Tesorería", icon: Landmark, page: "Tesoreria", permisoRequerido: "tesoreria:ver" },
   { name: "Reportes", icon: BarChart2, page: "Reportes", permisoRequerido: "reportes:ver" },
   { name: "Configuración", icon: Settings, page: "Configuracion", permisoRequerido: "configuracion:ver" },
 ];
