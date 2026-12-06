@@ -24,6 +24,7 @@ import { reservarValoracionDesdeSeleccion } from "../../shared/reservaValoracion
 import { gestionarCitaConversacional } from "../../shared/gestionarCitaConversacional.ts";
 import { esSenalInformativa, NOTA_SENAL_INFORMATIVA, normalizarSenalesInformativasPendientes } from "../../shared/zernioInboxSignal.ts";
 import { emitirSenalLeadRegistrado } from "../../shared/emitirSenalLeadRegistrado.ts";
+import { sincronizarAvatarPaciente } from "../../shared/patientAvatarSync.ts";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -106,6 +107,12 @@ async function reconciliarPacienteConversacion(db, conversacion, datosLead) {
 
   const paciente = unicos[0];
   await db.ZernioConversacion.update(conversacion.id, { patient_id: paciente.id });
+  await sincronizarAvatarPaciente(db, {
+    patientId: paciente.id,
+    avatarUrl: conversacion.contacto_avatar,
+    tenantId: conversacion.tenant_id,
+    empresaId: conversacion.empresa_id,
+  });
   const conversacionActualizada = { ...conversacion, patient_id: paciente.id };
   await emitirSenalLeadRegistrado(db, conversacionActualizada, paciente.id);
   return { estado: "VINCULADO", patient_id: paciente.id };
@@ -2127,6 +2134,12 @@ export default async function (req) {
       const conversacionActualizada = await db.ZernioConversacion.update(crmRecordId, {
         patient_id: paciente.id,
         estado_conversion: crm.estado_conversion === "CONVERTIDO_PACIENTE" ? "CONVERTIDO_PACIENTE" : "SIN_CITA",
+      });
+      await sincronizarAvatarPaciente(db, {
+        patientId: paciente.id,
+        avatarUrl: crm.contacto_avatar,
+        tenantId,
+        empresaId: crm.empresa_id,
       });
       // El agente puede registrar el lead mientras el asesor mantiene el hilo abierto.
       // La señal informativa actualiza la conversación sin ejecutar otra respuesta IA.
