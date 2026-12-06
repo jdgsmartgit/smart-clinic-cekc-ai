@@ -42,7 +42,11 @@ export default function GeneralDataSection({ patient }) {
           Estado del cliente
         </h3>
         <div className="flex flex-wrap items-center gap-3 mb-2">
-          <span className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold ${patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
+          <span
+            title={patient.estado_relacion === "PACIENTE" ? "Paciente: realizó una compra efectiva de un servicio o tratamiento." : patient.estado_relacion === "LEAD" ? "Lead: contacto registrado que aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Estado comercial sin clasificar. Se actualizará cuando se determine su relación comercial."}
+            aria-label={`Estado comercial: ${patient.estado_relacion || "Sin clasificar"}. ${patient.estado_relacion === "PACIENTE" ? "Realizó una compra efectiva de un servicio o tratamiento." : patient.estado_relacion === "LEAD" ? "Aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Sin clasificación comercial."}`}
+            className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold cursor-help ${patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}
+          >
             {patient.estado_relacion || "Sin clasificar"}
           </span>
           <span className="text-xs text-slate-500">Estado comercial de la persona</span>
