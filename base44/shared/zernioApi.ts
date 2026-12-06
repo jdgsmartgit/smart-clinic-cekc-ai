@@ -111,15 +111,31 @@ export function normalizarAtribucionMeta(fila) {
 
 export function normalizarConversacion(fila) {
   const conteoNoLeidos = fila?.unreadCount ?? fila?.unread_count ?? fila?.unreadMessagesCount;
+  const canalNormalizado = ["messenger", "facebook_messenger", "fb_messenger"].includes(String(fila?.platform || "").toLowerCase())
+    ? "facebook"
+    : String(fila?.platform || "").toLowerCase();
+  const rawParticipantId = String(fila?.participantId || fila?.participant_id || "").trim();
+  const phoneDirecto = String(
+    fila?.participantPhone || fila?.participant_phone ||
+    fila?.phone || fila?.phoneNumber || fila?.phone_number ||
+    fila?.whatsappNumber || fila?.whatsapp_number ||
+    fila?.contact?.phone || fila?.contact?.phone_number ||
+    (canalNormalizado === "whatsapp" && /^\+?\d{7,16}$/.test(rawParticipantId) ? rawParticipantId : "") || ""
+  ).trim();
+  const emailDirecto = String(
+    fila?.participantEmail || fila?.participant_email ||
+    fila?.email || fila?.contact?.email || ""
+  ).trim().toLowerCase();
+
   return {
     id: String(fila?.id || fila?._id || fila?.conversationId || ""),
-    canal: ["messenger", "facebook_messenger", "fb_messenger"].includes(String(fila?.platform || "").toLowerCase())
-      ? "facebook"
-      : String(fila?.platform || "").toLowerCase(),
+    canal: canalNormalizado,
     cuenta_id: String(fila?.accountId || ""),
     cuenta_nombre: fila?.accountUsername || "",
     contacto_nombre: String(fila?.participantName || fila?.whatsappUsername || fila?.participantId || "Contacto"),
     contacto_avatar: fila?.participantPicture || "",
+    contacto_telefono: phoneDirecto,
+    contacto_email: emailDirecto,
     ultimo_mensaje: String(fila?.lastMessage || ""),
     // Se conserva el timestamp original de Zernio; el formato regional es de presentación.
     ultima_actividad: fila?.updatedTime || fila?.lastMessageAt || "",

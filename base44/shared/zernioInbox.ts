@@ -346,6 +346,34 @@ export async function sincronizarIndice({
           anunciosDetectados.set(anuncioId, { atribucion, canal: conversacion.canal || "" });
         }
         try {
+          let patientIdVinculado = actual?.patient_id || "";
+          const tel = String(conversacion.contacto_telefono || actual?.contacto_telefono || "").trim();
+          const correo = String(conversacion.contacto_email || actual?.contacto_email || "").trim().toLowerCase();
+
+          if (!patientIdVinculado && tel) {
+            try {
+              const telDigits = tel.replace(/\D/g, "");
+              const pacientesCandidatos = filas(await db.Patient.filter({
+                tenant_id: tenantId,
+                $or: [{ phone: tel }, { whatsapp: tel }, { phone: telDigits }, { whatsapp: telDigits }],
+              }, null, 2));
+              if (pacientesCandidatos.length === 1) {
+                patientIdVinculado = pacientesCandidatos[0].id;
+              }
+            } catch { /* continuar sin bloqueo */ }
+          }
+          if (!patientIdVinculado && correo) {
+            try {
+              const pacientesCandidatos = filas(await db.Patient.filter({
+                tenant_id: tenantId,
+                email: correo,
+              }, null, 2));
+              if (pacientesCandidatos.length === 1) {
+                patientIdVinculado = pacientesCandidatos[0].id;
+              }
+            } catch { /* continuar sin bloqueo */ }
+          }
+
           if (!actual) {
             await db.ZernioConversacion.create({
               conversacion_id: conversacion.id,
@@ -354,6 +382,9 @@ export async function sincronizarIndice({
               cuenta_id: conversacion.cuenta_id || "",
               contacto_nombre: conversacion.contacto_nombre || "Contacto",
               contacto_avatar: conversacion.contacto_avatar || "",
+              contacto_telefono: tel,
+              contacto_email: correo,
+              ...(patientIdVinculado ? { patient_id: patientIdVinculado } : {}),
               ultimo_mensaje: conversacion.ultimo_mensaje || "",
               ultima_actividad: conversacion.ultima_actividad || "",
               estado_seguimiento: "Pendiente",
@@ -379,6 +410,15 @@ export async function sincronizarIndice({
             }
             if ((actual.contacto_avatar || "") !== (conversacion.contacto_avatar || "")) {
               cambios.contacto_avatar = conversacion.contacto_avatar || "";
+            }
+            if (tel && !actual.contacto_telefono) {
+              cambios.contacto_telefono = tel;
+            }
+            if (correo && !actual.contacto_email) {
+              cambios.contacto_email = correo;
+            }
+            if (patientIdVinculado && !actual.patient_id) {
+              cambios.patient_id = patientIdVinculado;
             }
             // El resumen ya pudo ser escrito por un webhook con el instante real del mensaje:
             // el índice nunca lo reemplaza por una lectura más antigua.

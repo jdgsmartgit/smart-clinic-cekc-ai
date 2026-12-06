@@ -26,6 +26,14 @@
       "type": "string",
       "description": "URL del avatar del contacto"
     },
+    "contacto_telefono": {
+      "type": "string",
+      "description": "N\u00famero de tel\u00e9fono o celular del contacto reportado por Zernio o inferido del canal"
+    },
+    "contacto_email": {
+      "type": "string",
+      "description": "Correo electr\u00f3nico del contacto reportado por Zernio o vinculado"
+    },
     "ultimo_mensaje": {
       "type": "string",
       "description": "Resumen del \u00faltimo mensaje al momento del \u00faltimo cambio"
