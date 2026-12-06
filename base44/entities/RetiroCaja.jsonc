@@ -103,6 +103,33 @@
     },
     "destino_nombre_snapshot": {
       "type": "string"
+    },
+    "tesoreria_estado": {
+      "type": "string",
+      "enum": [
+        "PENDIENTE",
+        "CONTABILIZADO",
+        "PENDIENTE_CONFIGURACION",
+        "NO_APLICA"
+      ]
+    },
+    "tesoreria_transferencia_id": {
+      "type": "string"
+    },
+    "tesoreria_cuenta_origen_id": {
+      "type": "string"
+    },
+    "tesoreria_cuenta_destino_id": {
+      "type": "string"
+    },
+    "tesoreria_movimiento_salida_id": {
+      "type": "string"
+    },
+    "tesoreria_movimiento_entrada_id": {
+      "type": "string"
+    },
+    "tesoreria_error": {
+      "type": "string"
     }
   },
   "required": [
