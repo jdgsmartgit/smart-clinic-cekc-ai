@@ -107,7 +107,11 @@ export default function PanelDatosConversacion({ conversacion, mensajes = [], eq
             <p className="mt-1 text-[11px] text-slate-500 flex items-center gap-1 truncate">
               <IconoCanal className="w-3 h-3 shrink-0" /> {canal}
             </p>
-            <span className={`mt-1 inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${estadoClienteClass}`}>
+            <span
+              title={estadoCliente === "PACIENTE" ? "Paciente: realizó una compra efectiva de un servicio o tratamiento." : estadoCliente === "LEAD" ? "Lead: contacto registrado que aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Estado comercial sin clasificar. Se actualizará cuando se determine su relación comercial."}
+              aria-label={`Estado comercial: ${estadoCliente}. ${estadoCliente === "PACIENTE" ? "Realizó una compra efectiva de un servicio o tratamiento." : estadoCliente === "LEAD" ? "Aún no ha realizado una compra efectiva de un servicio o tratamiento." : "Sin clasificación comercial."}`}
+              className={`mt-1 inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-help ${estadoClienteClass}`}
+            >
               {estadoCliente}
             </span>
           </div>
