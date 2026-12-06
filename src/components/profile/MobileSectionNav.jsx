@@ -119,6 +119,9 @@ export default function MobileSectionNav({
                           </>
                         )}
                       </div>
+                      <Badge variant="secondary" className={`mt-1 text-xs ${patient.estado_relacion === "PACIENTE" ? "bg-teal-100 text-teal-800" : patient.estado_relacion === "LEAD" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
+                        {patient.estado_relacion || "Sin clasificar"}
+                      </Badge>
                     </div>
                   </div>
                 )}
