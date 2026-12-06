@@ -103,6 +103,14 @@
       "type": "string",
       "description": "Foto de perfil del paciente"
     },
+    "profile_photo_source": {
+      "type": "string",
+      "enum": [
+        "MANUAL",
+        "ZERNIO"
+      ],
+      "description": "Origen de profile_photo. MANUAL protege la foto cargada en la ficha; ZERNIO permite actualizar el avatar sincronizado del CRM."
+    },
     "status": {
       "type": "string",
       "enum": [
