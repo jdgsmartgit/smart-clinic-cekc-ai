@@ -220,7 +220,6 @@ async function syncRetiroTransfer(db: any, retiro: any) {
   const balance = priorOutgoing?.length ? null : await getBalance(db, sourceAccount);
   if (!priorOutgoing?.length && sourceAccount.permite_saldo_negativo !== true && balance!.saldo + 0.0001 < amount) {
     const error = "Saldo insuficiente en la cuenta CAJA para completar el traslado.";
-    await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
     return { success: true, action: "pending_configuration", error, saldo_disponible: balance!.saldo };
   }
