@@ -21,8 +21,6 @@ import { resolverTenantObjetivo } from "../../shared/tenantScope.ts";
 import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from "../../shared/motorPromociones.ts";
 import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 
-const NOTION_BASE = "https://api.notion.com/v1";
-const NOTION_VERSION = "2025-09-03";
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
 const TONOS = ["Cercano", "Profesional", "Cálido", "Formal", "Breve"];
@@ -31,11 +29,6 @@ const MAX_REINTENTOS_MENSAJE = 3;
 const ESPERA_REINTENTO_MS = 5 * 60 * 1000;
 const VENTANA_IDEMPOTENCIA_MS = 23 * 60 * 60 * 1000;
 const PRESUPUESTO_MS = 220000;
-const MAX_NOTION_FUENTES = 8;
-const MAX_NOTION_CARACTERES_POR_FUENTE = 4500;
-const MAX_NOTION_CARACTERES_TOTAL = 24000;
-const MAX_NOTION_PAGINAS_BLOQUES = 10;
-const MAX_NOTION_PROFUNDIDAD = 3;
 
 const texto = (valor) => String(valor ?? "").trim();
 
@@ -90,80 +83,9 @@ async function resolverAnuncioMarketingCanonico(base44, tenantId, seguimiento) {
   return anuncio && texto(anuncio.estado_asociacion).toUpperCase() !== "DESCARTADA" ? anuncio : null;
 }
 
-function normalizarTexto(valor) {
-  return String(valor ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-function detectarIntencionValoracion(mensaje) {
-  const consulta = normalizarTexto(mensaje);
-  const mencionaValoracion = consulta.includes("valoracion") || consulta.includes("evaluacion");
-  const expresaInteres = ["quiero", "quisiera", "deseo", "interesado", "interesada", "realizarme", "hacerme", "solicitar", "agendar", "consultar", "programar", "disponibilidad", "cita", "gratuita", "gratis"].some((termino) => consulta.includes(termino));
-  return mencionaValoracion && expresaInteres;
-}
-
-function detectarCaptacionLeadActiva(mensajes) {
-  // El contrato REST de Zernio puede devolver direction con variantes;
-  // la etapa se reconoce por el contenido exacto del formulario ya emitido,
-  // sin depender de que el normalizador haya marcado propio=true.
-  return (mensajes || []).some((item) => {
-    if (!item?.texto) return false;
-    const consulta = normalizarTexto(item.texto);
-    return consulta.includes("tipo de documento")
-      && consulta.includes("numero de identificacion")
-      && consulta.includes("nombres y apellidos completos")
-      && consulta.includes("correo electronico")
-      && consulta.includes("registrar tu valoracion");
-  });
-}
-
-function detectarRespuestaFranjaValoracion(mensajes, mensajeActual, tieneLeadVinculado) {
-  const consulta = normalizarTexto(mensajeActual);
-  const franja = /\b(manana)\b/.test(consulta) ? "mañana"
-    : /\b(tarde)\b/.test(consulta) ? "tarde"
-    : "";
-  if (!franja) return "";
-  // En el procesamiento por evento el historial REST puede venir recortado. Si la conversación tiene un Patient vinculado, se acepta la selección corta de franja.
-  if (tieneLeadVinculado) return franja;
-  const preguntaPendiente = (mensajes || []).some((item) => {
-    const textoMensaje = normalizarTexto(item?.texto || "");
-    return textoMensaje.includes("que franja se ajusta mejor a tu disponibilidad")
-      && (textoMensaje.includes("mañana") || textoMensaje.includes("manana"))
-      && textoMensaje.includes("tarde");
-  });
-  return preguntaPendiente ? franja : "";
-}
-
-function extraerDatosLeadDesdeMensaje(mensaje) {
-  const textoMensaje = String(mensaje || "");
-  const buscar = (patron) => textoMensaje.match(patron)?.[1]?.trim() || "";
-  const documentType = buscar(/tipo\s+de\s+documento\s*:\s*(CC|CE|TI|PA|RC)\b/i).toUpperCase();
-  const documentNumber = buscar(/n[uú]mero\s+de\s+identificaci[oó]n\s*:\s*([A-Za-z0-9.-]+)/i);
-  const fullName = buscar(/nombres?\s+completos?\s*:\s*([^\n\r]+)/i);
-  const phone = buscar(/(?:n[uú]mero\s+de\s+)?celular\s*:\s*([+\d][\d\s().-]{6,})/i);
-  const email = buscar(/correo\s+electr[oó]nico\s*:\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
-  return {
-    document_type: documentType,
-    document_number: documentNumber.replace(/\s+/g, ""),
-    full_name: fullName.replace(/\s+/g, " ").trim(),
-    phone: phone.replace(/\s+/g, "").trim(),
-    email: email.toLowerCase(),
-  };
-}
-
-function faltantesLead(datos) {
-  const etiquetas = {
-    document_type: "tipo de documento (CC, CE, TI, PA o RC)",
-    document_number: "número de identificación",
-    full_name: "nombres y apellidos completos",
-    phone: "número de celular",
-    email: "correo electrónico",
-  };
-  return Object.entries(etiquetas).filter(([campo]) => !texto(datos?.[campo])).map(([, etiqueta]) => etiqueta);
-}
+import { contextoNotion, contextoNotionServicio, leerFuenteNotion, tokenNotion, MAX_NOTION_FUENTES } from "../../shared/agenteNotion.ts";
+import { llamarProveedorIA } from "../../shared/agenteModeloIA.ts";
+import { normalizarTexto, detectarIntencionValoracion, detectarCaptacionLeadActiva, extraerDatosLeadDesdeMensaje, acumularDatosLead, faltantesLead, normalizarPreguntaComercial, preguntaPorInclusiones, claveIntencionComercial, contarPreguntasSimilaresRecientes, respuestaDeterministaIncluye, formatearHoraConversacional, respuestaDirectaHorario, etapaAgenteVigente, invitaAValoracion, esAfirmacion, detectarRespuestaFranjaValoracion, PREGUNTA_FRANJA, FRANJA_CODIGO } from "../../shared/agenteConversacion.ts";
 
 function normalizarConsultaCategoria(valor) {
   // Tolera el error frecuente "coporal/coporales" sin ampliar la categoría consultada.
@@ -341,527 +263,7 @@ async function contextoAgenda(base44, config, regional, mensaje, fechaForzada = 
   return { contenido, diagnostico: { consultada: true, fecha, fecha_dia_semana: fechaEtiqueta, citas_consultadas: citasActivas.length, bloqueos_consultados: (bloqueos || []).length, profesionales_consultados: resultado.profesionales_consultados || 0, estado: resultado.estado, horarios_disponibles: resultado.horarios?.length || 0, horarios_detalle: (resultado.horarios || []).map((item) => ({ hora: item.hora, profesionales: (item.profesionales || []).map((p) => p.profesional) })), duracion_considerada: duracion } };
 }
 
-async function consultarDisponibilidadFranjaValoracion(base44, config, regional, mensajes, franja) {
-  const zona = regional?.zona_horaria || "America/Bogota";
-  const fechaActual = fechaHoraRegional(zona).slice(0, 10);
-  const [anio, mes, dia] = fechaActual.split("-").map(Number);
-  const opciones = [];
-  const errores = [];
-
-  // Para una valoración genérica no se exige escoger facial, corporal o Zoom.
-  // Se usa la duración común de los servicios de valoración activos de la sede.
-  const serviciosValoracion = await base44.asServiceRole.entities.Servicio.filter({
-    tenant_id: config.tenant_id,
-    empresa_id: config.empresa_id,
-    sede_id: config.sede_id,
-    tipo_servicio: "Valoracion",
-    estado_comercial: "ACTIVO",
-  }, "nombre", 100);
-  const elegibles = (serviciosValoracion || []).filter((s) =>
-    s.tipo_servicio_especial !== "COMODIN_AGENDA"
-    && Number.isFinite(Number(s.duracion_minutos))
-    && Number(s.duracion_minutos) > 0
-  );
-  const duraciones = [...new Set(elegibles.map((s) => Number(s.duracion_minutos)))];
-  if (!elegibles.length || duraciones.length !== 1) {
-    return {
-      responder: true,
-      respuesta: "En este momento no puedo confirmar los horarios de valoración. Nuestro equipo verificará la configuración de agenda.",
-      motivo: `Configuración de servicios de valoración no válida: servicios activos=${elegibles.length}, duraciones distintas=${duraciones.join(",") || "ninguna"}.`,
-    };
-  }
-  const duracion = duraciones[0];
-
-  for (let offset = 0; offset < 7 && opciones.length < 5; offset++) {
-    const fecha = new Date(Date.UTC(anio, mes - 1, dia + offset, 12));
-    const fechaISO = `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth()+1).padStart(2,"0")}-${String(fecha.getUTCDate()).padStart(2,"0")}`;
-    const [citas, horarios, bloqueos, profesionales] = await Promise.all([
-      base44.asServiceRole.entities.Cita.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, fecha: fechaISO }, "hora", 500),
-      base44.asServiceRole.entities.HorarioAtencion.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, activo: true }, "-fecha_modificacion", 1),
-      base44.asServiceRole.entities.BloqueoDisponibilidad.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "ACTIVO" }, "fecha_inicio", 500),
-      base44.asServiceRole.entities.Empleado.filter({ tenant_id: config.tenant_id, empresa_id: config.empresa_id, sede_id: config.sede_id, estado: "Activo" }, "nombre", 200),
-    ]);
-    const horario = horarios?.[0];
-    if (!horario?.horario_semanal) {
-      errores.push(`${fechaISO}: SIN_HORARIO_CONFIGURADO`);
-      continue;
-    }
-    const jornada = consultarJornadaSede({ horario, fecha: fechaISO });
-    if (jornada.estado !== "ABIERTO") {
-      if (jornada.estado !== "CERRADO") errores.push(`${fechaISO}: ${jornada.estado || "JORNADA_NO_VERIFICADA"}`);
-      continue;
-    }
-    const citasActivas = (citas || []).filter((c) => !["Cancelada", "Reprogramada", "Inasistencia"].includes(c.estado));
-    const resultado = calcularDisponibilidadProfesionales({
-      horario,
-      citas: citasActivas,
-      bloqueos: bloqueos || [],
-      profesionales: profesionales || [],
-      fecha: fechaISO,
-      duracion,
-      zonaHoraria: zona,
-    });
-    if (resultado.estado !== "CONSULTADO") {
-      errores.push(`${fechaISO}: ${resultado.estado}`);
-      continue;
-    }
-    const fechaEtiqueta = fechaConDiaSemana(fechaISO, zona);
-    for (const slot of resultado.horarios || []) {
-      const match = String(slot.hora || "").match(/^(\d{1,2}):(\d{2})$/);
-      if (!match) continue;
-      const hora = Number(match[1]);
-      const coincideFranja = franja === "mañana" ? hora < 12 : hora >= 12 && hora < 18;
-      if (!coincideFranja) continue;
-      opciones.push({ fecha: fechaISO, fechaEtiqueta: formatearFechaConversacional(fechaEtiqueta, fechaISO, zona), hora: slot.hora });
-      if (opciones.length >= 5) break;
-    }
-  }
-  const listado = opciones.map((o) => `${o.fechaEtiqueta} · ${formatearHoraConversacional(o.hora)}`);
-  const respuesta = listado.length
-    ? `Tengo disponible:\n${listado.join("\n")}`
-    : `Por ahora no encontré espacios disponibles en la franja de la ${franja} durante los próximos 7 días.`;
-  return { responder: true, respuesta, motivo: `Consulta de agenda de valoración de 7 días, duración ${duracion} min, franja ${franja}; opciones verificadas: ${opciones.length}. ${errores.slice(0,3).join("; ")}` };
-}
-
-function formatearHoraConversacional(hora) {
-  const coincidencia = String(hora || "").match(/^(\d{1,2}):(\d{2})$/);
-  if (!coincidencia) return texto(hora);
-  const horas = Number(coincidencia[1]);
-  const minutos = coincidencia[2];
-  if (horas === 12 && minutos === "00") return "12:00 m.";
-  const sufijo = horas < 12 ? "a. m." : "p. m.";
-  const hora12 = horas % 12 || 12;
-  return `${hora12}:${minutos} ${sufijo}`;
-}
-
-function formatearFechaConversacional(fechaEtiqueta, fechaISO, zonaHoraria = "America/Bogota") {
-  const [anio, mes, dia] = String(fechaISO || "").split("-").map(Number);
-  if (!anio || !mes || !dia) return texto(fechaEtiqueta) || texto(fechaISO);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia, 12));
-  const diaSemana = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: zonaHoraria }).format(fecha);
-  const fechaHumana = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: zonaHoraria }).format(fecha);
-  return `${diaSemana} ${fechaHumana}`;
-}
-
-function respuestaDirectaHorario(agenda, mensaje) {
-  const consulta = normalizarTexto(mensaje);
-  const preguntaHorario = /\b(horario|horarios|abierta|abierto|cerrada|cerrado|abren|atienden|atencion)\b/.test(consulta);
-  const pideCitas = /\b(cita|citas|disponibilidad|disponible|agendar|reservar)\b/.test(consulta);
-  if (!preguntaHorario || pideCitas) return null;
-
-  const d = agenda?.diagnostico || {};
-  const fecha = formatearFechaConversacional(d.fecha_dia_semana, d.fecha);
-  if (d.estado_jornada === "ABIERTO" && d.apertura && d.cierre) {
-    const apertura = formatearHoraConversacional(d.apertura);
-    const cierre = formatearHoraConversacional(d.cierre);
-    const horario = d.pausa_inicio && d.pausa_fin
-      ? `de ${apertura} a ${formatearHoraConversacional(d.pausa_inicio)} y de ${formatearHoraConversacional(d.pausa_fin)} a ${cierre}`
-      : `de ${apertura} a ${cierre}`;
-    return {
-      responder: true,
-      respuesta: `¡Claro! Este ${fecha} nuestra sede atenderá ${horario} ¿Qué tratamiento te interesa? Con gusto te ayudamos a consultar la disponibilidad de citas.`,
-      motivo: `La jornada oficial de ${d.fecha} está verificada como abierta; se responde con el horario registrado en formato conversacional.`,
-    };
-  }
-  if (d.estado_jornada === "CERRADO") {
-    return {
-      responder: true,
-      respuesta: `La sede estará cerrada ${fecha}${d.motivo_cierre ? ` por ${d.motivo_cierre}` : ""}, por lo que no habrá atención ese día. ¿Qué otra fecha te gustaría consultar?`,
-      motivo: `La jornada oficial de ${d.fecha} está registrada como cerrada.`,
-    };
-  }
-  if (d.estado_jornada === "SIN_HORARIO_CONFIGURADO") {
-    return {
-      responder: true,
-      respuesta: `La sede existe, pero no tiene un horario de atención activo configurado para ${fecha}. No puedo confirmar si estará abierta ese día.`,
-      motivo: "La sede no tiene un horario activo registrado; no se debe inferir su jornada.",
-    };
-  }
-  return null;
-}
-
-/* ---------------------------- Notion ---------------------------- */
-
-function idDeNotion(fuente) {
-  const limpio = texto(fuente);
-  const sinGuiones = limpio.match(/([0-9a-fA-F]{32})/);
-  if (sinGuiones) return sinGuiones[1];
-  const conGuiones = limpio.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/);
-  return conGuiones ? conGuiones[1] : "";
-}
-
-async function notionFetch(path, token, options = {}) {
-  const response = await fetch(`${NOTION_BASE}${path}`, {
-    ...options,
-    signal: AbortSignal.timeout(15000),
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Notion-Version": NOTION_VERSION,
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-  });
-  if (!response.ok) {
-    const detalle = await response.text();
-    throw new Error(`Notion ${response.status}: ${detalle.slice(0, 180)}`);
-  }
-  return response.json();
-}
-
-function textoRich(rich) {
-  return (Array.isArray(rich) ? rich : []).map((item) => item?.plain_text || "").join("").trim();
-}
-
-function textoPropiedad(prop) {
-  if (!prop) return "";
-  if (prop.type === "title") return textoRich(prop.title);
-  if (prop.type === "rich_text") return textoRich(prop.rich_text);
-  if (prop.type === "number") return prop.number == null ? "" : String(prop.number);
-  if (prop.type === "select") return prop.select?.name || "";
-  if (prop.type === "status") return prop.status?.name || "";
-  if (prop.type === "multi_select") return (prop.multi_select || []).map((o) => o.name).join(", ");
-  if (prop.type === "date") return prop.date?.start || "";
-  if (prop.type === "checkbox") return prop.checkbox ? "sí" : "no";
-  if (prop.type === "url") return prop.url || "";
-  if (prop.type === "email") return prop.email || "";
-  if (prop.type === "phone_number") return prop.phone_number || "";
-  if (prop.type === "formula") {
-    const formula = prop.formula || {};
-    if (formula.string != null) return formula.string;
-    if (formula.number != null) return String(formula.number);
-    if (formula.boolean != null) return formula.boolean ? "sí" : "no";
-    return formula.date?.start || "";
-  }
-  if (prop.type === "rollup") {
-    const rollup = prop.rollup || {};
-    if (rollup.type === "number") return rollup.number == null ? "" : String(rollup.number);
-    if (rollup.type === "date") return rollup.date?.start || "";
-    if (rollup.type === "array") return (rollup.array || []).map(textoPropiedad).filter(Boolean).join(", ");
-    return "";
-  }
-  if (prop.type === "relation") return (prop.relation || []).map((item) => item.id).join(", ");
-  if (prop.type === "people") return (prop.people || []).map((item) => item.name || item.id).join(", ");
-  if (prop.type === "files") return (prop.files || []).map((item) => item.name).filter(Boolean).join(", ");
-  if (prop.type === "created_by" || prop.type === "last_edited_by") return prop[prop.type]?.name || "";
-  if (prop.type === "created_time" || prop.type === "last_edited_time") return prop[prop.type] || "";
-  if (prop.type === "unique_id") return prop.unique_id ? [prop.unique_id.prefix, prop.unique_id.number].filter(Boolean).join("-") : "";
-  return "";
-}
-
-function tituloDePagina(pagina) {
-  const props = Object.values(pagina?.properties || {});
-  const titulo = props.find((prop) => prop?.type === "title");
-  return textoPropiedad(titulo) || "";
-}
-
-async function leerBloques(id, token, profundidad = 0) {
-  const lineas = [];
-  let cursor = "";
-  let paginas = 0;
-  do {
-    const query = new URLSearchParams({ page_size: "100" });
-    if (cursor) query.set("start_cursor", cursor);
-    const data = await notionFetch("/blocks/" + id + "/children?" + query.toString(), token);
-    for (const bloque of data?.results || []) {
-      const tipo = String(bloque?.type || "");
-      const contenido = textoRich(bloque?.[tipo]?.rich_text);
-      if (contenido) {
-        lineas.push(tipo.startsWith("heading") ? "## " + contenido : tipo.startsWith("bulleted") || tipo.startsWith("numbered") ? "- " + contenido : contenido);
-      }
-      if (bloque?.has_children && profundidad < MAX_NOTION_PROFUNDIDAD) {
-        const hijos = await leerBloques(bloque.id, token, profundidad + 1);
-        if (hijos) lineas.push(hijos);
-      }
-    }
-    cursor = data?.has_more ? data?.next_cursor || "" : "";
-    paginas += 1;
-  } while (cursor && paginas < MAX_NOTION_PAGINAS_BLOQUES);
-  if (cursor) lineas.push("[Aviso: contenido adicional no leído por límite de paginación]");
-  return lineas.join("\n").trim();
-}
-
-async function leerFuenteNotion(fuente, token) {
-  const id = idDeNotion(fuente);
-  if (!id) throw new Error("Enlace o ID de Notion no reconocido.");
-
-  let pagina = null;
-  let errorPagina = null;
-  try { pagina = await notionFetch(`/pages/${id}`, token); } catch (error) { errorPagina = error; }
-  if (pagina) {
-    const cuerpo = await leerBloques(id, token);
-    const titulo = tituloDePagina(pagina) || "Página de Notion";
-    return {
-      titulo, contenido: cuerpo, url: pagina.url || "", tipo: "Página",
-      registros: 1, data_sources: 0, propiedades: 0,
-      diagnostico: cuerpo ? "Página y bloques leídos correctamente." : "La página existe, pero no contiene bloques de texto legibles.",
-    };
-  }
-
-  let base = null;
-  let errorBase = null;
-  try { base = await notionFetch(`/databases/${id}`, token); } catch (error) { errorBase = error; }
-  if (!base) {
-    const detalle = texto(errorBase?.message || errorPagina?.message);
-    throw new Error(detalle || "No se pudo leer la página ni la base de datos. Verifica el enlace y los permisos de la integración.");
-  }
-
-  const fuentes = Array.isArray(base.data_sources) ? base.data_sources : [];
-  if (!fuentes.length) {
-    return {
-      titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`, contenido: "", url: base.url || "",
-      tipo: "Base de datos", registros: 0, data_sources: 0, propiedades: 0,
-      diagnostico: "La base existe, pero la API no devolvió data sources. Revisa el acceso y la estructura de la base.",
-    };
-  }
-
-  const filas = [];
-  let totalRegistros = 0;
-  let totalPropiedades = 0;
-  let truncado = false;
-  const diagnosticos = [];
-  for (const ds of fuentes.slice(0, 5)) {
-    let esquema = null;
-    try { esquema = await notionFetch("/data_sources/" + ds.id, token); } catch (error) {
-      diagnosticos.push("No se pudo leer el esquema de una fuente: " + texto(error?.message).slice(0, 140));
-    }
-    totalPropiedades += Object.keys(esquema?.properties || {}).length;
-    let cursor = "";
-    let paginas = 0;
-    do {
-      const consulta = await notionFetch("/data_sources/" + ds.id + "/query", token, {
-        method: "POST",
-        body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
-      });
-      for (const fila of consulta?.results || []) {
-        totalRegistros += 1;
-        const valores = Object.entries(fila?.properties || {}).map(([nombre, propiedad]) => {
-          const valor = textoPropiedad(propiedad);
-          return valor ? nombre + ": " + valor : "";
-        }).filter(Boolean);
-        const tituloFila = tituloDePagina(fila);
-        if (tituloFila && !valores.some((v) => v.includes(tituloFila))) valores.unshift("Nombre: " + tituloFila);
-        filas.push(valores.length ? valores.join(" · ") : "[Registro sin propiedades de texto compatibles]");
-      }
-      cursor = consulta?.has_more ? consulta?.next_cursor || "" : "";
-      paginas += 1;
-    } while (cursor && paginas < 5);
-    if (cursor) {
-      truncado = true;
-      filas.push("[Aviso: base de datos truncada por límite de paginación]");
-    }
-  }
-  const contenido = filas.join("\n").trim();
-  const diagnostico = diagnosticos.join(" ") || (totalRegistros
-    ? `${totalRegistros} registros consultados; ${totalPropiedades} propiedades detectadas.`
-    : "La base fue accesible, pero no devolvió registros. Comprueba que tenga filas y que la integración pueda verlas.");
-  return {
-    titulo: `Base de datos ${textoRich(base.title) || "de Notion"}`,
-    contenido, url: base.url || "", tipo: "Base de datos",
-    registros: totalRegistros, data_sources: fuentes.length, propiedades: totalPropiedades,
-    truncado, diagnostico,
-  };
-}
-
-async function tokenNotion(base44) {
-  try {
-    const conexion = await base44.asServiceRole.connectors.getConnection("notion");
-    return conexion?.accessToken || "";
-  } catch {
-    return "";
-  }
-}
-
-const NOTION_MAESTRO_SERVICIOS_ID = "e4d8d521b437421192abbcbdba523639";
-const NOTION_MAESTRO_SERVICIOS_DATA_SOURCE = "8ca4d231-a8e7-4f46-917b-ce67d481b816";
-
-async function contextoNotion(base44, config) {
-  const fuentesConfiguradas = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto).filter(Boolean).slice(0, MAX_NOTION_FUENTES);
-  const fuentes = fuentesConfiguradas.filter((fuente) => idDeNotion(fuente).toLowerCase() !== NOTION_MAESTRO_SERVICIOS_ID);
-  if (!fuentes.length) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentesConfiguradas.length, errores: [] };
-
-  const token = await tokenNotion(base44);
-  if (!token) return { conectado: false, contenido: "", etiquetas: [], fuentes_leidas: 0, fuentes_configuradas: fuentesConfiguradas.length, errores: ["No hay conexión OAuth disponible con Notion."] };
-
-  const partes = [];
-  const etiquetas = [];
-  const errores = [];
-  let total = 0;
-  let truncado = false;
-  for (const fuente of fuentes) {
-    try {
-      const leido = await leerFuenteNotion(fuente, token);
-      if (!leido?.contenido) {
-        errores.push("La fuente " + (leido?.titulo || fuente) + " no contiene texto legible.");
-        continue;
-      }
-      const disponible = Math.max(0, MAX_NOTION_CARACTERES_TOTAL - total);
-      if (!disponible) {
-        truncado = true;
-        continue;
-      }
-      const limiteFuente = Math.min(MAX_NOTION_CARACTERES_POR_FUENTE, disponible);
-      const recorte = leido.contenido.slice(0, limiteFuente);
-      if (recorte.length < leido.contenido.length) truncado = true;
-      partes.push("### " + leido.titulo + "\n" + recorte);
-      etiquetas.push({ tipo: "Notion", etiqueta: leido.titulo });
-      total += recorte.length;
-    } catch (error) {
-      errores.push("No se pudo leer " + fuente + ": " + texto(error?.message).slice(0, 180));
-    }
-  }
-  let contenidoSeguro = partes.join("\n\n");
-  // Defensa en profundidad: retirar de Notion cualquier línea que mencione servicios invasivos del tenant.
-  try {
-    const invasivos = await base44.asServiceRole.entities.Servicio.filter({ tenant_id: config?.tenant_id, is_invasive: true }, null, 500);
-    const nombresInvasivos = (invasivos || []).map((servicio) => texto(servicio?.nombre).toLocaleLowerCase()).filter(Boolean);
-    if (nombresInvasivos.length) {
-      contenidoSeguro = contenidoSeguro.split("\n").filter((linea) => !nombresInvasivos.some((nombre) => linea.toLocaleLowerCase().includes(nombre))).join("\n");
-    }
-  } catch (error) {
-    // Ante fallo de lectura, el prompt conserva la restricción absoluta; no se expone el catálogo invasivo.
-    console.error("No se pudo aplicar el filtro de servicios invasivos a Notion:", texto(error?.message));
-    contenidoSeguro = "";
-  }
-  return {
-    conectado: true,
-    contenido: contenidoSeguro,
-    etiquetas,
-    fuentes_leidas: etiquetas.length,
-    fuentes_configuradas: fuentesConfiguradas.length,
-    fuentes_contexto_general: fuentes.length,
-    errores,
-    truncado,
-    maestro_seleccionado_por_ficha: true,
-  };
-}
-
-function normalizarPreguntaComercial(mensaje) {
-  return normalizarTexto(mensaje)
-    .replace(/[¿?¡!.,;:¡!¿"']/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    // Abreviaturas y errores frecuentes en mensajería instantánea.
-    .replace(/\bq\b/g, "que")
-    .replace(/\bke\b/g, "que")
-    .replace(/\bk\b/g, "que")
-    .replace(/\bxfa\b/g, "por favor")
-    .replace(/\binkl uye\b/g, "incluye")
-    .replace(/\binkluye\b/g, "incluye")
-    .replace(/\binclulle\b/g, "incluye")
-    .replace(/\binclue\b/g, "incluye")
-    .replace(/\btr ae\b/g, "trae");
-}
-
-function preguntaPorInclusiones(mensaje) {
-  const consulta = normalizarPreguntaComercial(mensaje);
-  return /\b(que (incluye|contiene|trae|tiene|viene)|que me incluye|que trae|que lleva|incluye|contenido|componentes|tecnicas|aparatologia|aparatos|equipos|productos|insumos|kit|bioseguridad)\b/.test(consulta)
-    || /\b(incluye|contiene|trae|lleva)\b/.test(consulta);
-}
-
-function claveIntencionComercial(mensaje) {
-  const consulta = normalizarPreguntaComercial(mensaje);
-  if (/\b(productos?|insumos?)\b/.test(consulta)) return "PRODUCTOS";
-  if (/\b(aparatologia|aparatos|equipos?|maquinas?)\b/.test(consulta)) return "APARATOLOGIA";
-  if (/\b(tecnicas?|procedimientos?)\b/.test(consulta)) return "TECNICAS";
-  if (/\b(kit|bioseguridad|proteccion|desechables?)\b/.test(consulta)) return "BIOSEGURIDAD";
-  if (preguntaPorInclusiones(mensaje)) return "INCLUSIONES";
-  return "";
-}
-
-function contarPreguntasSimilaresRecientes(mensajes, mensaje) {
-  const clave = claveIntencionComercial(mensaje);
-  if (!clave) return 1;
-  const lista = Array.isArray(mensajes) ? mensajes : [];
-  const recientes = lista.slice(-16);
-  const ahora = Date.now();
-  return recientes.filter((item) => {
-    if (!item || item.propio || !texto(item.texto) || claveIntencionComercial(item.texto) !== clave) return false;
-    const fecha = Date.parse(item.fecha || "");
-    return !Number.isFinite(fecha) || ahora - fecha <= 10 * 60 * 1000;
-  }).length || 1;
-}
-
-function respuestaDeterministaIncluye(fichaNotion, mensaje, servicio) {
-  if (!preguntaPorInclusiones(mensaje)) return null;
-  if (!servicio) {
-    return {
-      responder: true,
-      respuesta: "¡Claro! ¿De cuál tratamiento o plan te gustaría saber lo que incluye? Así te compartimos la información exacta.",
-      motivo: "La pregunta solicita inclusiones, pero el historial no identifica un plan único; se pide aclaración en lugar de omitir la respuesta.",
-    };
-  }
-  if (!fichaNotion || fichaNotion.estado !== "ENCONTRADO" || !texto(fichaNotion.incluye)) {
-    return {
-      responder: true,
-      respuesta: "Quiero confirmarte las inclusiones exactas de ese plan en nuestro Maestro de Servicios. Permítenos verificar la ficha para darte la información correcta.",
-      motivo: "No se pudo verificar la propiedad Incluye de la ficha exacta; se responde con una aclaración transparente, sin inventar componentes.",
-    };
-  }
-  const nombre = texto(fichaNotion.nombre || servicio.nombre);
-  const items = texto(fichaNotion.incluye)
-    .split(/\n|<br\s*\/?\s*>|;|\r/g)
-    .map((item) => item.replace(/^\s*[•*\-]+\s*/, "").trim())
-    .filter(Boolean);
-  if (!items.length) {
-    return {
-      responder: false,
-      respuesta: "",
-      motivo: "La ficha exacta del Maestro no tiene inclusiones legibles; se evita inventar componentes.",
-    };
-  }
-  return {
-    responder: true,
-    tipo_respuesta: "INCLUYE_SERVICIO",
-    respuesta: `¡Claro! 💗 El plan ${nombre} incluye:\n${items.map((item) => `• ${item}`).join("\n")}`,
-    motivo: "Respuesta determinística construida exclusivamente con la propiedad Incluye de la ficha exacta del Maestro de servicios CEKC; activa el mensaje posterior de valoración y ubicación.",
-  };
-}
-
-async function contextoNotionServicio(base44, config, servicio) {
-  const servicioId = texto(servicio?.id);
-  if (!servicioId || !config?.tenant_id) {
-    return { contenido: "", estado: "SIN_SERVICIO_IDENTIFICADO", registros: 0, motivo: "No existe un servicio Smart Clinik identificado para correlacionar con el Maestro." };
-  }
-  if (texto(servicio?.tenant_id) !== texto(config.tenant_id)) {
-    return { contenido: "", estado: "TENANT_NO_COINCIDE", registros: 0, servicio_id: servicioId, motivo: "El servicio no pertenece al tenant de la configuración; se bloquea la consulta al Maestro." };
-  }
-  const fuentes = (Array.isArray(config?.notion_fuentes) ? config.notion_fuentes : []).map(texto);
-  if (!fuentes.some((fuente) => idDeNotion(fuente).toLowerCase() === NOTION_MAESTRO_SERVICIOS_ID)) {
-    return { contenido: "", estado: "MAESTRO_NO_CONFIGURADO", registros: 0, motivo: "El Maestro oficial no está incluido en notion_fuentes." };
-  }
-  const token = await tokenNotion(base44);
-  if (!token) return { contenido: "", estado: "SIN_CONEXION", registros: 0, motivo: "No hay conexión OAuth disponible con Notion." };
-
-  try {
-    const respuesta = await notionFetch("/data_sources/" + NOTION_MAESTRO_SERVICIOS_DATA_SOURCE + "/query", token, {
-      method: "POST",
-      body: JSON.stringify({ page_size: 2, filter: { property: "ID Smart Clinik", rich_text: { equals: servicioId } } }),
-    });
-    const filas = Array.isArray(respuesta?.results) ? respuesta.results : [];
-    if (filas.length === 0) return { contenido: "", estado: "NO_ENCONTRADO", registros: 0, servicio_id: servicioId, motivo: "No existe una ficha en el Maestro oficial con este ID Smart Clinik." };
-    if (filas.length !== 1) return { contenido: "", estado: "DUPLICADO", registros: filas.length, servicio_id: servicioId, motivo: "El ID Smart Clinik tiene más de una ficha; se bloquea la incorporación ambigua." };
-
-    const fila = filas[0];
-    const propiedades = Object.entries(fila?.properties || {}).map(([nombre, propiedad]) => {
-      const valor = textoPropiedad(propiedad);
-      return valor ? nombre + ": " + valor : "";
-    }).filter(Boolean);
-    const titulo = tituloDePagina(fila);
-    const incluye = textoPropiedad(fila?.properties?.Incluye);
-    const estado = textoPropiedad(fila?.properties?.Estado);
-    const estadoConocimiento = textoPropiedad(fila?.properties?.["Estado de conocimiento"]);
-    const contenido = [
-      "FICHA INDIVIDUAL DEL MAESTRO OFICIAL DE SERVICIOS CEKC",
-      "ID Smart Clinik coincidente: " + servicioId,
-      titulo ? "Nombre comercial: " + titulo : "",
-      ...propiedades,
-      "Regla de fuente: precio, disponibilidad comercial, sesiones y agenda se contrastan con Smart Clinik.",
-    ].filter(Boolean).join("\n").slice(0, 8000);
-    return { contenido, estado: "ENCONTRADO", registros: 1, servicio_id: servicioId, notion_page_id: fila.id || "", notion_url: fila.url || "", nombre: titulo, incluye, estado_maestro: estado, estado_conocimiento: estadoConocimiento, caracteres: contenido.length, fuente: "Maestro de servicios CEKC" };
-  } catch (error) {
-    return { contenido: "", estado: "ERROR", registros: 0, servicio_id: servicioId, motivo: "Falló la consulta selectiva del Maestro: " + texto(error?.message).slice(0, 180) };
-  }
-}
+// Notion, modelo de IA y lenguaje conversacional viven en base44/shared/agente*.ts
 
 /* ------------------------ Contexto clínico ----------------------- */
 
@@ -1551,134 +953,7 @@ function construirEntrada(mensajes, mensaje) {
   ].filter(Boolean).join("\n\n");
 }
 
-async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    signal: AbortSignal.timeout(45000),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: modelo,
-      temperature: 0.4,
-      max_tokens: 600,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: sistema },
-        { role: "user", content: mensaje },
-      ],
-    }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || `OpenAI respondió HTTP ${response.status}`);
-  return interpretarSalidaModelo(data);
-}
-
-async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }) {
-  const modeloSolicitado = texto(modelo);
-  if (!modeloSolicitado || !modeloSolicitado.includes("/")) throw new Error("Selecciona un identificador válido de modelo OpenRouter.");
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    signal: AbortSignal.timeout(45000),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://smartclinik.com",
-      "X-Title": "Smart Clinik - Pruebas de respuestas",
-    },
-    body: JSON.stringify({
-      model: modeloSolicitado,
-      temperature: 0.2,
-      max_tokens: 1200,
-      provider: { require_parameters: true },
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: sistema },
-        { role: "user", content: mensaje },
-      ],
-    }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detalle = data?.error?.message || `OpenRouter respondió HTTP ${response.status}`;
-    throw new Error(`OpenRouter HTTP ${response.status}: ${String(detalle).slice(0, 240)}`);
-  }
-  if (data?.error) {
-    const codigo = texto(data.error.code);
-    const detalle = texto(data.error.message) || "OpenRouter devolvió un error sin descripción.";
-    throw new Error(`OpenRouter error${codigo ? ` (${codigo})` : ""}: ${detalle.slice(0, 220)}`);
-  }
-  return interpretarSalidaModelo(data, "OpenRouter");
-}
-
-function interpretarSalidaModelo(data, proveedor = "OpenAI") {
-  const eleccion = data?.choices?.[0] || {};
-  const mensaje = eleccion?.message || {};
-  const contenido = mensaje?.content;
-  const finishReason = texto(eleccion?.finish_reason).toLowerCase();
-  const extraerTexto = (valor: unknown): string => {
-    if (typeof valor === "string") return valor;
-    if (Array.isArray(valor)) return valor.map(extraerTexto).filter(Boolean).join("\n");
-    if (valor && typeof valor === "object") {
-      if (typeof valor.text === "string") return valor.text;
-      if (typeof valor.content === "string") return valor.content;
-      if (typeof valor.value === "string") return valor.value;
-    }
-    return "";
-  };
-  let crudo = extraerTexto(contenido).trim();
-  if (!crudo && mensaje?.parsed && typeof mensaje.parsed === "object") {
-    crudo = JSON.stringify(mensaje.parsed);
-  }
-
-  if (!crudo && typeof mensaje?.refusal === "string") {
-    return { responder: false, respuesta: "", motivo: "El proveedor rechazó la solicitud: " + mensaje.refusal.slice(0, 220) };
-  }
-
-  const candidatos = [crudo];
-  const sinMarkdown = crudo
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  if (sinMarkdown && sinMarkdown !== crudo) candidatos.push(sinMarkdown);
-
-  const inicio = sinMarkdown.indexOf("{");
-  const fin = sinMarkdown.lastIndexOf("}");
-  if (inicio >= 0 && fin > inicio) {
-    candidatos.push(sinMarkdown.slice(inicio, fin + 1));
-  }
-
-  for (const candidato of candidatos) {
-    try {
-      const salida = JSON.parse(candidato);
-      if (typeof salida?.responder === "boolean" && typeof salida?.respuesta === "string") {
-        return {
-          responder: salida.responder,
-          respuesta: salida.responder ? salida.respuesta : "",
-          motivo: texto(salida.motivo) || "Decisión generada por el modelo.",
-          lead_datos: salida.lead_datos && typeof salida.lead_datos === "object" ? salida.lead_datos : null,
-        };
-      }
-    } catch {
-      // Intenta el siguiente formato posible sin exponer el contenido del mensaje.
-    }
-  }
-
-  const tipo = Array.isArray(contenido) ? "array" : contenido === null ? "null" : typeof contenido;
-  const modelo = texto(data?.model) || "no informado";
-  const detalle = finishReason === "length"
-    ? "La generación alcanzó el límite de tokens antes de producir un JSON completo."
-    : !crudo
-      ? "El proveedor no devolvió contenido textual interpretable."
-      : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
-  const motivo = `Respuesta no interpretable de ${proveedor}: ${detalle} finish_reason=${finishReason || "no informada"}; modelo=${modelo}; tipo_contenido=${tipo}.`;
-  console.warn("automatizacionBandeja: salida IA no interpretable", {
-    proveedor, modelo, finish_reason: finishReason || "no informada", tipo_contenido: tipo,
-    content_length: crudo.length,
-  });
-  return { responder: false, respuesta: "", motivo };
-}
+/* ------------------------- Procesamiento ------------------------ */
 
 /* ------------------------- Procesamiento ------------------------ */
 
@@ -1710,27 +985,7 @@ async function claveIdempotencia(tenantId, conversacionId, mensajeId) {
   return `smartclinik-${hex}`;
 }
 
-function extraerIdMensaje(data) {
-  return texto(
-    data?.data?.messageId ||
-    data?.data?.message?.id ||
-    data?.message?.id ||
-    data?.messageId ||
-    data?.id ||
-    data?.data?.id,
-  );
-}
-
-async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }) {
-  if (proveedor === "OPENROUTER") {
-    if (!apiKeyOpenRouter) throw new Error("El proveedor configurado es OpenRouter, pero falta OPENROUTER_API_KEY.");
-    return llamarOpenRouter({ apiKey: apiKeyOpenRouter, modelo, sistema, mensaje });
-  }
-  if (!apiKeyOpenAI) throw new Error("El proveedor configurado es OpenAI, pero falta OPENAI_API_KEY.");
-  const modeloSolicitado = texto(modelo);
-  if (!modeloSolicitado) throw new Error("Selecciona un modelo OpenAI válido.");
-  return llamarChatGPT({ apiKey: apiKeyOpenAI, modelo: modeloSolicitado, sistema, mensaje });
-}
+// Estado por conversación y envío de respuestas.
 
 async function procesarTenant(base44, config, contexto) {
   const { apiKeyZernio, apiKeyOpenAI, apiKeyOpenRouter, regional, zonaHoraria, actor, inicio, dryRun = false, conversationId = "", forcedConversation = null, triggerEvent = null } = contexto;
@@ -1866,6 +1121,16 @@ async function procesarTenant(base44, config, contexto) {
       return base44.asServiceRole.entities.RespuestaAutomatica.create({ ...payload, creado_por: actor, fecha_creacion: fechaHoraRegional(zonaHoraria) });
     };
 
+    const guardarEstadoAgente = async (campos) => {
+      if (dryRun || !seguimiento?.id || !Object.keys(campos).length) return;
+      await base44.asServiceRole.entities.ZernioConversacion.update(seguimiento.id, {
+        ...campos,
+        ...(campos.agente_etapa ? { agente_etapa_actualizada_at: new Date().toISOString() } : {}),
+        modificado_por: actor,
+        fecha_modificacion: fechaHoraRegional(zonaHoraria),
+      }).catch((error) => console.error("No se pudo guardar el estado conversacional del agente:", texto(error?.message)));
+    };
+
     try {
       const mensajes = await cargarMensajes(conversacion, apiKeyZernio);
       ultimo = mensajes[mensajes.length - 1];
@@ -1956,14 +1221,26 @@ async function procesarTenant(base44, config, contexto) {
       const mensajeContieneDatosLead = faltantesLead(datosLeadEntrantes).length === 0;
       // El mensaje estructurado entrante basta para continuar la captación:
       // no depender exclusivamente de recuperar el mensaje anterior desde el historial REST.
-      const continuarCaptacionLead = mensajeContieneDatosLead || detectarCaptacionLeadActiva(mensajes);
-      const franjaValoracionElegida = detectarRespuestaFranjaValoracion(
+      // La captación solo continúa cuando el mensaje aporta datos: una pregunta intermedia
+      // se responde con normalidad y la etapa guardada conserva el registro en curso.
+      const etapaAgente = etapaAgenteVigente(seguimiento);
+      const leadVinculado = Boolean(texto(seguimiento?.patient_id || conversacion.patient_id));
+      const enCaptura = etapaAgente === "CAPTURANDO_DATOS"
+        || (!etapaAgente && !leadVinculado && detectarCaptacionLeadActiva(mensajes.slice(-3, -1)));
+      const continuarCaptacionLead = mensajeContieneDatosLead
+        || (enCaptura && Object.values(datosLeadEntrantes).some(Boolean));
+      const franjaValoracionElegida = continuarCaptacionLead ? "" : detectarRespuestaFranjaValoracion(
         mensajes,
         ultimo.texto,
-        Boolean(texto(seguimiento?.patient_id || conversacion.patient_id)),
+        etapaAgente === "ESPERANDO_FRANJA",
       );
-      const iniciarCaptacionLead = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
-      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead || Boolean(franjaValoracionElegida);
+      const quiereValoracion = detectarIntencionValoracion(ultimo.texto) && !continuarCaptacionLead;
+      const aceptaValoracion = !continuarCaptacionLead && esAfirmacion(ultimo.texto)
+        && (["VALORACION_OFRECIDA", "ESPERANDO_FRANJA"].includes(etapaAgente)
+          || (!etapaAgente && mensajes.slice(-4, -1).some((item) => invitaAValoracion(item?.texto))));
+      const preguntarFranja = !franjaValoracionElegida && (aceptaValoracion || (quiereValoracion && leadVinculado));
+      const iniciarCaptacionLead = quiereValoracion && !preguntarFranja && !franjaValoracionElegida;
+      const prioridadCaptacionLead = iniciarCaptacionLead || continuarCaptacionLead || preguntarFranja || Boolean(franjaValoracionElegida);
 
       const seleccionRegla = reglaAplicableConContexto(reglas, mensajes, ultimo.texto, conversacion.canal);
       regla = seleccionRegla.regla;
@@ -2025,34 +1302,51 @@ async function procesarTenant(base44, config, contexto) {
       const servicioRespuestaAnterior = seleccionarServicioDesdeRespuestasPersistidas(clinica.servicios_para_notion, registros);
       // Prioridad: selección explícita reciente > interés CRM persistido > última
       // respuesta comercial enviada > asociación confirmada del anuncio.
-      const servicioParaNotion = servicioConversacion || servicioCRM || servicioRespuestaAnterior || servicioAnuncioConfirmado;
+      const servicioEstado = (clinica.servicios_para_notion || []).find((item) => item.id === texto(seguimiento?.agente_servicio_id)) || null;
+      const servicioParaNotion = servicioConversacion || servicioEstado || servicioCRM || servicioRespuestaAnterior || servicioAnuncioConfirmado;
       const fichaNotion = configConversacion.usar_notion
         ? await contextoNotionServicio(base44, configConversacion, servicioParaNotion)
         : { contenido: "", estado: "NOTION_DESACTIVADO", registros: 0 };
       const conocimientoConversacion = [conocimiento.contenido, fichaNotion.contenido].filter(Boolean).join("\n\n");
       const salidaHorario = !prioridadCaptacionLead ? respuestaDirectaHorario(agenda, ultimo.texto) : null;
-      const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
-      const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
-      const salidaIncluye = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
+      // Con un plan ya identificado y su ficha verificada, las inclusiones prevalecen
+      // sobre el listado de planes.
+      const salidaIncluyePrioritaria = !prioridadCaptacionLead && !salidaHorario && consultaInclusiones
+        && servicioParaNotion && fichaNotion.estado === "ENCONTRADO"
         ? respuestaDeterministaIncluye(fichaNotion, ultimo.texto, servicioParaNotion)
         : null;
+      const salidaOpcionesCierre = !prioridadCaptacionLead && !salidaHorario && !salidaIncluyePrioritaria ? respuestaDeterministaOpcionesCierreCostilla(clinica, ultimo.texto) : null;
+      const salidaCatalogo = !prioridadCaptacionLead && !salidaHorario && !salidaIncluyePrioritaria && !salidaOpcionesCierre ? respuestaDeterministaCatalogo(clinica, ultimo.texto) : null;
+      const salidaIncluye = salidaIncluyePrioritaria || (!prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo
+        ? respuestaDeterministaIncluye(fichaNotion, ultimo.texto, servicioParaNotion)
+        : null);
       const salidaServicioAnuncio = !prioridadCaptacionLead && !salidaHorario && !salidaOpcionesCierre && !salidaCatalogo && !salidaIncluye
         ? respuestaDeterministaServicioAnuncio(servicioAnuncioConfirmado, ultimo.texto, regional, await precioMotorServicio(base44, configConversacion, servicioAnuncioConfirmado))
         : null;
-      const datosLeadMensaje = continuarCaptacionLead ? extraerDatosLeadDesdeMensaje(ultimo.texto) : null;
+      const datosLeadMensaje = continuarCaptacionLead
+        ? (enCaptura ? acumularDatosLead(mensajes) : datosLeadEntrantes)
+        : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
-      const salida = franjaValoracionElegida
+      let salida = franjaValoracionElegida
         ? {
           responder: true,
           respuesta: "Estoy revisando los horarios disponibles para tu valoración.",
           motivo: "Solicitud de oferta interactiva de horarios de valoración.",
           tipo_respuesta: "OFERTA_HORARIOS",
         }
+        : preguntarFranja
+        ? {
+          responder: true,
+          respuesta: "¡Perfecto! 💗 Revisemos la disponibilidad para tu valoración gratuita. " + PREGUNTA_FRANJA,
+          motivo: "El contacto aceptó la valoración; se pregunta la franja horaria antes de ofrecer horarios.",
+          etapa_siguiente: "ESPERANDO_FRANJA",
+        }
         : iniciarCaptacionLead && !continuarCaptacionLead
         ? {
           responder: true,
           respuesta: "¡Claro! Con gusto te ayudamos con tu valoración gratuita. Para registrar tu valoración, compártenos en un solo mensaje estos cinco datos:\n\n• Tipo de documento (CC, CE, TI, PA o RC)\n• Número de identificación\n• Nombres y apellidos completos\n• Número de celular\n• Correo electrónico",
           motivo: "Inicio determinista de captación de lead: se solicitan los cinco datos en un único mensaje.",
+          etapa_siguiente: "CAPTURANDO_DATOS",
           lead_datos: { document_type: null, document_number: null, full_name: null, phone: null, email: null },
         }
         : continuarCaptacionLead
@@ -2088,22 +1382,34 @@ async function procesarTenant(base44, config, contexto) {
         ? "AGRUPACION:" + texto(servicioParaNotion.id) + ":" + intencionAgrupada
         : "";
       if (claveAgrupacion) {
-        const respuestaEquivalente = (registros || []).find((item) => {
+        // Se compara con el instante ISO del intento, no con la fecha regional del registro.
+        const esEquivalenteReciente = (item) => {
           if (item?.estado !== "ENVIADA" || !texto(item?.motivo).includes(claveAgrupacion)) return false;
-          const fecha = Date.parse(item.fecha_creacion || item.ultimo_intento || "");
+          const fecha = Date.parse(item.ultimo_intento || item.created_date || "");
           return Number.isFinite(fecha) && Date.now() - fecha <= 10 * 60 * 1000;
-        });
-        if (respuestaEquivalente) {
+        };
+        const respuestaEquivalente = (registros || []).some(esEquivalenteReciente);
+        const recordatorioPrevio = (registros || []).some((item) =>
+          esEquivalenteReciente(item) && texto(item?.motivo).includes("RECORDATORIO:" + claveAgrupacion)
+        );
+        if (respuestaEquivalente && recordatorioPrevio) {
           await registrar({
             estado: "OMITIDA",
-            motivo: "Pregunta repetida agrupada: ya se respondió esta misma intención sobre el mismo tratamiento en los últimos 10 minutos. " + claveAgrupacion,
+            motivo: "Pregunta repetida agrupada: ya se respondió y se recordó esta misma intención sobre el mismo tratamiento en los últimos 10 minutos. " + claveAgrupacion,
             intentos: 0,
           });
           resumen.omitidas += 1;
           continue;
         }
         const cantidadAgrupada = contarPreguntasSimilaresRecientes(mensajes, ultimo.texto);
-        if (salida?.motivo && cantidadAgrupada > 1) {
+        if (respuestaEquivalente) {
+          // Una repetición no queda en silencio: se responde una sola vez con un mensaje breve.
+          salida = {
+            responder: true,
+            respuesta: "Arriba te compartí esa información del plan 💗 Si quieres, revisamos la disponibilidad para tu valoración gratuita. ¿Te gustaría?",
+            motivo: "Pregunta repetida: se envía un recordatorio breve en lugar de repetir la respuesta completa. RECORDATORIO:" + claveAgrupacion,
+          };
+        } else if (salida?.motivo && cantidadAgrupada > 1) {
           salida.motivo += " Se consolidaron " + cantidadAgrupada + " mensajes equivalentes en una sola respuesta. " + claveAgrupacion;
         } else if (salida) {
           salida.motivo = texto(salida.motivo) + " " + claveAgrupacion;
@@ -2236,6 +1542,7 @@ async function procesarTenant(base44, config, contexto) {
             modelo: texto(config.modelo),
             mensaje_salida_id: envioSinDisponibilidad.record?.id || "",
           });
+          await guardarEstadoAgente({ agente_etapa: "ESPERANDO_FRANJA" });
           resumen.enviadas += 1;
           continue;
         }
@@ -2258,6 +1565,11 @@ async function procesarTenant(base44, config, contexto) {
           modelo: texto(config.modelo),
           mensaje_salida_id: envio.message_id || "",
         });
+        await guardarEstadoAgente({
+          agente_etapa: "OFERTA_ENVIADA",
+          agente_franja: FRANJA_CODIGO[franjaValoracionElegida],
+          agente_oferta_id: texto(generacion.oferta_id),
+        });
         resumen.enviadas += 1;
         continue;
       }
@@ -2265,6 +1577,7 @@ async function procesarTenant(base44, config, contexto) {
       // La extracción de lead es común para OpenAI y OpenRouter. Solo se ejecuta
       // el upsert si los cinco campos están presentes y la conversación coincide
       // exactamente con la allowlist temporal de WhatsApp.
+      let leadRegistrado = false;
       const leadDatos = salida?.lead_datos || null;
       const leadCompleto = leadDatos
         && texto(leadDatos.document_type)
@@ -2294,7 +1607,8 @@ async function procesarTenant(base44, config, contexto) {
           throw new Error("El registro de lead no confirmó una escritura válida en Smart Clinik.");
         }
         salida.motivo = `${texto(salida.motivo)} Lead de valoración registrado y vinculado al CRM (Patient ${resultadoLead.patient_id}).`.trim();
-        respuesta = "¡Gracias! Tu información quedó registrada correctamente para la valoración. ¿Qué franja se ajusta mejor a tu disponibilidad: mañana o tarde?";
+        respuesta = "¡Gracias! Tu información quedó registrada correctamente para la valoración. " + PREGUNTA_FRANJA;
+        leadRegistrado = true;
       }
 
       const resultadoEnvio = await sendZernioMessage({
@@ -2384,6 +1698,19 @@ async function procesarTenant(base44, config, contexto) {
         fuentes,
         modelo: texto(config.modelo),
         mensaje_salida_id: mensajeSalidaId,
+      });
+      // Etapa siguiente: una pregunta intermedia no interrumpe la captación ni la espera de franja.
+      const invitaValoracion = salida?.tipo_respuesta === "INCLUYE_SERVICIO" || invitaAValoracion(respuesta);
+      const etapaSiguiente = leadRegistrado ? "ESPERANDO_FRANJA"
+        : salida?.etapa_siguiente
+          || (["CAPTURANDO_DATOS", "ESPERANDO_FRANJA"].includes(etapaAgente) ? ""
+            : invitaValoracion ? "VALORACION_OFRECIDA"
+            : etapaAgente === "VALORACION_OFRECIDA" ? "SIN_ETAPA" : "");
+      await guardarEstadoAgente({
+        ...(etapaSiguiente ? { agente_etapa: etapaSiguiente } : {}),
+        ...(servicioConversacion && servicioConversacion.id !== texto(seguimiento?.agente_servicio_id)
+          ? { agente_servicio_id: servicioConversacion.id, agente_servicio_nombre: servicioConversacion.nombre }
+          : {}),
       });
       resumen.enviadas += 1;
     } catch (error) {
