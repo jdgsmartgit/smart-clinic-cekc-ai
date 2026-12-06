@@ -691,7 +691,7 @@ export default function ZernioMarketing({ view = "all" }) {
           {contactAvatarDiagResult && (
             <pre className="max-h-64 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(contactAvatarDiagResult, null, 2)}</pre>
           )}
-          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>
+          {julianaVerifyError && <p className="text-xs text-red-700">{julianaVerifyError}</p>}
           {julianaVerifyResult && (
             <pre className="max-h-56 overflow-auto rounded-lg bg-white p-2 text-[11px] leading-4 text-slate-700">{JSON.stringify(julianaVerifyResult, null, 2)}</pre>
           )}
