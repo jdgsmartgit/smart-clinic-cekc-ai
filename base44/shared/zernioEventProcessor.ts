@@ -826,8 +826,9 @@ export async function processZernioEvent(db, event, options: any = {}) {
     try { interaction = JSON.parse(event.mensaje_interaccion_json || "{}"); } catch { interaction = {}; }
     const interactiveType = str(interaction?.interactiveType).toLowerCase();
 
-    // Selección de una opción de oferta de horarios. Se registra como preferencia
-    // pendiente de confirmación; nunca crea ni reserva una cita automáticamente.
+    // Selección de una oferta del agente: se valida el payload, se reclama la opción
+    // y se ejecuta la reserva automática. Si falta el lead o hay error transitorio,
+    // el evento queda PENDING y puede reintentar sobre la misma oferta SELECCIONADA.
     const horarioPayload = str(
       interaction?.quickReplyPayload || interaction?.postbackPayload ||
       interaction?.interactiveId || event.mensaje_texto,
