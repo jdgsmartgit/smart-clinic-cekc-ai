@@ -265,6 +265,7 @@ export default function ConversacionDetalle({
             <aside className="min-h-0 min-w-0 flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[660px] lg:max-h-none lg:absolute lg:inset-0 pb-36">
               <PanelDatosConversacion
               conversacion={conversacion}
+              mensajes={mensajes}
               equipo={equipo}
               servicios={servicios}
               onInteresChange={onInteresChange}
