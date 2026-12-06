@@ -64,7 +64,7 @@ export async function gestionarCitaConversacional({
       estado: "CONSULTADAS",
       citas: citas.map(proyectarCita),
       citasHistoricasPendientes: citasHistoricasPendientes.map(proyectarCita),
-      totalRegistros: registros.length,
+      registrosConsultados: registros.length,
       hayRegistros: registros.length > 0,
       fechaConsulta: fechaHoy,
     };
