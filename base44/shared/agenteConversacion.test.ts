@@ -4,7 +4,15 @@ import {
   normalizarPreguntaComercial,
   preguntaPorInclusiones,
   respuestaDeterministaIncluye,
+  detectarRespuestaFranjaValoracion,
 } from "./agenteConversacion.ts";
+
+Deno.test("reconoce los payloads interactivos de selección de franja", () => {
+  assertEquals(detectarRespuestaFranjaValoracion([], "FRANJA_MANANA", true), "mañana");
+  assertEquals(detectarRespuestaFranjaValoracion([], "FRANJA_TARDE", true), "tarde");
+  assertEquals(detectarRespuestaFranjaValoracion([], "FRANJA_NOCHE", true), "noche");
+  assertEquals(detectarRespuestaFranjaValoracion([], "Mañana", true), "mañana");
+});
 
 Deno.test("reconoce preguntas breves reales sobre inclusiones", () => {
   for (
