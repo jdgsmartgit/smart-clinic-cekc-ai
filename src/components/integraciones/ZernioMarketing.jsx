@@ -658,7 +658,7 @@ export default function ZernioMarketing({ view = "all" }) {
               <RespuestasRapidasPanel tenantId={tenantId} />
             </div>
           )}
-          {seccionInbox === "notificaciones" && puedeNotificaciones && <NotificacionesPanel />}
+          {seccionInbox === "notificaciones" && puedeNotificaciones && <NotificacionesPanel onOpenConversation={() => setSeccionInbox("bandeja")} />}
           {seccionInbox === "pipeline" && puedePipeline && (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 md:p-8">
               <div className="mx-auto flex min-h-[360px] max-w-3xl flex-col items-center justify-center text-center">
