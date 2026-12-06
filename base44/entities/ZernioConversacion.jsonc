@@ -34,6 +34,22 @@
       "type": "string",
       "description": "Correo electr\u00f3nico del contacto reportado por Zernio o vinculado"
     },
+    "lead_phone": {
+      "type": "string",
+      "description": "Celular proporcionado expresamente por el contacto en los mensajes de la conversaci\u00f3n"
+    },
+    "lead_email": {
+      "type": "string",
+      "description": "Correo proporcionado expresamente por el contacto en los mensajes de la conversaci\u00f3n"
+    },
+    "lead_document_type": {
+      "type": "string",
+      "description": "Tipo de identificaci\u00f3n proporcionado expresamente por el contacto"
+    },
+    "lead_document_number": {
+      "type": "string",
+      "description": "N\u00famero de identificaci\u00f3n proporcionado expresamente por el contacto"
+    },
     "ultimo_mensaje": {
       "type": "string",
       "description": "Resumen del \u00faltimo mensaje al momento del \u00faltimo cambio"
