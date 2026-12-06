@@ -66,7 +66,7 @@ export default function PanelDatosConversacion({ conversacion, mensajes = [], eq
   // No se reemplazan datos del proveedor con valores de la ficha clínica.
   const telefonoZernio = conversacion.contacto_telefono || conversacion.contacto_phone || conversacion.telefono || conversacion.phone || conversacion.contact?.phone || conversacion.contact?.phone_number;
   const correoZernio = conversacion.contacto_email || conversacion.email || conversacion.contact?.email;
-  const datosDesdeMensajes = acumularDatosLead(mensajes);
+  const datosDesdeMensajes = acumularDatosLead(mensajes, mensajes.length || 10);
   const telefono = telefonoZernio || conversacion.lead_phone || datosDesdeMensajes.phone || pacienteVinculado?.phone || pacienteVinculado?.whatsapp || "";
   const correo = correoZernio || conversacion.lead_email || datosDesdeMensajes.email || pacienteVinculado?.email || "";
   const tipoIdentificacion = conversacion.lead_document_type || datosDesdeMensajes.document_type || pacienteVinculado?.document_type || "";
