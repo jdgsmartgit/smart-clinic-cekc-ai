@@ -33,16 +33,27 @@ const PRESUPUESTO_MS = 220000;
 
 const texto = (valor) => String(valor ?? "").trim();
 
-// Allowlist temporal fail-closed para pruebas controladas. WhatsApp queda limitado
-// al registro CRM exacto de John D; no habilita el canal para otras conversaciones.
-const WHATSAPP_TEST_ALLOWLIST = {
-  tenantId: "69cfb3cd04d115e0f255f6a2",
-  empresaId: "69f6d2a34f7687c99c62345a",
-  sedeId: "69f6d2dd16061566f59a2d42",
-  accountId: "6afcc752f863b15e49527e3d",
-  conversationId: "6afcc77c766e6d5dcfd1ab63",
-  conversationRecordId: "6afcc780acd90d44180aab53",
-};
+// Allowlist temporal fail-closed para dos conversaciones de prueba de WhatsApp.
+// Cada entrada conserva la validación exacta de tenant, empresa, sede, cuenta,
+// conversación externa y registro CRM. No habilita otras conversaciones.
+const WHATSAPP_TEST_ALLOWLIST = [
+  {
+    tenantId: "69cfb3cd04d115e0f255f6a2",
+    empresaId: "69f6d2a34f7687c99c62345a",
+    sedeId: "69f6d2dd16061566f59a2d42",
+    accountId: "6afcc752f863b15e49527e3d",
+    conversationId: "6afcc77c766e6d5dcfd1ab63",
+    conversationRecordId: "6afcc780acd90d44180aab53",
+  },
+  {
+    tenantId: "69cfb3cd04d115e0f255f6a2",
+    empresaId: "69f6d2a34f7687c99c62345a",
+    sedeId: "69f6d2dd16061566f59a2d42",
+    accountId: "6afcc752f863b15e49527e3d",
+    conversationId: "6b14b9997b4cf82df82733bc",
+    conversationRecordId: "6b14ba2a4bb50cffb5fdedf6",
+  },
+];
 
 // Se conserva la restricción histórica de Instagram, independiente de WhatsApp.
 const INSTAGRAM_TEST_ALLOWLIST = {
@@ -1047,35 +1058,33 @@ async function procesarTenant(base44, config, contexto) {
         conversacion_id: conversacion.id,
         ...(forcedConversation?.crm_record_id
           ? { id: forcedConversation.crm_record_id }
-          : canalConversacion === "whatsapp"
-            ? { id: WHATSAPP_TEST_ALLOWLIST.conversationRecordId }
-            : {}),
+          : {}),
       },
       null,
       1,
     );
     const seguimiento = forcedConversation?.crm_record_id
       ? (seguimientos || []).find((item) => item.id === forcedConversation.crm_record_id) || null
-      : canalConversacion === "whatsapp"
-        ? (seguimientos || []).find((item) => item.id === WHATSAPP_TEST_ALLOWLIST.conversationRecordId) || null
-        : seguimientos?.[0] || null;
+      : seguimientos?.[0] || null;
 
-    // Bloqueo global fail-closed: durante esta fase solo procesa el registro CRM,
-    // tenant, empresa, sede, cuenta, canal e ID externo autorizados.
+    // Bloqueo fail-closed: solo procesa conversaciones incluidas explícitamente
+    // en la allowlist y cuyo registro CRM coincida en todas las dimensiones.
     if (canalConversacion === "whatsapp") {
-      const conversacionWhatsappPermitida = tenantId === WHATSAPP_TEST_ALLOWLIST.tenantId
-        && config.empresa_id === WHATSAPP_TEST_ALLOWLIST.empresaId
-        && config.sede_id === WHATSAPP_TEST_ALLOWLIST.sedeId
-        && conversacion.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
-        && conversacion.id === WHATSAPP_TEST_ALLOWLIST.conversationId
-        && seguimiento?.id === WHATSAPP_TEST_ALLOWLIST.conversationRecordId
-        && seguimiento?.tenant_id === WHATSAPP_TEST_ALLOWLIST.tenantId
-        && seguimiento?.empresa_id === WHATSAPP_TEST_ALLOWLIST.empresaId
-        && seguimiento?.sede_id === WHATSAPP_TEST_ALLOWLIST.sedeId
+      const autorizacionWhatsapp = WHATSAPP_TEST_ALLOWLIST.find((permitida) =>
+        tenantId === permitida.tenantId
+        && config.empresa_id === permitida.empresaId
+        && config.sede_id === permitida.sedeId
+        && conversacion.cuenta_id === permitida.accountId
+        && conversacion.id === permitida.conversationId
+        && seguimiento?.id === permitida.conversationRecordId
+        && seguimiento?.tenant_id === permitida.tenantId
+        && seguimiento?.empresa_id === permitida.empresaId
+        && seguimiento?.sede_id === permitida.sedeId
         && seguimiento?.canal === "whatsapp"
-        && seguimiento?.cuenta_id === WHATSAPP_TEST_ALLOWLIST.accountId
-        && seguimiento?.conversacion_id === WHATSAPP_TEST_ALLOWLIST.conversationId;
-      if (!conversacionWhatsappPermitida) {
+        && seguimiento?.cuenta_id === permitida.accountId
+        && seguimiento?.conversacion_id === permitida.conversationId
+      );
+      if (!autorizacionWhatsapp) {
         resumen.omitidas += 1;
         continue;
       }
