@@ -1349,39 +1349,19 @@ async function procesarTenant(base44, config, contexto) {
         : null;
       const faltantesDatosLead = continuarCaptacionLead ? faltantesLead(datosLeadMensaje) : [];
 
-      // Persistir los datos parciales que el contacto ya entregó en el chat.
-      // Solo se guardan valores explícitos y validados; nunca se infieren del perfil.
-      // Así el panel puede mostrarlos aunque todavía falten datos para crear Patient.
+      // Persistir datos parciales expresamente compartidos por el contacto.
+      // Solo se guardan valores validados; nunca se infieren del perfil.
       const crmRecordIdDatos = texto(seguimiento?.id || conversacion.crm_record_id);
       if (continuarCaptacionLead && datosLeadMensaje && crmRecordIdDatos && !dryRun) {
         const datosContacto = {};
         const tipoDocumento = texto(datosLeadMensaje.document_type).toUpperCase();
         const numeroDocumento = texto(datosLeadMensaje.document_number).replace(/[^a-zA-Z0-9]/g, "");
-        const celular = texto(datosLeadMensaje.phone).replace(/[^\\d+]/g, "");
+        const celular = texto(datosLeadMensaje.phone).replace(/[^\d+]/g, "");
         const emailContacto = texto(datosLeadMensaje.email).toLowerCase();
         if (["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) datosContacto.lead_document_type = tipoDocumento;
         if (numeroDocumento.length >= 5 && numeroDocumento.length <= 20) datosContacto.lead_document_number = numeroDocumento;
-        if (celular.replace(/\\D/g, "").length >= 7 && celular.replace(/\\D/g, "").length <= 15) datosContacto.lead_phone = celular;
-        if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailContacto)) datosContacto.lead_email = emailContacto;
-        if (Object.keys(datosContacto).length) {
-          await base44.asServiceRole.entities.ZernioConversacion.update(crmRecordIdDatos, datosContacto);
-        }
-      }
-
-      // Persistir los datos parciales que el contacto ya entregó en el chat.
-      // Solo se guardan valores explícitos y validados; nunca se infieren del perfil.
-      // Así el panel puede mostrarlos aunque todavía falten datos para crear Patient.
-      const crmRecordIdDatos = texto(seguimiento?.id || conversacion.crm_record_id);
-      if (continuarCaptacionLead && datosLeadMensaje && crmRecordIdDatos && !dryRun) {
-        const datosContacto = {};
-        const tipoDocumento = texto(datosLeadMensaje.document_type).toUpperCase();
-        const numeroDocumento = texto(datosLeadMensaje.document_number).replace(/[^a-zA-Z0-9]/g, "");
-        const celular = texto(datosLeadMensaje.phone).replace(/[^\\d+]/g, "");
-        const emailContacto = texto(datosLeadMensaje.email).toLowerCase();
-        if (["CC", "CE", "TI", "PA", "RC"].includes(tipoDocumento)) datosContacto.lead_document_type = tipoDocumento;
-        if (numeroDocumento.length >= 5 && numeroDocumento.length <= 20) datosContacto.lead_document_number = numeroDocumento;
-        if (celular.replace(/\\D/g, "").length >= 7 && celular.replace(/\\D/g, "").length <= 15) datosContacto.lead_phone = celular;
-        if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailContacto)) datosContacto.lead_email = emailContacto;
+        if (celular.replace(/\D/g, "").length >= 7 && celular.replace(/\D/g, "").length <= 15) datosContacto.lead_phone = celular;
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailContacto)) datosContacto.lead_email = emailContacto;
         if (Object.keys(datosContacto).length) {
           await base44.asServiceRole.entities.ZernioConversacion.update(crmRecordIdDatos, datosContacto);
         }
