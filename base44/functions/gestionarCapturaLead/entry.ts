@@ -173,7 +173,6 @@ export default async function(req: Request): Promise<Response> {
           tipo_evento: "LEAD_REGISTRADO",
           occurred_at: new Date().toISOString(),
           processing_status: "SKIPPED",
-          last_error: "Actualización informativa del vínculo Patient para CRM.",
         });
       } catch (signalError) {
         console.warn("No fue posible emitir la señal LEAD_REGISTRADO para CRM:", signalError);
