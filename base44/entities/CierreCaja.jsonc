@@ -115,6 +115,24 @@
         }
       }
     },
+    "tesoreria_cuenta_id": {
+      "type": "string"
+    },
+    "tesoreria_saldo_snapshot": {
+      "type": "number"
+    },
+    "tesoreria_diferencia_snapshot": {
+      "type": "number"
+    },
+    "tesoreria_estado": {
+      "type": "string",
+      "enum": [
+        "VINCULADO",
+        "SIN_CUENTA",
+        "CUENTA_AMBIGUA",
+        "DIFERENCIA"
+      ]
+    },
     "saldo_base_snapshot": {
       "type": "number"
     },
