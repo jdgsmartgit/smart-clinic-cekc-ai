@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 const mensajeError = (e) => e?.response?.data?.error || e?.message || "No fue posible cargar las notificaciones.";
 
-export default function NotificacionesPanel() {
+export default function NotificacionesPanel({ onOpenConversation }) {
   const navigate = useNavigate();
   const { config } = useRegional();
   const [items, setItems] = useState([]);
@@ -39,6 +39,7 @@ export default function NotificacionesPanel() {
         return;
       }
     }
+    onOpenConversation?.();
     navigate(`/CRM?conversationId=${encodeURIComponent(item.conversacion_id)}&seguimientoId=${encodeURIComponent(item.seguimiento_id)}`);
   };
 
