@@ -40,7 +40,7 @@ const FLOW_JSON = {
         { type: "TextInput", name: "phone", label: "Celular", "input-type": "phone", required: true, "max-chars": 20 },
         { type: "TextInput", name: "email", label: "Correo electrónico", "input-type": "email", required: true, "max-chars": 100 },
         { type: "TextBody", text: "Autorizo de manera previa, expresa e informada a Centro Estético Karo Cruz para recolectar, almacenar y utilizar mis datos personales con la finalidad de gestionar esta solicitud y contactarme en relación con los servicios de mi interés. He sido informado sobre mis derechos como titular y sobre los canales para ejercerlos." },
-        { type: "TextBody", text: "Consulta nuestra Política de Privacidad y Tratamiento de Datos: https://www.karocruz.com/politica-de-privacidad" },
+        { type: "TextBody", markdown: true, text: "Consulta nuestra [Política de Privacidad y Tratamiento de Datos](https://www.karocruz.com/politica-de-privacidad)." },
         { type: "OptIn", name: "consent", label: "Autorizo el tratamiento de mis datos personales para gestionar mi solicitud.", required: true },
         {
           type: "Footer",
