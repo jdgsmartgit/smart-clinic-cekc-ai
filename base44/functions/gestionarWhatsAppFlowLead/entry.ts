@@ -109,7 +109,11 @@ export default async function(req: Request): Promise<Response> {
     const conversation = candidates.find((c: any) => String(c.conversacion_id) === conversationId);
     if (!conversation) return fail(404, "No se encontró la conversación en el tenant autorizado.", "CONVERSATION_NOT_FOUND");
 
-    const scope = { empresa_id: txt(conversation.empresa_id), sede_id: txt(conversation.sede_id) };
+    const scope = {
+      tenant_id: ctx.tenantId,
+      empresa_id: txt(conversation.empresa_id),
+      sede_id: txt(conversation.sede_id)
+    };
     if (!scope.empresa_id || !scope.sede_id || !puedeAcceder({ platformAdmin: ctx.platformAdmin, membership: ctx.membership }, scope)) {
       return fail(403, "No tienes acceso a la empresa y sede de esta conversación.", "SCOPE_DENIED");
     }
