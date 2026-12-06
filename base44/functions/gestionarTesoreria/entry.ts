@@ -306,6 +306,18 @@ export default async function(req: Request): Promise<Response> {
     if ("error" in access) return responseError(String(access.error ?? "Acceso denegado."), String(access.code ?? "SCOPE_ERROR"), access.code === "ROLE_FORBIDDEN" ? 403 : 400);
     const { scope, role } = access;
 
+    if (action === "procesar_retiro") {
+      const retiroId = txt(args.retiro_id);
+      const rows = await db.RetiroCaja.filter({
+        id: retiroId, tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, sede_id: scope.sede_id
+      }, undefined, 1);
+      const retiro = rows?.[0];
+      if (!retiro) return responseError("Retiro no encontrado en el ámbito autorizado.", "RETIRO_NOT_FOUND", 404);
+      if (retiro.estado !== "RECIBIDO") return responseError("Solo se procesan retiros con recepción confirmada.", "RECEIPT_REQUIRED", 409);
+      if (!ADMIN_ROLES.has(role) && user.role !== "admin") return responseError("Solo administración puede reprocesar un traslado pendiente de configuración.", "ADMIN_REQUIRED", 403);
+      return Response.json(await syncRetiroTransfer(db, retiro));
+    }
+
     if (action === "listar_cuentas") {
       const accounts = await db.CuentaFinanciera.filter({
         tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, activa: true
