@@ -19,7 +19,6 @@ import {
   Receipt,
   ShoppingBag,
   MessageCircle,
-  Bell,
   ShieldCheck,
   Landmark
 } from "lucide-react";
@@ -43,7 +42,6 @@ const navItems = [
   { name: "Ventas", icon: ShoppingCart, page: "Ventas", permisoRequerido: "ventas:ver" },
   { name: "Agenda", icon: Calendar, page: "Agenda", permisoRequerido: "agenda:ver" },
   { name: "CRM", icon: MessageCircle, page: "CRM", permisoRequerido: "marketing:mensajeria" },
-  { name: "Notificaciones", icon: Bell, page: "Notificaciones", permisoRequerido: "marketing:mensajeria" },
   { name: "Pacientes", icon: Users, page: "Patients", permisoRequerido: "paciente:ver" },
   { name: "Servicios", icon: Layers, page: "Services", permisoRequerido: "servicios:ver" },
   { name: "Inventarios", icon: Package, page: "Inventarios", permisoRequerido: "inventarios:ver" },
@@ -58,7 +56,6 @@ export default function Layout({ children, currentPageName }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState(null);
-  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
   const { hasPermiso, isAdmin } = usePermisos();
   const { usuarioTenant, isSuperAdmin } = useTenant();
   const puedeAdministrarTenant = ["superadmin", "admin_tenant"].includes(usuarioTenant?.rol);
@@ -75,24 +72,6 @@ export default function Layout({ children, currentPageName }) {
     };
     loadUser();
   }, []);
-
-  useEffect(() => {
-    if (!puedeMensajeria) return undefined;
-    let activo = true;
-    const cargarNotificaciones = async () => {
-      try {
-        const response = await base44.functions.invoke("gestionarSeguimientosComerciales", { action: "notificaciones" });
-        const data = response?.data ?? response;
-        if (activo) setNotificacionesPendientes(Number(data?.pendientes || 0));
-      } catch (error) {
-        console.warn("No se pudieron cargar las notificaciones internas:", error?.message || error);
-      }
-    };
-    cargarNotificaciones();
-    const intervalId = window.setInterval(cargarNotificaciones, 60000);
-    window.addEventListener("focus", cargarNotificaciones);
-    return () => { activo = false; window.clearInterval(intervalId); window.removeEventListener("focus", cargarNotificaciones); };
-  }, [puedeMensajeria]);
 
   const handleLogout = () => {
     base44.auth.logout();
@@ -230,9 +209,6 @@ export default function Layout({ children, currentPageName }) {
                       <span className={`font-medium text-sm ${isActive ? "text-slate-800" : ""}`}>
                         {item.name}
                       </span>
-                      {item.page === "Notificaciones" && notificacionesPendientes > 0 && (
-                        <span className="ml-auto min-w-5 rounded-full bg-rose-100 px-1.5 py-0.5 text-center text-[10px] font-semibold text-rose-700">{notificacionesPendientes > 99 ? "99+" : notificacionesPendientes}</span>
-                      )}
                       {isActive && (
                         <ChevronRight className="w-4 h-4 ml-auto text-teal-500" />
                       )}
