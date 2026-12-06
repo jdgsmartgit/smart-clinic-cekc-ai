@@ -159,6 +159,25 @@ export default async function(req: Request): Promise<Response> {
         patient_id: patient.id,
         error_code: "",
       });
+      // Notifica al CRM abierto para que reconcilie el vínculo Patient sin esperar
+      // una recarga manual. Es una señal informativa: no entra al procesamiento IA.
+      try {
+        await db.ZernioInboxSignal.create({
+          tenant_id: session.tenant_id,
+          empresa_id: session.empresa_id,
+          sede_id: session.sede_id,
+          evento_id: `lead-registrado-${session.id}`,
+          conversation_record_id: conversation.id,
+          conversacion_id: conversation.conversacion_id,
+          canal,
+          tipo_evento: "LEAD_REGISTRADO",
+          occurred_at: new Date().toISOString(),
+          processing_status: "SKIPPED",
+          last_error: "Actualización informativa del vínculo Patient para CRM.",
+        });
+      } catch (signalError) {
+        console.warn("No fue posible emitir la señal LEAD_REGISTRADO para CRM:", signalError);
+      }
       return Response.json({ success: true, message: "Tus datos fueron registrados correctamente." });
     }
 
