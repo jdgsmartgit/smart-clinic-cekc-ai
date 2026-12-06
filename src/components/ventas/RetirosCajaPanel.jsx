@@ -98,7 +98,7 @@ export default function RetirosCajaPanel() {
     onError: (e) => toast.error(e?.message || "No fue posible procesar el traslado."),
   });
 
-  const confirmar = new useMutation({
+  const confirmar = useMutation({
     mutationFn: async (retiroId) => {
       const response = await base44.functions.invoke("gestionarCaja", {
         action: "confirmar_recepcion_retiro", retiro_id: retiroId,
