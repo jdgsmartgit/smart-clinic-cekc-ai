@@ -39,7 +39,8 @@
       "enum": [
         "MENSAJE_RECIBIDO",
         "ATRIBUCION_ACTUALIZADA",
-        "ESTADO_MENSAJE_ACTUALIZADO"
+        "ESTADO_MENSAJE_ACTUALIZADO",
+        "LEAD_REGISTRADO"
       ]
     },
     "occurred_at": {
