@@ -22,6 +22,7 @@ import { resolverPreciosLote, obtenerPrecioFinal, formatearFechaRegional } from 
 import { sendZernioMessage } from "../../shared/zernioMessageEngine.ts";
 import { reservarValoracionDesdeSeleccion } from "../../shared/reservaValoracion.ts";
 import { gestionarCitaConversacional } from "../../shared/gestionarCitaConversacional.ts";
+import { esSenalInformativa, NOTA_SENAL_INFORMATIVA } from "../../shared/zernioInboxSignal.ts";
 
 const ROLES_ADMIN = ["superadmin", "admin_tenant", "admin_empresa", "admin_sede"];
 const PERMISO_MENSAJERIA = "marketing:mensajeria";
@@ -2411,12 +2412,46 @@ export default async function (req) {
     }
 
     if (["procesar_senal", "recuperar_senales"].includes(action)) {
-      const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
-      if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY." }, 424);
       const configuraciones = await servicioConfig.filter({ tenant_id: tenantId }, null, 1);
       const config = configuraciones?.[0];
       if (!config) return json({ omitido: "La automatización no está configurada." });
-      if (config.activa !== true) return json({ omitido: "La automatización está pausada." });
+
+      // La recuperación también normaliza señales informativas históricas. Este paso no
+      // requiere proveedor IA ni API de Zernio y nunca toca MENSAJE_RECIBIDO.
+      let senalesInformativasNormalizadas = 0;
+      if (action === "recuperar_senales") {
+        const informativasPendientes = await base44.asServiceRole.entities.ZernioInboxSignal.filter({
+          tenant_id: tenantId,
+          empresa_id: config.empresa_id,
+          tipo_evento: { $in: ["ATRIBUCION_ACTUALIZADA", "ESTADO_MENSAJE_ACTUALIZADO"] },
+          processing_status: "PENDING",
+        }, "created_date", 100);
+        for (const senal of informativasPendientes || []) {
+          const cierre = await base44.asServiceRole.entities.ZernioInboxSignal.updateMany(
+            {
+              id: senal.id,
+              tenant_id: tenantId,
+              empresa_id: config.empresa_id,
+              tipo_evento: senal.tipo_evento,
+              processing_status: "PENDING",
+            },
+            {
+              $set: {
+                processing_status: "SKIPPED",
+                processor_token: "",
+                processing_started_at: "",
+                processed_at: new Date().toISOString(),
+                last_error: NOTA_SENAL_INFORMATIVA,
+              },
+            },
+          );
+          senalesInformativasNormalizadas += Number(cierre?.updated || 0);
+        }
+      }
+
+      const apiKeyZernio = secrets.get("ZERNIO_API_KEY");
+      if (!apiKeyZernio) return json({ error: "Falta configurar el secreto ZERNIO_API_KEY.", senalesInformativasNormalizadas }, 424);
+      if (config.activa !== true) return json({ omitido: "La automatización está pausada.", senalesInformativasNormalizadas });
       const proveedor = config.proveedor_ia === "OPENROUTER" ? "OPENROUTER" : "OPENAI";
       if (proveedor === "OPENROUTER" && !apiKeyOpenRouter) return json({ error: "Falta OPENROUTER_API_KEY." }, 424);
       if (proveedor === "OPENAI" && !apiKeyOpenAI) return json({ error: "Falta OPENAI_API_KEY." }, 424);
@@ -2427,7 +2462,36 @@ export default async function (req) {
         );
         const senal = senales?.[0];
         if (!senal) return { signal_id: signalId, estado: "NO_ENCONTRADA" };
-        if (senal.tipo_evento !== "MENSAJE_RECIBIDO") return { signal_id: signalId, estado: "IGNORADA", motivo: "La señal no corresponde a un mensaje entrante." };
+        if (senal.tipo_evento !== "MENSAJE_RECIBIDO") {
+          if (esSenalInformativa(senal.tipo_evento) && senal.processing_status === "PENDING") {
+            const cierreInformativo = await base44.asServiceRole.entities.ZernioInboxSignal.updateMany(
+              {
+                id: signalId,
+                tenant_id: tenantId,
+                empresa_id: config.empresa_id,
+                tipo_evento: senal.tipo_evento,
+                processing_status: "PENDING",
+              },
+              {
+                $set: {
+                  processing_status: "SKIPPED",
+                  processor_token: "",
+                  processing_started_at: "",
+                  processed_at: new Date().toISOString(),
+                  last_error: NOTA_SENAL_INFORMATIVA,
+                },
+              },
+            );
+            if (Number(cierreInformativo?.updated || 0) === 1) {
+              return { signal_id: signalId, estado: "SKIPPED", motivo: "Señal informativa; no requiere procesamiento comercial." };
+            }
+          }
+          return {
+            signal_id: signalId,
+            estado: senal.processing_status === "SKIPPED" ? "SKIPPED" : "IGNORADA",
+            motivo: "La señal no corresponde a un mensaje entrante.",
+          };
+        }
 
         const tokenProcesador = crypto.randomUUID();
         const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
@@ -2648,7 +2712,7 @@ export default async function (req) {
       }, "created_date", 30);
       const resultados = [];
       for (const pendiente of pendientes || []) resultados.push(await procesarSenal(pendiente.id, true));
-      return json({ ok: true, revisadas: resultados.length, resultados });
+      return json({ ok: true, senalesInformativasNormalizadas, revisadas: resultados.length, resultados });
     }
 
     if (action === "procesar") {
