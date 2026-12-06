@@ -1703,10 +1703,13 @@ async function procesarTenant(base44, config, contexto) {
           || (["CAPTURANDO_DATOS", "ESPERANDO_FRANJA"].includes(etapaAgente) ? ""
             : invitaValoracion ? "VALORACION_OFRECIDA"
             : etapaAgente === "VALORACION_OFRECIDA" ? "SIN_ETAPA" : "");
+      // Persistir el servicio efectivamente resuelto, no solo el candidato del historial.
+      // Así el siguiente mensaje corto ("Q incluye", "y el precio?") conserva el tratamiento.
+      const servicioPersistir = servicioConversacion || servicioParaNotion;
       await guardarEstadoAgente({
         ...(etapaSiguiente ? { agente_etapa: etapaSiguiente } : {}),
-        ...(servicioConversacion && servicioConversacion.id !== texto(seguimiento?.agente_servicio_id)
-          ? { agente_servicio_id: servicioConversacion.id, agente_servicio_nombre: servicioConversacion.nombre }
+        ...(servicioPersistir && servicioPersistir.id !== texto(seguimiento?.agente_servicio_id)
+          ? { agente_servicio_id: servicioPersistir.id, agente_servicio_nombre: servicioPersistir.nombre }
           : {}),
       });
       resumen.enviadas += 1;
