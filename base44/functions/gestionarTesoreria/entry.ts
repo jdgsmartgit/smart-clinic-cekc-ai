@@ -182,7 +182,7 @@ async function linkCashClosure(db: any, cierre: any) {
   const scope = { tenant_id: txt(cierre.tenant_id), empresa_id: txt(cierre.empresa_id), sede_id: txt(cierre.sede_id) };
   if (!scope.tenant_id || !scope.empresa_id || !scope.sede_id) return { success: false, code: "CLOSURE_SCOPE_INCOMPLETE" };
   const rows = await db.CuentaFinanciera.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, tipo: "CAJA", activa: true }, "nombre", 50);
-  const accounts = (rows || []).filter((account: any) => !account.sede_id || account.sede_id === scope.sede_id);
+  const accounts = (rows || []).filter((account: any) => account.sede_id === scope.sede_id);
   if (accounts.length !== 1) {
     const state = accounts.length ? "CUENTA_AMBIGUA" : "SIN_CUENTA";
     await db.CierreCaja.update(cierre.id, { tesoreria_estado: state, tesoreria_cuenta_id: "", tesoreria_saldo_snapshot: 0, tesoreria_diferencia_snapshot: 0 });
