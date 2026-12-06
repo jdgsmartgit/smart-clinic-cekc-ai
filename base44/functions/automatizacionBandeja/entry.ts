@@ -1876,6 +1876,69 @@ async function procesarTenant(base44, config, contexto) {
         leadRegistrado = true;
       }
 
+      // La franja se presenta como selección interactiva; las opciones se derivan
+      // del horario activo de la sede y nunca se ofrece NOCHE sin jornada posterior a 18:00.
+      let payloadRespuesta = { type: "text", text: respuesta };
+      const requiereSeleccionFranja = Boolean(preguntarFranja || leadRegistrado);
+      if (requiereSeleccionFranja) {
+        const horariosFranja = await base44.asServiceRole.entities.HorarioAtencion.filter({
+          tenant_id: tenantId,
+          empresa_id: configConversacion.empresa_id,
+          sede_id: configConversacion.sede_id,
+          activo: true,
+        }, "-fecha_modificacion", 1);
+        const horarioSemanal = horariosFranja?.[0]?.horario_semanal || {};
+        const jornadas = Object.values(horarioSemanal).filter((dia) =>
+          dia?.activo === true && /^\d{2}:\d{2}$/.test(texto(dia.apertura)) && /^\d{2}:\d{2}$/.test(texto(dia.cierre))
+        );
+        const minutos = (hora) => {
+          const [h, m] = String(hora || "").split(":").map(Number);
+          return h * 60 + m;
+        };
+        const franjasDisponibles = [];
+        if (jornadas.some((dia) => minutos(dia.apertura) < 12 * 60)) {
+          franjasDisponibles.push({ id: "FRANJA_MANANA", title: "Mañana", payload: "Mañana", description: "Franja de la mañana" });
+        }
+        if (jornadas.some((dia) => minutos(dia.cierre) > 12 * 60 && minutos(dia.apertura) < 18 * 60)) {
+          franjasDisponibles.push({ id: "FRANJA_TARDE", title: "Tarde", payload: "Tarde", description: "Franja de la tarde" });
+        }
+        if (jornadas.some((dia) => minutos(dia.cierre) > 18 * 60)) {
+          franjasDisponibles.push({ id: "FRANJA_NOCHE", title: "Noche", payload: "Noche", description: "Franja de la noche" });
+        }
+        if (!franjasDisponibles.length) {
+          throw new Error("La sede no tiene franjas de atención verificables para ofrecer al contacto.");
+        }
+        respuesta = leadRegistrado
+          ? "¡Gracias! Tus datos quedaron registrados correctamente para la valoración. Selecciona la franja que mejor se ajuste a tu disponibilidad:"
+          : "¡Perfecto! 💗 Revisemos la disponibilidad para tu valoración gratuita. Selecciona la franja que mejor se ajuste a tu disponibilidad:";
+        if (canalConversacion === "whatsapp") {
+          payloadRespuesta = {
+            type: "interactive",
+            text: respuesta,
+            interactive: {
+              type: "list",
+              body: { text: respuesta },
+              action: {
+                button: "Elegir franja",
+                sections: [{
+                  title: "Franjas disponibles",
+                  rows: franjasDisponibles.map(({ id, title, description }) => ({ id, title, description })),
+                }],
+              },
+            },
+          };
+        } else if (canalConversacion === "instagram" || canalConversacion === "facebook") {
+          payloadRespuesta = {
+            type: "interactive",
+            text: respuesta,
+            quickReplies: franjasDisponibles.map(({ title, payload }) => ({ title, payload })),
+          };
+        } else {
+          respuesta += "\n\n" + franjasDisponibles.map((item, index) => `${index + 1}. ${item.title}`).join("\n");
+          payloadRespuesta = { type: "text", text: respuesta };
+        }
+      }
+
       const resultadoEnvio = await sendZernioMessage({
         db: base44.asServiceRole.entities,
         apiKey: apiKeyZernio,
@@ -1892,7 +1955,7 @@ async function procesarTenant(base44, config, contexto) {
         },
         actor: { id: actor, label: "SILOH IA" },
         origin: "AI",
-        payload: { type: "text", text: respuesta },
+        payload: payloadRespuesta,
         idempotencyKey: clave,
       });
       const fuentes = [{ tipo: "Clínica", etiqueta: "Servicios y datos de la empresa" }, ...(conocimiento.etiquetas || [])];
