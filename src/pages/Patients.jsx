@@ -5,7 +5,7 @@ import { useTenant } from "@/lib/TenantContext";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
 import { motion } from "framer-motion";
-import { UserPlus, Users, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { UserPlus, Users, Filter, ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,6 +102,11 @@ export default function Patients() {
           </p>
         </div>
         <div className="hidden lg:flex items-center gap-2">
+          <Link to="/ConsolidacionPacientes">
+            <Button type="button" variant="outline" className="rounded-xl h-11">
+              <ShieldAlert className="w-4 h-4 mr-2" /> Integridad de pacientes
+            </Button>
+          </Link>
           <ImportExportButtons
             entityName="pacientes"
             iconOnlyOnMobile
@@ -170,6 +175,11 @@ export default function Patients() {
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="flex lg:hidden items-center gap-2 shrink-0">
+          <Link to="/ConsolidacionPacientes">
+            <Button type="button" variant="outline" size="icon" aria-label="Integridad de pacientes" title="Integridad de pacientes" className="rounded-xl h-9 w-9">
+              <ShieldAlert className="w-4 h-4" />
+            </Button>
+          </Link>
           <ImportExportButtons
             entityName="pacientes"
             iconOnlyOnMobile
