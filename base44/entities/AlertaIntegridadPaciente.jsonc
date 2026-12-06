@@ -1,0 +1,109 @@
+{
+  "name": "AlertaIntegridadPaciente",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string"
+    },
+    "sede_id": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "CONVERSACION_DUPLICADA",
+        "IDENTIDAD_AMBIGUA"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "ABIERTA",
+        "EN_REVISION",
+        "RESUELTA"
+      ],
+      "default": "ABIERTA"
+    },
+    "prioridad": {
+      "type": "string",
+      "enum": [
+        "MEDIA",
+        "ALTA",
+        "CRITICA"
+      ],
+      "default": "ALTA"
+    },
+    "dedupe_key": {
+      "type": "string",
+      "description": "Clave l\u00f3gica tenant + canal + conversaci\u00f3n + causa. Base44 no garantiza unicidad."
+    },
+    "canal": {
+      "type": "string"
+    },
+    "conversacion_id": {
+      "type": "string"
+    },
+    "conversation_record_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "patient_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "patient_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "registros_detectados": {
+      "type": "number"
+    },
+    "detalle": {
+      "type": "string"
+    },
+    "source_event_id": {
+      "type": "string"
+    },
+    "first_detected_at": {
+      "type": "string"
+    },
+    "last_detected_at": {
+      "type": "string"
+    },
+    "occurrences": {
+      "type": "number",
+      "default": 1
+    },
+    "resolved_at": {
+      "type": "string"
+    },
+    "resolved_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "empresa_id",
+    "tipo",
+    "estado",
+    "dedupe_key",
+    "first_detected_at"
+  ],
+  "rls": {
+    "read": {
+      "data.tenant_id": "{{user.data.tenant_id}}"
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
