@@ -956,9 +956,9 @@ export async function processZernioEvent(db, event, options: any = {}) {
       }
       // Un lead todavía no registrado o un fallo técnico NO cierran el evento.
       // Queda PENDING para reintentar la misma selección, incluso con oferta SELECCIONADA.
-      if (ofertaDelAgente && ["SIN_LEAD", "ERROR"].includes(str(reserva?.estado))) {
+      if (ofertaDelAgente && reserva?.estado === "ERROR") {
         const resultadoReintento = await retryOrFail(
-          db, event, attempts, reserva.estado === "SIN_LEAD" ? "BOOKING_LEAD_MISSING" : "BOOKING_FAILED",
+          db, event, attempts, "BOOKING_FAILED",
           reserva.motivo || "No fue posible completar la reserva automática.", zona, token,
         );
         return { ...resultadoReintento, interaction: "SCHEDULE_OPTION_SELECTED", offer_id: oferta.id, option_id: opcionId, booking_status: reserva.estado };
