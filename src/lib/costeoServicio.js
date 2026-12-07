@@ -14,7 +14,7 @@
  * proviene del catálogo configurable (CategoriaComponente): aquí no existe
  * ninguna categoría hardcodeada.
  */
-import { base44 } from "@/api/base44Client";
+import { recalcularCostoEstandar } from "@/lib/serviciosApi";
 
 // Versión del modelo de persistencia del costeo. No cambia en cada cálculo.
 export const VERSION_COSTEO = 1;
@@ -74,24 +74,11 @@ export function fechaHoraRegional(cfg) {
   }).format(new Date()).replace("T", " ").slice(0, 16);
 }
 
-// Persiste el resultado del cálculo existente. Idempotente: si nada cambió en los
-// campos de costeo no escribe. total_costo_servicio_m nunca se envía, por lo que
-// el costo manual se preserva intacto.
-export async function persistirCostoEstandar({ servicio, costoTotal, autor, cfg }) {
-  const valores = resolverCostoEstandar({
-    totalCalculado: costoTotal,
-    costoManual: servicio.total_costo_servicio_m,
-  });
-
-  const igual = (a, b) => (a ?? null) === (b ?? null);
-  const sinCambios = ["total_costo_servicio", "costo_directo_venta", "tipo_costeo", "version_costeo"]
-    .every((campo) => igual(servicio[campo], valores[campo]));
-  if (sinCambios) return false;
-
-  await base44.entities.Servicio.update(servicio.id, {
-    ...valores,
-    modificado_por: autor || "Sistema",
-    fecha_modificacion: fechaHoraRegional(cfg),
-  });
-  return true;
+// Persiste el resultado del cálculo existente. El cálculo y la escritura se
+// resuelven en backend, que recalcula con los componentes del servicio, valida
+// el alcance autorizado y no escribe si nada cambió. total_costo_servicio_m
+// nunca se envía, por lo que el costo manual se preserva intacto.
+export async function persistirCostoEstandar({ servicio }) {
+  const resultado = await recalcularCostoEstandar(servicio.id);
+  return resultado.actualizado === true;
 }

@@ -6,14 +6,24 @@ import {
   resumirCostosServicio,
   persistirCostoEstandar,
   sesionProductosId,
-  fechaHoraRegional,
 } from "@/lib/costeoServicio";
+import {
+  listarServicios,
+  crearServicio,
+  actualizarServicio,
+  cambiarEstadoServicio,
+  archivarServicio,
+  restaurarServicio,
+  eliminarServicio,
+  actualizarCostoManual,
+  importarServicios,
+} from "@/lib/serviciosApi";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ImportExportButtons from "../components/ImportExportButtons";
 import { base44 } from "@/api/base44Client";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import {
   Plus, ArrowLeft, Trash2, Pencil, Loader2, Save, ChevronDown, ChevronUp, Package, Zap, Search, X, ShoppingBag, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, ArrowUpDown, ClipboardCheck, Stethoscope, Flower2, Sparkles, Dumbbell, Droplets, FlaskConical, CalendarCheck, Shapes, Archive, RotateCcw
 } from "lucide-react";
@@ -27,14 +37,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu";
-import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import EquipoSesionFields from "@/components/services/EquipoSesionFields";
 import ReporteMigracionEquipos from "@/components/services/ReporteMigracionEquipos";
+import ImportarServiciosDialog from "@/components/services/ImportarServiciosDialog";
 
 const TIPO_COLORS = {
   Corporal: "bg-blue-100 text-blue-700",
@@ -295,7 +303,7 @@ function ComponenteRow({ comp, onDelete, onSaved, dragHandleProps, dragRef, drag
 function SesionCard({ sesion, onDeleteSesion }) {
   const tiposComponente = useTiposComponente();
   const queryClient = useQueryClient();
-  const { tenant, empresa, sede, usuarioTenant } = useTenant();
+  const { tenant, empresa, sede } = useTenant();
   const { config } = useRegional();
   const tenantScope = { tenant_id: tenant?.id || null, empresa_id: empresa?.id || null, sede_id: sede?.id || null };
   const [expanded, setExpanded] = useState(false);
@@ -793,11 +801,7 @@ function ServiceDetail({ servicio, onBack }) {
   });
 
   const actualizarCostoManualMutation = useMutation({
-    mutationFn: () => base44.entities.Servicio.update(servicio.id, {
-      total_costo_servicio_m: costoManual === "" ? null : Number(costoManual),
-      modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
-      fecha_modificacion: fechaHoraRegional(config),
-    }),
+    mutationFn: () => actualizarCostoManual(servicio.id, costoManual === "" ? null : Number(costoManual)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       toast.success("Costo manual actualizado");
@@ -1020,7 +1024,6 @@ function ServiceDetail({ servicio, onBack }) {
 export default function Services() {
   const queryClient = useQueryClient();
   const { tenant, empresa, sede, usuarioTenant, isSuperAdmin } = useTenant();
-  const { config } = useRegional();
   const tenantId = tenant?.id || usuarioTenant?.tenant_id || null;
   const empresaId = empresa?.id || usuarioTenant?.empresa_id || null;
   const tenantScope = { tenant_id: tenantId, empresa_id: empresaId, sede_id: sede?.id || usuarioTenant?.sede_id || null };
@@ -1037,10 +1040,12 @@ export default function Services() {
   const [sortServicios, setSortServicios] = useState("nombre_asc");
   const [showFilters, setShowFilters] = useState(false);
   const [vistaServicios, setVistaServicios] = useState("activos");
+  const [importPreview, setImportPreview] = useState(null);
+  const [importando, setImportando] = useState(false);
 
-  const { data: servicios = [], isLoading } = useQuery({
+  const { data: servicios = [], isLoading, isError: serviciosError, error: serviciosErrorDetail, refetch: refetchServicios } = useQuery({
     queryKey: ["servicios", tenantId], enabled: !!tenantId,
-    queryFn: () => base44.entities.Servicio.filter({ tenant_id: tenantId }, "-created_date", 500)
+    queryFn: () => listarServicios({ tenant_id: tenantId }).then(r => r.servicios || [])
   });
   const { data: sesionesServicio = [] } = useQuery({
     queryKey: ["sesiones_servicios_filtros", tenantId],
@@ -1069,8 +1074,8 @@ export default function Services() {
 
   const saveMutation = useMutation({
     mutationFn: (data) => editingId
-      ? base44.entities.Servicio.update(editingId, data)
-      : base44.entities.Servicio.create({ ...data, ...tenantScope }),
+      ? actualizarServicio(editingId, data).then(r => r.servicio)
+      : crearServicio(data, { sede_id: tenantScope.sede_id }).then(r => r.servicio),
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       setShowForm(false);
@@ -1082,7 +1087,7 @@ export default function Services() {
   });
 
   const cambiarEstadoMutation = useMutation({
-    mutationFn: ({ id, estado_comercial }) => base44.entities.Servicio.update(id, { estado_comercial, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    mutationFn: ({ id, estado_comercial }) => cambiarEstadoServicio(id, estado_comercial).then(r => r.servicio),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ["servicios"] });
       setSelected(current => current?.id === updated?.id ? { ...current, ...updated } : current);
@@ -1092,19 +1097,19 @@ export default function Services() {
   });
 
   const archivarMutation = useMutation({
-    mutationFn: (id) => base44.entities.Servicio.update(id, { archivado: true, fecha_archivado: fechaHoraRegional(config), modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    mutationFn: (id) => archivarServicio(id).then(r => r.servicio),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio archivado"); },
     onError: () => toast.error("No fue posible archivar el servicio")
   });
 
   const restaurarMutation = useMutation({
-    mutationFn: (id) => base44.entities.Servicio.update(id, { archivado: false, fecha_archivado: null, modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "", fecha_modificacion: fechaHoraRegional(config) }),
+    mutationFn: (id) => restaurarServicio(id).then(r => r.servicio),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio restaurado"); },
     onError: () => toast.error("No fue posible restaurar el servicio")
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Servicio.delete(id),
+    mutationFn: (id) => eliminarServicio(id),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["servicios"] }); toast.success("Servicio eliminado permanentemente"); },
     onError: () => toast.error("No fue posible eliminar el servicio")
   });
@@ -1134,11 +1139,23 @@ export default function Services() {
       total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
       is_invasive: form.is_invasive || false,
       estado_comercial: form.estado_comercial || "ACTIVO",
-      disponible_online: form.disponible_online === true,
-      ...(editingId ? {} : { tipo_servicio_especial: "NINGUNO" }),
-      modificado_por: usuarioTenant?.nombre || usuarioTenant?.email || "",
-      fecha_modificacion: fechaHoraRegional(config)
+      disponible_online: form.disponible_online === true
     });
+  };
+
+  const confirmarImportacion = async () => {
+    if (!importPreview || importPreview.invalidos > 0) return;
+    setImportando(true);
+    try {
+      const resultado = await importarServicios(importPreview.filas, false, { sede_id: tenantScope.sede_id });
+      toast.success(`${resultado.creados} servicios importados`);
+      setImportPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["servicios"] });
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setImportando(false);
+    }
   };
 
   const serviciosVista = servicios.filter(s => vistaServicios === "archivados" ? s.archivado === true : s.archivado !== true);
@@ -1323,6 +1340,7 @@ export default function Services() {
       </Dialog>
 
       {tiposServicioError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">No se pudo cargar el catálogo de tipos de servicio: {tiposServicioErrorDetail?.message || "Error de lectura"}. <button className="underline font-medium" onClick={() => refetchTiposServicio()}>Reintentar</button></div>}
+      {serviciosError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">No se pudo cargar el catálogo de servicios: {serviciosErrorDetail?.message || "Acceso denegado o error de lectura"}. <button className="underline font-medium" onClick={() => refetchServicios()}>Reintentar</button></div>}
       <Dialog open={showFilters} onOpenChange={setShowFilters}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Filtros y herramientas</DialogTitle></DialogHeader>
@@ -1408,19 +1426,23 @@ export default function Services() {
                   { key: "descripcion", label: "Descripción" },
                 ]}
                 data={servicios}
+                importToast={false}
                 onImport={async (rows) => {
-                  for (const row of rows) {
-                    if (row.nombre && row.tipo_servicio) {
-                      await base44.entities.Servicio.create({ ...row, precio: row.precio ? parseFloat(row.precio) : undefined });
-                    }
-                  }
-                  queryClient.invalidateQueries({ queryKey: ["servicios"] });
+                  const resultado = await importarServicios(rows, true, { sede_id: tenantScope.sede_id });
+                  setImportPreview({ ...resultado, filas: rows });
                 }}
               />
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <ImportarServiciosDialog
+        preview={importPreview}
+        importando={importando}
+        onCancel={() => setImportPreview(null)}
+        onConfirm={confirmarImportacion}
+      />
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-teal-500" /></div>

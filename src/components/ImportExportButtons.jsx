@@ -10,7 +10,7 @@ import { toast } from "sonner";
 // columns: [{ key, label }]
 // data: array of objects
 // onImport(rows): called with parsed rows after import
-export default function ImportExportButtons({ columns, data = [], onImport, entityName = "datos", iconOnlyOnMobile = false }) {
+export default function ImportExportButtons({ columns, data = [], onImport, entityName = "datos", iconOnlyOnMobile = false, importToast = true }) {
   const fileRef = useRef();
   const [importing, setImporting] = useState(false);
 
@@ -65,8 +65,8 @@ export default function ImportExportButtons({ columns, data = [], onImport, enti
       const result = await base44.integrations.Core.ExtractDataFromUploadedFile({ file_url, json_schema: jsonSchema });
       if (result.status !== "success") throw new Error(result.details || "Error al procesar el archivo");
       const rows = Array.isArray(result.output) ? result.output : [result.output];
-      onImport(rows);
-      toast.success(`${rows.length} registros importados`);
+      await onImport(rows);
+      if (importToast) toast.success(`${rows.length} registros importados`);
     } catch (err) {
       toast.error("Error al importar: " + err.message);
     } finally {
