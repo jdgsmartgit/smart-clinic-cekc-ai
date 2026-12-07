@@ -22,7 +22,7 @@ Deno.test("adapta salida legacy válida sin romper el contrato anterior", () => 
   expect(result.responder === true && result.respuesta === "Hola", "Debe conservar responder/respuesta");
   expect(result.orquestacion?.version === "1.0", "Debe versionar la decisión");
   expect(result.orquestacion.action === "RESPONDER", "Debe mapear responder=true");
-  expect(result.orquestacion.source === "LEGACY_ADAPTER", "Debe marcar el adaptador legacy");
+  expect(result.orquestacion?.source === "LEGACY_ADAPTER", "Debe marcar el adaptador legacy");
 });
 
 Deno.test("normaliza una decisión v1 válida y conserva source LLM", () => {
@@ -40,7 +40,7 @@ Deno.test("el parser interpreta directamente contrato v1", () => {
   });
   expect(result.responder === true, "Debe producir salida legacy compatible");
   expect(result.respuesta === "Información del servicio", "Debe conservar la respuesta");
-  expect(result.orquestacion.version === "1.0", "Debe incluir contrato normalizado");
+  expect(result.orquestacion?.version === "1.0", "Debe incluir contrato normalizado");
   expect(result.orquestacion?.source === "LLM", "Debe preservar el origen LLM");
 });
 
