@@ -1043,10 +1043,18 @@ export default function Services() {
   const [importPreview, setImportPreview] = useState(null);
   const [importando, setImportando] = useState(false);
 
-  const { data: servicios = [], isLoading, isError: serviciosError, error: serviciosErrorDetail, refetch: refetchServicios } = useQuery({
+  const { data: serviciosResponse, isLoading, isError: serviciosError, error: serviciosErrorDetail, refetch: refetchServicios } = useQuery({
     queryKey: ["servicios", tenantId], enabled: !!tenantId,
-    queryFn: () => listarServicios({ tenant_id: tenantId }).then(r => r.servicios || [])
+    queryFn: () => listarServicios({ tenant_id: tenantId })
   });
+  const servicios = serviciosResponse?.servicios || [];
+  const permisosServicios = new Set(serviciosResponse?.permisos || []);
+  const tienePermisoServicio = (permiso) => isSuperAdmin || permisosServicios.has(permiso);
+  const puedeCrearServicio = tienePermisoServicio("servicios:crear");
+  const puedeEditarServicio = tienePermisoServicio("servicios:editar");
+  const puedeEditarPrecio = tienePermisoServicio("servicios:precios:crear") || tienePermisoServicio("servicios:precios:editar");
+  const puedeEditarCostos = tienePermisoServicio("servicios:costos:crear") || tienePermisoServicio("servicios:costos:editar");
+  const puedeEditarCantidades = tienePermisoServicio("servicios:cantidades:crear") || tienePermisoServicio("servicios:cantidades:editar");
   const { data: sesionesServicio = [] } = useQuery({
     queryKey: ["sesiones_servicios_filtros", tenantId],
     enabled: !!tenantId,
@@ -1131,12 +1139,9 @@ export default function Services() {
       nombre: form.nombre,
       descripcion: form.descripcion,
       tipo_servicio: form.tipo_servicio,
-      precio: form.tipo_precio === "GRATUITO" ? 0 : (form.precio === "" ? undefined : parseFloat(form.precio)),
-      tipo_precio: form.tipo_precio,
-      duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined,
-      numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined,
-      sesiones_regalo: form.sesiones_regalo === "" ? 0 : parseInt(form.sesiones_regalo),
-      total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m),
+      ...(puedeEditarPrecio ? { precio: form.tipo_precio === "GRATUITO" ? 0 : (form.precio === "" ? undefined : parseFloat(form.precio)), tipo_precio: form.tipo_precio } : {}),
+      ...(puedeEditarCantidades ? { duracion_minutos: form.duracion_minutos ? parseInt(form.duracion_minutos) : undefined, numero_sesiones: form.numero_sesiones ? parseInt(form.numero_sesiones) : undefined, sesiones_regalo: form.sesiones_regalo === "" ? 0 : parseInt(form.sesiones_regalo) } : {}),
+      ...(puedeEditarCostos ? { total_costo_servicio_m: form.total_costo_servicio_m === "" ? null : parseFloat(form.total_costo_servicio_m) } : {}),
       is_invasive: form.is_invasive || false,
       estado_comercial: form.estado_comercial || "ACTIVO",
       disponible_online: form.disponible_online === true
@@ -1230,13 +1235,13 @@ export default function Services() {
             <SelectItem value="actualizado_asc">Más antiguos</SelectItem>
           </SelectContent>
         </Select>
-        {vistaServicios === "activos" && <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
+        {vistaServicios === "activos" && puedeCrearServicio && <Button onClick={() => { resetForm(); setEditingId(null); setShowForm(true); }} aria-label="Nuevo servicio" title="Nuevo servicio" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl h-9 w-9 p-0 lg:w-auto lg:px-4">
           <Plus className="w-4 h-4 lg:mr-2" />
           <span className="hidden lg:inline">Nuevo Servicio</span>
         </Button>}
       </div>
 
-      <Dialog open={showForm} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else setShowForm(true); }}>
+      <Dialog open={showForm && (editingId ? puedeEditarServicio : puedeCrearServicio)} onOpenChange={(o) => { if (!o) { setShowForm(false); setEditingId(null); resetForm(); } else if (editingId ? puedeEditarServicio : puedeCrearServicio) setShowForm(true); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-2xl h-[90dvh] max-h-[90dvh] flex flex-col overflow-hidden p-0 gap-0">
           <DialogHeader className="shrink-0 sticky top-0 z-20 bg-white border-b border-slate-100 px-6 py-4">
             <DialogTitle className="text-lg font-bold truncate">{editingId ? (form.nombre || "Editar Servicio") : "Nuevo Servicio"}</DialogTitle>
@@ -1262,7 +1267,7 @@ export default function Services() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
+              {puedeEditarPrecio && <div>
                 <Label>Tipo de precio *</Label>
                 <Select value={form.tipo_precio} onValueChange={v => setForm(p => ({ ...p, tipo_precio: v, precio: v === "GRATUITO" ? "0" : p.precio }))}>
                   <SelectTrigger className="mt-1 rounded-xl"><SelectValue /></SelectTrigger>
@@ -1273,19 +1278,19 @@ export default function Services() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
+              {puedeEditarPrecio && <div>
                 <Label>Precio (COP)</Label>
                 <Input type="number" min="0" disabled={form.tipo_precio === "GRATUITO" || form.tipo_precio === "POR_DEFINIR"} value={form.precio} onChange={e => setForm(p => ({ ...p, precio: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
               </div>
-              <div>
+              {puedeEditarCantidades && <div>
                 <Label>Duración (min)</Label>
                 <Input type="number" value={form.duracion_minutos} onChange={e => setForm(p => ({ ...p, duracion_minutos: e.target.value }))} className="mt-1 rounded-xl" placeholder="60" />
               </div>
-              <div>
+              {puedeEditarCantidades && <div>
                 <Label>N° de sesiones</Label>
                 <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
               </div>
-              <div>
+              {puedeEditarCantidades && <div>
                 <Label>Sesiones regalo</Label>
                 <Input type="number" min="0" value={form.sesiones_regalo} onChange={e => setForm(p => ({ ...p, sesiones_regalo: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
               </div>
@@ -1295,7 +1300,7 @@ export default function Services() {
                 <Label className="text-teal-800">Costo Calculado</Label>
                 <p className="mt-1 text-lg font-semibold text-teal-900">{fmt(editingId ? servicios.find(s => s.id === editingId)?.total_costo_servicio : null)}</p>
               </div>
-              <div>
+              {puedeEditarCostos && <div>
                 <Label>Costo Manual</Label>
                 <Input type="number" min="0" step="0.01" value={form.total_costo_servicio_m} onChange={e => setForm(p => ({ ...p, total_costo_servicio_m: e.target.value }))} className="mt-1 rounded-xl" placeholder="Sin configurar" />
               </div>
@@ -1328,7 +1333,7 @@ export default function Services() {
                 {editingId ? <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configuración sesiones</Button> : <span />}
                 <div className="ml-auto flex gap-3">
                   <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
-                  <Button type="submit" disabled={saveMutation.isPending} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  <Button type="submit" disabled={saveMutation.isPending || !(editingId ? puedeEditarServicio : puedeCrearServicio) className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                     {editingId ? "Actualizar" : "Crear Servicio"}
                   </Button>
@@ -1476,12 +1481,12 @@ export default function Services() {
             </thead>
             <tbody>
               {serviciosFiltrados.map(s => (
-                <tr key={s.id} className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer" onClick={() => openEdit(s)}>
+                <tr key={s.id} className={`border-b border-slate-50 hover:bg-slate-50 ${puedeEditarServicio ? "cursor-pointer" : ""}`} onClick={() => { if (puedeEditarServicio) openEdit(s); }}>
                   <td className="py-3 px-4 font-medium text-slate-800">{s.nombre}</td>
                   <td className="py-3 px-4"><span className={`inline-flex items-center justify-center rounded-full p-2 ${TIPO_COLORS[nombreTipoServicio(s.tipo_servicio)] || "bg-slate-100 text-slate-700"}`} title={nombreTipoServicio(s.tipo_servicio)} aria-label={nombreTipoServicio(s.tipo_servicio)}><IconoTipoServicio nombre={nombreTipoServicio(s.tipo_servicio)} /></span></td>
                   <td className="py-3 px-4 text-center">{s.is_invasive ? <Zap className="w-4 h-4 text-orange-500 mx-auto" /> : <span className="text-slate-300 text-xs">—</span>}</td>
                   <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
-                    <Select value={s.estado_comercial || "ACTIVO"} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
+                    <Select value={s.estado_comercial || "ACTIVO"} disabled={!puedeEditarServicio} onValueChange={estado_comercial => cambiarEstadoMutation.mutate({ id: s.id, estado_comercial })}>
                       <SelectTrigger className="h-8 w-40 mx-auto text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="ACTIVO">Activo</SelectItem>
@@ -1494,15 +1499,15 @@ export default function Services() {
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex gap-1 justify-end">
-                      {vistaServicios === "activos" && <button type="button" title="Configurar sesiones" aria-label={`Configurar sesiones de ${s.nombre}`} onClick={(e) => { e.stopPropagation(); setSelected(s); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-700"><SlidersHorizontal className="w-4 h-4" /></button>}
-                      {vistaServicios === "activos" ? (
+                      {vistaServicios === "activos" && puedeEditarCostos && <button type="button" title="Configurar sesiones" aria-label={`Configurar sesiones de ${s.nombre}`} onClick={(e) => { e.stopPropagation(); setSelected(s); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-700"><SlidersHorizontal className="w-4 h-4" /></button>}
+                      {puedeEditarServicio && vistaServicios === "activos" ? (
                         <button title="Archivar servicio" aria-label={`Archivar ${s.nombre}`} onClick={(e) => { e.stopPropagation(); if (confirm(`¿Archivar el servicio “${s.nombre}”? Dejará de estar disponible para agenda, cotizaciones y ventas.`)) archivarMutation.mutate(s.id); }} className="p-1.5 hover:bg-amber-50 rounded-lg text-slate-400 hover:text-amber-600"><Archive className="w-4 h-4" /></button>
-                      ) : (
+                      ) : (puedeEditarServicio && (
                         <>
                           <button title="Restaurar servicio" aria-label={`Restaurar ${s.nombre}`} onClick={(e) => { e.stopPropagation(); restaurarMutation.mutate(s.id); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-600"><RotateCcw className="w-4 h-4" /></button>
                           <button title="Eliminar permanentemente" aria-label={`Eliminar permanentemente ${s.nombre}`} onClick={(e) => { e.stopPropagation(); if (confirm(`¿Eliminar permanentemente “${s.nombre}”? Esta acción no se puede deshacer.`)) deleteMutation.mutate(s.id); }} className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                         </>
-                      )}
+                      ))}
                     </div>
                   </td>
                 </tr>
