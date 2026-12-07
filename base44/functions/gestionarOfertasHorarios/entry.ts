@@ -3,6 +3,7 @@ import { secrets } from "base44:runtime";
 import { resolverTenantObjetivo, puedeAcceder } from "../../shared/tenantScope.ts";
 import { calcularDisponibilidadProfesionales, consultarJornadaSede } from "../../shared/availabilityEngine.ts";
 import { resolverDuracionOferta } from "../../shared/duracionOferta.ts";
+import { evaluarElegibilidadAgente, evaluarScopeServicio } from "../../shared/elegibilidadServicio.ts";
 
 const filas = (r: any): any[] => Array.isArray(r) ? r : (r?.items ?? []);
 const ROLES_ADMIN = new Set(["superadmin", "admin_tenant", "admin_empresa", "admin_sede"]);
@@ -122,9 +123,15 @@ export default async function (req: Request): Promise<Response> {
       tenant_id: tenantId, empresa_id: scope.empresa_id,
     }, "nombre", 500));
     const servicio = servicios.find((item: any) => String(item?.id || "") === servicioId) || null;
-    if (!servicio || servicio.estado_comercial !== "ACTIVO" || servicio.archivado === true ||
-        (servicio.sede_id && servicio.sede_id !== scope.sede_id) ||
-        servicio.tipo_servicio_especial === "COMODIN_AGENDA") {
+    // El alcance de sede debe ser explícito: un servicio sin sede no se considera
+    // compartido entre sedes. La elegibilidad comercial (estado, archivo, comodín,
+    // disponibilidad global e invasivos) se delega al motor central del agente.
+    const configServiciosRows = filas(await base44.asServiceRole.entities.ConfiguracionServicios.filter(
+      { tenant_id: tenantId }, "-fecha_modificacion", 1,
+    ));
+    const scopeServicio = evaluarScopeServicio(servicio, scope);
+    const elegibilidadServicio = evaluarElegibilidadAgente(servicio, configServiciosRows[0] || {});
+    if (!servicio || !scopeServicio.en_scope || !elegibilidadServicio.elegible) {
       return fail(409, "El servicio de interés no está activo o no está habilitado para esta sede.", "SERVICE_NOT_ELIGIBLE");
     }
 

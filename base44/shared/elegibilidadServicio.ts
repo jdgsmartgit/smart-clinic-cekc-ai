@@ -50,3 +50,38 @@ export function evaluarElegibilidadServicio(servicio: any, configuracion: any = 
 export function filtrarServiciosElegibles(servicios: any[] = [], configuracion: any = {}, canal: CanalElegibilidadServicio = "POS") {
   return (servicios || []).filter((servicio) => evaluarElegibilidadServicio(servicio, configuracion, canal).elegible);
 }
+
+/* ------------------------- Alcance organizacional ------------------------- */
+
+export type ScopeServicio = { tenant_id?: string; empresa_id?: string; sede_id?: string };
+
+// Alcance exacto del servicio. Un campo vacío en el servicio o en el ámbito no
+// representa alcance global: el servicio queda fuera hasta que su ámbito sea
+// verificable. No se admiten sedes compartidas implícitas.
+export function evaluarScopeServicio(servicio: any, scope: ScopeServicio = {}) {
+  const limpio = (valor: unknown) => String(valor ?? "").trim();
+  const motivos: string[] = [];
+  if (!limpio(servicio?.id)) motivos.push("SERVICIO_NO_IDENTIFICADO");
+  if (!limpio(scope?.tenant_id) || limpio(servicio?.tenant_id) !== limpio(scope?.tenant_id)) motivos.push("SERVICIO_FUERA_DE_TENANT");
+  if (!limpio(scope?.empresa_id) || limpio(servicio?.empresa_id) !== limpio(scope?.empresa_id)) motivos.push("SERVICIO_FUERA_DE_EMPRESA");
+  if (!limpio(scope?.sede_id) || limpio(servicio?.sede_id) !== limpio(scope?.sede_id)) motivos.push("SERVICIO_FUERA_DE_SEDE");
+  return { en_scope: motivos.length === 0, motivos };
+}
+
+/* ---------------------- Elegibilidad del asistente ----------------------- */
+
+// El asistente conversacional opera sobre la agenda de la sede, por lo que no se
+// le exige tarifa cotizable para consultar disponibilidad. La restricción de
+// invasivos se aplica siempre, aunque la configuración del tenant los muestre
+// en el back office: `mostrar_invasivos` nunca habilita su exposición al agente.
+export function evaluarElegibilidadAgente(servicio: any, configuracion: any = {}) {
+  const base = evaluarElegibilidadServicio(servicio, configuracion, "AGENDA");
+  if (servicio?.is_invasive === true && !base.motivos.includes("SERVICIO_INVASIVO_NO_DISPONIBLE_EN_CANAL")) {
+    return { ...base, elegible: false, motivos: [...base.motivos, "SERVICIO_INVASIVO_NO_DISPONIBLE_EN_CANAL"] };
+  }
+  return base;
+}
+
+export function filtrarServiciosElegiblesAgente(servicios: any[] = [], configuracion: any = {}) {
+  return (servicios || []).filter((servicio) => evaluarElegibilidadAgente(servicio, configuracion).elegible);
+}
