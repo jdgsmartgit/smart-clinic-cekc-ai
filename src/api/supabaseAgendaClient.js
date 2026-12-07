@@ -8,13 +8,13 @@
 
 const getSupabaseConfig = () => {
   const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-  if (!url || !anonKey) {
+  if (!url || !publishableKey) {
     throw new Error("SUPABASE_CLIENT_NOT_CONFIGURED");
   }
 
-  return { url, anonKey };
+  return { url, publishableKey };
 };
 
 const requireAccessToken = (accessToken) => {
@@ -51,13 +51,13 @@ const parseResponse = async (response) => {
 };
 
 const invokeRpc = async (functionName, args, accessToken) => {
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publishableKey } = getSupabaseConfig();
   const token = requireAccessToken(accessToken);
 
   const response = await fetch(`${url}/rest/v1/rpc/${functionName}`, {
     method: "POST",
     headers: {
-      apikey: anonKey,
+      apikey: publishableKey,
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Accept: "application/json",
