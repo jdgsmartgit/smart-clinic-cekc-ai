@@ -1,4 +1,4 @@
-# FASE 001.8.4 — Clinical operations and scheduling
+# FASE 001.8.4–001.8.5 — Clinical operations and scheduling
 
 ## Applied database migrations
 - 20261207181941_007_clinical_operations_scheduling.sql
@@ -11,6 +11,7 @@
 - 20261207182830_014_componentes_sesion_fk_indexes.sql
 - 20261207183041_015_site_business_hours.sql
 - 20261207183102_016_horarios_atencion_fk_indexes.sql
+- 20261207211704_017_provider_availability_engine.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -24,6 +25,8 @@
 - BodyMeasurement
 - BloqueoAgenda
 - HorarioAtencion
+- Empleado (provider schedule and breaks)
+- BloqueoDisponibilidad
 
 The exact source JSONC definitions are in base44/entities in the original repository. The new schema uses tenant-scoped UUID keys and retains the source record ID in legacy_id.
 
@@ -39,6 +42,8 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - body_measurements
 - bloqueos_agenda
 - horarios_atencion
+- profesionales_agenda
+- bloqueos_disponibilidad
 
 ## Important mappings and business rules
 - Service catalog fields, commercial state, price mode, duration, session count, gifts, online availability, invasive flag, site scope declaration, cost totals, direct sale cost and costing version are retained.
@@ -58,7 +63,9 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Role grants are intentionally not seeded. Permission codes are inserted, but tenant role-to-permission assignment is a separate controlled step.
 
 ## Deliberately deferred
-- Provider-specific availability and agenda templates: the reviewed source has a site-level HorarioAtencion but no separate provider schedule entity. Do not infer each professional's working hours from the branch schedule.
+- Provider schedules are embedded in Empleado.horario_semanal and pausas_agenda; they are normalized in profesionales_agenda. BloqueoDisponibilidad is normalized in bloqueos_disponibilidad and linked to the provider using the source collaborator_id as legacy_id.
+- public.consultar_disponibilidad_profesionales is a read-only RPC. It applies site hours/exceptions, provider working hours and breaks, active appointments, provider blocks, service duration, time step and IANA timezone. It does not reserve or confirm appointments; booking must continue through a transaction-safe write path and existing overlap guards.
+- Provider profiles and blocks are currently empty. No legacy employees or absence records have been imported. RBAC permission schedule.availability.read was registered, but tenant role grants remain a separate controlled step.
 - Automatic resolution of every legacy ComponenteSesion.sesion_id to a normalized session UUID remains part of the data-migration mapping; the original string is preserved for reconciliation.
 
 ## Verification
@@ -72,4 +79,4 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Verified SHA-256 agenda token validation and safe release only with the matching hash.
 - Verified weekly schedule JSONB, pauses, closed-day exceptions, special-hours exceptions, invalid timezone rejection and one active schedule per site.
 - All smoke-test data rolled back. No production users, appointments, clinical records or service catalog data were migrated.
-- No frontend/API integration or production-data migration was performed.
+- No frontend/API integration or production-data migration was performed. Availability RPC runtime behavior still requires authenticated, scoped test fixtures and integration tests before client adoption.
