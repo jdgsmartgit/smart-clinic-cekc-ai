@@ -26,7 +26,8 @@ export const ACCIONES_ORQUESTADOR = [
 ] as const;
 
 // Allowlist semántica: nombres de capacidades, no endpoints ni funciones ejecutables.
-// La capa backend deberá validar scope, permisos, argumentos y estado antes de operar.
+// Solo CONSULTAR puede transportar solicitudes; la capa backend valida scope,
+// permisos, argumentos y estado antes de cualquier operación.
 export const HERRAMIENTAS_ORQUESTADOR = [
   "catalogo_servicios",
   "detalle_servicio",
@@ -54,70 +55,103 @@ const esObjetoPlano = (valor: unknown): valor is Record<string, unknown> =>
 
 const texto = (valor: unknown) => typeof valor === "string" ? valor.trim() : "";
 
+function normalizarConfianza(valor: unknown): number | null {
+  if (valor === null || valor === undefined) return null;
+  return typeof valor === "number" && Number.isFinite(valor) && valor >= 0 && valor <= 1
+    ? valor
+    : null;
+}
+
+function normalizarSolicitudesHerramienta(
+  valor: unknown,
+): DecisionOrquestador["tool_requests"] {
+  if (!Array.isArray(valor)) return [];
+  const resultado: DecisionOrquestador["tool_requests"] = [];
+
+  for (const item of valor.slice(0, 8)) {
+    if (!esObjetoPlano(item)) continue;
+    const tool = texto(item.tool);
+    if (!(HERRAMIENTAS_ORQUESTADOR as readonly string[]).includes(tool)) continue;
+    if (!esObjetoPlano(item.arguments)) continue;
+
+    let serializado = "";
+    try {
+      serializado = JSON.stringify(item.arguments);
+    } catch {
+      continue;
+    }
+    if (typeof serializado !== "string" || serializado.length > 4000) continue;
+
+    resultado.push({
+      tool: tool as DecisionOrquestador["tool_requests"][number]["tool"],
+      arguments: item.arguments,
+    });
+  }
+
+  return resultado;
+}
+
 export function normalizarDecisionOrquestador(
   entrada: unknown,
   source: DecisionOrquestador["source"] = "LLM",
 ): DecisionOrquestador {
   const raw = esObjetoPlano(entrada) ? entrada : {};
   const legacy = typeof raw.responder === "boolean" && typeof raw.respuesta === "string";
+  const tieneContratoVersionado = raw.version !== undefined;
+
+  const versionValida = !tieneContratoVersionado || raw.version === VERSION_CONTRATO_ORQUESTADOR;
   const intentCandidate = texto(raw.intent).toUpperCase();
   const actionCandidate = texto(raw.action).toUpperCase();
+
   const intent = (INTENCIONES_ORQUESTADOR as readonly string[]).includes(intentCandidate)
     ? intentCandidate as DecisionOrquestador["intent"]
     : "NO_CLASIFICADA";
-  let action = (ACCIONES_ORQUESTADOR as readonly string[]).includes(actionCandidate)
+
+  const accionValida = (ACCIONES_ORQUESTADOR as readonly string[]).includes(actionCandidate);
+  let action: DecisionOrquestador["action"] = accionValida
     ? actionCandidate as DecisionOrquestador["action"]
-    : legacy && raw.responder === true ? "RESPONDER"
-    : legacy ? "OMITIR" : "OMITIR";
-  const response = texto(raw.response ?? raw.respuesta).slice(0, 4000);
-  const confidenceValue = Number(raw.confidence);
-  const confidence = raw.confidence !== null && raw.confidence !== undefined
-    && Number.isFinite(confidenceValue) && confidenceValue >= 0 && confidenceValue <= 1
-    ? confidenceValue : null;
-  const requiresHuman = raw.requires_human === true || action === "ESCALAR";
-  const requests = Array.isArray(raw.tool_requests) ? raw.tool_requests : [];
-  const toolRequests: DecisionOrquestador["tool_requests"] = [];
+    : legacy && raw.responder
+      ? "RESPONDER"
+      : "OMITIR";
 
-  for (const item of requests.slice(0, 8)) {
-    if (!esObjetoPlano(item)) continue;
-    const toolName = texto(item.tool);
-    if (!(HERRAMIENTAS_ORQUESTADOR as readonly string[]).includes(toolName)) continue;
-    const args = esObjetoPlano(item.arguments) ? item.arguments : {};
-    // Limita tamaño y profundidad de la propuesta; jamás se ejecuta aquí.
-    let serializado = "";
-    try { serializado = JSON.stringify(args); } catch { continue; }
-    if (serializado.length > 4000) continue;
-    toolRequests.push({
-      tool: toolName as DecisionOrquestador["tool_requests"][number]["tool"],
-      arguments: args,
-    });
-  }
+  const responseCandidate = texto(raw.response ?? raw.respuesta).slice(0, 4000);
+  const confidence = normalizarConfianza(raw.confidence);
 
-  if (action === "RESPONDER" && !response) action = "OMITIR";
-  if (action === "ESCALAR") toolRequests.length = 0;
-  if (action === "OMITIR") toolRequests.length = 0;
+  // Una solicitud explícita de intervención humana prevalece sobre cualquier acción del LLM.
+  if (raw.requires_human === true) action = "ESCALAR";
+  if (!versionValida) action = "OMITIR";
+  if (action === "RESPONDER" && !responseCandidate) action = "OMITIR";
+
+  // Las solicitudes de herramientas son consultas semánticas, nunca comandos de ejecución.
+  const toolRequests = action === "CONSULTAR"
+    ? normalizarSolicitudesHerramienta(raw.tool_requests)
+    : [];
 
   return {
     version: VERSION_CONTRATO_ORQUESTADOR,
     intent,
     action,
-    response: action === "RESPONDER" ? response : "",
+    response: action === "RESPONDER" ? responseCandidate : "",
     confidence,
-    requires_human: requiresHuman,
+    requires_human: action === "ESCALAR",
     tool_requests: toolRequests,
     source: legacy ? "LEGACY_ADAPTER" : source,
   };
 }
 
-// Adaptador de compatibilidad: el resto de automatizacionBandeja continúa consumiendo
-// responder/respuesta/motivo mientras se migra por fases al contrato versionado.
+// Adaptador de compatibilidad: consumidores actuales siguen recibiendo
+// responder/respuesta/motivo, además de la decisión versionada.
 export function adaptarDecisionLegacy(entrada: unknown) {
   const raw = esObjetoPlano(entrada) ? entrada : {};
-  const decision = normalizarDecisionOrquestador(raw);
+  const decision = normalizarDecisionOrquestador(raw, "LEGACY_ADAPTER");
   return {
     responder: decision.action === "RESPONDER",
     respuesta: decision.response,
-    motivo: texto(raw.motivo) || "Decisión normalizada por el contrato del agente orquestador.",
+    motivo: texto(raw.motivo) || (
+      decision.action === "ESCALAR"
+        ? "La decisión requiere intervención humana."
+        : "Decisión normalizada por el contrato del agente orquestador."
+    ),
     orquestacion: decision,
   };
 }
