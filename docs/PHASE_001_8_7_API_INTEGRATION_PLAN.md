@@ -127,3 +127,5 @@ No se declara integrada la agenda hasta que un usuario Supabase Auth con membres
 - No se habilitó el flag ni se creó una UI de login/selector. No existen usuarios Auth ni fixtures de membresía/sede para pruebas positivas.
 - Validación de dependencias: `npm ci` PASS en directorio temporal con copias exactas de `package.json` y `package-lock.json` (653 paquetes; lockfile v3, 700 entradas). Esbuild parse PASS para proveedor, cliente Supabase y App.jsx. Build, lint, typecheck y E2E autenticado del repositorio completo siguen pendientes.
 - Evidencia detallada: `docs/PHASE_001_8_7_4_SUPABASE_AUTH_PROVIDER.md`.
+
+- Compatibilidad de runtime: se declaró Node.js `>=22` porque Supabase retiró soporte de Node 20 para sus SDK JavaScript desde el 30-06-2026.
