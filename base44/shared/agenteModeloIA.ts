@@ -1,4 +1,6 @@
 // Llamadas al proveedor de IA (OpenAI / OpenRouter) del agente del CRM Inbox.
+import { adaptarDecisionLegacy } from "./agenteOrquestador.ts";
+
 const texto = (valor) => String(valor ?? "").trim();
 
 async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
@@ -104,9 +106,7 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
       const salida = JSON.parse(candidato);
       if (typeof salida?.responder === "boolean" && typeof salida?.respuesta === "string") {
         return {
-          responder: salida.responder,
-          respuesta: salida.responder ? salida.respuesta : "",
-          motivo: texto(salida.motivo) || "Decisión generada por el modelo.",
+          ...adaptarDecisionLegacy(salida),
           lead_datos: salida.lead_datos && typeof salida.lead_datos === "object" ? salida.lead_datos : null,
         };
       }
