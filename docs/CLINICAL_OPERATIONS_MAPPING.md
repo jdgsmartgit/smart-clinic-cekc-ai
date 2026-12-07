@@ -7,6 +7,8 @@
 - 20261207182206_010_harden_operational_scope_and_booking.sql
 - 20261207182544_011_strict_operational_site_scope.sql
 - 20261207182639_012_hashed_agenda_lock_release.sql
+- 20261207182807_013_service_cost_components.sql
+- 20261207182830_014_componentes_sesion_fk_indexes.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -25,6 +27,7 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - servicios
 - sesiones_servicio
 - componentes_servicio
+- componentes_sesion
 - treatment_plans
 - citas
 - session_evolutions
@@ -47,9 +50,9 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Role grants are intentionally not seeded. Permission codes are inserted, but tenant role-to-permission assignment is a separate controlled step.
 
 ## Deliberately deferred
-- ComponenteSesion: source has sesion_id but the target parent semantics are not proven by its entity definition alone. Do not guess whether it references service blueprint, appointment, or performed session; audit consumers before modeling its FK.
 - Weekly opening hours, provider availability and agenda templates: the reviewed entity definitions expose BloqueoAgenda but no authoritative availability entity. Do not invent a weekly schedule schema until its actual source model and BCE consumers are inspected.
-- SessionEvolution and BodyMeasurement relationship to ComponenteSesion is also deferred until the session identity is resolved.
+- Weekly opening hours, provider availability and agenda templates: the reviewed entity definitions expose BloqueoAgenda but no authoritative availability entity. Do not invent a weekly schedule schema until its actual source model and BCE consumers are inspected.
+- A normalized foreign key from the legacy virtual product bucket to its service is resolved by the migration backend; the original sesion_id string remains preserved for reconciliation.
 
 ## Verification
 - Transactional smoke test created service, service session, service component, patient, treatment plan, appointment, session evolution, consent, body measurement and an agenda lock; then rolled back.
