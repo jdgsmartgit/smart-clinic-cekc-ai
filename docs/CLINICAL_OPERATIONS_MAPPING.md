@@ -1,4 +1,4 @@
-# FASE 001.8.4–001.8.5 — Clinical operations and scheduling
+# FASE 001.8.4–001.8.6 — Clinical operations and scheduling
 
 ## Applied database migrations
 - 20261207181941_007_clinical_operations_scheduling.sql
@@ -12,6 +12,9 @@
 - 20261207183041_015_site_business_hours.sql
 - 20261207183102_016_horarios_atencion_fk_indexes.sql
 - 20261207211704_017_provider_availability_engine.sql
+- 20261207212456_018_transactional_appointment_lifecycle.sql
+- 20261207212519_019_appointment_lifecycle_hardening.sql
+- 20261207212557_020_reschedule_self_overlap_guard.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -44,6 +47,7 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - horarios_atencion
 - profesionales_agenda
 - bloqueos_disponibilidad
+- appointment_events
 
 ## Important mappings and business rules
 - Service catalog fields, commercial state, price mode, duration, session count, gifts, online availability, invasive flag, site scope declaration, cost totals, direct sale cost and costing version are retained.
@@ -80,3 +84,37 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Verified weekly schedule JSONB, pauses, closed-day exceptions, special-hours exceptions, invalid timezone rejection and one active schedule per site.
 - All smoke-test data rolled back. No production users, appointments, clinical records or service catalog data were migrated.
 - No frontend/API integration or production-data migration was performed. Availability RPC runtime behavior still requires authenticated, scoped test fixtures and integration tests before client adoption.
+
+
+## FASE 001.8.6 — Transactional appointment lifecycle
+
+### Database components
+- `public.gestionar_cita_transaccional` is the authenticated write entry point for `CREAR`, `EDITAR`, `CANCELAR` and `REPROGRAMAR`.
+- Every operation requires a valid Supabase Auth identity, operational tenant/company/site scope and `appointment.write`. Availability validation also requires the caller to have `appointment.read`, because it reuses the scoped availability RPC.
+- Creation and schedule changes require an active normalized provider profile, a mapped `professional_user_id`, and a slot returned by `consultar_disponibilidad_profesionales`. The caller cannot supply a trusted Auth professional identity directly.
+- The PostgreSQL appointment trigger serializes writes with transaction-scoped advisory locks and rejects overlapping active appointments for the professional and patient tenant-wide, including cross-site professional conflicts.
+- Idempotency is serialized by a tenant/key advisory transaction lock. The appointment's unique `(tenant_id,idempotency_key)` index and `idempotency_payload_hash` prevent duplicate creation and key reuse with a different payload.
+- `appointment_events` stores before/after snapshots for creation, edits, cancellation and rescheduling. A database trigger prevents event updates and deletes.
+- Cancellation is a status transition to `Cancelada`; appointments are never hard-deleted through this lifecycle RPC. Clinical completed appointments or appointments linked to an evolution cannot be cancelled.
+- Rescheduling temporarily marks the current row `Reprogramada` inside the same transaction so its former interval is not treated as a conflict during availability calculation. The final update restores `Confirmada`; the booking trigger rechecks conflicts before commit. Any failure rolls the whole transaction back.
+- Optimistic concurrency is supported with optional `expected_updated_at` on edit/reschedule.
+- The lifecycle RPC is `SECURITY DEFINER` by design because direct authenticated table writes remain revoked. It performs explicit `auth.uid()`, tenant/scope and RBAC checks before every operation. Supabase's database linter reports the expected warning for an authenticated-executable SECURITY DEFINER RPC; this is a reviewed trade-off, not an unprotected function.
+- Permission grants to tenant roles are not seeded automatically. A role must receive `appointment.write` and `appointment.read` for booking and availability validation.
+
+### RPC payload contract
+- Signature: `gestionar_cita_transaccional(p_accion,p_tenant_id,p_empresa_id,p_sede_id,p_cita_id,p_datos,p_idempotency_key)`.
+- `CREAR`: `p_cita_id=null`; `p_datos` includes `fecha`, `hora`, `profesional_id` (UUID from `profesionales_agenda`), `paciente_nombre` or `paciente_id`, and `duracion_minutos` or `servicio_id`; optional `servicio`, `notas`, `conversacion_id`, `estado` (`Pendiente` or `Confirmada`).
+- `EDITAR`: requires `p_cita_id`; accepts non-protected fields such as `paciente_nombre`, `notas`, `numero_sesion`, `conversacion_id`. If date/time/duration/provider changes, the new slot is revalidated.
+- `REPROGRAMAR`: requires a different `fecha` or `hora`; optionally accepts a new `profesional_id`; final state is `Confirmada`.
+- `CANCELAR`: requires `p_cita_id`; optional `motivo`; final state is `Cancelada`.
+- Reuse the same idempotency key only for an exact retry of the same operation and payload. A different payload with the same key is rejected.
+
+### Verification and deferred work
+- Applied and verified migrations 018, 019 and 020 in Supabase.
+- Verified the lifecycle function exists with a fixed search_path, is SECURITY DEFINER, and enforces authentication before doing work.
+- Verified anonymous execution is denied and authenticated execution is granted.
+- Verified `appointment_events` has RLS enabled and no authenticated table grants; its rows remain empty.
+- Verified all new operational tables remain empty; no users, patients, appointments, provider profiles or blocks were imported.
+- Supabase linter reports one intentional warning: authenticated callers can execute the SECURITY DEFINER lifecycle RPC. The function is guarded by explicit identity, scope and RBAC checks; direct table writes remain revoked.
+- Functional create/edit/cancel/reschedule and concurrency tests with real JWT identities are deferred until test tenant/user/provider/schedule fixtures exist. The project currently has zero Auth users, tenants, memberships, appointments or provider profiles.
+- Frontend and backend adapters are not yet wired to this RPC. Existing Base44 endpoints continue to be the active application path until that integration is implemented and validated.
