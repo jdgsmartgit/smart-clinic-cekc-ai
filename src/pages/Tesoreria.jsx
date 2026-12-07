@@ -66,9 +66,23 @@ export default function Tesoreria() {
   const movements = movementsQuery.data || [];
   const totals = useMemo(() => accounts.reduce((a, x) => ({ saldo: a.saldo + Number(x.saldo || 0), entradas: a.entradas + Number(x.entradas || 0), salidas: a.salidas + Number(x.salidas || 0) }), { saldo: 0, entradas: 0, salidas: 0 }), [accounts]);
 
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ["tesoreria-cuentas"] });
-    qc.invalidateQueries({ queryKey: ["tesoreria-movimientos"] });
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const results = await Promise.all([
+        qc.refetchQueries({ queryKey: ["tesoreria-cuentas", scope], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tesoreria-movimientos", scope], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tesoreria-catalogos", scope], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tesoreria-conciliaciones", scope], type: "active" }),
+      ]);
+      toast.success("Tesorería actualizada.");
+    } catch (error) {
+      toast.error(error?.message || "No fue posible actualizar Tesorería.");
+    } finally {
+      setRefreshing(false);
+    }
   };
   const createAccount = useMutation({
     mutationFn: () => { const { metodos_pago_text, ...data } = accountForm; return invoke({ action: "crear_cuenta", ...data, metodos_pago: metodos_pago_text.split(",").map(x => x.trim()).filter(Boolean), sede_id: accountForm.sede_id || undefined }); },
@@ -118,7 +132,7 @@ export default function Tesoreria() {
     <div className="min-h-screen bg-slate-50 p-4 md:p-7 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><div className="flex items-center gap-2 text-teal-700"><Landmark className="h-5 w-5"/><span className="text-xs font-semibold uppercase tracking-wider">Finanzas</span></div><h1 className="mt-1 text-2xl font-bold text-slate-900">Tesorería</h1><p className="text-sm text-slate-500">{empresa?.nombre || "Empresa"}{sede?.nombre ? " · " + sede.nombre : " · Todas las sedes"}</p></div>
-        <div className="flex gap-2"><Button variant="outline" onClick={refresh}><RefreshCw className="mr-2 h-4 w-4"/>Actualizar</Button>{canAdmin && <Button onClick={() => setShowAccountForm(true)} className="bg-teal-600 hover:bg-teal-700"><Plus className="mr-2 h-4 w-4"/>Nueva cuenta</Button>}</div>
+        <div className="flex gap-2"><Button variant="outline" onClick={refresh} disabled={refreshing}><RefreshCw className={"mr-2 h-4 w-4 " + (refreshing ? "animate-spin" : "")}/>{refreshing ? "Actualizando…" : "Actualizar"}</Button>{canAdmin && <Button onClick={() => setShowAccountForm(true)} className="bg-teal-600 hover:bg-teal-700"><Plus className="mr-2 h-4 w-4"/>Nueva cuenta</Button>}</div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
