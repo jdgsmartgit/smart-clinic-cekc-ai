@@ -1277,23 +1277,23 @@ export default function Services() {
                     <SelectItem value="POR_DEFINIR">Por definir</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
               {puedeEditarPrecio && <div>
                 <Label>Precio (COP)</Label>
                 <Input type="number" min="0" disabled={form.tipo_precio === "GRATUITO" || form.tipo_precio === "POR_DEFINIR"} value={form.precio} onChange={e => setForm(p => ({ ...p, precio: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
-              </div>
+              </div>}
               {puedeEditarCantidades && <div>
                 <Label>Duración (min)</Label>
                 <Input type="number" value={form.duracion_minutos} onChange={e => setForm(p => ({ ...p, duracion_minutos: e.target.value }))} className="mt-1 rounded-xl" placeholder="60" />
-              </div>
+              </div>}
               {puedeEditarCantidades && <div>
                 <Label>N° de sesiones</Label>
                 <Input type="number" value={form.numero_sesiones} onChange={e => setForm(p => ({ ...p, numero_sesiones: e.target.value }))} className="mt-1 rounded-xl" placeholder="1" />
-              </div>
+              </div>}
               {puedeEditarCantidades && <div>
                 <Label>Sesiones regalo</Label>
                 <Input type="number" min="0" value={form.sesiones_regalo} onChange={e => setForm(p => ({ ...p, sesiones_regalo: e.target.value }))} className="mt-1 rounded-xl" placeholder="0" />
-              </div>
+              </div>}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="rounded-xl border border-teal-100 bg-teal-50 p-3">
@@ -1303,7 +1303,7 @@ export default function Services() {
               {puedeEditarCostos && <div>
                 <Label>Costo Manual</Label>
                 <Input type="number" min="0" step="0.01" value={form.total_costo_servicio_m} onChange={e => setForm(p => ({ ...p, total_costo_servicio_m: e.target.value }))} className="mt-1 rounded-xl" placeholder="Sin configurar" />
-              </div>
+              </div>}
             </div>
             <div className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-xl">
               <div className="flex items-center gap-2">
@@ -1333,7 +1333,7 @@ export default function Services() {
                 {editingId ? <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configuración sesiones</Button> : <span />}
                 <div className="ml-auto flex gap-3">
                   <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
-                  <Button type="submit" disabled={saveMutation.isPending || !(editingId ? puedeEditarServicio : puedeCrearServicio) className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                  <Button type="submit" disabled={saveMutation.isPending || !(editingId ? puedeEditarServicio : puedeCrearServicio)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
                     {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                     {editingId ? "Actualizar" : "Crear Servicio"}
                   </Button>
