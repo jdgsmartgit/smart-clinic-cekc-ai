@@ -125,5 +125,5 @@ No se declara integrada la agenda hasta que un usuario Supabase Auth con membres
 - El proveedor se monta en `App.jsx`, pero permanece inerte salvo que `VITE_SUPABASE_AUTH_PARALLEL_ENABLED=true`. El valor de ejemplo es `false`.
 - `AuthContext`, `TenantContext`, `PermisosContext`, rutas y login Base44 no se reemplazaron.
 - No se habilitó el flag ni se creó una UI de login/selector. No existen usuarios Auth ni fixtures de membresía/sede para pruebas positivas.
-- No se ha ejecutado `npm ci`, build, lint ni typecheck contra este repositorio; la compilación sigue pendiente de verificación.
+- Validación de dependencias: `npm ci` PASS en directorio temporal con copias exactas de `package.json` y `package-lock.json` (653 paquetes; lockfile v3, 700 entradas). Esbuild parse PASS para proveedor, cliente Supabase y App.jsx. Build, lint, typecheck y E2E autenticado del repositorio completo siguen pendientes.
 - Evidencia detallada: `docs/PHASE_001_8_7_4_SUPABASE_AUTH_PROVIDER.md`.
