@@ -111,7 +111,7 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Reuse the same idempotency key only for an exact retry of the same operation and payload. A different payload with the same key is rejected.
 
 ### Verification and deferred work
-- Applied and verified migrations 018, 019 and 020 in Supabase.
+- Applied and verified migrations 018, 019, 020 and 021 in Supabase.
 - Verified the lifecycle function exists with a fixed search_path, is SECURITY DEFINER, and enforces authentication before doing work.
 - Verified anonymous and service_role execution are denied; authenticated execution is granted.
 - Verified a simulated authenticated identity without an active membership is rejected with AUTHORIZATION_DENIED, and a request without an Auth identity is rejected with AUTHENTICATION_REQUIRED.
