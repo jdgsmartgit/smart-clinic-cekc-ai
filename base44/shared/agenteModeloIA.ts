@@ -1,5 +1,5 @@
 // Llamadas al proveedor de IA (OpenAI / OpenRouter) del agente del CRM Inbox.
-import { adaptarDecisionLegacy } from "./agenteOrquestador.ts";
+import { ACCIONES_ORQUESTADOR, adaptarDecisionLegacy, INTENCIONES_ORQUESTADOR, VERSION_CONTRATO_ORQUESTADOR } from "./agenteOrquestador.ts";
 
 const texto = (valor) => String(valor ?? "").trim();
 
@@ -64,6 +64,31 @@ async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }) {
   return interpretarSalidaModelo(data, "OpenRouter");
 }
 
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return Boolean(valor && typeof valor === "object" && !Array.isArray(valor));
+}
+
+function esDecisionLegacy(valor: unknown): boolean {
+  return esObjeto(valor)
+    && typeof valor.responder === "boolean"
+    && typeof valor.respuesta === "string";
+}
+
+function esDecisionContratoV1(valor: unknown): boolean {
+  if (!esObjeto(valor)) return false;
+  return valor.version === VERSION_CONTRATO_ORQUESTADOR
+    && typeof valor.intent === "string"
+    && (INTENCIONES_ORQUESTADOR as readonly string[]).includes(valor.intent)
+    && typeof valor.action === "string"
+    && (ACCIONES_ORQUESTADOR as readonly string[]).includes(valor.action)
+    && typeof valor.response === "string"
+    && (valor.confidence === null || (typeof valor.confidence === "number"
+      && Number.isFinite(valor.confidence) && valor.confidence >= 0 && valor.confidence <= 1))
+    && typeof valor.requires_human === "boolean"
+    && Array.isArray(valor.tool_requests)
+    && (valor.source === "LLM" || valor.source === "LEGACY_ADAPTER");
+}
+
 function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   const eleccion = data?.choices?.[0] || {};
   const mensaje = eleccion?.message || {};
@@ -104,10 +129,18 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   for (const candidato of candidatos) {
     try {
       const salida = JSON.parse(candidato);
-      if (typeof salida?.responder === "boolean" && typeof salida?.respuesta === "string") {
+      if (esDecisionContratoV1(salida)) {
         return {
           ...adaptarDecisionLegacy(salida),
-          lead_datos: salida.lead_datos && typeof salida.lead_datos === "object" ? salida.lead_datos : null,
+          lead_datos: null,
+        };
+      }
+      if (esDecisionLegacy(salida)) {
+        return {
+          ...adaptarDecisionLegacy(salida),
+          lead_datos: salida.lead_datos && typeof salida.lead_datos === "object" && !Array.isArray(salida.lead_datos)
+            ? salida.lead_datos
+            : null,
         };
       }
     } catch {
@@ -121,7 +154,7 @@ function interpretarSalidaModelo(data, proveedor = "OpenAI") {
     ? "La generación alcanzó el límite de tokens antes de producir un JSON completo."
     : !crudo
       ? "El proveedor no devolvió contenido textual interpretable."
-      : "El contenido no contiene un JSON válido con los campos responder y respuesta.";
+      : "El contenido no cumple el contrato v1 ni el formato legacy responder/respuesta.";
   const motivo = `Respuesta no interpretable de ${proveedor}: ${detalle} finish_reason=${finishReason || "no informada"}; modelo=${modelo}; tipo_contenido=${tipo}.`;
   console.warn("automatizacionBandeja: salida IA no interpretable", {
     proveedor, modelo, finish_reason: finishReason || "no informada", tipo_contenido: tipo,
