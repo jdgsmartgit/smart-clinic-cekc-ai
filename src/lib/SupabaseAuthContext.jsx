@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseBrowserClient } from "@/lib/supabaseClient";
 import { resolverContextoIdentidad } from "@/api/supabaseIdentityClient";
 
 const SupabaseAuthContext = createContext(null);
@@ -31,14 +31,7 @@ export function SupabaseAuthProvider({ children }) {
   const config = useMemo(getSupabaseConfig, []);
   const client = useMemo(() => {
     if (!isParallelAuthEnabled || !config.url || !config.anonKey) return null;
-    return createClient(config.url, config.anonKey, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-        flowType: "pkce",
-      },
-    });
+    return createSupabaseBrowserClient();
   }, [config.anonKey, config.url]);
 
   const loadIdentityContext = useCallback(async (accessToken) => {
@@ -92,8 +85,8 @@ export function SupabaseAuthProvider({ children }) {
     }
 
     let mounted = true;
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return;
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted || event === "INITIAL_SESSION") return;
       setSession(nextSession || null);
       setUser(nextSession?.user || null);
 
