@@ -89,7 +89,10 @@ async function getBalance(db: any, account: any, sedeScopeId = "") {
     cuenta_financiera_id: account.id,
     estado: "CONTABILIZADO"
   };
-  if (sedeScopeId) query.sede_id = sedeScopeId;
+  // El ámbito contable lo determina la cuenta, no la sede activa del usuario.
+  // Las cuentas empresariales (sede_id vacío) consolidan todos sus movimientos;
+  // las cuentas de sede calculan exclusivamente los movimientos de esa sede.
+  if (account.sede_id) query.sede_id = account.sede_id;
   const pageSize = 500;
   let skip = 0;
   let entradas = 0;
@@ -327,9 +330,12 @@ export default async function(req: Request): Promise<Response> {
       const accounts = await db.CuentaFinanciera.filter({
         tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, activa: true
       }, "nombre", 200);
-      const visible = (accounts || []).filter((a: any) => !a.sede_id || !scope.sede_id || a.sede_id === scope.sede_id);
+      // Las membresías limitadas a sede solo consultan cuentas de esa sede.
+      // Las membresías empresariales pueden consultar el consolidado de la empresa.
+      const siteScoped = Boolean(access.membership.sede_id);
+      const visible = (accounts || []).filter((a: any) => siteScoped ? a.sede_id === scope.sede_id : true);
       const result = await Promise.all(visible.map(async (account: any) => ({
-        ...account, ...(await getBalance(db, account, access.membership.sede_id ? scope.sede_id : ""))
+        ...account, ...(await getBalance(db, account))
       })));
       return Response.json({ success: true, version: VERSION, cuentas: result });
     }
