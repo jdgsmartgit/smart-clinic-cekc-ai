@@ -6,6 +6,7 @@
 - 20261207182140_009_clinical_operations_fk_indexes.sql
 - 20261207182206_010_harden_operational_scope_and_booking.sql
 - 20261207182544_011_strict_operational_site_scope.sql
+- 20261207182639_012_hashed_agenda_lock_release.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -41,7 +42,7 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - Transaction-scoped advisory locks prevent overlapping active bookings for the same professional (Auth UUID where available, normalized legacy professional name otherwise) and patient across sites in the tenant.
 - SessionEvolution links to its patient, treatment plan and appointment. Cita may link back to the evolution; cita_realizada can only be true for a completed appointment with a linked evolution.
 - Consent and BodyMeasurement are patient-scoped and validate that optional treatment/session references belong to that same patient and tenant.
-- BloqueoAgenda stores token_hash only; the raw reservation token is not persisted. private.claim_agenda_lock atomically claims a free/expired lock and is executable only by service_role.
+- BloqueoAgenda stores a 64-character SHA-256 token_hash only; the raw reservation token is not persisted. private.claim_agenda_lock atomically claims a free/expired lock and private.release_agenda_lock releases only when the matching hash is presented. Both are executable only by service_role.
 - RLS is enabled on all nine tables. Authenticated clients receive SELECT only; read policies require operational scope and normalized RBAC permission. Writes are backend-only. Null sede_id is not a wildcard: a site-scoped membership cannot read rows with no site assignment; company/tenant-wide memberships must be explicitly scoped.
 - Role grants are intentionally not seeded. Permission codes are inserted, but tenant role-to-permission assignment is a separate controlled step.
 
