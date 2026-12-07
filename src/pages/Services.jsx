@@ -1499,7 +1499,7 @@ export default function Services() {
                   <td className="py-3 px-4 text-right text-slate-600">{s.numero_sesiones || "-"}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex gap-1 justify-end">
-                      {vistaServicios === "activos" && puedeEditarCostos && <button type="button" title="Configurar sesiones" aria-label={`Configurar sesiones de ${s.nombre}`} onClick={(e) => { e.stopPropagation(); setSelected(s); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-700"><SlidersHorizontal className="w-4 h-4" /></button>}
+                      {vistaServicios === "activos" && puedeEditarCantidades && <button type="button" title="Configurar sesiones" aria-label={`Configurar sesiones de ${s.nombre}`} onClick={(e) => { e.stopPropagation(); setSelected(s); }} className="p-1.5 hover:bg-teal-50 rounded-lg text-slate-400 hover:text-teal-700"><SlidersHorizontal className="w-4 h-4" /></button>}
                       {puedeEditarServicio && vistaServicios === "activos" ? (
                         <button title="Archivar servicio" aria-label={`Archivar ${s.nombre}`} onClick={(e) => { e.stopPropagation(); if (confirm(`¿Archivar el servicio “${s.nombre}”? Dejará de estar disponible para agenda, cotizaciones y ventas.`)) archivarMutation.mutate(s.id); }} className="p-1.5 hover:bg-amber-50 rounded-lg text-slate-400 hover:text-amber-600"><Archive className="w-4 h-4" /></button>
                       ) : (puedeEditarServicio && (
