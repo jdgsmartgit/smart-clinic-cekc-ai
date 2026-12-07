@@ -106,3 +106,11 @@ No se declara integrada la agenda hasta que un usuario Supabase Auth con membres
 6. Implementar selector explícito de membresía/sede y migrar permisos a los códigos RBAC de Supabase.
 7. Ejecutar pruebas de sesión, renovación, logout, membresías múltiples y aislamiento.
 8. Solo después conectar el frontend de agenda a las RPC.
+
+
+### 001.8.7.3 — Registro de vinculación legacy
+- Migración `20261207222921_024_legacy_identity_link_registry` aplicada y alineada con el archivo SQL del repositorio.
+- Tablas `legacy_identity_links` y `legacy_identity_link_events` preparadas para vinculación explícita, revocación y auditoría.
+- Sin acceso de clientes autenticados; solo backend privilegiado.
+- No se vinculó ningún usuario y no se acepta coincidencia de correo como prueba suficiente.
+- Evidencia: `docs/PHASE_001_8_7_3_LEGACY_IDENTITY_LINKING.md`.
