@@ -101,16 +101,21 @@ export default async function (req: Request): Promise<Response> {
     const contextoRes = await resolverContextoServicios(db, user, texto(body?.tenant_id));
     if (!contextoRes.ok) return fail(contextoRes.status, contextoRes.error, contextoRes.code);
     const contexto = contextoRes.value;
+    const permisos = await resolverPermisosServicios(db, user, contexto);
 
     const actor = texto(user.email || user.id);
     const fecha = fechaHoraRegional(await zonaDelTenant(db, contexto.tenantId));
 
     if (accion === "listar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:ver"]);
+      if (denegado) return denegado;
       const rows = filas(await db.Servicio.filter(queryListaServicios(contexto), "-created_date", LIMITE_LISTA));
       return Response.json({ success: true, servicios: rows, total: rows.length, limite: LIMITE_LISTA });
     }
 
     if (accion === "crear") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:crear"]);
+      if (denegado) return denegado;
       const ambito = await validarAmbitoEscritura(db, contexto, body?.sede_id, body?.empresa_id);
       if (!ambito.ok) return fail(ambito.status, ambito.error, ambito.code);
       const normalizado = normalizarServicio(data, { creacion: true });
@@ -135,8 +140,19 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "actualizar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:editar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
+      if (Object.prototype.hasOwnProperty.call(data, "precio") && !contexto.platformAdmin && !permisos.has("servicios:precios:editar")) {
+        return fail(403, "No tienes permiso para modificar precios de servicios.", "PERMISSION_DENIED");
+      }
+      if (Object.prototype.hasOwnProperty.call(data, "total_costo_servicio_m") && !contexto.platformAdmin && !permisos.has("servicios:costos:editar")) {
+        return fail(403, "No tienes permiso para modificar costos de servicios.", "PERMISSION_DENIED");
+      }
+      if (["duracion_minutos", "numero_sesiones", "sesiones_regalo"].some((campo) => Object.prototype.hasOwnProperty.call(data, campo)) && !contexto.platformAdmin && !permisos.has("servicios:cantidades:editar")) {
+        return fail(403, "No tienes permiso para modificar cantidades o duración del servicio.", "PERMISSION_DENIED");
+      }
       const normalizado = normalizarServicio(data, { creacion: false, actual: encontrado.value });
       if (!normalizado.ok) return fail(normalizado.status, normalizado.error, normalizado.code);
       if (Object.keys(normalizado.value).length === 0) {
@@ -150,6 +166,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "cambiar_estado") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:editar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
       const estado = texto(body?.estado_comercial).toUpperCase();
@@ -164,6 +182,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "archivar" || accion === "restaurar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:editar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
       const archivar = accion === "archivar";
@@ -176,6 +196,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "eliminar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:eliminar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
       await db.Servicio.delete(encontrado.value.id);
@@ -183,6 +205,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "actualizar_costo_manual") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:costos:editar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
       const normalizado = normalizarServicio(
@@ -198,6 +222,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "recalcular_costo_estandar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:costos:editar"]);
+      if (denegado) return denegado;
       const encontrado = await buscarServicio(db, contexto, body?.id);
       if (!encontrado.ok) return fail(encontrado.status, encontrado.error, encontrado.code);
       const servicio = encontrado.value;
@@ -233,6 +259,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (accion === "importar") {
+      const denegado = permisoDenegado(permisos, contexto, ["servicios:crear"]);
+      if (denegado) return denegado;
       const filasImportacion = Array.isArray(body?.filas) ? body.filas : [];
       if (filasImportacion.length === 0) return fail(400, "IMPORT_EMPTY", "El archivo no contiene filas.");
       if (filasImportacion.length > LIMITE_IMPORTACION) {
