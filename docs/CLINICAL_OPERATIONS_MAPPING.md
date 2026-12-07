@@ -15,6 +15,7 @@
 - 20261207212456_018_transactional_appointment_lifecycle.sql
 - 20261207212519_019_appointment_lifecycle_hardening.sql
 - 20261207212557_020_reschedule_self_overlap_guard.sql
+- 20261207212659_021_appointment_rpc_least_privilege.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -112,7 +113,8 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 ### Verification and deferred work
 - Applied and verified migrations 018, 019 and 020 in Supabase.
 - Verified the lifecycle function exists with a fixed search_path, is SECURITY DEFINER, and enforces authentication before doing work.
-- Verified anonymous execution is denied and authenticated execution is granted.
+- Verified anonymous and service_role execution are denied; authenticated execution is granted.
+- Verified a simulated authenticated identity without an active membership is rejected with AUTHORIZATION_DENIED, and a request without an Auth identity is rejected with AUTHENTICATION_REQUIRED.
 - Verified `appointment_events` has RLS enabled and no authenticated table grants; its rows remain empty.
 - Verified all new operational tables remain empty; no users, patients, appointments, provider profiles or blocks were imported.
 - Supabase linter reports one intentional warning: authenticated callers can execute the SECURITY DEFINER lifecycle RPC. The function is guarded by explicit identity, scope and RBAC checks; direct table writes remain revoked.
