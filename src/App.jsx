@@ -28,6 +28,7 @@ import TransaccionesProducto from './pages/TransaccionesProducto';
 import Formularios from './pages/Formularios';
 import Promociones from './pages/Promociones';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { SupabaseAuthProvider } from '@/lib/SupabaseAuthContext';
 import { TenantProvider } from '@/lib/TenantContext.jsx';
 import { RegionalProvider } from '@/lib/RegionalContext';
 import SuperAdmin from './pages/SuperAdmin';
@@ -249,12 +250,14 @@ const RootRouter = () => {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClientInstance}>
-      <Router>
-        <RootRouter />
-      </Router>
-      <Toaster />
-    </QueryClientProvider>
+    <SupabaseAuthProvider>
+      <QueryClientProvider client={queryClientInstance}>
+        <Router>
+          <RootRouter />
+        </Router>
+        <Toaster />
+      </QueryClientProvider>
+    </SupabaseAuthProvider>
   );
 }
 
