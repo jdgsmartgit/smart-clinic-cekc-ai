@@ -70,17 +70,23 @@ export default function Tesoreria() {
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
+    let timeoutId;
     try {
-      const results = await Promise.all([
-        qc.refetchQueries({ queryKey: ["tesoreria-cuentas", scope], type: "active" }),
-        qc.refetchQueries({ queryKey: ["tesoreria-movimientos", scope], type: "active" }),
-        qc.refetchQueries({ queryKey: ["tesoreria-catalogos", scope], type: "active" }),
-        qc.refetchQueries({ queryKey: ["tesoreria-conciliaciones", scope], type: "active" }),
-      ]);
-      toast.success("Tesorería actualizada.");
+      const refreshTasks = [
+        accountsQuery.refetch({ throwOnError: true }),
+        movementsQuery.refetch({ throwOnError: true }),
+        catalogsQuery.refetch({ throwOnError: true }),
+        reconciliationsQuery.refetch({ throwOnError: true }),
+      ];
+      const timeout = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("La actualización superó los 20 segundos. Verifica la conexión y vuelve a intentarlo.")), 20000);
+      });
+      await Promise.race([Promise.all(refreshTasks), timeout]);
+      toast.success("Tesorería actualizada correctamente.");
     } catch (error) {
-      toast.error(error?.message || "No fue posible actualizar Tesorería.");
+      toast.error(error?.message || "Una o más consultas de Tesorería fallaron.");
     } finally {
+      clearTimeout(timeoutId);
       setRefreshing(false);
     }
   };
