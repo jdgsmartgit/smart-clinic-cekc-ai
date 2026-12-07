@@ -13,7 +13,7 @@
 
 ## Artefacto creado
 - `src/api/supabaseAgendaClient.js`: adaptador HTTP para las RPC de disponibilidad y ciclo de vida.
-- Utiliza exclusivamente `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y un access token de Supabase Auth suministrado por el llamador.
+- Utiliza exclusivamente `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y un access token de Supabase Auth suministrado por el llamador.
 - Nunca incorpora ni utiliza `service_role`.
 - Expone `consultarDisponibilidadProfesionales`, `gestionarCitaTransaccional` y `crearClaveIdempotenciaAgenda`.
 - La clave idempotente debe conservarse al reintentar una misma intención; no debe regenerarse en cada retry.
@@ -129,3 +129,5 @@ No se declara integrada la agenda hasta que un usuario Supabase Auth con membres
 - Evidencia detallada: `docs/PHASE_001_8_7_4_SUPABASE_AUTH_PROVIDER.md`.
 
 - Compatibilidad de runtime: se declaró Node.js `>=22` porque Supabase retiró soporte de Node 20 para sus SDK JavaScript desde el 30-06-2026.
+
+- Configuración de frontend: los adaptadores de identidad y agenda usan `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key activa del proyecto), no `service_role`; su valor no se versiona en GitHub.
