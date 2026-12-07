@@ -114,3 +114,16 @@ No se declara integrada la agenda hasta que un usuario Supabase Auth con membres
 - Sin acceso de clientes autenticados; solo backend privilegiado.
 - No se vinculó ningún usuario y no se acepta coincidencia de correo como prueba suficiente.
 - Evidencia: `docs/PHASE_001_8_7_3_LEGACY_IDENTITY_LINKING.md`.
+
+ 
+---
+ 
+## Avance — FASE 001.8.7.4: proveedor paralelo Supabase Auth
+- Se añadió `@supabase/supabase-js@^2` como dependencia directa y se incorporaron sus dependencias transitivas al lockfile v3.
+- Se creó `src/lib/supabaseClient.js` con configuración browser, persistencia de sesión, renovación automática y PKCE.
+- Se creó `src/lib/SupabaseAuthContext.jsx` con restauración de sesión, login con contraseña, refresh, logout local y consulta de membresías a través de `resolver_contexto_identidad()`.
+- El proveedor se monta en `App.jsx`, pero permanece inerte salvo que `VITE_SUPABASE_AUTH_PARALLEL_ENABLED=true`. El valor de ejemplo es `false`.
+- `AuthContext`, `TenantContext`, `PermisosContext`, rutas y login Base44 no se reemplazaron.
+- No se habilitó el flag ni se creó una UI de login/selector. No existen usuarios Auth ni fixtures de membresía/sede para pruebas positivas.
+- No se ha ejecutado `npm ci`, build, lint ni typecheck contra este repositorio; la compilación sigue pendiente de verificación.
+- Evidencia detallada: `docs/PHASE_001_8_7_4_SUPABASE_AUTH_PROVIDER.md`.
