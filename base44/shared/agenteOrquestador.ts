@@ -34,8 +34,6 @@ export const HERRAMIENTAS_ORQUESTADOR = [
   "precios_promociones",
   "agenda_disponibilidad",
   "consultar_citas",
-  "gestionar_cita",
-  "registrar_lead",
   "conocimiento_documental",
 ] as const;
 
@@ -97,9 +95,8 @@ export function normalizarDecisionOrquestador(
 ): DecisionOrquestador {
   const raw = esObjetoPlano(entrada) ? entrada : {};
   const legacy = typeof raw.responder === "boolean" && typeof raw.respuesta === "string";
-  const tieneContratoVersionado = raw.version !== undefined;
-
-  const versionValida = !tieneContratoVersionado || raw.version === VERSION_CONTRATO_ORQUESTADOR;
+  const versionValida = raw.version === VERSION_CONTRATO_ORQUESTADOR
+    || (legacy && raw.version === undefined);
   const intentCandidate = texto(raw.intent).toUpperCase();
   const actionCandidate = texto(raw.action).toUpperCase();
 
@@ -143,7 +140,7 @@ export function normalizarDecisionOrquestador(
 // responder/respuesta/motivo, además de la decisión versionada.
 export function adaptarDecisionLegacy(entrada: unknown) {
   const raw = esObjetoPlano(entrada) ? entrada : {};
-  const decision = normalizarDecisionOrquestador(raw, "LEGACY_ADAPTER");
+  const decision = normalizarDecisionOrquestador(raw, "LLM");
   return {
     responder: decision.action === "RESPONDER",
     respuesta: decision.response,
