@@ -15,7 +15,7 @@ const isParallelAuthEnabled =
   import.meta.env.VITE_SUPABASE_AUTH_PARALLEL_ENABLED === "true";
 
 const getSupabaseConfig = () => ({
-  url: import.meta.env.VITE_SUPABASE_URL?.replace(/\\/$/, "") || "",
+  url: import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "") || "",
   anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
 });
 
