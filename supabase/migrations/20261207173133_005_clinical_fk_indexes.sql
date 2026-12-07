@@ -1,0 +1,22 @@
+-- FASE 001.8.3.1 — Cover clinical foreign keys with indexes.
+create index if not exists patients_archived_by_idx on public.patients(archived_by) where archived_by is not null;
+create index if not exists patients_created_by_idx on public.patients(created_by) where created_by is not null;
+create index if not exists patients_updated_by_idx on public.patients(updated_by) where updated_by is not null;
+create index if not exists patients_empresa_tenant_fk_idx on public.patients(empresa_id,tenant_id) where empresa_id is not null;
+create index if not exists patients_sede_tenant_empresa_fk_idx on public.patients(sede_id,tenant_id,empresa_id) where sede_id is not null;
+create index if not exists clinical_notes_patient_tenant_fk_idx on public.clinical_notes(patient_id,tenant_id);
+create index if not exists clinical_notes_empresa_tenant_fk_idx on public.clinical_notes(empresa_id,tenant_id) where empresa_id is not null;
+create index if not exists clinical_notes_sede_tenant_empresa_fk_idx on public.clinical_notes(sede_id,tenant_id,empresa_id) where sede_id is not null;
+create index if not exists clinical_notes_author_user_idx on public.clinical_notes(author_user_id) where author_user_id is not null;
+create index if not exists clinical_notes_created_by_idx on public.clinical_notes(created_by) where created_by is not null;
+create index if not exists clinical_notes_updated_by_idx on public.clinical_notes(updated_by) where updated_by is not null;
+create index if not exists medical_histories_patient_tenant_fk_idx on public.medical_histories(patient_id,tenant_id);
+create index if not exists medical_histories_empresa_tenant_fk_idx on public.medical_histories(empresa_id,tenant_id) where empresa_id is not null;
+create index if not exists medical_histories_sede_tenant_empresa_fk_idx on public.medical_histories(sede_id,tenant_id,empresa_id) where sede_id is not null;
+create index if not exists medical_histories_created_by_idx on public.medical_histories(created_by) where created_by is not null;
+create index if not exists medical_histories_updated_by_idx on public.medical_histories(updated_by) where updated_by is not null;
+create index if not exists photo_records_patient_tenant_fk_idx on public.photo_records(patient_id,tenant_id);
+create index if not exists photo_records_empresa_tenant_fk_idx on public.photo_records(empresa_id,tenant_id) where empresa_id is not null;
+create index if not exists photo_records_sede_tenant_empresa_fk_idx on public.photo_records(sede_id,tenant_id,empresa_id) where sede_id is not null;
+create index if not exists photo_records_created_by_idx on public.photo_records(created_by) where created_by is not null;
+create index if not exists photo_records_updated_by_idx on public.photo_records(updated_by) where updated_by is not null;
