@@ -138,9 +138,9 @@ export function SupabaseAuthProvider({ children }) {
       setError(signInError);
       throw signInError;
     }
-    await applySession(data.session);
+    // The auth-state listener updates session and membership context.
     return data;
-  }, [applySession, client]);
+  }, [client]);
 
   const refreshSession = useCallback(async () => {
     if (!client) throw new Error("SUPABASE_PARALLEL_AUTH_DISABLED_OR_NOT_CONFIGURED");
@@ -149,9 +149,9 @@ export function SupabaseAuthProvider({ children }) {
       setError(refreshError);
       throw refreshError;
     }
-    await applySession(data.session);
+    // TOKEN_REFRESHED is handled by the auth-state listener.
     return data.session;
-  }, [applySession, client]);
+  }, [client]);
 
   const signOut = useCallback(async () => {
     if (!client) throw new Error("SUPABASE_PARALLEL_AUTH_DISABLED_OR_NOT_CONFIGURED");
