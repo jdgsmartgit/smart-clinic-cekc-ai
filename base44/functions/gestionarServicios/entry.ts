@@ -48,6 +48,40 @@ function auditoria(actor: string, fecha: string, creacion: boolean) {
     : { modificado_por: actor, fecha_modificacion: fecha };
 }
 
+// Resuelve permisos desde los roles asignados al usuario autenticado.
+// Solo considera roles activos globales o compatibles con el scope actual.
+async function resolverPermisosServicios(db: any, user: any, contexto: any): Promise<Set<string>> {
+  const ids = [...new Set(
+    (Array.isArray(user?.assigned_roles) ? user.assigned_roles : [])
+      .filter((id: unknown) => typeof id === "string" && id.trim())
+      .map((id: string) => id.trim()),
+  )];
+  if (ids.length === 0) return new Set<string>();
+
+  const roles = filas(await db.Role.filter({ id: { $in: ids } }, undefined, 100));
+  const aplicables = roles.filter((role: any) => {
+    if (role?.activo === false) return false;
+    if (role?.tenant_id && role.tenant_id !== contexto.tenantId) return false;
+    if (role?.empresa_id && role.empresa_id !== contexto.empresaId) return false;
+    if (role?.sede_id && !contexto.empresaCompleta && !contexto.sedeIds.includes(role.sede_id)) return false;
+    return true;
+  });
+  return new Set(aplicables.flatMap((role: any) =>
+    Array.isArray(role?.permissions) ? role.permissions.filter((p: unknown) => typeof p === "string") : [],
+  ));
+}
+
+function permisoDenegado(
+  permisos: Set<string>,
+  contexto: any,
+  requeridos: string[],
+): Response | null {
+  if (contexto.platformAdmin) return null;
+  return requeridos.some((permiso) => permisos.has(permiso))
+    ? null
+    : fail(403, "No tienes permiso para realizar esta operación sobre Servicios.", "PERMISSION_DENIED");
+}
+
 // Endpoint del módulo Servicios. Solo acciones explícitas: no acepta nombres de
 // entidades, campos ni acciones arbitrarias. Todo el alcance se deriva del
 // usuario autenticado y de los contratos de Tenant Engine y Lote 1B.
