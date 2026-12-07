@@ -2,7 +2,7 @@
 // El service role ignora el RLS, así que cada función debe comprobar explícitamente
 // que el usuario autenticado tiene acceso al tenant/empresa/sede del registro que toca.
 
-const filas = (r: any): any[] => (Array.isArray(r) ? r : (r?.items ?? []));
+export const filas = (r: any): any[] => (Array.isArray(r) ? r : (r?.items ?? []));
 
 export type Acceso = {
   platformAdmin: boolean;
@@ -219,4 +219,139 @@ export async function resolverTenantObjetivo(
     platformAdmin,
     diagnostics: { membershipsByUserId: byUserId.length, membershipsByEmail: byEmail.length, activeMemberships: active.length },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Lote 1B: alcance organizacional explícito de empresa y sede.
+// Aditivo: no modifica resolverAcceso, resolverTenantObjetivo ni puedeAcceder,
+// y ningún consumidor existente usa todavía estas funciones. Fail-closed: la
+// ausencia de asignaciones explícitas nunca equivale a acceso global.
+// ---------------------------------------------------------------------------
+
+export const TIPOS_ALCANCE_SERVICIO = [
+  "SIN_DEFINIR",
+  "SEDE_LOCAL",
+  "SEDES_SELECCIONADAS",
+  "EMPRESA_COMPLETA",
+] as const;
+
+export type TipoAlcanceServicio = (typeof TIPOS_ALCANCE_SERVICIO)[number];
+
+export type AlcanceServicioDeclarado = {
+  tipo: TipoAlcanceServicio;
+  requiereAsignacionesExplicitas: boolean;
+  empresaCompletaHabilitada: boolean;
+};
+
+// Solo describe lo declarado en el servicio. No habilita acceso por sí misma:
+// un campo vacío o desconocido se interpreta como SIN_DEFINIR (nunca global) y
+// EMPRESA_COMPLETA queda deshabilitada mientras no existan asignaciones y pruebas.
+export function declararAlcanceServicio(servicio: any): AlcanceServicioDeclarado {
+  const declarado = String(servicio?.alcance_sedes || "");
+  const tipo: TipoAlcanceServicio = (TIPOS_ALCANCE_SERVICIO as readonly string[]).includes(declarado)
+    ? (declarado as TipoAlcanceServicio)
+    : "SIN_DEFINIR";
+  return {
+    tipo,
+    requiereAsignacionesExplicitas: tipo === "SIN_DEFINIR" || tipo === "SEDE_LOCAL" || tipo === "SEDES_SELECCIONADAS",
+    empresaCompletaHabilitada: false,
+  };
+}
+
+export type AlcanceSedes = {
+  tenantId: string;
+  empresaId: string;
+  sedeIds: string[];
+  empresaCompleta: boolean;
+  origen: "PLATAFORMA" | "ROL" | "ASIGNACION" | "NINGUNO";
+};
+
+export type ResultadoScope =
+  | { ok: true }
+  | { ok: false; status: number; code: string; error: string };
+
+// Roles cuya política vigente ya cubre todas las sedes de su empresa. Se conserva
+// la política actual: aquí no se amplía ni se reduce ningún acceso.
+const ROLES_EMPRESA_COMPLETA = new Set(["superadmin", "admin_tenant", "admin_empresa"]);
+
+// Resuelve las sedes autorizadas de una membresía a partir de UsuarioTenantSede.
+// Las membresías con rol de empresa completa conservan su alcance por rol; para
+// admin_sede y operador solo cuentan las asignaciones explícitas y activas.
+export async function resolverAlcanceSedes(db: any, acceso: Acceso): Promise<AlcanceSedes> {
+  const vacio: AlcanceSedes = { tenantId: "", empresaId: "", sedeIds: [], empresaCompleta: false, origen: "NINGUNO" };
+  if (!acceso || acceso.error) return vacio;
+
+  const membership = acceso.membership;
+  if (acceso.platformAdmin) {
+    return {
+      tenantId: String(membership?.tenant_id || ""),
+      empresaId: String(membership?.empresa_id || ""),
+      sedeIds: [],
+      empresaCompleta: true,
+      origen: "PLATAFORMA",
+    };
+  }
+  if (!membership) return vacio;
+
+  const tenantId = String(membership.tenant_id || "");
+  const empresaId = String(membership.empresa_id || "");
+  if (!tenantId) return vacio;
+  if (ROLES_EMPRESA_COMPLETA.has(String(membership.rol || ""))) {
+    return { tenantId, empresaId, sedeIds: [], empresaCompleta: true, origen: "ROL" };
+  }
+
+  const membershipId = String(membership.id || "");
+  if (!membershipId || !empresaId) {
+    return { tenantId, empresaId, sedeIds: [], empresaCompleta: false, origen: "NINGUNO" };
+  }
+
+  const filasAsignadas = filas(await db.UsuarioTenantSede.filter(
+    { usuario_tenant_id: membershipId, tenant_id: tenantId, empresa_id: empresaId, activo: true },
+    undefined,
+    500,
+  ));
+  const sedeIds = [...new Set(
+    filasAsignadas
+      .filter((row: any) => row.activo !== false
+        && String(row.tenant_id || "") === tenantId
+        && String(row.empresa_id || "") === empresaId)
+      .map((row: any) => String(row.sede_id || ""))
+      .filter(Boolean),
+  )];
+  return {
+    tenantId,
+    empresaId,
+    sedeIds,
+    empresaCompleta: false,
+    origen: sedeIds.length ? "ASIGNACION" : "NINGUNO",
+  };
+}
+
+// Valida un ámbito completo (tenant, empresa y sede) contra el alcance resuelto.
+// Exige los tres identificadores: un campo vacío no se interpreta como global.
+export function puedeAccederSede(acceso: Acceso, alcance: AlcanceSedes, scope: any): ResultadoScope {
+  if (!acceso || acceso.error) {
+    return { ok: false, status: 403, code: "MEMBERSHIP_REQUIRED", error: "Se requiere una membresía activa." };
+  }
+  const tenantId = String(scope?.tenant_id || "");
+  const empresaId = String(scope?.empresa_id || "");
+  const sedeId = String(scope?.sede_id || "");
+  if (!tenantId || !empresaId || !sedeId) {
+    return { ok: false, status: 400, code: "SCOPE_INCOMPLETE", error: "El ámbito debe incluir tenant, empresa y sede." };
+  }
+  if (acceso.platformAdmin) return { ok: true };
+  if (!alcance.tenantId || alcance.tenantId !== tenantId) {
+    return { ok: false, status: 403, code: "TENANT_SCOPE_MISMATCH", error: "El tenant del registro no coincide con el autorizado." };
+  }
+  if (!alcance.empresaId || alcance.empresaId !== empresaId) {
+    return { ok: false, status: 403, code: "EMPRESA_SCOPE_MISMATCH", error: "La empresa del registro no coincide con la autorizada." };
+  }
+  if (alcance.empresaCompleta) return { ok: true };
+  if (alcance.sedeIds.length === 0) {
+    return { ok: false, status: 403, code: "SEDE_SCOPE_EMPTY", error: "No hay sedes autorizadas explícitamente para esta membresía." };
+  }
+  if (!alcance.sedeIds.includes(sedeId)) {
+    return { ok: false, status: 403, code: "SEDE_SCOPE_DENIED", error: "La sede del registro no está autorizada." };
+  }
+  return { ok: true };
 }

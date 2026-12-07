@@ -1,0 +1,103 @@
+{
+  "name": "ServicioSede",
+  "type": "object",
+  "properties": {
+    "servicio_id": {
+      "type": "string",
+      "description": "ID del servicio can\u00f3nico (Servicio) que se habilita en la sede."
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant; debe coincidir con el del servicio y el de la sede."
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa; debe coincidir con la del servicio y la de la sede."
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede habilitada para el servicio."
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Indica si la asignaci\u00f3n est\u00e1 vigente. Una asignaci\u00f3n inactiva no habilita el servicio en la sede."
+    },
+    "notas": {
+      "type": "string",
+      "description": "Observaci\u00f3n interna de la asignaci\u00f3n."
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 la asignaci\u00f3n."
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)."
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 la asignaci\u00f3n."
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)."
+    }
+  },
+  "required": [
+    "servicio_id",
+    "tenant_id",
+    "empresa_id",
+    "sede_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

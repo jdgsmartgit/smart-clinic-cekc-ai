@@ -1,0 +1,86 @@
+{
+  "name": "UsuarioTenantSede",
+  "type": "object",
+  "properties": {
+    "usuario_tenant_id": {
+      "type": "string",
+      "description": "ID de la membres\u00eda UsuarioTenant a la que pertenece la autorizaci\u00f3n. No crea ni duplica la membres\u00eda principal."
+    },
+    "user_id": {
+      "type": "string",
+      "description": "ID del usuario de la membres\u00eda, copiado para lectura propia. Debe coincidir con UsuarioTenant.user_id."
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "ID del tenant; debe coincidir con el de la membres\u00eda."
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "ID de la empresa; debe coincidir con el de la membres\u00eda."
+    },
+    "sede_id": {
+      "type": "string",
+      "description": "ID de la sede autorizada para la membres\u00eda."
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Indica si la sede est\u00e1 autorizada. Una autorizaci\u00f3n inactiva no habilita acceso."
+    },
+    "notas": {
+      "type": "string",
+      "description": "Observaci\u00f3n interna de la autorizaci\u00f3n."
+    },
+    "creado_por": {
+      "type": "string",
+      "description": "Usuario que cre\u00f3 la autorizaci\u00f3n."
+    },
+    "fecha_creacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de creaci\u00f3n (YYYY-MM-DD HH:MM)."
+    },
+    "modificado_por": {
+      "type": "string",
+      "description": "\u00daltimo usuario que modific\u00f3 la autorizaci\u00f3n."
+    },
+    "fecha_modificacion": {
+      "type": "string",
+      "description": "Fecha y hora regional de la \u00faltima modificaci\u00f3n (YYYY-MM-DD HH:MM)."
+    }
+  },
+  "required": [
+    "usuario_tenant_id",
+    "tenant_id",
+    "empresa_id",
+    "sede_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

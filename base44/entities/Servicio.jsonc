@@ -66,6 +66,23 @@
       ],
       "default": "NINGUNO"
     },
+    "alcance_sedes": {
+      "type": "string",
+      "enum": [
+        "SIN_DEFINIR",
+        "SEDE_LOCAL",
+        "SEDES_SELECCIONADAS",
+        "EMPRESA_COMPLETA"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "SIN_DEFINIR",
+      "description": "Alcance organizacional declarado del servicio. En el Lote 1B es informativo: ning\u00fan consumidor lo interpreta todav\u00eda. Vac\u00edo o SIN_DEFINIR nunca significa acceso global y EMPRESA_COMPLETA no habilita servicios compartidos."
+    },
     "total_costo_servicio": {
       "type": "number",
       "minimum": 0
