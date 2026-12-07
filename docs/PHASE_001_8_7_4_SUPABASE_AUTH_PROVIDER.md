@@ -40,7 +40,7 @@
 - El flag no se habilitó en ningún entorno.
 
 ## Configuración y pruebas pendientes
-1. Configurar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en entorno de integración.
+1. Configurar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en entorno de integración. Se verificó que el proyecto ya dispone de una publishable key activa; no se incluyó su valor en GitHub.
 2. Configurar proveedor Auth y redirect URLs en Supabase.
 3. Crear usuarios de prueba mediante el flujo administrativo aprobado.
 4. Crear y asignar membresías, roles y sedes de prueba.
