@@ -105,6 +105,14 @@ const PERMISOS_DISPONIBLES = {
     { key: "gastos:editar", label: "Editar gastos" },
     { key: "gastos:eliminar", label: "Eliminar gastos" },
   ],
+  "Tesorería": [
+    { key: "tesoreria:ver", label: "Consultar cuentas, saldos, movimientos e historial" },
+    { key: "tesoreria:movimientos", label: "Registrar ingresos y egresos manuales" },
+    { key: "tesoreria:conciliar", label: "Registrar conciliaciones" },
+    { key: "tesoreria:administrar", label: "Crear y administrar cuentas financieras" },
+    { key: "tesoreria:retiros:ver", label: "Consultar retiros y estado de traslados" },
+    { key: "tesoreria:retiros:procesar", label: "Reprocesar traslados de retiros recibidos" },
+  ],
   "Personal": [
     { key: "personal:ver", label: "Ver personal" },
     { key: "personal:crear", label: "Crear empleados" },
