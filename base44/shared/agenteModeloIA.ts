@@ -1,9 +1,26 @@
 // Llamadas al proveedor de IA (OpenAI / OpenRouter) del agente del CRM Inbox.
-import { ACCIONES_ORQUESTADOR, adaptarDecisionLegacy, INTENCIONES_ORQUESTADOR, VERSION_CONTRATO_ORQUESTADOR } from "./agenteOrquestador.ts";
+import { ACCIONES_ORQUESTADOR, adaptarDecisionLegacy, INTENCIONES_ORQUESTADOR, VERSION_CONTRATO_ORQUESTADOR, type DecisionOrquestador } from "./agenteOrquestador.ts";
 
-const texto = (valor) => String(valor ?? "").trim();
+const texto = (valor: unknown) => String(valor ?? "").trim();
 
-async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
+type SolicitudProveedorIA = { apiKey: string; modelo: string; sistema: string; mensaje: string };
+type ArgumentosLlamarProveedorIA = {
+  proveedor: string;
+  apiKeyOpenAI?: string;
+  apiKeyOpenRouter?: string;
+  modelo: string;
+  sistema: string;
+  mensaje: string;
+};
+type SalidaModeloIA = {
+  responder: boolean;
+  respuesta: string;
+  motivo: string;
+  orquestacion?: DecisionOrquestador;
+  lead_datos?: Record<string, unknown> | null;
+};
+
+async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }: SolicitudProveedorIA) {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(45000),
@@ -27,7 +44,7 @@ async function llamarChatGPT({ apiKey, modelo, sistema, mensaje }) {
   return interpretarSalidaModelo(data);
 }
 
-async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }) {
+async function llamarOpenRouter({ apiKey, modelo, sistema, mensaje }: SolicitudProveedorIA) {
   const modeloSolicitado = texto(modelo);
   if (!modeloSolicitado || !modeloSolicitado.includes("/")) throw new Error("Selecciona un identificador válido de modelo OpenRouter.");
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -89,7 +106,7 @@ function esDecisionContratoV1(valor: unknown): boolean {
     && (valor.source === "LLM" || valor.source === "LEGACY_ADAPTER");
 }
 
-export function interpretarSalidaModelo(data, proveedor = "OpenAI") {
+export function interpretarSalidaModelo(data: any, proveedor = "OpenAI"): SalidaModeloIA {
   const eleccion = data?.choices?.[0] || {};
   const mensaje = eleccion?.message || {};
   const contenido = mensaje?.content;
@@ -163,7 +180,7 @@ export function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   return { responder: false, respuesta: "", motivo };
 }
 
-export async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }) {
+export async function llamarProveedorIA({ proveedor, apiKeyOpenAI, apiKeyOpenRouter, modelo, sistema, mensaje }: ArgumentosLlamarProveedorIA) {
   if (proveedor === "OPENROUTER") {
     if (!apiKeyOpenRouter) throw new Error("El proveedor configurado es OpenRouter, pero falta OPENROUTER_API_KEY.");
     return llamarOpenRouter({ apiKey: apiKeyOpenRouter, modelo, sistema, mensaje });
