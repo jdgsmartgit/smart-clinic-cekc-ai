@@ -7,9 +7,9 @@
  */
 const getConfig = () => {
   const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error("SUPABASE_CLIENT_NOT_CONFIGURED");
-  return { url, anonKey };
+  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !publishableKey) throw new Error("SUPABASE_CLIENT_NOT_CONFIGURED");
+  return { url, publishableKey };
 };
 
 const requireToken = (accessToken) => {
@@ -37,12 +37,12 @@ const parseResponse = async (response) => {
 };
 
 export async function resolverContextoIdentidad({ accessToken }) {
-  const { url, anonKey } = getConfig();
+  const { url, publishableKey } = getConfig();
   const token = requireToken(accessToken);
   const response = await fetch(`${url}/rest/v1/rpc/resolver_contexto_identidad`, {
     method: "POST",
     headers: {
-      apikey: anonKey,
+      apikey: publishableKey,
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Accept: "application/json",
