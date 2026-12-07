@@ -111,7 +111,7 @@ export default async function (req: Request): Promise<Response> {
       const denegado = permisoDenegado(permisos, contexto, ["servicios:ver"]);
       if (denegado) return denegado;
       const rows = filas(await db.Servicio.filter(queryListaServicios(contexto), "-created_date", LIMITE_LISTA));
-      return Response.json({ success: true, servicios: rows, total: rows.length, limite: LIMITE_LISTA });
+      return Response.json({ success: true, servicios: rows, total: rows.length, limite: LIMITE_LISTA, permisos: Array.from(permisos) });
     }
 
     if (accion === "crear") {
