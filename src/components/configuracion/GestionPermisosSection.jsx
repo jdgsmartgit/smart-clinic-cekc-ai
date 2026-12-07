@@ -153,13 +153,13 @@ function Toggle({ checked, onChange }) {
   );
 }
 
-function RolForm({ rol, onClose, onSaved, enrichData }) {
+function RolForm({ rol, onClose, onSaved, enrichData, initialData }) {
   const qc = useQueryClient();
   const isEdit = !!rol?.id;
   const [form, setForm] = useState({
-    nombre: rol?.nombre || "",
-    descripcion: rol?.descripcion || "",
-    permissions: rol?.permissions || [],
+    nombre: rol?.nombre || initialData?.nombre || "",
+    descripcion: rol?.descripcion || initialData?.descripcion || "",
+    permissions: rol?.permissions || initialData?.permissions || [],
     activo: rol?.activo !== false,
   });
 
@@ -347,6 +347,7 @@ export default function GestionPermisosSection() {
   const [activeView, setActiveView] = useState("roles"); // "roles" | "usuarios"
   const [editingRol, setEditingRol] = useState(null);
   const [showNewRol, setShowNewRol] = useState(false);
+  const [newRolePreset, setNewRolePreset] = useState(null);
   const [asignandoUsuario, setAsignandoUsuario] = useState(null);
   const [showInvitar, setShowInvitar] = useState(false);
 
@@ -426,13 +427,18 @@ export default function GestionPermisosSection() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-sm text-slate-500">Define roles y asígnales permisos específicos.</p>
-            <Button size="sm" onClick={() => { setShowNewRol(true); setEditingRol(null); }} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
-              <Plus className="w-4 h-4" /> Nuevo Rol
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => { setNewRolePreset({ nombre: "Tesorería", descripcion: "Gestión financiera y trazabilidad de Tesorería para CEKC.", permissions: PERMISOS_DISPONIBLES["Tesorería"].map((p) => p.key) }); setShowNewRol(true); setEditingRol(null); }} className="rounded-xl gap-2">
+                <Plus className="w-4 h-4" /> Crear rol Tesorería
+              </Button>
+              <Button size="sm" onClick={() => { setNewRolePreset(null); setShowNewRol(true); setEditingRol(null); }} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl gap-2">
+                <Plus className="w-4 h-4" /> Nuevo Rol
+              </Button>
+            </div>
           </div>
 
           {(showNewRol && !editingRol) && (
-            <RolForm onClose={() => setShowNewRol(false)} onSaved={() => setShowNewRol(false)} enrichData={enrichWithScope} />
+            <RolForm initialData={newRolePreset} onClose={() => { setShowNewRol(false); setNewRolePreset(null); }} onSaved={() => { setShowNewRol(false); setNewRolePreset(null); }} enrichData={enrichWithScope} />
           )}
 
           <div className="space-y-2">
