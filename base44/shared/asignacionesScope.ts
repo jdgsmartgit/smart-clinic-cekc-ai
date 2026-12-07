@@ -187,33 +187,29 @@ export async function validarAsignacionUsuarioSede(
   if (!acceso || acceso.error) return falloAcceso<AsignacionUsuarioSedeValidada>(acceso);
 
   const membershipId = texto(entrada?.usuario_tenant_id);
+  const tenantId = texto(entrada?.tenant_id);
   const sedeId = texto(entrada?.sede_id);
-  if (!membershipId || !sedeId) {
-    return fallo(400, "ASSIGNMENT_SCOPE_INCOMPLETE", "La autorización debe indicar la membresía y la sede.");
+  if (!membershipId || !tenantId || !sedeId) {
+    return fallo(400, "ASSIGNMENT_SCOPE_INCOMPLETE", "La autorización debe indicar la membresía, el tenant y la sede.");
   }
   if (entrada?.activo === false) {
     return fallo(409, "ASSIGNMENT_MUST_BE_ACTIVE", "No se crean autorizaciones inactivas; desactiva la autorización existente.");
   }
 
-  const membresias = filas(await db.UsuarioTenant.filter({ id: membershipId }, undefined, 1));
+  // La membresía se busca dentro del tenant indicado: Base44 rechaza filtros por
+  // `id` que no tengan formato de registro, así que el tenant es parte del ámbito.
+  const membresias = filas(await db.UsuarioTenant.filter({ tenant_id: tenantId }, undefined, 500));
   const membership = membresias.find((row: any) => texto(row?.id) === membershipId) || null;
   if (!membership) {
-    return fallo(404, "MEMBERSHIP_NOT_FOUND", "La membresía indicada no existe.");
+    return fallo(404, "MEMBERSHIP_NOT_FOUND", "La membresía indicada no existe en el tenant.");
   }
   if (membership.activo === false) {
     return fallo(409, "MEMBERSHIP_INACTIVE", "La membresía está inactiva.");
   }
 
-  const tenantId = texto(membership.tenant_id);
   const empresaId = texto(membership.empresa_id);
-  if (!tenantId) {
-    return fallo(409, "MEMBERSHIP_SCOPE_INCOMPLETE", "La membresía no tiene tenant asignado.");
-  }
   if (!empresaId) {
     return fallo(409, "MEMBERSHIP_EMPRESA_REQUIRED", "La membresía no tiene empresa asignada; no se pueden autorizar sedes.");
-  }
-  if (texto(entrada?.tenant_id) && texto(entrada.tenant_id) !== tenantId) {
-    return fallo(409, "MEMBERSHIP_SCOPE_MISMATCH", "El tenant indicado no coincide con el de la membresía.");
   }
   if (texto(entrada?.empresa_id) && texto(entrada.empresa_id) !== empresaId) {
     return fallo(409, "MEMBERSHIP_SCOPE_MISMATCH", "La empresa indicada no coincide con la de la membresía.");

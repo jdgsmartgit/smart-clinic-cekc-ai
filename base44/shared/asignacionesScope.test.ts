@@ -165,7 +165,7 @@ Deno.test("ServicioSede: rechaza un ámbito incompleto", async () => {
 
 Deno.test("UsuarioTenantSede: crea una autorización válida de una membresía activa", async () => {
   const { db, creados } = crearDb({ UsuarioTenant: [membresia], Sede: [sedeA, sedeB] });
-  const r = await crearAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", sede_id: SEDE_B }, {
+  const r = await crearAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", tenant_id: TENANT, sede_id: SEDE_B }, {
     actor: "admin@cekc.co",
     fecha: "2026-12-07 08:30",
   });
@@ -182,36 +182,37 @@ Deno.test("UsuarioTenantSede: crea una autorización válida de una membresía a
 
 Deno.test("UsuarioTenantSede: rechaza una membresía inactiva", async () => {
   const { db } = crearDb({ UsuarioTenant: [membresiaInactiva], Sede: [sedeA] });
-  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-2", sede_id: SEDE_A });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-2", tenant_id: TENANT, sede_id: SEDE_A });
   assertEquals(codigo(r), "MEMBERSHIP_INACTIVE");
 });
 
 Deno.test("UsuarioTenantSede: rechaza una membresía inexistente", async () => {
   const { db } = crearDb({ UsuarioTenant: [], Sede: [sedeA] });
-  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-99", sede_id: SEDE_A });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-99", tenant_id: TENANT, sede_id: SEDE_A });
   assertEquals(codigo(r), "MEMBERSHIP_NOT_FOUND");
 });
 
 Deno.test("UsuarioTenantSede: rechaza una sede fuera de la empresa de la membresía", async () => {
   const { db } = crearDb({ UsuarioTenant: [membresia], Sede: [sedeOtraEmpresa] });
-  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", sede_id: SEDE_OTRA_EMPRESA });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", tenant_id: TENANT, sede_id: SEDE_OTRA_EMPRESA });
   assertEquals(codigo(r), "SEDE_NOT_FOUND_IN_MEMBERSHIP_SCOPE");
 });
 
-Deno.test("UsuarioTenantSede: rechaza tenant discordante en la entrada", async () => {
+Deno.test("UsuarioTenantSede: rechaza una membresía fuera del tenant indicado", async () => {
   const { db } = crearDb({ UsuarioTenant: [membresia], Sede: [sedeA] });
   const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, {
     usuario_tenant_id: "m-1",
     sede_id: SEDE_A,
     tenant_id: OTRO_TENANT,
   });
-  assertEquals(codigo(r), "MEMBERSHIP_SCOPE_MISMATCH");
+  assertEquals(codigo(r), "MEMBERSHIP_NOT_FOUND");
 });
 
 Deno.test("UsuarioTenantSede: rechaza empresa discordante en la entrada", async () => {
   const { db } = crearDb({ UsuarioTenant: [membresia], Sede: [sedeA] });
   const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, {
     usuario_tenant_id: "m-1",
+    tenant_id: TENANT,
     sede_id: SEDE_A,
     empresa_id: OTRA_EMPRESA,
   });
@@ -220,7 +221,7 @@ Deno.test("UsuarioTenantSede: rechaza empresa discordante en la entrada", async 
 
 Deno.test("UsuarioTenantSede: rechaza una membresía sin empresa asignada", async () => {
   const { db } = crearDb({ UsuarioTenant: [membresiaSinEmpresa], Sede: [sedeA] });
-  const r = await validarAsignacionUsuarioSede(db, accesoAdminTenant, { usuario_tenant_id: "m-3", sede_id: SEDE_A });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminTenant, { usuario_tenant_id: "m-3", tenant_id: TENANT, sede_id: SEDE_A });
   assertEquals(codigo(r), "MEMBERSHIP_EMPRESA_REQUIRED");
 });
 
@@ -230,8 +231,14 @@ Deno.test("UsuarioTenantSede: rechaza la duplicidad lógica", async () => {
     Sede: [sedeA],
     UsuarioTenantSede: [{ id: "uts-1", usuario_tenant_id: "m-1", sede_id: SEDE_A, tenant_id: TENANT, empresa_id: EMPRESA, activo: true }],
   });
-  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", sede_id: SEDE_A });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", tenant_id: TENANT, sede_id: SEDE_A });
   assertEquals(codigo(r), "ASSIGNMENT_DUPLICATE");
+});
+
+Deno.test("UsuarioTenantSede: exige el tenant explícito en la autorización", async () => {
+  const { db } = crearDb({ UsuarioTenant: [membresia], Sede: [sedeA] });
+  const r = await validarAsignacionUsuarioSede(db, accesoAdminEmpresa, { usuario_tenant_id: "m-1", sede_id: SEDE_A });
+  assertEquals(codigo(r), "ASSIGNMENT_SCOPE_INCOMPLETE");
 });
 
 // ------------------------------- Scope -------------------------------------
