@@ -7,10 +7,10 @@ import { createClient } from "@supabase/supabase-js";
 
 export function createSupabaseBrowserClient() {
   const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error("SUPABASE_CLIENT_NOT_CONFIGURED");
+  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !publishableKey) throw new Error("SUPABASE_CLIENT_NOT_CONFIGURED");
 
-  return createClient(url, anonKey, {
+  return createClient(url, publishableKey, {
     auth: {
       autoRefreshToken: true,
       persistSession: true,
