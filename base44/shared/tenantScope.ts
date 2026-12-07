@@ -331,7 +331,13 @@ export async function resolverAlcanceSedes(db: any, acceso: Acceso): Promise<Alc
 // Exige los tres identificadores: un campo vacío no se interpreta como global.
 export function puedeAccederSede(acceso: Acceso, alcance: AlcanceSedes, scope: any): ResultadoScope {
   if (!acceso || acceso.error) {
-    return { ok: false, status: 403, code: "MEMBERSHIP_REQUIRED", error: "Se requiere una membresía activa." };
+    const error = acceso?.error;
+    return {
+      ok: false,
+      status: error?.status ?? 403,
+      code: String(error?.body?.code ?? "MEMBERSHIP_REQUIRED"),
+      error: String(error?.body?.error ?? "Se requiere una membresía activa."),
+    };
   }
   const tenantId = String(scope?.tenant_id || "");
   const empresaId = String(scope?.empresa_id || "");
