@@ -713,7 +713,7 @@ function ProductosServicio({ servicioId }) {
 }
 
 // ─── ServiceDetail ────────────────────────────────────────────────────────────
-function ServiceDetail({ servicio, onBack }) {
+function ServiceDetail({ servicio, onBack, puedeEditarCostos = false }) {
   const queryClient = useQueryClient();
   const { tenant, empresa, sede, usuarioTenant } = useTenant();
   const { config } = useRegional();
@@ -865,12 +865,16 @@ function ServiceDetail({ servicio, onBack }) {
             </div>
             <div className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-2">
               <Label className="text-xs font-medium text-violet-700">Costo Manual</Label>
-              <div className="mt-1 flex gap-2">
-                <Input type="number" min="0" step="0.01" value={costoManual} onChange={e => setCostoManual(e.target.value)} className="h-8 bg-white" placeholder="Sin configurar" />
-                <Button type="button" size="sm" onClick={() => actualizarCostoManualMutation.mutate()} disabled={actualizarCostoManualMutation.isPending} className="h-8 bg-violet-500 hover:bg-violet-600 text-white">
-                  {actualizarCostoManualMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Actualizar"}
-                </Button>
-              </div>
+              {puedeEditarCostos ? (
+                <div className="mt-1 flex gap-2">
+                  <Input type="number" min="0" step="0.01" value={costoManual} onChange={e => setCostoManual(e.target.value)} className="h-8 bg-white" placeholder="Sin configurar" />
+                  <Button type="button" size="sm" onClick={() => actualizarCostoManualMutation.mutate()} disabled={actualizarCostoManualMutation.isPending} className="h-8 bg-violet-500 hover:bg-violet-600 text-white">
+                    {actualizarCostoManualMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Actualizar"}
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-1 text-sm font-semibold text-violet-900">{servicio.total_costo_servicio_m != null ? fmt(servicio.total_costo_servicio_m) : "Sin configurar"}</p>
+              )}
             </div>
           </div>
         </div>
@@ -1198,7 +1202,7 @@ export default function Services() {
 
   if (selected) return (
     <div className="p-6 lg:p-8 max-w-5xl mx-auto">
-      <ServiceDetail servicio={selected} onBack={() => setSelected(null)} />
+      <ServiceDetail servicio={selected} onBack={() => setSelected(null)} puedeEditarCostos={puedeEditarCostos} />
     </div>
   );
 
