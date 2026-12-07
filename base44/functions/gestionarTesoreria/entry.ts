@@ -78,15 +78,18 @@ async function getAccount(db: any, scope: any, accountId: string) {
   if (account.sede_id && account.sede_id !== scope.sede_id) return null;
   return account;
 }
-async function getBalance(db: any, account: any) {
+async function getBalance(db: any, account: any, sedeScopeId = "") {
   // Evita aggregate(): no se asume soporte de agregaciones en el SDK de entidades.
   // Lee por páginas para no truncar silenciosamente el saldo de cuentas con historial extenso.
-  const query = {
+  // Si el actor está limitado a una sede, el saldo y el contador deben usar exactamente
+  // el mismo ámbito que el listado de movimientos, incluso para cuentas compartidas.
+  const query: any = {
     tenant_id: account.tenant_id,
     empresa_id: account.empresa_id,
     cuenta_financiera_id: account.id,
     estado: "CONTABILIZADO"
   };
+  if (sedeScopeId) query.sede_id = sedeScopeId;
   const pageSize = 500;
   let skip = 0;
   let entradas = 0;
@@ -217,7 +220,7 @@ async function syncRetiroTransfer(db: any, retiro: any) {
   if (!Number.isFinite(amount) || amount <= 0 || !validDate(retiro.fecha_operativa)) return { success: false, code: "RETIRO_DATA_INVALID" };
   const outgoingKey = key(["RETIRO_TRANSFER", retiro.id, "OUT"]);
   const priorOutgoing = await db.MovimientoTesoreria.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, idempotency_key: outgoingKey }, undefined, 1);
-  const balance = priorOutgoing?.length ? null : await getBalance(db, sourceAccount);
+  const balance = priorOutgoing?.length ? null : await getBalance(db, sourceAccount, scope.sede_id);
   if (!priorOutgoing?.length && sourceAccount.permite_saldo_negativo !== true && balance!.saldo + 0.0001 < amount) {
     const error = "Saldo insuficiente en la cuenta CAJA para completar el traslado.";
     if (retiro.tesoreria_estado !== "PENDIENTE_CONFIGURACION" || retiro.tesoreria_error !== error) await db.RetiroCaja.update(retiro.id, { tesoreria_estado: "PENDIENTE_CONFIGURACION", tesoreria_error: error });
@@ -267,7 +270,7 @@ async function linkCashClosure(db: any, cierre: any) {
     return { success: true, action: state };
   }
   const account = accounts[0];
-  const balance = await getBalance(db, account);
+  const balance = await getBalance(db, account, scope.sede_id);
   const difference = money(balance.saldo - Number(cierre.efectivo_esperado || 0));
   const state = Math.abs(difference) <= 0.01 ? "VINCULADO" : "DIFERENCIA";
   await db.CierreCaja.update(cierre.id, {
@@ -326,7 +329,7 @@ export default async function(req: Request): Promise<Response> {
       }, "nombre", 200);
       const visible = (accounts || []).filter((a: any) => !a.sede_id || !scope.sede_id || a.sede_id === scope.sede_id);
       const result = await Promise.all(visible.map(async (account: any) => ({
-        ...account, ...(await getBalance(db, account))
+        ...account, ...(await getBalance(db, account, access.membership.sede_id ? scope.sede_id : ""))
       })));
       return Response.json({ success: true, version: VERSION, cuentas: result });
     }
@@ -387,7 +390,7 @@ export default async function(req: Request): Promise<Response> {
       const idem = key([scope.tenant_id, scope.empresa_id, account.id, opening ? "APERTURA" : type, idempotency]);
       const prior = await db.MovimientoTesoreria.filter({ tenant_id: scope.tenant_id, empresa_id: scope.empresa_id, idempotency_key: idem }, undefined, 1);
       if (prior?.length) return Response.json({ success: true, duplicate: true, movimiento: prior[0] });
-      const balance = await getBalance(db, account);
+      const balance = await getBalance(db, account, access.membership.sede_id ? scope.sede_id : "");
       if (opening && balance.movimientos_consultados > 0) return responseError("La cuenta ya tiene movimientos; no admite otra apertura.", "OPENING_ALREADY_EXISTS", 409);
       if (direction === "SALIDA" && account.permite_saldo_negativo !== true && balance.saldo + 0.0001 < amount) {
         return Response.json({ success: false, error: "Saldo insuficiente.", code: "INSUFFICIENT_FUNDS", saldo_disponible: balance.saldo }, { status: 409 });
@@ -408,7 +411,7 @@ export default async function(req: Request): Promise<Response> {
         created_by: String(user.id)
       };
       const created = await createMovement(db, record);
-      return Response.json({ success: true, duplicate: created.duplicate, movimiento: created.movement, saldo: await getBalance(db, account) });
+      return Response.json({ success: true, duplicate: created.duplicate, movimiento: created.movement, saldo: await getBalance(db, account, access.membership.sede_id ? scope.sede_id : "") });
     }
 
     if (action === "reversar_movimiento") {
@@ -434,7 +437,7 @@ export default async function(req: Request): Promise<Response> {
       if (existingReversal?.length) {
         return Response.json({
           success: true, duplicate: true, reverso: existingReversal[0],
-          movimiento_original: original, saldo: await getBalance(db, account)
+          movimiento_original: original, saldo: await getBalance(db, account, access.membership.sede_id ? scope.sede_id : "")
         });
       }
       const reversal = await createMovement(db, {
@@ -453,7 +456,7 @@ export default async function(req: Request): Promise<Response> {
       // El efecto neto se compensa con la contrapartida contabilizada.
       return Response.json({
         success: true, duplicate: reversal.duplicate, reverso: reversal.movement,
-        movimiento_original: original, saldo: await getBalance(db, account)
+        movimiento_original: original, saldo: await getBalance(db, account, access.membership.sede_id ? scope.sede_id : "")
       });
     }
 
