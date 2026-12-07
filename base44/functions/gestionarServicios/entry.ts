@@ -118,6 +118,15 @@ export default async function (req: Request): Promise<Response> {
       if (denegado) return denegado;
       const ambito = await validarAmbitoEscritura(db, contexto, body?.sede_id, body?.empresa_id);
       if (!ambito.ok) return fail(ambito.status, ambito.error, ambito.code);
+      if (Object.prototype.hasOwnProperty.call(data, "precio") && !contexto.platformAdmin && !permisos.has("servicios:precios:crear")) {
+        return fail(403, "No tienes permiso para asignar precios a servicios.", "PERMISSION_DENIED");
+      }
+      if (Object.prototype.hasOwnProperty.call(data, "total_costo_servicio_m") && !contexto.platformAdmin && !permisos.has("servicios:costos:crear")) {
+        return fail(403, "No tienes permiso para asignar costos a servicios.", "PERMISSION_DENIED");
+      }
+      if (["duracion_minutos", "numero_sesiones", "sesiones_regalo"].some((campo) => Object.prototype.hasOwnProperty.call(data, campo)) && !contexto.platformAdmin && !permisos.has("servicios:cantidades:crear")) {
+        return fail(403, "No tienes permiso para configurar cantidades o duración del servicio.", "PERMISSION_DENIED");
+      }
       const normalizado = normalizarServicio(data, { creacion: true });
       if (!normalizado.ok) return fail(normalizado.status, normalizado.error, normalizado.code);
 
@@ -262,6 +271,12 @@ export default async function (req: Request): Promise<Response> {
       const denegado = permisoDenegado(permisos, contexto, ["servicios:crear"]);
       if (denegado) return denegado;
       const filasImportacion = Array.isArray(body?.filas) ? body.filas : [];
+      if (!contexto.platformAdmin && filasImportacion.some((fila: any) => Object.prototype.hasOwnProperty.call(fila || {}, "precio")) && !permisos.has("servicios:precios:crear")) {
+        return fail(403, "No tienes permiso para importar precios de servicios.", "PERMISSION_DENIED");
+      }
+      if (!contexto.platformAdmin && filasImportacion.some((fila: any) => ["duracion_minutos", "numero_sesiones"].some((campo) => Object.prototype.hasOwnProperty.call(fila || {}, campo))) && !permisos.has("servicios:cantidades:crear")) {
+        return fail(403, "No tienes permiso para importar cantidades o duración de servicios.", "PERMISSION_DENIED");
+      }
       if (filasImportacion.length === 0) return fail(400, "IMPORT_EMPTY", "El archivo no contiene filas.");
       if (filasImportacion.length > LIMITE_IMPORTACION) {
         return fail(400, "IMPORT_TOO_LARGE", `La importación admite hasta ${LIMITE_IMPORTACION} filas por lote.`);
