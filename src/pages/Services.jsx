@@ -1330,7 +1330,7 @@ export default function Services() {
             </div>
             <div className="shrink-0 sticky bottom-0 z-20 border-t border-slate-200 bg-white px-6 py-4 shadow-[0_-8px_20px_rgba(15,23,42,0.04)]">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                {editingId ? <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configuración sesiones</Button> : <span />}
+                {editingId && puedeEditarCostos ? <Button type="button" variant="outline" onClick={() => { const current = servicios.find(s => s.id === editingId); if (current) { setSelected(current); setShowForm(false); setEditingId(null); resetForm(); } }} className="rounded-xl"><SlidersHorizontal className="w-4 h-4 mr-2" />Configuración sesiones</Button> : <span />}
                 <div className="ml-auto flex gap-3">
                   <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditingId(null); resetForm(); }} className="rounded-xl">Cancelar</Button>
                   <Button type="submit" disabled={saveMutation.isPending || !(editingId ? puedeEditarServicio : puedeCrearServicio)} className="bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
@@ -1425,7 +1425,7 @@ export default function Services() {
                 columns={[
                   { key: "nombre", label: "Nombre" },
                   { key: "tipo_servicio", label: "Tipo" },
-                  { key: "precio", label: "Precio" },
+                  ...(puedeEditarPrecio ? [{ key: "precio", label: "Precio" }] : []),
                   { key: "duracion_minutos", label: "Duración (min)" },
                   { key: "numero_sesiones", label: "N° Sesiones" },
                   { key: "descripcion", label: "Descripción" },
