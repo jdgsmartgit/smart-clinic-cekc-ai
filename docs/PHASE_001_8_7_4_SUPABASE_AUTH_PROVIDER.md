@@ -5,6 +5,7 @@
 
 ## Dependencias
 - `@supabase/supabase-js` añadido como dependencia directa con rango `^2`.
+- Se declaró `engines.node >=22`: Supabase retiró soporte de Node 20 para sus SDK JavaScript desde el 30 de junio de 2026; el runner usado para validar dependencias opera con Node 24.
 - `package-lock.json` actualizado con lockfile v3; resolución fijada en `2.120.0`.
 - Dependencias transitivas de Supabase incluidas: Auth, Functions, PostgREST, Realtime, Storage, Phoenix, Iceberg y tslib.
 - Validación de integridad: `npm ci --ignore-scripts --no-audit --no-fund --prefer-offline` PASS en directorio temporal aislado usando copias exactas de `package.json` y `package-lock.json` del repositorio. Se instalaron 653 paquetes; el lockfile JSON contiene 700 entradas.
