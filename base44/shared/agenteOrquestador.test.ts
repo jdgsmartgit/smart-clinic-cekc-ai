@@ -20,7 +20,7 @@ const decisionV1 = (overrides: Record<string, unknown> = {}) => ({
 Deno.test("adapta salida legacy válida sin romper el contrato anterior", () => {
   const result = adaptarDecisionLegacy({ responder: true, respuesta: "Hola", motivo: "ok" });
   expect(result.responder === true && result.respuesta === "Hola", "Debe conservar responder/respuesta");
-  expect(result.orquestacion.version === "1.0", "Debe versionar la decisión");
+  expect(result.orquestacion?.version === "1.0", "Debe versionar la decisión");
   expect(result.orquestacion.action === "RESPONDER", "Debe mapear responder=true");
   expect(result.orquestacion.source === "LEGACY_ADAPTER", "Debe marcar el adaptador legacy");
 });
@@ -41,7 +41,7 @@ Deno.test("el parser interpreta directamente contrato v1", () => {
   expect(result.responder === true, "Debe producir salida legacy compatible");
   expect(result.respuesta === "Información del servicio", "Debe conservar la respuesta");
   expect(result.orquestacion.version === "1.0", "Debe incluir contrato normalizado");
-  expect(result.orquestacion.source === "LLM", "Debe preservar el origen LLM");
+  expect(result.orquestacion?.source === "LLM", "Debe preservar el origen LLM");
 });
 
 Deno.test("el parser conserva compatibilidad legacy y lead_datos", () => {
@@ -52,7 +52,7 @@ Deno.test("el parser conserva compatibilidad legacy y lead_datos", () => {
     }],
   });
   expect(result.responder && result.respuesta === "Hola", "Debe aceptar formato legacy");
-  expect(result.lead_datos?.nombre === "Ana", "Debe conservar lead_datos legacy");
+  expect((result.lead_datos as Record<string, unknown> | null)?.nombre === "Ana", "Debe conservar lead_datos legacy");
 });
 
 Deno.test("el parser rechaza JSON malformado sin lanzar excepción", () => {
