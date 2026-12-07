@@ -16,7 +16,7 @@ const isParallelAuthEnabled =
 
 const getSupabaseConfig = () => ({
   url: import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "") || "",
-  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
+  publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "",
 });
 
 export function SupabaseAuthProvider({ children }) {
@@ -30,9 +30,9 @@ export function SupabaseAuthProvider({ children }) {
 
   const config = useMemo(getSupabaseConfig, []);
   const client = useMemo(() => {
-    if (!isParallelAuthEnabled || !config.url || !config.anonKey) return null;
+    if (!isParallelAuthEnabled || !config.url || !config.publishableKey) return null;
     return createSupabaseBrowserClient();
-  }, [config.anonKey, config.url]);
+  }, [config.publishableKey, config.url]);
 
   const loadIdentityContext = useCallback(async (accessToken) => {
     if (!accessToken) {
