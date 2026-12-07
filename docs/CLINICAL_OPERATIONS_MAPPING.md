@@ -9,6 +9,8 @@
 - 20261207182639_012_hashed_agenda_lock_release.sql
 - 20261207182807_013_service_cost_components.sql
 - 20261207182830_014_componentes_sesion_fk_indexes.sql
+- 20261207183041_015_site_business_hours.sql
+- 20261207183102_016_horarios_atencion_fk_indexes.sql
 
 ## Base44 source entities reviewed
 - Servicio
@@ -21,6 +23,7 @@
 - Consent
 - BodyMeasurement
 - BloqueoAgenda
+- HorarioAtencion
 
 The exact source JSONC definitions are in base44/entities in the original repository. The new schema uses tenant-scoped UUID keys and retains the source record ID in legacy_id.
 
@@ -35,6 +38,7 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - consents
 - body_measurements
 - bloqueos_agenda
+- horarios_atencion
 
 ## Important mappings and business rules
 - Service catalog fields, commercial state, price mode, duration, session count, gifts, online availability, invasive flag, site scope declaration, cost totals, direct sale cost and costing version are retained.
@@ -49,20 +53,23 @@ The exact source JSONC definitions are in base44/entities in the original reposi
 - SessionEvolution links to its patient, treatment plan and appointment. Cita may link back to the evolution; cita_realizada can only be true for a completed appointment with a linked evolution.
 - Consent and BodyMeasurement are patient-scoped and validate that optional treatment/session references belong to that same patient and tenant.
 - BloqueoAgenda stores a 64-character SHA-256 token_hash only; the raw reservation token is not persisted. private.claim_agenda_lock atomically claims a free/expired lock and private.release_agenda_lock releases only when the matching hash is presented. Both are executable only by service_role.
-- RLS is enabled on all ten tables. Authenticated clients receive SELECT only; read policies require operational scope and normalized RBAC permission. Writes are backend-only. Null sede_id is not a wildcard: a site-scoped membership cannot read rows with no site assignment; company/tenant-wide memberships must be explicitly scoped.
+- RLS is enabled on all eleven tables. Authenticated clients receive SELECT only on business tables; agenda locks remain backend-only. Read policies require operational scope and normalized RBAC permission. Writes are backend-only. Null sede_id is not a wildcard: a site-scoped membership cannot read rows with no site assignment; company/tenant-wide memberships must be explicitly scoped.
+- HorarioAtencion maps to horarios_atencion. horario_semanal and excepciones remain lossless JSONB, are validated, and the site may have only one active schedule. zona_horaria must be a valid IANA timezone.
 - Role grants are intentionally not seeded. Permission codes are inserted, but tenant role-to-permission assignment is a separate controlled step.
 
 ## Deliberately deferred
-- Weekly opening hours, provider availability and agenda templates: the reviewed entity definitions expose BloqueoAgenda but no authoritative availability entity. Do not invent a weekly schedule schema until its actual source model and BCE consumers are inspected.
+- Provider-specific availability and agenda templates: the reviewed source has a site-level HorarioAtencion but no separate provider schedule entity. Do not infer each professional's working hours from the branch schedule.
 - Automatic resolution of every legacy ComponenteSesion.sesion_id to a normalized session UUID remains part of the data-migration mapping; the original string is preserved for reconciliation.
 
 ## Verification
-- Transactional smoke tests created service, service session, ComponenteServicio, ComponenteSesion (including a virtual prod_ product bucket), patient, treatment plan, appointment, session evolution, consent, body measurement and agenda locks; then rolled back.
+- Transactional smoke tests created service, service session, ComponenteServicio, ComponenteSesion (including a virtual prod_ product bucket), HorarioAtencion with weekly hours/exceptions, patient, treatment plan, appointment, session evolution, consent, body measurement and agenda locks; then rolled back.
 - Verified tenant timezone conversion for America/Bogota.
 - Verified overlapping active appointments for the same provider are rejected.
 - Verified overlapping active appointments for the same patient are rejected.
 - Verified active appointments without duration are rejected.
 - Verified appointment/evolution linkage and completion invariant.
 - Verified agenda lock double-claim is rejected.
+- Verified SHA-256 agenda token validation and safe release only with the matching hash.
+- Verified weekly schedule JSONB, pauses, closed-day exceptions, special-hours exceptions, invalid timezone rejection and one active schedule per site.
 - All smoke-test data rolled back. No production users, appointments, clinical records or service catalog data were migrated.
 - No frontend/API integration or production-data migration was performed.
