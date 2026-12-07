@@ -46,12 +46,12 @@ All clinical fields preserved: pathologies (text array), pathologies_notes, surg
 - Authenticated reads require active membership, matching company/site scope and the corresponding normalized RBAC read permission.
 - Direct authenticated writes/deletes are revoked; writes must pass through backend services with explicit authorization checks.
 - Clinical child rows must match the parent patient's tenant/company/site exactly.
-- Archived patient identities remain historical and are not physically deleted.
+- Archived patient identities remain historical; DELETE is revoked for service_role and a database trigger rejects physical deletion. Archiving stamps archived_at.
 - Eight clinical permission codes are inserted, but no role receives them in this phase.
 - TreatmentPlan relation is deferred until that schema is migrated.
 
 ## Verification
 
-- Smoke transaction inserted a patient, clinical note, medical history and photo record; verified LEAD default; rejected scope mismatch and cross-tenant references; then rolled back.
+- Smoke transactions inserted a patient, clinical note, medical history and photo record; verified LEAD default; rejected scope mismatch and cross-tenant references; verified archive timestamping and blocked physical deletion; then rolled back.
 - No production users, patients, clinical notes, histories, photos or files were imported.
 - No frontend or API integration was performed.
