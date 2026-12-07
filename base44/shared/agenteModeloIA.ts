@@ -89,7 +89,7 @@ function esDecisionContratoV1(valor: unknown): boolean {
     && (valor.source === "LLM" || valor.source === "LEGACY_ADAPTER");
 }
 
-function interpretarSalidaModelo(data, proveedor = "OpenAI") {
+export function interpretarSalidaModelo(data, proveedor = "OpenAI") {
   const eleccion = data?.choices?.[0] || {};
   const mensaje = eleccion?.message || {};
   const contenido = mensaje?.content;
