@@ -66,3 +66,43 @@ Estas brechas deben resolverse con una nueva migración versionada y pruebas tra
 
 ## Criterio de salida
 No se declara integrada la agenda hasta que un usuario Supabase Auth con membresía real pueda consultar disponibilidad, crear, editar, reprogramar y cancelar una cita, y se demuestre aislamiento tenant/sede e idempotencia bajo concurrencia. Base44 permanece como ruta operativa hasta entonces.
+
+
+---
+
+## Avance adicional — FASE 001.8.7.1 y 001.8.7.2
+
+### 001.8.7.1 — Relación cita / plan de tratamiento
+- Migración `20261207222657_022_appointment_treatment_plan_linkage` aplicada.
+- La RPC transaccional persiste `treatment_plan_id` y `numero_sesion` al crear y editar.
+- Valida pertenencia del plan al mismo tenant, paciente, empresa y sede.
+- Valida número de sesión positivo y dentro de `total_sessions` cuando está definido.
+- Conserva autenticación, RBAC, disponibilidad, idempotencia, concurrencia y eventos inmutables.
+- Archivo SQL y evidencia: `docs/PHASE_001_8_7_1_APPOINTMENT_TREATMENT_LINKAGE.md`.
+
+### 001.8.7.2 — Contexto de identidad y membresías
+- Migración `20261207222805_023_authenticated_membership_context` aplicada.
+- RPC `public.resolver_contexto_identidad()` devuelve todas las membresías activas, contexto de tenant/empresa, sedes asignadas explícitamente, roles y permisos.
+- La RPC exige `auth.uid()`; solo el rol `authenticated` tiene EXECUTE.
+- No selecciona la primera membresía ni sede; la selección debe ser explícita.
+- Adaptador creado en `src/api/supabaseIdentityClient.js`.
+- La validación de selección del frontend es solo UX; las RPC operativas revalidan el scope.
+- Archivo SQL y evidencia: `docs/PHASE_001_8_7_2_IDENTITY_CONTEXT.md`.
+
+### Estado de transición de autenticación
+- `AuthContext`, `TenantContext`, `PermisosContext` y rutas siguen usando Base44.
+- No se modificó el login ni se activó Supabase Auth en la aplicación.
+- No existen usuarios Auth, membresías ni asignaciones de sede en el proyecto Supabase.
+- No se ha instalado `@supabase/supabase-js` ni se ha modificado `package-lock.json`.
+- El adaptador de identidad recibe exclusivamente un access token Supabase; nunca debe recibir el token Base44.
+- La RPC de contexto se verificó en privilegios y su guardia rechaza llamadas sin identidad. La validación positiva con JWT real queda pendiente.
+
+### Próxima secuencia recomendada
+1. Acordar estrategia de vinculación segura entre Base44 User ID y Supabase Auth UUID; no vincular solo por correo sin verificación y proceso controlado.
+2. Configurar proveedor(es) Supabase Auth y URLs de redirección.
+3. Añadir SDK oficial y actualizar lockfile desde entorno Node.
+4. Crear entorno de prueba con usuarios Auth, membresías y asignaciones.
+5. Implementar proveedor de autenticación paralelo bajo feature flag.
+6. Implementar selector explícito de membresía/sede y migrar permisos a los códigos RBAC de Supabase.
+7. Ejecutar pruebas de sesión, renovación, logout, membresías múltiples y aislamiento.
+8. Solo después conectar el frontend de agenda a las RPC.
