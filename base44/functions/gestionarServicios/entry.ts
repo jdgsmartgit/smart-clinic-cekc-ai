@@ -1,5 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { filas } from "../../shared/tenantScope.ts";
+import { permisosIncluyen } from "../../shared/permisosServicios.ts";
 import {
   CAMPOS_IMPORTACION,
   buscarServicio,
@@ -77,7 +78,7 @@ function permisoDenegado(
   requeridos: string[],
 ): Response | null {
   if (contexto.platformAdmin) return null;
-  return requeridos.some((permiso) => permisos.has(permiso))
+  return permisosIncluyen(permisos, requeridos)
     ? null
     : fail(403, "No tienes permiso para realizar esta operación sobre Servicios.", "PERMISSION_DENIED");
 }
