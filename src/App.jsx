@@ -29,6 +29,7 @@ import Formularios from './pages/Formularios';
 import Promociones from './pages/Promociones';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { SupabaseAuthProvider } from '@/lib/SupabaseAuthContext';
+import SupabaseStagingApp from '@/SupabaseStagingApp';
 import { TenantProvider } from '@/lib/TenantContext.jsx';
 import { RegionalProvider } from '@/lib/RegionalContext';
 import SuperAdmin from './pages/SuperAdmin';
@@ -249,6 +250,10 @@ const RootRouter = () => {
 };
 
 function App() {
+  if (import.meta.env.VITE_SUPABASE_STAGING_MODE === "true") {
+    return <SupabaseStagingApp />;
+  }
+
   return (
     <SupabaseAuthProvider>
       <QueryClientProvider client={queryClientInstance}>
