@@ -18,6 +18,7 @@ function StagingAuthPanel() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
@@ -33,6 +34,27 @@ function StagingAuthPanel() {
       setMessage("Autenticación completada. Resolviendo el contexto de identidad…");
     } catch (err) {
       setFormError(err?.message || "No fue posible iniciar sesión.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetPassword = async (event) => {
+    event.preventDefault();
+    if (!client || newPassword.length < 10) {
+      setFormError("La contraseña debe tener al menos 10 caracteres.");
+      return;
+    }
+    setBusy(true);
+    setFormError("");
+    setMessage("");
+    try {
+      const { error: updateError } = await client.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      setNewPassword("");
+      setMessage("Contraseña actualizada correctamente.");
+    } catch (err) {
+      setFormError(err?.message || "No fue posible actualizar la contraseña.");
     } finally {
       setBusy(false);
     }
